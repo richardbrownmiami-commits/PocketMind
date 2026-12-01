@@ -1,0 +1,36 @@
+name: Build and test
+on:
+  push:
+    branches: [main, foundation]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v3
+      - name: Build debug, release and unit tests
+        run: gradle assembleDebug assembleRelease testDebugUnitTest
+      - name: Reject native libraries in APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk=app/build/outputs/apk/debug/app-debug.apk
+          test -s "$apk"
+          unzip -Z1 "$apk" | tee apk-entries.txt
+          if grep -E '(^|/)lib/' apk-entries.txt; then echo 'Unexpected native library directory'; exit 1; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pocketmind-step1
+          path: |
+            app/build/outputs/apk/debug/app-debug.apk
+            app/build/outputs/apk/release/app-release.apk
+            app/build/reports/tests/testDebugUnitTest/**
