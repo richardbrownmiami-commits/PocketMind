@@ -63,15 +63,20 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.10.2
-      - name: Run Android 11 API 30 instrumentation tests
+      - name: Run Android 11 API 30 instrumentation tests and capture diagnostics
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 30
           target: google_apis
           arch: x86_64
           profile: pixel_2
-          script: gradle --stacktrace connectedDebugAndroidTest
-      - name: Upload instrumentation reports
+          script: |
+            set -o pipefail
+            gradle --stacktrace connectedDebugAndroidTest 2>&1 | tee emulator-gradle.log
+            mkdir -p emulator-diagnostics
+            adb logcat -d -v threadtime > emulator-diagnostics/logcat.txt
+            adb exec-out screencap -p > emulator-diagnostics/screenshot.png
+      - name: Upload instrumentation reports and diagnostics
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -80,3 +85,5 @@ jobs:
           path: |
             app/build/outputs/androidTest-results/**
             app/build/reports/androidTests/**
+            emulator-gradle.log
+            emulator-diagnostics/**
