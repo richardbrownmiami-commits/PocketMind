@@ -36,7 +36,7 @@ class AgentRunner(private val provider: CompletionGateway, private val registry:
      permission==ToolPermission.LOCAL_WRITE && !confirmWrite(call) -> ToolResult.failure("User declined this action; no local change was made.")
      else -> registry.execute(call.name,call.arguments,confirmed=permission==ToolPermission.LOCAL_WRITE)
     }
-    messages.put(JSONObject().put("role","tool").put("tool_call_id",id).put("content",result.json.take(4000)))
+    messages.put(JSONObject().put("role","tool").put("tool_call_id",id).put("content",UntrustedInputGuard.guard("tool_${call.name}", result.json, 4000).modelPayload.take(4500)))
    }
   }
   val answer="I reached the tool-step limit before completing this request. You can ask me to continue."
