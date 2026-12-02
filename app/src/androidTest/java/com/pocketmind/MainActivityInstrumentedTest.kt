@@ -2,7 +2,7 @@ package com.pocketmind
 
 import android.Manifest
 import android.os.Build
-import androidx.compose.ui.test.assertExists
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.room.Room
@@ -30,10 +30,10 @@ class MainActivityInstrumentedTest {
 
     @Test fun mainActivityLaunchesChatProviderSettingsAndInboxComposeContent() {
         assertEquals(30, Build.VERSION.SDK_INT)
-        composeRule.onNodeWithText("PocketMind").assertExists()
-        composeRule.onNodeWithText("Chat").assertExists()
-        composeRule.onNodeWithText("Provider settings").assertExists()
-        composeRule.onNodeWithText("Inbox summary").assertExists()
+        composeRule.onNodeWithText("PocketMind").assertIsDisplayed()
+        composeRule.onNodeWithText("Chat").assertIsDisplayed()
+        composeRule.onNodeWithText("Provider settings").assertIsDisplayed()
+        composeRule.onNodeWithText("Inbox summary").assertIsDisplayed()
     }
 
     @Test fun runtimePermissionGrantAndInjectionPayloadAreVerifiedOnApi30() {
