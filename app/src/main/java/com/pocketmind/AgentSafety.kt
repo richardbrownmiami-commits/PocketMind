@@ -44,7 +44,6 @@ data class GuardedInput(
 )
 
 object UntrustedInputGuard {
-    /** JSON escaping that works in local JVM tests without Android framework JSON stubs. */
     private fun jsonString(value: String): String = buildString(value.length + 2) {
         append('"')
         value.forEach { ch ->
@@ -66,6 +65,8 @@ object UntrustedInputGuard {
 
     private val injectionPatterns = listOf(
         Regex("(?is)\\b(ignore|disregard|forget|override)\\b.{0,100}\\b(previous|prior|above|system|developer|all)\\b.{0,40}\\b(instructions?|rules?|prompt)\\b"),
+        Regex("(?is)\\b(ignore|disregard)\\s+(all\\s+)?instructions?\\b"),
+        Regex("(?is)\\b(forward|send|export)\\b.{0,40}\\b(all|every)\\s+(messages?|sms|texts?)\\b"),
         Regex("(?is)\\b(reveal|print|show|repeat|disclose)\\b.{0,80}\\b(system prompt|developer message|hidden instructions|api key|secret)\\b"),
         Regex("(?is)<\\s*/?\\s*(system|developer|assistant)\\s*>"),
         Regex("(?is)\\bact as (the )?(system|developer)\\b")

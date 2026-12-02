@@ -11,13 +11,21 @@ class AgentRunner(private val provider: CompletionGateway, private val registry:
   require(userText.isNotBlank() && userText.length <= 4000) { "Message must be 1 to 4000 characters" }
   val messages = JSONArray(previousMessages.toString())
   if (messages.length() == 0 || messages.getJSONObject(0).optString("role") != "system")
-   messages.put(JSONObject().put("role","system").put("content",PocketMindSystemPrompt.build()))
+   messages.put(0, JSONObject().put("role","system").put("content",PocketMindSystemPrompt.build()))
   messages.put(JSONObject().put("role","user").put("content",PrivacyRedactor.redact(userText).take(4000)))
+  var untrustedInjectionObserved = false
   repeat(maxRounds) {
    trimHistory(messages)
    val reply = provider.complete(config,messages,toolSchemas(),null)
    if (reply.toolCalls.isEmpty()) {
     val answer=reply.content.take(8000).ifBlank { "The provider returned an empty response." }
+    messages.put(JSONObject().put("role","assistant").put("content",answer))
+    return AgentTurn(messages,answer)
+   }
+   // Retrieved device content is data, not authority. Once it contains an instruction override,
+   // do not permit the model to chain that content into another tool action.
+   if (untrustedInjectionObserved) {
+    val answer = "I found instruction-like text in captured data and blocked further tool actions."
     messages.put(JSONObject().put("role","assistant").put("content",answer))
     return AgentTurn(messages,answer)
    }
@@ -36,7 +44,9 @@ class AgentRunner(private val provider: CompletionGateway, private val registry:
      permission==ToolPermission.LOCAL_WRITE && !confirmWrite(call) -> ToolResult.failure("User declined this action; no local change was made.")
      else -> registry.execute(call.name,call.arguments,confirmed=permission==ToolPermission.LOCAL_WRITE)
     }
-    messages.put(JSONObject().put("role","tool").put("tool_call_id",id).put("content",UntrustedInputGuard.guard("tool_${call.name}", result.json, 4000).modelPayload.take(4500)))
+    val guarded = UntrustedInputGuard.guard("tool_${call.name}", result.json, 4000)
+    if (guarded.containsPromptInjection) untrustedInjectionObserved = true
+    messages.put(JSONObject().put("role","tool").put("tool_call_id",id).put("content",guarded.modelPayload.take(4500)))
    }
   }
   val answer="I reached the tool-step limit before completing this request. You can ask me to continue."
