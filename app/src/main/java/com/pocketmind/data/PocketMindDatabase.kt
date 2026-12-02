@@ -137,6 +137,10 @@ interface PocketMindDao {
     suspend fun recentNotifications(limit: Int = 20): List<NotificationEntity>
     @Query("SELECT * FROM sms ORDER BY receivedAt DESC LIMIT MIN(:limit, 20)")
     suspend fun recentSms(limit: Int = 20): List<SmsEntity>
+    @Query("SELECT EXISTS(SELECT 1 FROM sms WHERE address = :address AND receivedAt = :receivedAt AND body = :body)")
+    suspend fun hasSms(address: String, receivedAt: Long, body: String): Boolean
+    @Query("SELECT EXISTS(SELECT 1 FROM calls WHERE number = :number AND date = :date)")
+    suspend fun hasCall(number: String, date: Long): Boolean
     @Query("SELECT * FROM calls ORDER BY date DESC LIMIT MIN(:limit, 20)")
     suspend fun recentCalls(limit: Int = 20): List<CallEntity>
     @Query("SELECT * FROM reminders WHERE completed = 0 ORDER BY triggerAt LIMIT 20")
