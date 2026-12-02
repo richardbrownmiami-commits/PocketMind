@@ -36,8 +36,7 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: |
-            set -o pipefail
-            gradle --stacktrace connectedDebugAndroidTest 2>&1 | tee android-test.log
+            bash -o pipefail -c 'gradle --stacktrace connectedDebugAndroidTest 2>&1 | tee android-test.log'
       - name: Reject native libraries in APK
         shell: bash
         run: |
