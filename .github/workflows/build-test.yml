@@ -24,23 +24,28 @@ jobs:
         run: |
           set -o pipefail
           gradle --stacktrace assembleDebug testDebugUnitTest 2>&1 | tee gradle-build.log
-      - name: Enable KVM hardware acceleration for Android emulator
+      - name: Report emulator acceleration availability
         shell: bash
         run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-          test -r /dev/kvm && test -w /dev/kvm
+          if [ -e /dev/kvm ]; then
+            sudo chmod 666 /dev/kvm
+            echo "KVM device available; emulator runner may use hardware acceleration."
+          else
+            echo "KVM device unavailable on this hosted runner; using emulator TCG fallback."
+          fi
       - name: Run Android 11 API 30 emulator instrumentation tests
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          ANDROID_I_WANT_MY_TCG: "yes"
         with:
           api-level: 30
           target: google_apis
           arch: x86_64
           profile: pixel_2
+          emulator-boot-timeout: 900
           disable-animations: false
-          disable-linux-hw-accel: false
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-linux-hw-accel: true
+          emulator-options: -no-window -gpu off -no-snapshot -noaudio -no-boot-anim
           script: |
             bash -o pipefail -c 'gradle --stacktrace connectedDebugAndroidTest 2>&1 | tee android-test.log'
       - name: Reject native libraries in APK
