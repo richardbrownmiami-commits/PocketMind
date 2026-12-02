@@ -60,7 +60,9 @@ class ProviderClientTest {
             assertEquals("fallback ok", client.complete(config.copy(model = "primary"), messages,
                 fallback = config.copy(model = "fallback")).content)
             assertEquals(4, server.requestCount)
-            assertEquals("Bearer key", server.takeRequest(1, TimeUnit.SECONDS)!!.getHeader("Authorization"))
+            val requests = (0 until 4).map { server.takeRequest(1, TimeUnit.SECONDS)!! }
+            assertEquals("Bearer key", requests.first().getHeader("Authorization"))
+            assertTrue(requests.all { it.getHeader("Authorization") == "Bearer key" })
         } finally { server.shutdown() }
     }
 
