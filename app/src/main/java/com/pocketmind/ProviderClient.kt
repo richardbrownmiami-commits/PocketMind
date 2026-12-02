@@ -130,14 +130,14 @@ class ProviderClient(
     }
 }
 
-class EncryptedProviderKeyStore(context: Context) {
+class EncryptedProviderKeyStore(context: Context, private val keyProvider: () -> SecretKey = { androidKey() }) {
     private val prefs = context.getSharedPreferences("provider_keys", Context.MODE_PRIVATE)
     private val alias = "pocketmind_provider_aes"
 
     fun save(provider: String, value: String) {
         require(provider.matches(Regex("[a-zA-Z0-9_-]{1,64}")))
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.ENCRYPT_MODE, getKey())
+        cipher.init(Cipher.ENCRYPT_MODE, keyProvider())
         val encrypted = cipher.doFinal(value.toByteArray(Charsets.UTF_8))
         val packed = cipher.iv + encrypted
         check(prefs.edit().putString(provider, Base64.encodeToString(packed, Base64.NO_WRAP)).commit())
@@ -148,13 +148,13 @@ class EncryptedProviderKeyStore(context: Context) {
         val packed = Base64.decode(encoded, Base64.NO_WRAP)
         require(packed.size > 12) { "Encrypted key data is truncated" }
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.DECRYPT_MODE, getKey(), GCMParameterSpec(128, packed.copyOfRange(0, 12)))
+        cipher.init(Cipher.DECRYPT_MODE, keyProvider(), GCMParameterSpec(128, packed.copyOfRange(0, 12)))
         return String(cipher.doFinal(packed.copyOfRange(12, packed.size)), Charsets.UTF_8)
     }
 
     fun delete(provider: String) { prefs.edit().remove(provider).apply() }
 
-    private fun getKey(): SecretKey {
+    private fun androidKey(): SecretKey {
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         (store.getKey(alias, null) as? SecretKey)?.let { return it }
         val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")

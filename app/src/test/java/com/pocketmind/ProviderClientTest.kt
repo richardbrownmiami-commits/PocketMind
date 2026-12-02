@@ -16,6 +16,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.util.concurrent.TimeUnit
+import javax.crypto.SecretKey
+import javax.crypto.spec.SecretKeySpec
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [30])
@@ -68,7 +70,8 @@ class ProviderClientTest {
 
     @Test fun encryptedStoreRoundTripsAndDeletesKey() {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        val store = EncryptedProviderKeyStore(context)
+        val testKey: SecretKey = SecretKeySpec(ByteArray(32) { (it + 1).toByte() }, "AES")
+        val store = EncryptedProviderKeyStore(context) { testKey }
         store.delete("openrouter")
         store.save("openrouter", "sk-test-not-a-real-secret")
         assertEquals("sk-test-not-a-real-secret", store.read("openrouter"))
