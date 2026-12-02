@@ -15,7 +15,7 @@ class AgentRunner(private val provider: CompletionGateway, private val registry:
   messages.put(JSONObject().put("role","user").put("content",PrivacyRedactor.redact(userText).take(4000)))
   repeat(maxRounds) {
    trimHistory(messages)
-   val reply = provider.complete(config,messages,toolSchemas())
+   val reply = provider.complete(config,messages,toolSchemas(),null)
    if (reply.toolCalls.isEmpty()) {
     val answer=reply.content.take(8000).ifBlank { "The provider returned an empty response." }
     messages.put(JSONObject().put("role","assistant").put("content",answer))
