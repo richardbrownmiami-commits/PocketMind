@@ -15,6 +15,7 @@ class CaptureSanitizerTest {
 
     @Test fun handlesNullAndBlankText() {
         assertEquals("", CaptureSanitizer.safeText(null))
+        assertEquals("", CaptureSanitizer.safeText(""))
         assertEquals("", CaptureSanitizer.safeText("   "))
     }
 

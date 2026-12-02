@@ -30,7 +30,9 @@ import kotlinx.coroutines.launch
 object CaptureSanitizer {
     fun safeText(value: CharSequence?, maxChars: Int = 4000): String {
         require(maxChars in 1..8000)
-        return PrivacyRedactor.redact(value?.toString().orEmpty().take(maxChars)).take(maxChars)
+        val raw = value?.toString().orEmpty().take(maxChars)
+        if (raw.isBlank()) return ""
+        return PrivacyRedactor.redact(raw).take(maxChars)
     }
 }
 
