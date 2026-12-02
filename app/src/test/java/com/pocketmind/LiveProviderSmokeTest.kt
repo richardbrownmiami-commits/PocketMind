@@ -5,6 +5,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -21,6 +22,9 @@ class LiveProviderSmokeTest {
 
     @Test
     fun eachConfiguredProviderCompletesChatAndReturnsAFunctionCall() = runBlocking {
+        // Ordinary push/PR CI has no provider secrets; the manual workflow enforces all three.
+        assumeTrue("Live provider credentials are configured only in manual workflow_dispatch",
+            listOf("OPENROUTER_API_KEY", "GEMINI_API_KEY", "GROQ_API_KEY").all { !System.getenv(it).isNullOrBlank() })
         val targets = listOf(
             Target("OpenRouter", "OPENROUTER_API_KEY", ProviderKind.OPENROUTER,
                 System.getenv("OPENROUTER_MODEL") ?: "openai/gpt-4o-mini"),
