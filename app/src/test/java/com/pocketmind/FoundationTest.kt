@@ -3,6 +3,10 @@ package com.pocketmind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.Clock
+import java.time.Duration
+import java.time.Instant
+import java.time.ZoneId
 
 class FoundationTest {
     @Test fun calculatorUsesPrecedenceAndParentheses() {
@@ -50,8 +54,44 @@ class FoundationTest {
         assertTrue(safe.contains("Reference 2026"))
     }
 
-    @Test fun onlyParsesExplicitLocalTime() {
+    @Test fun parsesNaturalTimePhrasesUsingInjectedClock() {
+        val zone = ZoneId.of("America/New_York")
+        val clock = Clock.fixed(Instant.parse("2026-12-02T15:30:00Z"), zone)
+        fun duration(phrase: String) = LocalTimeParser.parse(phrase, clock)
+        val today = duration("today")
+        assertEquals(Instant.parse("2026-12-02T05:00:00Z").toEpochMilli(), today.startMillis)
+        assertEquals(Instant.parse("2026-12-03T04:59:59.999Z").toEpochMilli(), today.endMillis)
+        assertEquals(24 * 60 * 60 * 1000L, today.endMillis - today.startMillis + 1)
+        assertEquals(2 * 60 * 60 * 1000L, duration("last 2 hours").endMillis - duration("last 2 hours").startMillis)
+        assertEquals(Instant.parse("2026-12-02T15:40:00Z").toEpochMilli(), duration("in 10 minutes").startMillis)
+        assertEquals(Instant.parse("2026-12-03T05:00:00Z").toEpochMilli(), duration("tomorrow").startMillis)
+        assertTrue(duration("tonight").startMillis < duration("tonight").endMillis)
+        assertTrue(duration("yesterday evening").startMillis < duration("yesterday evening").endMillis)
+        assertTrue(duration("this morning").startMillis < duration("this morning").endMillis)
+        assertTrue(duration("last night").startMillis < duration("last night").endMillis)
+        assertTrue(duration("after lunch").startMillis < duration("after lunch").endMillis)
+        assertTrue(duration("last week").startMillis < duration("last week").endMillis)
+        assertEquals(Instant.parse("2026-12-07T05:00:00Z").toEpochMilli(), duration("Monday").startMillis)
+    }
+
+    @Test fun dayRangesRespectSpringAndAutumnDstTransitions() {
+        val zone = ZoneId.of("America/New_York")
+        val springClock = Clock.fixed(Instant.parse("2026-03-08T16:00:00Z"), zone)
+        val spring = LocalTimeParser.parse("today", springClock)
+        assertEquals(Duration.ofHours(23).toMillis(), spring.endMillis - spring.startMillis + 1)
+
+        val autumnClock = Clock.fixed(Instant.parse("2026-11-01T17:00:00Z"), zone)
+        val autumn = LocalTimeParser.parse("today", autumnClock)
+        assertEquals(Duration.ofHours(25).toMillis(), autumn.endMillis - autumn.startMillis + 1)
+    }
+
+    @Test fun parserHandlesMidnightAndRejectsUnknownPhrases() {
+        val zone = ZoneId.of("Asia/Kolkata")
+        val clock = Clock.fixed(Instant.parse("2026-12-02T18:31:00Z"), zone) // 00:01 local
+        val yesterday = LocalTimeParser.parse("yesterday", clock)
+        val today = LocalTimeParser.parse("today", clock)
+        assertEquals(1L, today.startMillis - yesterday.endMillis)
+        assertTrue(runCatching { LocalTimeParser.parse("sometime soon", clock) }.isFailure)
         assertEquals("2026-12-24T18:30", LocalTimeParser.parseIsoLocalDateTime("2026-12-24T18:30").toString())
-        assertTrue(runCatching { LocalTimeParser.parseIsoLocalDateTime("tomorrow evening") }.isFailure)
     }
 }

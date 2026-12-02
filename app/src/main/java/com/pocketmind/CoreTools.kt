@@ -2,9 +2,18 @@ package com.pocketmind
 
 import java.math.BigDecimal
 import java.math.MathContext
+import java.time.Clock
+import java.time.DayOfWeek
+import java.time.Duration
+import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.ZoneId
+import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
+import java.time.temporal.TemporalAdjusters
 
 /** Deterministic arithmetic parser: deliberately does not use eval or a scripting engine. */
 object Calculator {
@@ -20,14 +29,12 @@ object Calculator {
 
     private class Parser(private val source: String) {
         private var pos = 0
-
         fun parse(): BigDecimal {
             val value = expression()
             spaces()
             require(pos == source.length) { "Unexpected character at position $pos" }
             return value
         }
-
         private fun expression(): BigDecimal {
             var value = term()
             while (true) {
@@ -39,7 +46,6 @@ object Calculator {
                 }
             }
         }
-
         private fun term(): BigDecimal {
             var value = unary()
             while (true) {
@@ -55,7 +61,6 @@ object Calculator {
                 }
             }
         }
-
         private fun unary(): BigDecimal {
             spaces()
             if (take('+')) return unary()
@@ -73,7 +78,6 @@ object Calculator {
             }
             return power()
         }
-
         private fun power(): BigDecimal {
             var value = primary()
             spaces()
@@ -89,10 +93,9 @@ object Calculator {
             }
             return value
         }
-
         private fun primary(): BigDecimal {
             spaces()
-            var value: BigDecimal
+            val value: BigDecimal
             if (take('(')) {
                 value = expression()
                 spaces()
@@ -111,11 +114,11 @@ object Calculator {
                 }
                 value = source.substring(start, pos).toBigDecimal()
             }
+            var scaled = value
             spaces()
-            while (take('%')) value = value.divide(BigDecimal("100"), mc)
-            return value
+            while (take('%')) scaled = scaled.divide(BigDecimal("100"), mc)
+            return scaled
         }
-
         private fun squareRoot(value: BigDecimal): BigDecimal {
             if (value.compareTo(BigDecimal.ZERO) == 0) return BigDecimal.ZERO
             var guess = BigDecimal(Math.sqrt(value.toDouble()).toString())
@@ -126,7 +129,6 @@ object Calculator {
             }
             return guess
         }
-
         private fun spaces() { while (pos < source.length && source[pos].isWhitespace()) pos++ }
         private fun take(c: Char): Boolean {
             if (pos < source.length && source[pos] == c) { pos++; return true }
@@ -142,14 +144,101 @@ object PrivacyRedactor {
         Regex("(?<!\\d)(?:\\d[ -]?){12,18}\\d(?!\\d)") to "[REDACTED CARD]",
         Regex("(?i)\\b(?:account|acct)\\s*(?:number|no\\.?|#)?\\s*[:=-]?\\s*\\d{6,20}\\b") to "[REDACTED ACCOUNT]"
     )
-
     fun redact(text: String): String = rules.fold(text) { value, (regex, replacement) ->
         regex.replace(value, replacement)
     }
 }
 
-/** Only accepts explicit ISO local date/time; ambiguous natural language is never guessed. */
+data class TimeRange(val startMillis: Long, val endMillis: Long) {
+    init { require(startMillis <= endMillis) { "Time range start must not be after its end" } }
+}
+
+/**
+ * Parses common date/time phrases using the supplied clock's timezone.
+ * Day and week boundaries are local-calendar boundaries (DST-safe); endMillis is inclusive.
+ */
 object LocalTimeParser {
+    private val weekdays = mapOf(
+        "monday" to DayOfWeek.MONDAY, "tuesday" to DayOfWeek.TUESDAY,
+        "wednesday" to DayOfWeek.WEDNESDAY, "thursday" to DayOfWeek.THURSDAY,
+        "friday" to DayOfWeek.FRIDAY, "saturday" to DayOfWeek.SATURDAY,
+        "sunday" to DayOfWeek.SUNDAY
+    )
+    private val durationPattern = Regex("^in (\\d{1,6}) minutes?$")
+    private val pastHoursPattern = Regex("^last (\\d{1,4}) hours?$")
+
+    fun parse(value: String, clock: Clock = Clock.systemDefaultZone()): TimeRange {
+        val phrase = value.trim().lowercase().replace(Regex("\\s+"), " ")
+        require(phrase.isNotEmpty()) { "Time expression is empty" }
+        val zone = clock.zone
+        val now = ZonedDateTime.ofInstant(clock.instant(), zone)
+        val today = now.toLocalDate()
+
+        fun instantRange(start: Instant, end: Instant = start) =
+            TimeRange(start.toEpochMilli(), end.toEpochMilli())
+        fun day(date: LocalDate): TimeRange {
+            val start = date.atStartOfDay(zone).toInstant()
+            val end = date.plusDays(1).atStartOfDay(zone).toInstant().minusMillis(1)
+            return instantRange(start, end)
+        }
+        fun localRange(date: LocalDate, start: LocalTime, end: LocalTime): TimeRange {
+            val from = ZonedDateTime.of(date, start, zone).toInstant()
+            val to = ZonedDateTime.of(date, end, zone).toInstant()
+            return instantRange(from, to.minusMillis(1))
+        }
+
+        when (phrase) {
+            "today" -> return day(today)
+            "yesterday" -> return day(today.minusDays(1))
+            "tomorrow" -> return day(today.plusDays(1))
+            "tonight" -> {
+                val from = ZonedDateTime.of(today, LocalTime.of(18, 0), zone).toInstant()
+                val to = ZonedDateTime.of(today.plusDays(1), LocalTime.of(6, 0), zone).toInstant()
+                return instantRange(from, to.minusMillis(1))
+            }
+            "this morning" -> return localRange(today, LocalTime.of(6, 0), LocalTime.NOON)
+            "yesterday evening" -> return localRange(today.minusDays(1), LocalTime.of(18, 0), LocalTime.MAX)
+            "last night" -> {
+                val from = ZonedDateTime.of(today.minusDays(1), LocalTime.of(18, 0), zone).toInstant()
+                val to = ZonedDateTime.of(today, LocalTime.of(6, 0), zone).toInstant()
+                return instantRange(from, to.minusMillis(1))
+            }
+            "after lunch" -> return localRange(today, LocalTime.of(13, 0), LocalTime.of(17, 0))
+            "last week" -> {
+                val thisMonday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+                val previousMonday = thisMonday.minusWeeks(1)
+                val start = previousMonday.atStartOfDay(zone).toInstant()
+                val end = thisMonday.atStartOfDay(zone).toInstant().minusMillis(1)
+                return instantRange(start, end)
+            }
+        }
+
+        weekdays[phrase]?.let { weekday ->
+            val next = today.with(TemporalAdjusters.next(weekday))
+            return day(next)
+        }
+        durationPattern.matchEntire(phrase)?.let { match ->
+            val minutes = match.groupValues[1].toLong()
+            require(minutes in 1..525600) { "Minutes must be between 1 and 525600" }
+            val target = clock.instant().plus(Duration.ofMinutes(minutes))
+            return instantRange(target)
+        }
+        pastHoursPattern.matchEntire(phrase)?.let { match ->
+            val hours = match.groupValues[1].toLong()
+            require(hours in 1..8760) { "Hours must be between 1 and 8760" }
+            val end = clock.instant()
+            return instantRange(end.minus(Duration.ofHours(hours)), end)
+        }
+
+        try {
+            val local = LocalDateTime.parse(value.trim(), DateTimeFormatter.ISO_LOCAL_DATE_TIME)
+            val instant = local.atZone(zone).toInstant()
+            return instantRange(instant)
+        } catch (_: DateTimeParseException) {
+            throw IllegalArgumentException("Unsupported time expression: $value")
+        }
+    }
+
     fun parseIsoLocalDateTime(value: String): LocalDateTime = try {
         LocalDateTime.parse(value.trim(), DateTimeFormatter.ISO_LOCAL_DATE_TIME)
     } catch (_: DateTimeParseException) {
