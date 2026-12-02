@@ -1,11 +1,61 @@
-# Testing
+# Testing and CI
 
-CI builds debug and minified release APKs, runs JVM tests for calculator precedence/error handling, explicit local date/time parsing, and sensitive-token redaction, then inspects the APK archive and fails if any native `lib/` directory is present.
+## Local build and test
 
-Provider networking and public-web search/fetch are covered with MockWebServer tests. Room, notification/SMS/call permissions, and emulator permission flows are not yet covered. Web search requires a Brave or Tavily API key saved in Settings; keys are encrypted with Android Keystore. Fetch accepts public HTTPS HTML/plain-text pages only, rejects private/local hosts and redirects, and caps responses at 256 KB with extracted text capped at 10,000 characters. CI cannot prove OEM battery-kill behavior, actual ARMv7 performance, or real provider rate limits.
+Requirements: JDK 17, Android SDK platform 35/build tools, and Gradle 8.10.2. The repository does not include a Gradle wrapper.
 
-## Android 11 device checklist
-1. Install the debug APK on an API 30 ARMv7 device.
-2. Launch, rotate, background, and foreground the app.
-3. Verify no sensitive permissions are requested before the corresponding feature exists.
-4. Inspect memory and battery behavior on a 2–3 GB device.
+From the repository root:
+
+```bash
+gradle --version
+gradle --stacktrace assembleDebug testDebugUnitTest
+```
+
+Expected debug APK:
+
+```text
+app/build/outputs/apk/debug/app-debug.apk
+```
+
+The JVM suite includes parser/redaction, provider request and retry behavior, agent/tool safety, Room persistence, web search/fetch, and Robolectric API 30 coverage for the Compose launch and device-data import/capture paths.
+
+## Required GitHub Actions gate
+
+The `Build and test` workflow:
+
+1. Uses Temurin JDK 17 and Gradle 8.10.2.
+2. Runs `assembleDebug testDebugUnitTest`.
+3. Checks that the debug APK exists and contains no `lib/` native-library entries.
+4. Uploads the APK, Gradle log, test results, and reports even when a prior step fails.
+
+A green required build job is the CI gate for a normal change. The workflow's emulator job runs only for `workflow_dispatch`, after the required build job. It is explicitly `continue-on-error` and is not a release or merge gate.
+
+## Optional emulator run
+
+Use Actions → Build and test → Run workflow to request the Android 11 / API 30 x86_64 emulator job. It attempts `connectedDebugAndroidTest` and uploads instrumentation reports, `screenshot.png`, and `logcat.txt`. This checks an emulator path, not 32-bit ARM hardware or OEM background behavior.
+
+## Manual live-provider smoke tests
+
+The separate **Manual live provider smoke tests** workflow is manual-only. Add all three repository Actions secrets:
+
+- `OPENROUTER_API_KEY`
+- `GEMINI_API_KEY`
+- `GROQ_API_KEY`
+
+Then use Actions → Manual live provider smoke tests → Run workflow. Optional model-ID inputs can override the defaults used by the smoke test. It sends a chat request and a function-call request to each provider, so it can incur provider usage charges. The report and full Gradle output are uploaded as an artifact. These credentials are not needed by the normal build workflow.
+
+## Signed release verification
+
+A push of a `v*` tag starts the release workflow. It requires the four `ANDROID_SIGNING_*` repository secrets documented in README.md, builds the minified release APK, rejects native libraries, runs `apksigner verify --verbose`, and attaches the APK to the GitHub Release. Confirm the signing keystore is the persistent production keystore before creating a release tag.
+
+## Physical Android 11 / ARMv7 verification
+
+CI and x86_64 emulator results do not establish real-device compatibility. Follow [PHONE-CHECKLIST.md](PHONE-CHECKLIST.md) on the intended 32-bit ARMv7 handset, especially for permission flows, upgrade signing, memory pressure, and OEM battery controls.
+
+## Known test boundaries
+
+- Live provider calls are not part of ordinary CI; the test is skipped when provider secrets are absent.
+- The emulator job is optional and non-blocking.
+- A green build does not prove SMS/call-log distribution-policy eligibility, notification-listener behavior on every OEM, or background survival.
+- Reminder/alarm/timer records are persisted, but due-time scheduling and notification delivery are not implemented.
+- No test can substitute for physical ARMv7 and 2–3 GB RAM validation.
