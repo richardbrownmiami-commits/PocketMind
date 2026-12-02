@@ -35,7 +35,7 @@ class MainActivity:ComponentActivity(){
    var history by remember{mutableStateOf(JSONArray())}
    var inboxSummary by remember{mutableStateOf("Inbox has not been loaded yet.")};var inboxLoaded by remember{mutableStateOf(false)};var logsLoaded by remember{mutableStateOf(false)}
    var providerName by remember{mutableStateOf(settings.getString("provider",ProviderKind.OPENROUTER.name)?:ProviderKind.OPENROUTER.name)}
-   var model by remember{mutableStateOf(settings.getString("model","")?:"")};var apiKey by remember{mutableStateOf(runCatching{keyStore.read("primary")}.getOrNull().orEmpty())}
+   var model by remember{mutableStateOf(settings.getString("model","")?:"")};var apiKey by remember{mutableStateOf(runCatching{keyStore.read("primary")}.getOrNull().orEmpty())};var webSearchProvider by remember{mutableStateOf(settings.getString("web_search_provider","BRAVE")?:"BRAVE")};var webSearchKey by remember{mutableStateOf(runCatching{keyStore.read("web_search")}.getOrNull().orEmpty())}
    var message by remember{mutableStateOf("")};var sending by remember{mutableStateOf(false)};var status by remember{mutableStateOf("Configure a provider to start chatting.")};var pendingConfirmation by remember{mutableStateOf<ProviderToolCall?>(null)}
    MaterialTheme {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
@@ -49,7 +49,8 @@ class MainActivity:ComponentActivity(){
       if(text.isBlank())status="Enter a message first." else if(config==null)status="Choose a valid provider, model, and API key."
       else {message="";chatLines.add(ChatLine("user",text));sending=true;status="Thinking…"
        lifecycleScope.launch { try {
-        val runner=AgentRunner(ProviderClient(),ToolRegistry(PocketMindDatabase.get(applicationContext).dao()))
+        val webTools=WebToolService(apiKeyProvider={runCatching{keyStore.read("web_search")}.getOrNull()},providerProvider={settings.getString("web_search_provider","BRAVE")?:"BRAVE"})
+        val runner=AgentRunner(ProviderClient(),ToolRegistry(PocketMindDatabase.get(applicationContext).dao(),webTools=webTools))
         val result=runner.runTurn(history,text,config){call->suspendCancellableCoroutine{cont->
          confirmationContinuation=cont;pendingConfirmation=call
          cont.invokeOnCancellation{if(confirmationContinuation===cont){confirmationContinuation=null;pendingConfirmation=null}}
@@ -63,11 +64,14 @@ class MainActivity:ComponentActivity(){
      OutlinedTextField(providerName,{providerName=it.uppercase().take(24)},label={Text("Provider: OPENROUTER / GEMINI / GROQ")},modifier=Modifier.fillMaxWidth())
      OutlinedTextField(model,{model=it.take(160)},label={Text("Model ID")},modifier=Modifier.fillMaxWidth())
      OutlinedTextField(apiKey,{apiKey=it.take(512)},label={Text("API key")},visualTransformation=PasswordVisualTransformation(),modifier=Modifier.fillMaxWidth())
+     Text("Optional web search (Brave Search or Tavily)")
+     OutlinedTextField(webSearchProvider,{webSearchProvider=it.uppercase().take(12)},label={Text("Search provider: BRAVE or TAVILY")},modifier=Modifier.fillMaxWidth())
+     OutlinedTextField(webSearchKey,{webSearchKey=it.take(512)},label={Text("Brave/Tavily API key")},visualTransformation=PasswordVisualTransformation(),modifier=Modifier.fillMaxWidth())
      OutlinedButton(onClick={
       val kind=runCatching{ProviderKind.valueOf(providerName)}.getOrNull()
       val config=kind?.let{runCatching{ProviderConfig(it,model=model.trim(),apiKey=apiKey.trim()).validated()}.getOrNull()}
       if(config==null)status="Provider settings are incomplete or invalid." else runCatching{
-       keyStore.save("primary",apiKey.trim());settings.edit().putString("provider",kind.name).putString("model",model.trim()).apply();status="Provider settings saved securely."
+       require(webSearchProvider in setOf("BRAVE","TAVILY")){"Search provider must be BRAVE or TAVILY"};keyStore.save("primary",apiKey.trim());if(webSearchKey.isNotBlank())keyStore.save("web_search",webSearchKey.trim()) else keyStore.delete("web_search");settings.edit().putString("provider",kind.name).putString("model",model.trim()).putString("web_search_provider",webSearchProvider).apply();status="Provider and web search settings saved securely."
       }.onFailure{status="Could not save provider settings: ${it.message}"}
      },modifier=Modifier.fillMaxWidth()){Text("Save provider settings")}
      HorizontalDivider();Text("Inbox summary",style=MaterialTheme.typography.titleMedium);Text(inboxSummary)

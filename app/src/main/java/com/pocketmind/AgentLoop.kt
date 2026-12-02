@@ -58,7 +58,7 @@ class AgentRunner(private val provider: CompletionGateway, private val registry:
   registry.definitions().forEach { def ->
    result.put(JSONObject().put("type","function").put("function",JSONObject()
     .put("name",def.getString("name")).put("description",def.getString("description"))
-    .put("parameters",JSONObject().put("type","object").put("properties",JSONObject()).put("additionalProperties",true))))
+    .put("parameters",def.optJSONObject("parameters") ?: JSONObject().put("type","object").put("properties",JSONObject()).put("additionalProperties",true))))
   }
   return result
  }

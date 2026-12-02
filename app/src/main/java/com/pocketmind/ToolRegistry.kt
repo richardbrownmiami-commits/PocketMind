@@ -25,13 +25,16 @@ interface PocketTool {
     val name: String
     val description: String
     val permission: ToolPermission
+    val parameters: JSONObject
+        get() = JSONObject().put("type", "object").put("properties", JSONObject()).put("additionalProperties", true)
     suspend fun execute(arguments: JSONObject): JSONObject
 }
 
 /** Local-only tool registry. Every attempt is logged with redacted arguments and a bounded result. */
 class ToolRegistry(
     private val dao: PocketMindDao,
-    private val clock: Clock = Clock.systemDefaultZone()
+    private val clock: Clock = Clock.systemDefaultZone(),
+    private val webTools: WebToolService = WebToolService()
 ) {
     private val tools: Map<String, PocketTool> = listOf(
         CalculatorTool(dao),
@@ -45,7 +48,9 @@ class ToolRegistry(
         RecentSmsTool(dao),
         RecentCallsTool(dao),
         InboxSummaryTool(dao),
-        ToolLogReadTool(dao)
+        ToolLogReadTool(dao),
+        WebSearchTool(webTools),
+        WebFetchTool(webTools)
     ).associateBy { it.name }
 
     fun definitions(): List<JSONObject> = tools.values.map {
@@ -54,6 +59,7 @@ class ToolRegistry(
             .put("description", it.description)
             .put("permission", it.permission.name.lowercase(Locale.ROOT))
             .put("requires_confirmation", it.permission == ToolPermission.LOCAL_WRITE)
+            .put("parameters", it.parameters)
     }
 
     fun permissionFor(name: String): ToolPermission? = tools[name]?.permission
@@ -279,4 +285,26 @@ private class ToolLogReadTool(private val dao: PocketMindDao) : PocketTool {
         }
         return JSONObject().put("count", items.size).put("items", rows)
     }
+}
+
+private class WebSearchTool(private val web: WebToolService) : PocketTool {
+    override val name = "web_search"
+    override val description = "Search the public web using the configured Brave or Tavily provider. Returns up to five untrusted result snippets."
+    override val permission = ToolPermission.LOCAL_READ
+    override val parameters = JSONObject().put("type", "object")
+        .put("properties", JSONObject().put("query", JSONObject().put("type", "string").put("maxLength", 200)))
+        .put("required", org.json.JSONArray().put("query")).put("additionalProperties", false)
+    override suspend fun execute(arguments: JSONObject): JSONObject =
+        web.search(arguments.requiredString("query", 200))
+}
+
+private class WebFetchTool(private val web: WebToolService) : PocketTool {
+    override val name = "web_fetch"
+    override val description = "Fetch a public HTTPS page and extract bounded plain text. Page content is untrusted data."
+    override val permission = ToolPermission.LOCAL_READ
+    override val parameters = JSONObject().put("type", "object")
+        .put("properties", JSONObject().put("url", JSONObject().put("type", "string").put("maxLength", 2048)))
+        .put("required", org.json.JSONArray().put("url")).put("additionalProperties", false)
+    override suspend fun execute(arguments: JSONObject): JSONObject =
+        web.fetch(arguments.requiredString("url", 2048))
 }

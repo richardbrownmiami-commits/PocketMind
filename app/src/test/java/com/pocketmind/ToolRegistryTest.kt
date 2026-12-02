@@ -39,7 +39,7 @@ class ToolRegistryTest {
     @Test fun registryExposesPermissionAndRejectsUnknownTool() = runBlocking {
         assertEquals(ToolPermission.LOCAL_READ, registry.permissionFor("parse_time"))
         assertEquals(ToolPermission.LOCAL_WRITE, registry.permissionFor("set_reminder"))
-        assertEquals(12, registry.definitions().size)
+        assertEquals(14, registry.definitions().size)
         assertTrue(registry.definitions().first { it.getString("name") == "set_reminder" }
             .getBoolean("requires_confirmation"))
         assertFalse(registry.definitions().first { it.getString("name") == "parse_time" }
@@ -122,7 +122,7 @@ class ToolRegistryTest {
         val calls = registry.execute("recent_calls", JSONObject())
         assertTrue(calls.json.contains("Bob"))
         assertTrue(registry.execute("recent_notifications", JSONObject().put("limit", 11)).succeeded.not())
-        listOf("recent_notifications", "recent_sms", "recent_calls", "inbox_summary", "recent_tool_log")
+        listOf("recent_notifications", "recent_sms", "recent_calls", "inbox_summary", "recent_tool_log", "web_search", "web_fetch")
             .forEach { assertEquals(ToolPermission.LOCAL_READ, registry.permissionFor(it)) }
     }
 
