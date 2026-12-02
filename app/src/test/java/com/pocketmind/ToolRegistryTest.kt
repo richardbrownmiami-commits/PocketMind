@@ -89,6 +89,55 @@ class ToolRegistryTest {
         assertEquals(2, database.dao().recentToolLog().size)
     }
 
+    @Test fun inboxToolsReturnRedactedBoundedLocalData() = runBlocking {
+        val dao = database.dao()
+        dao.insertNotification(com.pocketmind.data.NotificationEntity(
+            packageName = "com.example", appName = "Example",
+            title = "Verification OTP 123456", body = "Your code is 654321",
+            receivedAt = clock.millis()
+        ))
+        dao.insertSms(com.pocketmind.data.SmsEntity(
+            address = "+15551234567", contactName = "Alice",
+            body = "OTP 987654", receivedAt = clock.millis() - 1000
+        ))
+        dao.insertCall(com.pocketmind.data.CallEntity(
+            number = "+15557654321", contactName = "Bob",
+            date = clock.millis() - 2000, durationSeconds = 42, callType = 1
+        ))
+        val summary = registry.execute("inbox_summary", JSONObject())
+        assertTrue(summary.succeeded)
+        val counts = JSONObject(summary.json).getJSONObject("data")
+        assertEquals(1, counts.getInt("notifications"))
+        assertEquals(1, counts.getInt("unread_notifications"))
+        assertEquals(1, counts.getInt("sms"))
+        assertEquals(1, counts.getInt("calls"))
+
+        val notifications = registry.execute("recent_notifications", JSONObject().put("limit", 1))
+        val notificationText = notifications.json
+        assertTrue(notificationText.contains("[REDACTED CODE]"))
+        assertFalse(notificationText.contains("123456"))
+        assertFalse(notificationText.contains("654321"))
+        val sms = registry.execute("recent_sms", JSONObject())
+        assertFalse(sms.json.contains("987654"))
+        val calls = registry.execute("recent_calls", JSONObject())
+        assertTrue(calls.json.contains("Bob"))
+        assertTrue(registry.execute("recent_notifications", JSONObject().put("limit", 11)).succeeded.not())
+        listOf("recent_notifications", "recent_sms", "recent_calls", "inbox_summary", "recent_tool_log")
+            .forEach { assertEquals(ToolPermission.LOCAL_READ, registry.permissionFor(it)) }
+    }
+
+    @Test fun toolLogReaderIsBoundedAndRedactsStoredArguments() = runBlocking {
+        repeat(12) { index ->
+            registry.execute("memory_save", JSONObject().put("key", "k$index").put("value", "OTP 123456"), confirmed = true)
+        }
+        val result = registry.execute("recent_tool_log", JSONObject().put("limit", 3))
+        assertTrue(result.succeeded)
+        val data = JSONObject(result.json).getJSONObject("data")
+        assertEquals(3, data.getInt("count"))
+        assertFalse(result.json.contains("123456"))
+        assertFalse(registry.execute("recent_tool_log", JSONObject().put("limit", 0)).succeeded)
+    }
+
     @Test fun invalidArgumentsAreRejectedAndAllAttemptsLogged() = runBlocking {
         assertFalse(registry.execute("set_timer", JSONObject().put("minutes", 0), confirmed = true).succeeded)
         assertFalse(registry.execute("calculator", JSONObject().put("expression", "1 / 0"), confirmed = true).succeeded)

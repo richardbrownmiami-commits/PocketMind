@@ -21,7 +21,41 @@ import kotlinx.coroutines.launch
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { MaterialTheme { PocketMindScreen(
+        setContent {
+            val inboxItems = remember { mutableStateListOf<String>() }
+            val toolLogItems = remember { mutableStateListOf<String>() }
+            var inboxSummary by remember { mutableStateOf("Inbox has not been loaded yet.") }
+            var inboxLoaded by remember { mutableStateOf(false) }
+            var logsLoaded by remember { mutableStateOf(false) }
+            MaterialTheme { PocketMindScreen(
+            inboxSummary = inboxSummary,
+            inboxItems = inboxItems,
+            toolLogItems = toolLogItems,
+            onRefreshInbox = {
+                lifecycleScope.launch {
+                    val dao = PocketMindDatabase.get(applicationContext).dao()
+                    inboxSummary = "Notifications: ${dao.countNotifications()} (unread ${dao.countUnreadNotifications()}) · SMS: ${dao.countSms()} · Calls: ${dao.countCalls()}"
+                    inboxItems.clear()
+                    inboxItems.addAll(
+                        dao.recentNotifications(5).map { "Notification · ${it.appName}: ${CaptureSanitizer.safeText(it.title, 90)}" } +
+                        dao.recentSms(5).map { "SMS · ${CaptureSanitizer.safeText(it.contactName ?: it.address, 60)}: ${CaptureSanitizer.safeText(it.body, 120)}" } +
+                        dao.recentCalls(5).map { "Call · ${CaptureSanitizer.safeText(it.contactName ?: it.number, 60)} · ${it.durationSeconds}s" }
+                    )
+                    inboxLoaded = true
+                }
+            },
+            onRefreshToolLog = {
+                lifecycleScope.launch {
+                    val dao = PocketMindDatabase.get(applicationContext).dao()
+                    toolLogItems.clear()
+                    toolLogItems.addAll(dao.recentToolLog(10).map {
+                        "${if (it.succeeded) "✓" else "✕"} ${it.toolName} · ${PrivacyRedactor.redact(it.resultSummary).take(100)}"
+                    })
+                    logsLoaded = true
+                }
+            },
+            inboxLoaded = inboxLoaded,
+            logsLoaded = logsLoaded,
             onRequestPermissions = {
                 permissionLauncher.launch(arrayOf(
                     Manifest.permission.RECEIVE_SMS,
@@ -43,7 +77,8 @@ class MainActivity : ComponentActivity() {
                 startService(Intent(this, PocketMindForegroundService::class.java)
                     .setAction(PocketMindForegroundService.ACTION_STOP))
             }
-        ) } }
+        ) }
+        }
     }
 
     private val permissionLauncher = registerForActivityResult(
@@ -66,6 +101,13 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun PocketMindScreen(
+    inboxSummary: String,
+    inboxItems: List<String>,
+    toolLogItems: List<String>,
+    inboxLoaded: Boolean,
+    logsLoaded: Boolean,
+    onRefreshInbox: () -> Unit,
+    onRefreshToolLog: () -> Unit,
     onRequestPermissions: () -> Unit,
     onNotificationAccess: () -> Unit,
     onImport: () -> Unit,
@@ -77,6 +119,19 @@ private fun PocketMindScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text("PocketMind", style = MaterialTheme.typography.headlineLarge)
+        Text("Inbox summary", style = MaterialTheme.typography.titleMedium)
+        Text(inboxSummary)
+        OutlinedButton(onClick = onRefreshInbox, modifier = Modifier.fillMaxWidth()) { Text("Refresh inbox") }
+        if (inboxLoaded) {
+            inboxItems.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
+            if (inboxItems.isEmpty()) Text("No captured items yet.")
+        }
+        Text("Recent tool activity", style = MaterialTheme.typography.titleMedium)
+        OutlinedButton(onClick = onRefreshToolLog, modifier = Modifier.fillMaxWidth()) { Text("Refresh tool log") }
+        if (logsLoaded) {
+            toolLogItems.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
+            if (toolLogItems.isEmpty()) Text("No tool executions yet.")
+        }
         Text("Private Android assistant · API 30+ · ARMv7 friendly")
         Text("Choose which device data PocketMind may access. Permissions can be revoked in Android Settings.")
         Button(onClick = onRequestPermissions, modifier = Modifier.fillMaxWidth()) {

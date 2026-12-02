@@ -133,6 +133,11 @@ interface PocketMindDao {
     @Delete suspend fun deleteCall(item: CallEntity)
     @Delete suspend fun deleteMemory(item: MemoryEntity)
 
+    @Query("SELECT COUNT(*) FROM notifications") suspend fun countNotifications(): Int
+    @Query("SELECT COUNT(*) FROM notifications WHERE isRead = 0") suspend fun countUnreadNotifications(): Int
+    @Query("SELECT COUNT(*) FROM sms") suspend fun countSms(): Int
+    @Query("SELECT COUNT(*) FROM calls") suspend fun countCalls(): Int
+
     @Query("SELECT * FROM notifications ORDER BY receivedAt DESC LIMIT MIN(:limit, 20)")
     suspend fun recentNotifications(limit: Int = 20): List<NotificationEntity>
     @Query("SELECT * FROM sms ORDER BY receivedAt DESC LIMIT MIN(:limit, 20)")
