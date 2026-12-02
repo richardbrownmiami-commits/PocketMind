@@ -36,35 +36,58 @@ object CaptureSanitizer {
     }
 }
 
+/** Persists already-extracted notification fields; independent of Android callback classes. */
+object NotificationIngestor {
+    suspend fun ingest(
+        dao: PocketMindDao,
+        packageName: String,
+        appName: String,
+        title: CharSequence?,
+        text: CharSequence?,
+        postTime: Long
+    ) {
+        val safeTitle = CaptureSanitizer.safeText(title, 300)
+        val safeBody = CaptureSanitizer.safeText(text, 2000)
+        if (safeTitle.isBlank() && safeBody.isBlank()) return
+        dao.insertNotification(
+            NotificationEntity(
+                packageName = packageName.take(200),
+                appName = CaptureSanitizer.safeText(appName, 120),
+                title = safeTitle,
+                body = safeBody,
+                receivedAt = postTime
+            )
+        )
+    }
+}
+
 /** Captures notifications only after the user enables notification access in Android Settings. */
 class PocketMindNotificationListener : NotificationListenerService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         if (sbn == null || sbn.packageName == packageName) return
+        val packageName = sbn.packageName
         val extras = sbn.notification.extras
-        val title = CaptureSanitizer.safeText(extras.getCharSequence(Notification.EXTRA_TITLE), 300)
-        val body = CaptureSanitizer.safeText(
-            extras.getCharSequence(Notification.EXTRA_BIG_TEXT)
-                ?: extras.getCharSequence(Notification.EXTRA_TEXT), 2000
-        )
-        if (title.isBlank() && body.isBlank()) return
-        val appLabel = try {
-            val info = packageManager.getApplicationInfo(sbn.packageName, 0)
+        val title = extras.getCharSequence(Notification.EXTRA_TITLE)
+        val text = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)
+            ?: extras.getCharSequence(Notification.EXTRA_TEXT)
+        val postTime = sbn.postTime
+        val appName = try {
+            val info = packageManager.getApplicationInfo(packageName, 0)
             packageManager.getApplicationLabel(info).toString()
         } catch (_: PackageManager.NameNotFoundException) {
-            sbn.packageName
+            packageName
         }
         scope.launch {
             runCatching {
-                PocketMindDatabase.get(applicationContext).dao().insertNotification(
-                    NotificationEntity(
-                        packageName = sbn.packageName.take(200),
-                        appName = CaptureSanitizer.safeText(appLabel, 120),
-                        title = title,
-                        body = body,
-                        receivedAt = sbn.postTime
-                    )
+                NotificationIngestor.ingest(
+                    dao = PocketMindDatabase.get(applicationContext).dao(),
+                    packageName = packageName,
+                    appName = appName,
+                    title = title,
+                    text = text,
+                    postTime = postTime
                 )
             }
         }

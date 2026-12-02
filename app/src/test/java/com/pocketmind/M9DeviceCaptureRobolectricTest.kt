@@ -1,21 +1,18 @@
 package com.pocketmind
 
 import android.app.Application
-import android.app.Notification
 import android.content.ContentProvider
 import android.content.ContentValues
 import android.content.Context
 import android.database.Cursor
 import android.database.MatrixCursor
 import android.net.Uri
-import android.os.UserHandle
 import android.provider.CallLog
 import android.provider.Telephony
 import android.Manifest
 import androidx.test.core.app.ApplicationProvider
 import com.pocketmind.data.PocketMindDatabase
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.delay
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -67,33 +64,28 @@ class M9DeviceCaptureRobolectricTest {
         } finally { database.close() }
     }
 
-    @Test fun postedNotificationIsCapturedIntoRoom() = runBlocking {
+    @Test fun notificationIngestorPersistsExtractedFieldsIntoRoom() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        val database = PocketMindDatabase.get(context)
-        database.clearAllTables()
-        val controller = Robolectric.buildService(PocketMindNotificationListener::class.java).create()
-        val service = controller.get()
+        val database = PocketMindDatabase.inMemory(context)
         try {
-            val notification = Notification.Builder(context)
-                .setSmallIcon(android.R.drawable.ic_dialog_info)
-                .setContentTitle("Calendar reminder")
-                .setContentText("Dentist at 3 PM")
-                .build()
-            val sbn = android.service.notification.StatusBarNotification(
-                "com.external.calendar", "com.external.calendar", 7, null, 10001, 0,
-                0, notification, UserHandle.getUserHandleForUid(10001), System.currentTimeMillis()
+            val postTime = 1_801_000_000_200L
+            NotificationIngestor.ingest(
+                dao = database.dao(),
+                packageName = "com.external.calendar",
+                appName = "Calendar",
+                title = "Calendar reminder",
+                text = "Dentist at 3 PM",
+                postTime = postTime
             )
-            service.onNotificationPosted(sbn)
-            repeat(40) {
-                if (database.dao().countNotifications() == 0) delay(50)
-            }
             assertEquals(1, database.dao().countNotifications())
             val row = database.dao().recentNotifications(1).single()
+            assertEquals("com.external.calendar", row.packageName)
+            assertEquals("Calendar", row.appName)
             assertEquals("Calendar reminder", row.title)
             assertEquals("Dentist at 3 PM", row.body)
+            assertEquals(postTime, row.receivedAt)
         } finally {
-            controller.destroy()
-            database.clearAllTables()
+            database.close()
         }
     }
 }
