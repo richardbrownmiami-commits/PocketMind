@@ -48,14 +48,22 @@ class ToolRegistry(
             .put("name", it.name)
             .put("description", it.description)
             .put("permission", it.permission.name.lowercase(Locale.ROOT))
+            .put("requires_confirmation", it.permission == ToolPermission.LOCAL_WRITE)
     }
 
     fun permissionFor(name: String): ToolPermission? = tools[name]?.permission
 
-    suspend fun execute(name: String, arguments: JSONObject): ToolResult {
+    suspend fun execute(
+        name: String,
+        arguments: JSONObject,
+        confirmed: Boolean = false
+    ): ToolResult {
         val tool = tools[name] ?: return ToolResult.failure("Unknown tool")
         var result = ToolResult.failure("Tool failed")
         try {
+            require(tool.permission != ToolPermission.LOCAL_WRITE || confirmed) {
+                "Confirmation required before this tool can change local data"
+            }
             result = ToolResult.success(tool.execute(arguments))
         } catch (error: Exception) {
             result = ToolResult.failure(error.message ?: "Invalid tool arguments")
