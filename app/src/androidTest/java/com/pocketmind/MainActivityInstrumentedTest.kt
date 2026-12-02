@@ -21,6 +21,11 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class MainActivityInstrumentedTest {
+    @get:Rule val runtimePermissions: GrantPermissionRule = GrantPermissionRule.grant(
+        Manifest.permission.RECEIVE_SMS,
+        Manifest.permission.READ_SMS,
+        Manifest.permission.READ_CALL_LOG
+    )
     @get:Rule val composeRule = createAndroidComposeRule<MainActivity>()
 
     @Test fun mainActivityLaunchesChatProviderSettingsAndInboxComposeContent() {
@@ -33,11 +38,6 @@ class MainActivityInstrumentedTest {
 
     @Test fun runtimePermissionGrantAndInjectionPayloadAreVerifiedOnApi30() {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
-        GrantPermissionRule.grant(
-            Manifest.permission.RECEIVE_SMS,
-            Manifest.permission.READ_SMS,
-            Manifest.permission.READ_CALL_LOG
-        )
         assertEquals(android.content.pm.PackageManager.PERMISSION_GRANTED,
             context.checkSelfPermission(Manifest.permission.RECEIVE_SMS))
         assertEquals(android.content.pm.PackageManager.PERMISSION_GRANTED,
