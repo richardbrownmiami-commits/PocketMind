@@ -130,7 +130,7 @@ class ProviderClient(
     }
 }
 
-class EncryptedProviderKeyStore(context: Context, private val keyProvider: () -> SecretKey = { androidKey() }) {
+class EncryptedProviderKeyStore(context: Context, private val keyProvider: () -> SecretKey = { createAndroidKey("pocketmind_provider_aes") }) {
     private val prefs = context.getSharedPreferences("provider_keys", Context.MODE_PRIVATE)
     private val alias = "pocketmind_provider_aes"
 
@@ -154,16 +154,17 @@ class EncryptedProviderKeyStore(context: Context, private val keyProvider: () ->
 
     fun delete(provider: String) { prefs.edit().remove(provider).apply() }
 
-    private fun androidKey(): SecretKey {
-        val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-        (store.getKey(alias, null) as? SecretKey)?.let { return it }
-        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
-        generator.init(KeyGenParameterSpec.Builder(alias,
-            KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
-            .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-            .setRandomizedEncryptionRequired(true)
-            .build())
-        return generator.generateKey()
-    }
+}
+
+private fun createAndroidKey(alias: String): SecretKey {
+    val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+    (store.getKey(alias, null) as? SecretKey)?.let { return it }
+    val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+    generator.init(KeyGenParameterSpec.Builder(alias,
+        KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+        .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+        .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+        .setRandomizedEncryptionRequired(true)
+        .build())
+    return generator.generateKey()
 }
