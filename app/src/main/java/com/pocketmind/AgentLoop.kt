@@ -2,7 +2,7 @@ package com.pocketmind
 import org.json.JSONArray
 import org.json.JSONObject
 fun interface CompletionGateway {
- suspend fun complete(primary: ProviderConfig, messages: JSONArray, tools: JSONArray? = null, fallback: ProviderConfig? = null): ProviderReply
+ suspend fun complete(primary: ProviderConfig, messages: JSONArray, tools: JSONArray?, fallback: ProviderConfig?): ProviderReply
 }
 data class AgentTurn(val messages: JSONArray, val response: String)
 class AgentRunner(private val provider: CompletionGateway, private val registry: ToolRegistry, private val maxRounds: Int = 4, private val maxCallsPerRound: Int = 4) {

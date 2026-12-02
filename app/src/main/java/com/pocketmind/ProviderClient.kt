@@ -83,8 +83,8 @@ class ProviderClient(
     override suspend fun complete(
         primary: ProviderConfig,
         messages: JSONArray,
-        tools: JSONArray? = null,
-        fallback: ProviderConfig? = null
+        tools: JSONArray?,
+        fallback: ProviderConfig?
     ): ProviderReply {
         val configs = listOfNotNull(primary.validated(), fallback?.validated())
         var last: Exception? = null
@@ -98,6 +98,10 @@ class ProviderClient(
         }
         throw last ?: IOException("Provider request failed")
     }
+
+    suspend fun complete(primary: ProviderConfig, messages: JSONArray): ProviderReply = complete(primary, messages, null, null)
+
+    suspend fun complete(primary: ProviderConfig, messages: JSONArray, fallback: ProviderConfig?): ProviderReply = complete(primary, messages, null, fallback)
 
     private suspend fun requestWithRetry(
         config: ProviderConfig, messages: JSONArray, tools: JSONArray?
