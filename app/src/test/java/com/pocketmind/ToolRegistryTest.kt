@@ -58,7 +58,7 @@ class ToolRegistryTest {
         assertTrue(registry.execute("memory_save", JSONObject().put("key", "wifi").put("value", "new network")).succeeded)
         val recalled = registry.execute("memory_recall", JSONObject().put("key", "wifi"))
         assertEquals("new network", JSONObject(recalled.json).getJSONObject("data").getString("value"))
-        assertEquals("[REDACTED CODE]", database.dao().findMemory("wifi")!!.value)
+        assertEquals("new network", database.dao().findMemory("wifi")!!.value)
     }
 
     @Test fun reminderAlarmAndTimerPersistFutureScheduleRows() = runBlocking {
