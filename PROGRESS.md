@@ -2,8 +2,8 @@
 
 Updated: 2026-12-02. Milestones count as done only after implementation, tests, and green Actions.
 
-- [ ] M1 — CI green for JVM 17; debug/release APK artifacts verified. **In progress:** latest run 46825280110 failed in Room KSP: FTS4 queries selected * but SQLite FTS rowid was not mapped to entity rowId. Fixing by selecting rowid AS rowId explicitly. Earlier issues (JVM target mismatch, API30 lint, optional native Compose graphics-path dependency) addressed in preceding commits.
-- [ ] M2 — Room database + FTS + in-memory tests. **In progress:** eight domain tables, four FTS4 indexes, DAO and Robolectric in-memory tests exist; fixing query projection discovered by KSP.
+- [ ] M1 — CI green for JVM 17; debug/release APK artifacts verified. **In progress:** run 46825684916 failed during KSP validation; the projection alias did not map to the FTS entity's declared `rowid` column. Fixing the entity property to use the literal `rowid` name and selecting that column without an alias. Earlier JVM target, API30 lint, and optional native Compose graphics-path issues have been addressed.
+- [ ] M2 — Room database + FTS + in-memory tests. **In progress:** eight domain tables, four FTS4 indexes, DAO and Robolectric in-memory tests exist; correcting the FTS rowid mapping based on KSP diagnostics.
 - [ ] M3 — Tool registry and calculator/parse_time/memory/reminder/alarm/timer tools with tests. **Pending.**
 - [ ] M4 — OpenRouter/Gemini/Groq/custom provider, encrypted keys, 429 backoff/fallback, tool parser, connection test and MockWebServer tests. **Pending.**
 - [ ] M5 — System prompt/platform manual, injection guard, redaction and confirmation enforcement. **Pending.**

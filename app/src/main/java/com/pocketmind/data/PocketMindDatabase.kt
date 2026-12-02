@@ -82,7 +82,7 @@ data class ToolLogEntity(
 @Fts4
 @Entity(tableName = "notification_fts")
 data class NotificationFtsEntity(
-    @PrimaryKey @ColumnInfo(name = "rowid") val rowId: Int,
+    @PrimaryKey val rowid: Int,
     val title: String,
     val body: String
 )
@@ -90,7 +90,7 @@ data class NotificationFtsEntity(
 @Fts4
 @Entity(tableName = "sms_fts")
 data class SmsFtsEntity(
-    @PrimaryKey @ColumnInfo(name = "rowid") val rowId: Int,
+    @PrimaryKey val rowid: Int,
     val address: String,
     val body: String
 )
@@ -98,7 +98,7 @@ data class SmsFtsEntity(
 @Fts4
 @Entity(tableName = "call_fts")
 data class CallFtsEntity(
-    @PrimaryKey @ColumnInfo(name = "rowid") val rowId: Int,
+    @PrimaryKey val rowid: Int,
     val number: String,
     val contactName: String
 )
@@ -106,7 +106,7 @@ data class CallFtsEntity(
 @Fts4
 @Entity(tableName = "memory_fts")
 data class MemoryFtsEntity(
-    @PrimaryKey @ColumnInfo(name = "rowid") val rowId: Int,
+    @PrimaryKey val rowid: Int,
     val key: String,
     val value: String
 )
@@ -141,13 +141,13 @@ interface PocketMindDao {
     suspend fun findMemory(key: String): MemoryEntity?
     @Query("SELECT * FROM tool_log ORDER BY createdAt DESC LIMIT :limit")
     suspend fun recentToolLog(limit: Int = 50): List<ToolLogEntity>
-    @Query("SELECT rowid AS rowId, title, body FROM notification_fts WHERE notification_fts MATCH :query LIMIT 20")
+    @Query("SELECT rowid, title, body FROM notification_fts WHERE notification_fts MATCH :query LIMIT 20")
     suspend fun searchNotifications(query: String): List<NotificationFtsEntity>
-    @Query("SELECT rowid AS rowId, address, body FROM sms_fts WHERE sms_fts MATCH :query LIMIT 20")
+    @Query("SELECT rowid, address, body FROM sms_fts WHERE sms_fts MATCH :query LIMIT 20")
     suspend fun searchSms(query: String): List<SmsFtsEntity>
-    @Query("SELECT rowid AS rowId, number, contactName FROM call_fts WHERE call_fts MATCH :query LIMIT 20")
+    @Query("SELECT rowid, number, contactName FROM call_fts WHERE call_fts MATCH :query LIMIT 20")
     suspend fun searchCalls(query: String): List<CallFtsEntity>
-    @Query("SELECT rowid AS rowId, `key`, value FROM memory_fts WHERE memory_fts MATCH :query LIMIT 20")
+    @Query("SELECT rowid, `key`, value FROM memory_fts WHERE memory_fts MATCH :query LIMIT 20")
     suspend fun searchMemory(query: String): List<MemoryFtsEntity>
 }
 

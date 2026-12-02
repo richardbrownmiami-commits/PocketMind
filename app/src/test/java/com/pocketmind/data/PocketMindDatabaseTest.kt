@@ -48,7 +48,9 @@ class PocketMindDatabaseTest {
     }
 
     @Test fun ftsIndexesReturnMatchingRows() = runBlocking {
-        dao.indexSms(SmsFtsEntity(rowId = 1, address = "Alice", body = "project aurora"))
-        assertEquals(1, dao.searchSms("aurora").size)
+        dao.indexSms(SmsFtsEntity(rowid = 1, address = "Alice", body = "project aurora"))
+        val result = dao.searchSms("aurora").single()
+        assertEquals(1, result.rowid)
+        assertEquals("project aurora", result.body)
     }
 }
