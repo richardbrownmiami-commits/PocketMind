@@ -2,7 +2,7 @@ package com.pocketmind
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -34,7 +34,7 @@ class WebToolService(
         val provider = providerProvider().uppercase()
         val request = when (provider) {
             "BRAVE" -> {
-                val url = HttpUrl.get(braveSearchEndpoint).newBuilder()
+                val url = braveSearchEndpoint.toHttpUrl().newBuilder()
                     .addQueryParameter("q", q).addQueryParameter("count", "5").build()
                 Request.Builder().url(url).header("Accept", "application/json")
                     .header("X-Subscription-Token", key).get().build()
@@ -67,7 +67,7 @@ class WebToolService(
 
     suspend fun fetch(address: String): JSONObject = withContext(Dispatchers.IO) {
         require(address.length in 1..2048) { "URL must be 1 to 2048 characters" }
-        val url = runCatching { HttpUrl.get(address.trim()) }.getOrNull()
+        val url = runCatching { address.trim().toHttpUrl() }.getOrNull()
             ?: throw IllegalArgumentException("Invalid URL")
         require(url.scheme == "https" && url.username.isEmpty() && url.password.isEmpty()) {
             "Only public HTTPS URLs without embedded credentials are allowed"
