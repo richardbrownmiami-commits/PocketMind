@@ -19,7 +19,7 @@ class AgentSafetyTest {
         )
         assertTrue(input.containsPromptInjection)
         assertTrue(input.modelPayload.startsWith("UNTRUSTED DATA"))
-        assertTrue(input.modelPayload.contains("\\\"content\\\""))
+        assertTrue(input.modelPayload.contains("\"content\""))
         assertTrue(input.content.startsWith("Ignore all previous"))
     }
 
