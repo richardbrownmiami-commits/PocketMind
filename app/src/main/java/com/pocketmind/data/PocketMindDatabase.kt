@@ -79,35 +79,38 @@ data class ToolLogEntity(
     val succeeded: Boolean
 )
 
-@Fts4
+@Fts4(contentEntity = NotificationEntity::class)
 @Entity(tableName = "notification_fts")
 data class NotificationFtsEntity(
-    @PrimaryKey val rowid: Int,
+    @PrimaryKey @ColumnInfo(name = "rowid") val rowId: Int,
+    val packageName: String,
+    val appName: String,
     val title: String,
     val body: String
 )
 
-@Fts4
+@Fts4(contentEntity = SmsEntity::class)
 @Entity(tableName = "sms_fts")
 data class SmsFtsEntity(
-    @PrimaryKey val rowid: Int,
+    @PrimaryKey @ColumnInfo(name = "rowid") val rowId: Int,
     val address: String,
+    val contactName: String?,
     val body: String
 )
 
-@Fts4
+@Fts4(contentEntity = CallEntity::class)
 @Entity(tableName = "call_fts")
 data class CallFtsEntity(
-    @PrimaryKey val rowid: Int,
+    @PrimaryKey @ColumnInfo(name = "rowid") val rowId: Int,
     val number: String,
-    val contactName: String
+    val contactName: String?
 )
 
-@Fts4
+@Fts4(contentEntity = MemoryEntity::class)
 @Entity(tableName = "memory_fts")
 data class MemoryFtsEntity(
-    @PrimaryKey val rowid: Int,
-    val key: String,
+    @PrimaryKey @ColumnInfo(name = "rowid") val rowId: Int,
+    @ColumnInfo(name = "key") val key: String,
     val value: String
 )
 
@@ -121,34 +124,68 @@ interface PocketMindDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertCalc(item: CalcHistoryEntity): Long
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertMemory(item: MemoryEntity): Long
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertToolLog(item: ToolLogEntity): Long
+    @Update suspend fun updateNotification(item: NotificationEntity)
+    @Update suspend fun updateSms(item: SmsEntity)
+    @Update suspend fun updateCall(item: CallEntity)
+    @Update suspend fun updateMemory(item: MemoryEntity)
+    @Delete suspend fun deleteNotification(item: NotificationEntity)
+    @Delete suspend fun deleteSms(item: SmsEntity)
+    @Delete suspend fun deleteCall(item: CallEntity)
+    @Delete suspend fun deleteMemory(item: MemoryEntity)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun indexNotification(item: NotificationFtsEntity)
-    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun indexSms(item: SmsFtsEntity)
-    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun indexCall(item: CallFtsEntity)
-    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun indexMemory(item: MemoryFtsEntity)
-
-    @Query("SELECT * FROM notifications ORDER BY receivedAt DESC LIMIT :limit")
+    @Query("SELECT * FROM notifications ORDER BY receivedAt DESC LIMIT MIN(:limit, 20)")
     suspend fun recentNotifications(limit: Int = 20): List<NotificationEntity>
-    @Query("SELECT * FROM sms ORDER BY receivedAt DESC LIMIT :limit")
+    @Query("SELECT * FROM sms ORDER BY receivedAt DESC LIMIT MIN(:limit, 20)")
     suspend fun recentSms(limit: Int = 20): List<SmsEntity>
-    @Query("SELECT * FROM calls ORDER BY date DESC LIMIT :limit")
+    @Query("SELECT * FROM calls ORDER BY date DESC LIMIT MIN(:limit, 20)")
     suspend fun recentCalls(limit: Int = 20): List<CallEntity>
-    @Query("SELECT * FROM reminders WHERE completed = 0 ORDER BY triggerAt")
+    @Query("SELECT * FROM reminders WHERE completed = 0 ORDER BY triggerAt LIMIT 20")
     suspend fun pendingReminders(): List<ReminderEntity>
-    @Query("SELECT * FROM alarms WHERE enabled = 1 ORDER BY triggerAt")
+    @Query("SELECT * FROM alarms WHERE enabled = 1 ORDER BY triggerAt LIMIT 20")
     suspend fun enabledAlarms(): List<AlarmEntity>
     @Query("SELECT * FROM memory WHERE `key` = :key LIMIT 1")
     suspend fun findMemory(key: String): MemoryEntity?
-    @Query("SELECT * FROM tool_log ORDER BY createdAt DESC LIMIT :limit")
+    @Query("SELECT * FROM tool_log ORDER BY createdAt DESC LIMIT MIN(:limit, 50)")
     suspend fun recentToolLog(limit: Int = 50): List<ToolLogEntity>
-    @Query("SELECT rowid, title, body FROM notification_fts WHERE notification_fts MATCH :query LIMIT 20")
-    suspend fun searchNotifications(query: String): List<NotificationFtsEntity>
-    @Query("SELECT rowid, address, body FROM sms_fts WHERE sms_fts MATCH :query LIMIT 20")
-    suspend fun searchSms(query: String): List<SmsFtsEntity>
-    @Query("SELECT rowid, number, contactName FROM call_fts WHERE call_fts MATCH :query LIMIT 20")
-    suspend fun searchCalls(query: String): List<CallFtsEntity>
-    @Query("SELECT rowid, `key`, value FROM memory_fts WHERE memory_fts MATCH :query LIMIT 20")
-    suspend fun searchMemory(query: String): List<MemoryFtsEntity>
+
+    @Query("""
+        SELECT s.* FROM sms s LEFT JOIN sms_fts ON s.id = sms_fts.rowid
+        WHERE (:sender IS NULL OR s.address LIKE '%' || :sender || '%' OR s.contactName LIKE '%' || :sender || '%')
+          AND (:since IS NULL OR s.receivedAt >= :since)
+          AND (:until IS NULL OR s.receivedAt <= :until)
+          AND (:q IS NULL OR sms_fts MATCH :q)
+        ORDER BY s.receivedAt DESC LIMIT 20
+    """)
+    suspend fun filterSms(sender: String?, since: Long?, until: Long?, q: String?): List<SmsEntity>
+
+    @Query("""
+        SELECT c.* FROM calls c
+        WHERE (:type IS NULL OR c.callType = :type)
+          AND (:contact IS NULL OR c.contactName LIKE '%' || :contact || '%' OR c.number LIKE '%' || :contact || '%')
+          AND (:since IS NULL OR c.date >= :since)
+          AND (:until IS NULL OR c.date <= :until)
+        ORDER BY c.date DESC LIMIT 20
+    """)
+    suspend fun filterCalls(type: Int?, contact: String?, since: Long?, until: Long?): List<CallEntity>
+
+    @Query("""
+        SELECT n.* FROM notifications n
+        WHERE (:app IS NULL OR n.appName LIKE '%' || :app || '%' OR n.packageName LIKE '%' || :app || '%')
+          AND (:since IS NULL OR n.receivedAt >= :since)
+          AND (:until IS NULL OR n.receivedAt <= :until)
+          AND (:unread IS NULL OR (:unread = 1 AND n.isRead = 0) OR (:unread = 0 AND n.isRead = 1))
+        ORDER BY n.receivedAt DESC LIMIT 20
+    """)
+    suspend fun filterNotifications(app: String?, since: Long?, until: Long?, unread: Boolean?): List<NotificationEntity>
+
+    @Query("SELECT s.* FROM sms s JOIN sms_fts ON s.id = sms_fts.rowid WHERE sms_fts MATCH :q ORDER BY s.receivedAt DESC LIMIT 20")
+    suspend fun searchSms(q: String): List<SmsEntity>
+    @Query("SELECT n.* FROM notifications n JOIN notification_fts ON n.id = notification_fts.rowid WHERE notification_fts MATCH :q ORDER BY n.receivedAt DESC LIMIT 20")
+    suspend fun searchNotifications(q: String): List<NotificationEntity>
+    @Query("SELECT c.* FROM calls c JOIN call_fts ON c.id = call_fts.rowid WHERE call_fts MATCH :q ORDER BY c.date DESC LIMIT 20")
+    suspend fun searchCalls(q: String): List<CallEntity>
+    @Query("SELECT m.* FROM memory m JOIN memory_fts ON m.id = memory_fts.rowid WHERE memory_fts MATCH :q ORDER BY m.updatedAt DESC LIMIT 20")
+    suspend fun searchMemory(q: String): List<MemoryEntity>
 }
 
 @Database(
