@@ -8,6 +8,7 @@ android {
     buildFeatures { compose = true }
     buildTypes { release { isMinifyEnabled = true; proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro") } }
     lint { disable += "ExpiredTargetSdkVersion" }
+    testOptions { unitTests { isIncludeAndroidResources = true } }
 }
 configurations.configureEach { exclude(group = "androidx.graphics", module = "graphics-path") }
 ksp { arg("room.schemaLocation", "$projectDir/schemas") }

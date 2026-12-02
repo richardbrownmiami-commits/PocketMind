@@ -10,7 +10,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [30], manifest = "src/main/AndroidManifest.xml")
+@Config(sdk = [30])
 class MainActivityComposeRobolectricTest {
     @get:Rule
     val composeRule = createAndroidComposeRule<MainActivity>()
