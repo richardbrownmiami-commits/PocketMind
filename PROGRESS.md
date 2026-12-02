@@ -2,9 +2,9 @@
 
 Updated: 2026-12-02. A milestone is complete only when its implementation, tests, and GitHub Actions run are green.
 
-- [ ] M1 — CI green for JVM 17; debug APK artifact verified. **Implementation present:** Gradle 8.10.2 is pinned; CI runs assembleDebug + testDebugUnitTest with --stacktrace and always uploads APK/reports/full Gradle output. Awaiting a green CI run and APK verification.
-- [ ] M2 — Room database + FTS + in-memory tests. **Implementation pushed:** all four FTS4 tables use external content entities; Room-managed triggers synchronize writes; DAO provides joined full-text searches and bounded SMS/call/notification filters; Robolectric tests cover FTS lifecycle and filters. Latest T2 CI run 46829723225 was still running when this progress update was prepared.
-- [ ] M3 — Tool registry and calculator/parse_time/memory/reminder/alarm/timer tools with tests. **T3 foundation work pushed:** safe parser supports percentages, “of”, exponentiation, square roots and bounded inputs; redaction covers contextual OTP/PIN/CVV codes and spaced/dashed payment cards. Awaiting CI validation.
+- [ ] M1 — CI green for JVM 17; debug APK artifact verified. **Implementation present:** Gradle 8.10.2 is pinned; CI runs assembleDebug + testDebugUnitTest with --stacktrace and always uploads APK/reports/full Gradle output. Latest run 46830197740 built the debug APK but failed unit tests; APK is available as an unverified test artifact.
+- [ ] M2 — Room database + FTS + in-memory tests. **Implementation present; CI regression fixes in progress:** SMS filtering now avoids SQLite MATCH in a LEFT JOIN context; domain coverage now asserts the calculation-history result and memory value separately.
+- [ ] M3 — Tool registry and calculator/parse_time/memory/reminder/alarm/timer tools with tests. **T3 foundation work pushed:** safe parser supports percentages, “of”, exponentiation, square roots and bounded inputs; redaction covers contextual OTP/PIN/CVV codes and spaced/dashed payment cards. CI validation is currently blocked by the database test failures above.
 - [ ] M4 — OpenRouter/Gemini/Groq/custom provider, encrypted keys, 429 backoff/fallback, tool parser, connection test and MockWebServer tests. **Pending.**
 - [ ] M5 — System prompt/platform manual, injection guard, redaction and confirmation enforcement. **Pending.**
 - [ ] M6 — NotificationListenerService, SMS receiver/import, call import, foreground service and onboarding. **Pending.**

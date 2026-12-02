@@ -40,7 +40,8 @@ class PocketMindDatabaseTest {
         assertEquals(1, dao.recentCalls().size)
         assertEquals("Call back", dao.pendingReminders().single().title)
         assertEquals("Wake", dao.enabledAlarms().single().label)
-        assertEquals("2", dao.findMemory("name")?.value)
+        assertEquals("2", dao.recentCalcHistory().single().result)
+        assertEquals("PocketMind", dao.findMemory("name")?.value)
         assertEquals("calculator", dao.recentToolLog().single().toolName)
     }
 

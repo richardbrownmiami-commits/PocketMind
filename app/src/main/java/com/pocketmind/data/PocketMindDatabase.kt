@@ -143,17 +143,19 @@ interface PocketMindDao {
     suspend fun pendingReminders(): List<ReminderEntity>
     @Query("SELECT * FROM alarms WHERE enabled = 1 ORDER BY triggerAt LIMIT 20")
     suspend fun enabledAlarms(): List<AlarmEntity>
+    @Query("SELECT * FROM calc_history ORDER BY createdAt DESC LIMIT MIN(:limit, 20)")
+    suspend fun recentCalcHistory(limit: Int = 20): List<CalcHistoryEntity>
     @Query("SELECT * FROM memory WHERE `key` = :key LIMIT 1")
     suspend fun findMemory(key: String): MemoryEntity?
     @Query("SELECT * FROM tool_log ORDER BY createdAt DESC LIMIT MIN(:limit, 50)")
     suspend fun recentToolLog(limit: Int = 50): List<ToolLogEntity>
 
     @Query("""
-        SELECT s.* FROM sms s LEFT JOIN sms_fts ON s.id = sms_fts.rowid
+        SELECT s.* FROM sms s
         WHERE (:sender IS NULL OR s.address LIKE '%' || :sender || '%' OR s.contactName LIKE '%' || :sender || '%')
           AND (:since IS NULL OR s.receivedAt >= :since)
           AND (:until IS NULL OR s.receivedAt <= :until)
-          AND (:q IS NULL OR sms_fts MATCH :q)
+          AND (:q IS NULL OR s.id IN (SELECT rowid FROM sms_fts WHERE sms_fts MATCH :q))
         ORDER BY s.receivedAt DESC LIMIT 20
     """)
     suspend fun filterSms(sender: String?, since: Long?, until: Long?, q: String?): List<SmsEntity>
