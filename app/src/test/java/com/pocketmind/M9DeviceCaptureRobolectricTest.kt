@@ -81,7 +81,7 @@ class M9DeviceCaptureRobolectricTest {
                 .build()
             val sbn = android.service.notification.StatusBarNotification(
                 "com.external.calendar", "com.external.calendar", 7, null, 10001, 0,
-                notification, UserHandle.getUserHandleForUid(10001), null, System.currentTimeMillis()
+                0, notification, UserHandle.getUserHandleForUid(10001), null, System.currentTimeMillis()
             )
             service.onNotificationPosted(sbn)
             repeat(40) {

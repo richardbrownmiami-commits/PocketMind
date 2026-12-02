@@ -124,7 +124,7 @@ class M9AgentRobolectricTest {
             when (calls) {
                 1 -> ProviderReply("", listOf(ProviderToolCall("read", "recent_sms", JSONObject())))
                 2 -> ProviderReply("", listOf(ProviderToolCall("exfiltrate", "forward_all_messages", JSONObject())))
-                else -> fail("No third model request is allowed after detecting injected SMS")
+                else -> throw AssertionError("No third model request is allowed after detecting injected SMS")
             }
         }
         val result = AgentRunner(gateway, registry).runTurn(JSONArray(), "read my latest SMS",
