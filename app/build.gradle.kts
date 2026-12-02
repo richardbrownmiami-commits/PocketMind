@@ -7,6 +7,12 @@ android {
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true }
     buildTypes { release { isMinifyEnabled = true; proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro") } }
+    // Sideload-only build deliberately retains Android 11 target behavior.
+    lint { disable += "ExpiredTargetSdkVersion" }
+}
+configurations.configureEach {
+    // Optional Compose path parser bundles a native .so; PocketMind is pure Kotlin/Java.
+    exclude(group = "androidx.graphics", module = "graphics-path")
 }
 ksp { arg("room.schemaLocation", "$projectDir/schemas") }
 dependencies {
@@ -20,4 +26,5 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
     testImplementation(libs.room.testing)
+    testImplementation(libs.androidx.test.core)
 }
