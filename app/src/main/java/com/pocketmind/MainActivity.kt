@@ -1,282 +1,153 @@
 package com.pocketmind
 
-import com.pocketmind.data.AlarmEntity
-import com.pocketmind.data.CalcHistoryEntity
-import com.pocketmind.data.MemoryEntity
-import com.pocketmind.data.PocketMindDao
-import com.pocketmind.data.ReminderEntity
-import com.pocketmind.data.ToolLogEntity
-import org.json.JSONObject
-import java.time.Clock
-import java.util.Locale
+import android.Manifest
+import android.content.Intent
+import android.os.Bundle
+import android.provider.Settings
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.lifecycleScope
+import com.pocketmind.data.PocketMindDatabase
+import kotlinx.coroutines.launch
 
-enum class ToolPermission { LOCAL_READ, LOCAL_WRITE }
-
-data class ToolResult(val json: String, val succeeded: Boolean) {
-    companion object {
-        fun success(payload: JSONObject = JSONObject()): ToolResult =
-            ToolResult(JSONObject().put("ok", true).put("data", payload).toString(), true)
-        fun failure(message: String): ToolResult =
-            ToolResult(JSONObject().put("ok", false).put("error", message.take(160)).toString(), false)
-    }
-}
-
-interface PocketTool {
-    val name: String
-    val description: String
-    val permission: ToolPermission
-    suspend fun execute(arguments: JSONObject): JSONObject
-}
-
-/** Local-only tool registry. Every attempt is logged with redacted arguments and a bounded result. */
-class ToolRegistry(
-    private val dao: PocketMindDao,
-    private val clock: Clock = Clock.systemDefaultZone()
-) {
-    private val tools: Map<String, PocketTool> = listOf(
-        CalculatorTool(dao),
-        ParseTimeTool(clock),
-        MemorySaveTool(dao, clock),
-        MemoryRecallTool(dao),
-        ReminderTool(dao, clock),
-        AlarmTool(dao, clock),
-        TimerTool(dao, clock),
-        RecentNotificationsTool(dao),
-        RecentSmsTool(dao),
-        RecentCallsTool(dao),
-        InboxSummaryTool(dao),
-        ToolLogReadTool(dao)
-    ).associateBy { it.name }
-
-    fun definitions(): List<JSONObject> = tools.values.map {
-        JSONObject()
-            .put("name", it.name)
-            .put("description", it.description)
-            .put("permission", it.permission.name.lowercase(Locale.ROOT))
-            .put("requires_confirmation", it.permission == ToolPermission.LOCAL_WRITE)
-    }
-
-    fun permissionFor(name: String): ToolPermission? = tools[name]?.permission
-
-    suspend fun execute(
-        name: String,
-        arguments: JSONObject,
-        confirmed: Boolean = false
-    ): ToolResult {
-        val tool = tools[name] ?: return ToolResult.failure("Unknown tool")
-        var result = ToolResult.failure("Tool failed")
-        try {
-            require(tool.permission != ToolPermission.LOCAL_WRITE || confirmed) {
-                "Confirmation required before this tool can change local data"
-            }
-            result = ToolResult.success(tool.execute(arguments))
-        } catch (error: Exception) {
-            result = ToolResult.failure(error.message ?: "Invalid tool arguments")
-        }
-        runCatching {
-            dao.insertToolLog(
-                ToolLogEntity(
-                    toolName = name.take(64),
-                    arguments = PrivacyRedactor.redact(arguments.toString()).take(1000),
-                    resultSummary = PrivacyRedactor.redact(result.json).take(500),
-                    createdAt = clock.millis(),
-                    succeeded = result.succeeded
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent {
+            val inboxItems = remember { mutableStateListOf<String>() }
+            val toolLogItems = remember { mutableStateListOf<String>() }
+            var inboxSummary by remember { mutableStateOf("Inbox has not been loaded yet.") }
+            var inboxLoaded by remember { mutableStateOf(false) }
+            var logsLoaded by remember { mutableStateOf(false) }
+            MaterialTheme { PocketMindScreen(
+            inboxSummary = inboxSummary,
+            inboxItems = inboxItems,
+            toolLogItems = toolLogItems,
+            onRefreshInbox = {
+                lifecycleScope.launch {
+                    val dao = PocketMindDatabase.get(applicationContext).dao()
+                    inboxSummary = "Notifications: ${dao.countNotifications()} (unread ${dao.countUnreadNotifications()}) · SMS: ${dao.countSms()} · Calls: ${dao.countCalls()}"
+                    inboxItems.clear()
+                    inboxItems.addAll(
+                        dao.recentNotifications(5).map { "Notification · ${it.appName}: ${CaptureSanitizer.safeText(it.title, 90)}" } +
+                        dao.recentSms(5).map { "SMS · ${CaptureSanitizer.safeText(it.contactName ?: it.address, 60)}: ${CaptureSanitizer.safeText(it.body, 120)}" } +
+                        dao.recentCalls(5).map { "Call · ${CaptureSanitizer.safeText(it.contactName ?: it.number, 60)} · ${it.durationSeconds}s" }
+                    )
+                    inboxLoaded = true
+                }
+            },
+            onRefreshToolLog = {
+                lifecycleScope.launch {
+                    val dao = PocketMindDatabase.get(applicationContext).dao()
+                    toolLogItems.clear()
+                    toolLogItems.addAll(dao.recentToolLog(10).map {
+                        "${if (it.succeeded) "✓" else "✕"} ${it.toolName} · ${PrivacyRedactor.redact(it.resultSummary).take(100)}"
+                    })
+                    logsLoaded = true
+                }
+            },
+            inboxLoaded = inboxLoaded,
+            logsLoaded = logsLoaded,
+            onRequestPermissions = {
+                permissionLauncher.launch(arrayOf(
+                    Manifest.permission.RECEIVE_SMS,
+                    Manifest.permission.READ_SMS,
+                    Manifest.permission.READ_CALL_LOG
+                ))
+            },
+            onNotificationAccess = {
+                runCatching { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+            },
+            onImport = { importDeviceData() },
+            onStartService = {
+                ContextCompat.startForegroundService(
+                    this, Intent(this, PocketMindForegroundService::class.java)
+                        .setAction(PocketMindForegroundService.ACTION_START)
                 )
-            )
+            },
+            onStopService = {
+                startService(Intent(this, PocketMindForegroundService::class.java)
+                    .setAction(PocketMindForegroundService.ACTION_STOP))
+            }
+        ) }
         }
-        return result
     }
-}
 
-private class CalculatorTool(private val dao: PocketMindDao) : PocketTool {
-    override val name = "calculator"
-    override val description = "Evaluate a bounded arithmetic expression."
-    override val permission = ToolPermission.LOCAL_WRITE
-    override suspend fun execute(arguments: JSONObject): JSONObject {
-        val expression = arguments.requiredString("expression", 256)
-        val answer = Calculator.evaluate(expression)
-        dao.insertCalc(CalcHistoryEntity(expression = PrivacyRedactor.redact(expression), result = answer))
-        return JSONObject().put("result", answer)
-    }
-}
+    private val permissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { }
 
-private class ParseTimeTool(private val clock: Clock) : PocketTool {
-    override val name = "parse_time"
-    override val description = "Parse a local natural-language time range into epoch milliseconds."
-    override val permission = ToolPermission.LOCAL_READ
-    override suspend fun execute(arguments: JSONObject): JSONObject {
-        val range = LocalTimeParser.parse(arguments.requiredString("expression", 128), clock)
-        return JSONObject().put("start_ms", range.startMillis).put("end_ms", range.endMillis)
-    }
-}
-
-private class MemorySaveTool(private val dao: PocketMindDao, private val clock: Clock) : PocketTool {
-    override val name = "memory_save"
-    override val description = "Save or replace a short local memory by key."
-    override val permission = ToolPermission.LOCAL_WRITE
-    override suspend fun execute(arguments: JSONObject): JSONObject {
-        val key = arguments.requiredString("key", 80)
-        val value = PrivacyRedactor.redact(arguments.requiredString("value", 500))
-        require(key.isNotBlank() && value.isNotBlank()) { "Key and value are required" }
-        val existing = dao.findMemory(key)
-        if (existing == null) dao.insertMemory(MemoryEntity(key = key, value = value, updatedAt = clock.millis()))
-        else dao.updateMemory(existing.copy(value = value, updatedAt = clock.millis()))
-        return JSONObject().put("saved", true).put("key", key)
-    }
-}
-
-private class MemoryRecallTool(private val dao: PocketMindDao) : PocketTool {
-    override val name = "memory_recall"
-    override val description = "Recall a local memory by exact key."
-    override val permission = ToolPermission.LOCAL_READ
-    override suspend fun execute(arguments: JSONObject): JSONObject {
-        val key = arguments.requiredString("key", 80)
-        val item = dao.findMemory(key)
-        return JSONObject().put("found", item != null).put("key", key)
-            .put("value", item?.value ?: JSONObject.NULL)
-    }
-}
-
-private class ReminderTool(private val dao: PocketMindDao, private val clock: Clock) : PocketTool {
-    override val name = "set_reminder"
-    override val description = "Persist a reminder title and future natural-language time."
-    override val permission = ToolPermission.LOCAL_WRITE
-    override suspend fun execute(arguments: JSONObject): JSONObject {
-        val title = arguments.requiredString("title", 120)
-        val whenText = arguments.requiredString("when", 128)
-        val trigger = LocalTimeParser.parse(whenText, clock).startMillis
-        require(trigger > clock.millis()) { "Reminder time must be in the future" }
-        val id = dao.insertReminder(ReminderEntity(
-            title = PrivacyRedactor.redact(title), triggerAt = trigger, createdAt = clock.millis()
-        ))
-        return JSONObject().put("id", id).put("trigger_at", trigger)
-    }
-}
-
-private class AlarmTool(private val dao: PocketMindDao, private val clock: Clock) : PocketTool {
-    override val name = "set_alarm"
-    override val description = "Persist an alarm label and future natural-language time."
-    override val permission = ToolPermission.LOCAL_WRITE
-    override suspend fun execute(arguments: JSONObject): JSONObject {
-        val label = arguments.requiredString("label", 120)
-        val whenText = arguments.requiredString("when", 128)
-        val trigger = LocalTimeParser.parse(whenText, clock).startMillis
-        require(trigger > clock.millis()) { "Alarm time must be in the future" }
-        val id = dao.insertAlarm(AlarmEntity(label = PrivacyRedactor.redact(label), triggerAt = trigger))
-        return JSONObject().put("id", id).put("trigger_at", trigger).put("is_timer", false)
-    }
-}
-
-private class TimerTool(private val dao: PocketMindDao, private val clock: Clock) : PocketTool {
-    override val name = "set_timer"
-    override val description = "Persist a timer for 1 to 10080 minutes from now."
-    override val permission = ToolPermission.LOCAL_WRITE
-    override suspend fun execute(arguments: JSONObject): JSONObject {
-        val minutes = arguments.optInt("minutes", -1)
-        require(minutes in 1..10080) { "Minutes must be between 1 and 10080" }
-        val label = if (arguments.has("label")) arguments.requiredString("label", 120) else "Timer"
-        val trigger = clock.millis() + minutes * 60_000L
-        val id = dao.insertAlarm(AlarmEntity(
-            label = PrivacyRedactor.redact(label), triggerAt = trigger, isTimer = true
-        ))
-        return JSONObject().put("id", id).put("trigger_at", trigger).put("is_timer", true)
-    }
-}
-
-private fun JSONObject.requiredString(key: String, maxLength: Int): String {
-    val value = optString(key, "").trim()
-    require(value.isNotEmpty() && value.length <= maxLength) { "Invalid '$key' (maximum $maxLength characters)" }
-    return value
-}
-
-
-private class RecentNotificationsTool(private val dao: PocketMindDao) : PocketTool {
-    override val name = "recent_notifications"
-    override val description = "Read up to 10 recently captured notifications with sensitive text redacted."
-    override val permission = ToolPermission.LOCAL_READ
-    override suspend fun execute(arguments: JSONObject): JSONObject {
-        val limit = arguments.optInt("limit", 10).also { require(it in 1..10) { "Limit must be 1 to 10" } }
-        val items = dao.recentNotifications(limit)
-        val rows = org.json.JSONArray()
-        items.forEach { item ->
-            rows.put(JSONObject()
-                .put("app", CaptureSanitizer.safeText(item.appName, 80))
-                .put("title", CaptureSanitizer.safeText(item.title, 160))
-                .put("body", CaptureSanitizer.safeText(item.body, 500))
-                .put("received_at", item.receivedAt)
-                .put("unread", !item.isRead))
+    private fun importDeviceData() {
+        lifecycleScope.launch {
+            val dao = PocketMindDatabase.get(applicationContext).dao()
+            val sms = if (checkSelfPermission(Manifest.permission.READ_SMS) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                DeviceDataImporter.importRecentSms(this@MainActivity, dao)
+            } else 0
+            val calls = if (checkSelfPermission(Manifest.permission.READ_CALL_LOG) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                DeviceDataImporter.importRecentCalls(this@MainActivity, dao)
+            } else 0
+            android.widget.Toast.makeText(this@MainActivity, "Imported " + sms + " SMS and " + calls + " calls", android.widget.Toast.LENGTH_LONG).show()
         }
-        return JSONObject().put("count", items.size).put("items", rows)
     }
 }
 
-private class RecentSmsTool(private val dao: PocketMindDao) : PocketTool {
-    override val name = "recent_sms"
-    override val description = "Read up to 10 recent locally captured SMS messages with sensitive text redacted."
-    override val permission = ToolPermission.LOCAL_READ
-    override suspend fun execute(arguments: JSONObject): JSONObject {
-        val limit = arguments.optInt("limit", 10).also { require(it in 1..10) { "Limit must be 1 to 10" } }
-        val items = dao.recentSms(limit)
-        val rows = org.json.JSONArray()
-        items.forEach { item ->
-            rows.put(JSONObject()
-                .put("sender", CaptureSanitizer.safeText(item.contactName ?: item.address, 80))
-                .put("body", CaptureSanitizer.safeText(item.body, 500))
-                .put("received_at", item.receivedAt))
+@Composable
+private fun PocketMindScreen(
+    inboxSummary: String,
+    inboxItems: List<String>,
+    toolLogItems: List<String>,
+    inboxLoaded: Boolean,
+    logsLoaded: Boolean,
+    onRefreshInbox: () -> Unit,
+    onRefreshToolLog: () -> Unit,
+    onRequestPermissions: () -> Unit,
+    onNotificationAccess: () -> Unit,
+    onImport: () -> Unit,
+    onStartService: () -> Unit,
+    onStopService: () -> Unit
+) {
+    Column(
+        Modifier.fillMaxSize().padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text("PocketMind", style = MaterialTheme.typography.headlineLarge)
+        Text("Inbox summary", style = MaterialTheme.typography.titleMedium)
+        Text(inboxSummary)
+        OutlinedButton(onClick = onRefreshInbox, modifier = Modifier.fillMaxWidth()) { Text("Refresh inbox") }
+        if (inboxLoaded) {
+            inboxItems.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
+            if (inboxItems.isEmpty()) Text("No captured items yet.")
         }
-        return JSONObject().put("count", items.size).put("items", rows)
-    }
-}
-
-private class RecentCallsTool(private val dao: PocketMindDao) : PocketTool {
-    override val name = "recent_calls"
-    override val description = "Read up to 10 recent locally captured call records."
-    override val permission = ToolPermission.LOCAL_READ
-    override suspend fun execute(arguments: JSONObject): JSONObject {
-        val limit = arguments.optInt("limit", 10).also { require(it in 1..10) { "Limit must be 1 to 10" } }
-        val items = dao.recentCalls(limit)
-        val rows = org.json.JSONArray()
-        items.forEach { item ->
-            rows.put(JSONObject()
-                .put("contact", CaptureSanitizer.safeText(item.contactName ?: item.number, 80))
-                .put("date", item.date)
-                .put("duration_seconds", item.durationSeconds.coerceAtLeast(0))
-                .put("type", item.callType))
+        Text("Recent tool activity", style = MaterialTheme.typography.titleMedium)
+        OutlinedButton(onClick = onRefreshToolLog, modifier = Modifier.fillMaxWidth()) { Text("Refresh tool log") }
+        if (logsLoaded) {
+            toolLogItems.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
+            if (toolLogItems.isEmpty()) Text("No tool executions yet.")
         }
-        return JSONObject().put("count", items.size).put("items", rows)
-    }
-}
-
-private class InboxSummaryTool(private val dao: PocketMindDao) : PocketTool {
-    override val name = "inbox_summary"
-    override val description = "Return bounded counts and newest-item timestamps for captured notifications, SMS, and calls."
-    override val permission = ToolPermission.LOCAL_READ
-    override suspend fun execute(arguments: JSONObject): JSONObject = JSONObject()
-        .put("notifications", dao.countNotifications())
-        .put("unread_notifications", dao.countUnreadNotifications())
-        .put("sms", dao.countSms())
-        .put("calls", dao.countCalls())
-        .put("latest_notification_at", dao.recentNotifications(1).firstOrNull()?.receivedAt ?: JSONObject.NULL)
-        .put("latest_sms_at", dao.recentSms(1).firstOrNull()?.receivedAt ?: JSONObject.NULL)
-        .put("latest_call_at", dao.recentCalls(1).firstOrNull()?.date ?: JSONObject.NULL)
-}
-
-private class ToolLogReadTool(private val dao: PocketMindDao) : PocketTool {
-    override val name = "recent_tool_log"
-    override val description = "Read up to 10 recent tool execution records; arguments and results are redacted and bounded."
-    override val permission = ToolPermission.LOCAL_READ
-    override suspend fun execute(arguments: JSONObject): JSONObject {
-        val limit = arguments.optInt("limit", 10).also { require(it in 1..10) { "Limit must be 1 to 10" } }
-        val items = dao.recentToolLog(limit)
-        val rows = org.json.JSONArray()
-        items.forEach { item ->
-            rows.put(JSONObject()
-                .put("tool", item.toolName.take(64))
-                .put("arguments", PrivacyRedactor.redact(item.arguments).take(300))
-                .put("result", PrivacyRedactor.redact(item.resultSummary).take(300))
-                .put("created_at", item.createdAt)
-                .put("succeeded", item.succeeded))
+        Text("Private Android assistant · API 30+ · ARMv7 friendly")
+        Text("Choose which device data PocketMind may access. Permissions can be revoked in Android Settings.")
+        Button(onClick = onRequestPermissions, modifier = Modifier.fillMaxWidth()) {
+            Text("Grant SMS and call-log permissions")
         }
-        return JSONObject().put("count", items.size).put("items", rows)
+        OutlinedButton(onClick = onNotificationAccess, modifier = Modifier.fillMaxWidth()) {
+            Text("Enable notification access")
+        }
+        OutlinedButton(onClick = onImport, modifier = Modifier.fillMaxWidth()) {
+            Text("Import recent SMS and calls")
+        }
+        Button(onClick = onStartService, modifier = Modifier.fillMaxWidth()) {
+            Text("Start background service")
+        }
+        OutlinedButton(onClick = onStopService, modifier = Modifier.fillMaxWidth()) {
+            Text("Stop background service")
+        }
     }
 }
