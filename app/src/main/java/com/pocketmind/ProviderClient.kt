@@ -79,8 +79,8 @@ class ProviderHttpException(val statusCode: Int, message: String) : IOException(
 class ProviderClient(
     private val http: OkHttpClient = OkHttpClient(),
     private val pause: suspend (Long) -> Unit = { delay(it) }
-) {
-    suspend fun complete(
+) : CompletionGateway {
+    override suspend fun complete(
         primary: ProviderConfig,
         messages: JSONArray,
         tools: JSONArray? = null,

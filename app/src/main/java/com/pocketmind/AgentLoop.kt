@@ -1,0 +1,62 @@
+package com.pocketmind
+import org.json.JSONArray
+import org.json.JSONObject
+fun interface CompletionGateway {
+ suspend fun complete(primary: ProviderConfig, messages: JSONArray, tools: JSONArray? = null, fallback: ProviderConfig? = null): ProviderReply
+}
+data class AgentTurn(val messages: JSONArray, val response: String)
+class AgentRunner(private val provider: CompletionGateway, private val registry: ToolRegistry, private val maxRounds: Int = 4, private val maxCallsPerRound: Int = 4) {
+ init { require(maxRounds in 1..8); require(maxCallsPerRound in 1..8) }
+ suspend fun runTurn(previousMessages: JSONArray, userText: String, config: ProviderConfig, confirmWrite: suspend (ProviderToolCall) -> Boolean): AgentTurn {
+  require(userText.isNotBlank() && userText.length <= 4000) { "Message must be 1 to 4000 characters" }
+  val messages = JSONArray(previousMessages.toString())
+  if (messages.length() == 0 || messages.getJSONObject(0).optString("role") != "system")
+   messages.put(JSONObject().put("role","system").put("content",PocketMindSystemPrompt.build()))
+  messages.put(JSONObject().put("role","user").put("content",PrivacyRedactor.redact(userText).take(4000)))
+  repeat(maxRounds) {
+   trimHistory(messages)
+   val reply = provider.complete(config,messages,toolSchemas())
+   if (reply.toolCalls.isEmpty()) {
+    val answer=reply.content.take(8000).ifBlank { "The provider returned an empty response." }
+    messages.put(JSONObject().put("role","assistant").put("content",answer))
+    return AgentTurn(messages,answer)
+   }
+   val calls=reply.toolCalls.take(maxCallsPerRound)
+   val assistantCalls=JSONArray()
+   calls.forEachIndexed { i,call ->
+    val id=call.id.takeIf { it.isNotBlank() } ?: "pocketmind_call_$i"
+    assistantCalls.put(JSONObject().put("id",id).put("type","function").put("function",JSONObject().put("name",call.name).put("arguments",call.arguments.toString())))
+   }
+   messages.put(JSONObject().put("role","assistant").put("content",reply.content.take(2000)).put("tool_calls",assistantCalls))
+   calls.forEachIndexed { i,call ->
+    val id=call.id.takeIf { it.isNotBlank() } ?: "pocketmind_call_$i"
+    val permission=registry.permissionFor(call.name)
+    val result=when {
+     permission==null -> ToolResult.failure("Unknown tool")
+     permission==ToolPermission.LOCAL_WRITE && !confirmWrite(call) -> ToolResult.failure("User declined this action; no local change was made.")
+     else -> registry.execute(call.name,call.arguments,confirmed=permission==ToolPermission.LOCAL_WRITE)
+    }
+    messages.put(JSONObject().put("role","tool").put("tool_call_id",id).put("content",result.json.take(4000)))
+   }
+  }
+  val answer="I reached the tool-step limit before completing this request. You can ask me to continue."
+  messages.put(JSONObject().put("role","assistant").put("content",answer))
+  return AgentTurn(messages,answer)
+ }
+ private fun toolSchemas(): JSONArray {
+  val result=JSONArray()
+  registry.definitions().forEach { def ->
+   result.put(JSONObject().put("type","function").put("function",JSONObject()
+    .put("name",def.getString("name")).put("description",def.getString("description"))
+    .put("parameters",JSONObject().put("type","object").put("properties",JSONObject()).put("additionalProperties",true))))
+  }
+  return result
+ }
+ private fun trimHistory(messages: JSONArray) {
+  if(messages.length()<=19)return
+  val trimmed=JSONArray().put(messages.getJSONObject(0))
+  for(i in (messages.length()-18) until messages.length()) trimmed.put(messages.getJSONObject(i))
+  while(messages.length()>0)messages.remove(0)
+  for(i in 0 until trimmed.length())messages.put(trimmed.get(i))
+ }
+}
