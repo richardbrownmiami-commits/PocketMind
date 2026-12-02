@@ -141,13 +141,13 @@ interface PocketMindDao {
     suspend fun findMemory(key: String): MemoryEntity?
     @Query("SELECT * FROM tool_log ORDER BY createdAt DESC LIMIT :limit")
     suspend fun recentToolLog(limit: Int = 50): List<ToolLogEntity>
-    @Query("SELECT * FROM notification_fts WHERE notification_fts MATCH :query LIMIT 20")
+    @Query("SELECT rowid AS rowId, title, body FROM notification_fts WHERE notification_fts MATCH :query LIMIT 20")
     suspend fun searchNotifications(query: String): List<NotificationFtsEntity>
-    @Query("SELECT * FROM sms_fts WHERE sms_fts MATCH :query LIMIT 20")
+    @Query("SELECT rowid AS rowId, address, body FROM sms_fts WHERE sms_fts MATCH :query LIMIT 20")
     suspend fun searchSms(query: String): List<SmsFtsEntity>
-    @Query("SELECT * FROM call_fts WHERE call_fts MATCH :query LIMIT 20")
+    @Query("SELECT rowid AS rowId, number, contactName FROM call_fts WHERE call_fts MATCH :query LIMIT 20")
     suspend fun searchCalls(query: String): List<CallFtsEntity>
-    @Query("SELECT * FROM memory_fts WHERE memory_fts MATCH :query LIMIT 20")
+    @Query("SELECT rowid AS rowId, `key`, value FROM memory_fts WHERE memory_fts MATCH :query LIMIT 20")
     suspend fun searchMemory(query: String): List<MemoryFtsEntity>
 }
 
