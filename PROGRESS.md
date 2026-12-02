@@ -4,7 +4,7 @@ Updated: 2026-12-02. A milestone is complete only when its implementation, tests
 
 - [ ] M1 — CI green for JVM 17; debug APK artifact verified. **Build pipeline now green:** run 46830921477 built the debug APK, passed unit tests, and passed the no-native-libraries APK gate. Artifact: pocketmind-step1 (run 46830921477).
 - [x] M2 — Room database + FTS + in-memory tests. **CI verified:** run 46830921477 passes the database CRUD, FTS lifecycle, and bounded-filter tests.
-- [ ] M3 — Tool registry and calculator/parse_time/memory/reminder/alarm/timer tools with tests. **Foundation in place:** calculator and privacy redactor tests pass; natural-language time parser implemented in T4 with injected Clock, timezone-aware epoch ranges, and DST/midnight tests. Tool registry and reminder/alarm/timer execution remain.
+- [ ] M3 — Tool registry and calculator/parse_time/memory/reminder/alarm/timer tools with tests. **T5 implementation pushed:** local-only registry, read/write permission metadata, bounded JSON results, redacted execution logs, calculator history, memory save/recall, and persisted reminder/alarm/timer schedules; Robolectric tests cover each tool. Awaiting CI validation.
 - [ ] M4 — OpenRouter/Gemini/Groq/custom provider, encrypted keys, 429 backoff/fallback, tool parser, connection test and MockWebServer tests. **Pending.**
 - [ ] M5 — System prompt/platform manual, injection guard, redaction and confirmation enforcement. **Pending.**
 - [ ] M6 — NotificationListenerService, SMS receiver/import, call import, foreground service and onboarding. **Pending.**
