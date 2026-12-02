@@ -20,7 +20,7 @@ class WebToolService(
         .callTimeout(12, TimeUnit.SECONDS).followRedirects(false).followSslRedirects(false).build(),
     private val apiKeyProvider: () -> String? = { null },
     private val providerProvider: () -> String = { "BRAVE" },
-    private val hostAllowed: (String) -> Boolean = ::isPublicHost,
+    private val hostAllowed: (String) -> Boolean = { host -> PublicHostPolicy.isPublicHost(host) },
     private val braveSearchEndpoint: String = "https://api.search.brave.com/res/v1/web/search",
     private val tavilySearchEndpoint: String = "https://api.tavily.com/search"
 ) {
@@ -119,7 +119,7 @@ class WebToolService(
 }
 
 private object PublicHostPolicy {
-private fun isPublicHost(host: String): Boolean {
+fun isPublicHost(host: String): Boolean {
         if (host.equals("localhost", true) || host.endsWith(".localhost", true) ||
             host.endsWith(".local", true)) return false
         return runCatching {
