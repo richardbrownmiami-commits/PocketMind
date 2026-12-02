@@ -23,6 +23,8 @@ dependencies {
     ksp(libs.room.compiler)
     testImplementation(platform(libs.compose.bom))
     testImplementation(libs.junit)
+    // Use a real org.json implementation in local JVM tests instead of Android stub methods.
+    testImplementation("org.json:json:20240303")
     testImplementation(libs.robolectric)
     testImplementation(libs.room.testing)
     testImplementation(libs.androidx.test.core)
