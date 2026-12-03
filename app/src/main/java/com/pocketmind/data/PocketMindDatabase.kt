@@ -1,0 +1,244 @@
+package com.pocketmind.data
+
+import android.content.Context
+import androidx.room.*
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
+import kotlinx.coroutines.flow.Flow
+
+@Entity(tableName = "notifications", indices = [Index("receivedAt")])
+data class NotificationEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val packageName: String,
+    val appName: String,
+    val title: String,
+    val body: String,
+    val receivedAt: Long,
+    val isRead: Boolean = false
+)
+
+@Entity(tableName = "sms", indices = [Index("receivedAt"), Index("address")])
+data class SmsEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val address: String,
+    val contactName: String?,
+    val body: String,
+    val receivedAt: Long,
+    val messageType: Int = 1
+)
+
+@Entity(tableName = "calls", indices = [Index("date")])
+data class CallEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val number: String,
+    val contactName: String?,
+    val date: Long,
+    val durationSeconds: Long,
+    val callType: Int
+)
+
+@Entity(tableName = "reminders", indices = [Index("triggerAt")])
+data class ReminderEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val title: String,
+    val notes: String = "",
+    val triggerAt: Long,
+    val createdAt: Long = System.currentTimeMillis(),
+    val completed: Boolean = false
+)
+
+@Entity(tableName = "alarms", indices = [Index("triggerAt")])
+data class AlarmEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val label: String,
+    val triggerAt: Long,
+    val isTimer: Boolean = false,
+    val enabled: Boolean = true
+)
+
+@Entity(tableName = "calc_history", indices = [Index("createdAt")])
+data class CalcHistoryEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val expression: String,
+    val result: String,
+    val createdAt: Long = System.currentTimeMillis()
+)
+
+@Entity(tableName = "memory", indices = [Index("updatedAt")])
+data class MemoryEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val key: String,
+    val value: String,
+    val updatedAt: Long = System.currentTimeMillis()
+)
+
+@Entity(tableName = "tool_log", indices = [Index("createdAt")])
+data class ToolLogEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val toolName: String,
+    val arguments: String,
+    val resultSummary: String,
+    val createdAt: Long = System.currentTimeMillis(),
+    val succeeded: Boolean
+)
+
+@Fts4(contentEntity = NotificationEntity::class)
+@Entity(tableName = "notification_fts")
+data class NotificationFtsEntity(
+    @PrimaryKey @ColumnInfo(name = "rowid") val rowId: Int,
+    val packageName: String,
+    val appName: String,
+    val title: String,
+    val body: String
+)
+
+@Fts4(contentEntity = SmsEntity::class)
+@Entity(tableName = "sms_fts")
+data class SmsFtsEntity(
+    @PrimaryKey @ColumnInfo(name = "rowid") val rowId: Int,
+    val address: String,
+    val contactName: String?,
+    val body: String
+)
+
+@Fts4(contentEntity = CallEntity::class)
+@Entity(tableName = "call_fts")
+data class CallFtsEntity(
+    @PrimaryKey @ColumnInfo(name = "rowid") val rowId: Int,
+    val number: String,
+    val contactName: String?
+)
+
+@Fts4(contentEntity = MemoryEntity::class)
+@Entity(tableName = "memory_fts")
+data class MemoryFtsEntity(
+    @PrimaryKey @ColumnInfo(name = "rowid") val rowId: Int,
+    @ColumnInfo(name = "key") val key: String,
+    val value: String
+)
+
+@Dao
+interface PocketMindDao {
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertNotification(item: NotificationEntity): Long
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertSms(item: SmsEntity): Long
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertCall(item: CallEntity): Long
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertReminder(item: ReminderEntity): Long
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertAlarm(item: AlarmEntity): Long
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertCalc(item: CalcHistoryEntity): Long
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertMemory(item: MemoryEntity): Long
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertToolLog(item: ToolLogEntity): Long
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertChatMessage(item: ChatMessageEntity): Long
+    @Query("SELECT * FROM chat_messages ORDER BY createdAt ASC, id ASC") fun observeChatMessages(): Flow<List<ChatMessageEntity>>
+    @Query("SELECT * FROM chat_messages ORDER BY createdAt DESC, id DESC LIMIT MIN(:limit, 100)") suspend fun recentChatMessages(limit: Int = 40): List<ChatMessageEntity>
+    @Query("DELETE FROM chat_messages") suspend fun clearChatMessages()
+    @Update suspend fun updateNotification(item: NotificationEntity)
+    @Update suspend fun updateSms(item: SmsEntity)
+    @Update suspend fun updateCall(item: CallEntity)
+    @Update suspend fun updateMemory(item: MemoryEntity)
+    @Delete suspend fun deleteNotification(item: NotificationEntity)
+    @Delete suspend fun deleteSms(item: SmsEntity)
+    @Delete suspend fun deleteCall(item: CallEntity)
+    @Delete suspend fun deleteMemory(item: MemoryEntity)
+
+    @Query("SELECT COUNT(*) FROM notifications") suspend fun countNotifications(): Int
+    @Query("SELECT COUNT(*) FROM notifications WHERE isRead = 0") suspend fun countUnreadNotifications(): Int
+    @Query("SELECT COUNT(*) FROM sms") suspend fun countSms(): Int
+    @Query("SELECT COUNT(*) FROM calls") suspend fun countCalls(): Int
+
+    @Query("SELECT * FROM notifications ORDER BY receivedAt DESC LIMIT MIN(:limit, 20)")
+    suspend fun recentNotifications(limit: Int = 20): List<NotificationEntity>
+    @Query("SELECT * FROM sms ORDER BY receivedAt DESC LIMIT MIN(:limit, 20)")
+    suspend fun recentSms(limit: Int = 20): List<SmsEntity>
+    @Query("SELECT EXISTS(SELECT 1 FROM sms WHERE address = :address AND receivedAt = :receivedAt AND body = :body)")
+    suspend fun hasSms(address: String, receivedAt: Long, body: String): Boolean
+    @Query("SELECT EXISTS(SELECT 1 FROM calls WHERE number = :number AND date = :date)")
+    suspend fun hasCall(number: String, date: Long): Boolean
+    @Query("SELECT * FROM calls ORDER BY date DESC LIMIT MIN(:limit, 20)")
+    suspend fun recentCalls(limit: Int = 20): List<CallEntity>
+    @Query("SELECT * FROM reminders WHERE completed = 0 ORDER BY triggerAt LIMIT 20")
+    suspend fun pendingReminders(): List<ReminderEntity>
+    @Query("SELECT * FROM alarms WHERE enabled = 1 ORDER BY triggerAt LIMIT 20")
+    suspend fun enabledAlarms(): List<AlarmEntity>
+    @Query("SELECT * FROM calc_history ORDER BY createdAt DESC LIMIT MIN(:limit, 20)")
+    suspend fun recentCalcHistory(limit: Int = 20): List<CalcHistoryEntity>
+    @Query("SELECT * FROM memory WHERE `key` = :key LIMIT 1")
+    suspend fun findMemory(key: String): MemoryEntity?
+    @Query("SELECT * FROM tool_log ORDER BY createdAt DESC LIMIT MIN(:limit, 50)")
+    suspend fun recentToolLog(limit: Int = 50): List<ToolLogEntity>
+
+    @Query("""
+        SELECT s.* FROM sms s
+        WHERE (:sender IS NULL OR s.address LIKE '%' || :sender || '%' OR s.contactName LIKE '%' || :sender || '%')
+          AND (:since IS NULL OR s.receivedAt >= :since)
+          AND (:until IS NULL OR s.receivedAt <= :until)
+          AND (:q IS NULL OR s.id IN (SELECT rowid FROM sms_fts WHERE sms_fts MATCH :q))
+        ORDER BY s.receivedAt DESC LIMIT 20
+    """)
+    suspend fun filterSms(sender: String?, since: Long?, until: Long?, q: String?): List<SmsEntity>
+
+    @Query("""
+        SELECT c.* FROM calls c
+        WHERE (:type IS NULL OR c.callType = :type)
+          AND (:contact IS NULL OR c.contactName LIKE '%' || :contact || '%' OR c.number LIKE '%' || :contact || '%')
+          AND (:since IS NULL OR c.date >= :since)
+          AND (:until IS NULL OR c.date <= :until)
+        ORDER BY c.date DESC LIMIT 20
+    """)
+    suspend fun filterCalls(type: Int?, contact: String?, since: Long?, until: Long?): List<CallEntity>
+
+    @Query("""
+        SELECT n.* FROM notifications n
+        WHERE (:app IS NULL OR n.appName LIKE '%' || :app || '%' OR n.packageName LIKE '%' || :app || '%')
+          AND (:since IS NULL OR n.receivedAt >= :since)
+          AND (:until IS NULL OR n.receivedAt <= :until)
+          AND (:unread IS NULL OR (:unread = 1 AND n.isRead = 0) OR (:unread = 0 AND n.isRead = 1))
+        ORDER BY n.receivedAt DESC LIMIT 20
+    """)
+    suspend fun filterNotifications(app: String?, since: Long?, until: Long?, unread: Boolean?): List<NotificationEntity>
+
+    @Query("SELECT s.* FROM sms s JOIN sms_fts ON s.id = sms_fts.rowid WHERE sms_fts MATCH :q ORDER BY s.receivedAt DESC LIMIT 20")
+    suspend fun searchSms(q: String): List<SmsEntity>
+    @Query("SELECT n.* FROM notifications n JOIN notification_fts ON n.id = notification_fts.rowid WHERE notification_fts MATCH :q ORDER BY n.receivedAt DESC LIMIT 20")
+    suspend fun searchNotifications(q: String): List<NotificationEntity>
+    @Query("SELECT c.* FROM calls c JOIN call_fts ON c.id = call_fts.rowid WHERE call_fts MATCH :q ORDER BY c.date DESC LIMIT 20")
+    suspend fun searchCalls(q: String): List<CallEntity>
+    @Query("SELECT m.* FROM memory m JOIN memory_fts ON m.id = memory_fts.rowid WHERE memory_fts MATCH :q ORDER BY m.updatedAt DESC LIMIT 20")
+    suspend fun searchMemory(q: String): List<MemoryEntity>
+}
+
+@Database(
+    entities = [
+        NotificationEntity::class, SmsEntity::class, CallEntity::class,
+        ReminderEntity::class, AlarmEntity::class, CalcHistoryEntity::class,
+        MemoryEntity::class, ToolLogEntity::class, ChatMessageEntity::class,
+        NotificationFtsEntity::class, SmsFtsEntity::class,
+        CallFtsEntity::class, MemoryFtsEntity::class
+    ],
+    version = 2,
+    exportSchema = true
+)
+abstract class PocketMindDatabase : RoomDatabase() {
+    abstract fun dao(): PocketMindDao
+
+    companion object {
+        private val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS chat_messages (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, role TEXT NOT NULL, content TEXT NOT NULL, createdAt INTEGER NOT NULL)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_chat_messages_createdAt ON chat_messages(createdAt)")
+            }
+        }
+
+        @Volatile private var INSTANCE: PocketMindDatabase? = null
+        fun get(context: Context): PocketMindDatabase =
+            INSTANCE ?: synchronized(this) {
+                INSTANCE ?: Room.databaseBuilder(
+                    context.applicationContext, PocketMindDatabase::class.java, "pocketmind.db"
+                ).addMigrations(MIGRATION_1_2).build().also { INSTANCE = it }
+            }
+
+        fun inMemory(context: Context): PocketMindDatabase =
+            Room.inMemoryDatabaseBuilder(context, PocketMindDatabase::class.java)
+                .allowMainThreadQueries()
+                .build()
+    }
+}

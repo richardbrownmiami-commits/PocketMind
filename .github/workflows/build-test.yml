@@ -1,0 +1,89 @@
+name: Build and test
+on:
+  push:
+    branches: [main, foundation]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.10.2
+      - name: Assemble debug APK and run JVM unit tests
+        shell: bash
+        run: |
+          set -o pipefail
+          gradle --stacktrace assembleDebug testDebugUnitTest 2>&1 | tee gradle-build.log
+      - name: Reject native libraries in APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk=app/build/outputs/apk/debug/app-debug.apk
+          test -s "$apk"
+          unzip -Z1 "$apk" | tee apk-entries.txt
+          if grep -E '(^|/)lib/' apk-entries.txt; then
+            echo 'Unexpected native library directory'
+            exit 1
+          fi
+      - name: Upload APK and reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pocketmind-step1
+          if-no-files-found: warn
+          path: |
+            app/build/outputs/apk/debug/app-debug.apk
+            app/build/reports/**
+            app/build/test-results/**
+            gradle-build.log
+            apk-entries.txt
+
+  emulator:
+    if: github.event_name == 'workflow_dispatch'
+    needs: build
+    runs-on: ubuntu-22.04
+    continue-on-error: true
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.10.2
+      - name: Run Android 11 API 30 instrumentation tests and capture diagnostics
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          script: |
+            set -o pipefail
+            gradle --stacktrace connectedDebugAndroidTest 2>&1 | tee emulator-gradle.log
+            mkdir -p emulator-diagnostics
+            adb logcat -d -v threadtime > emulator-diagnostics/logcat.txt
+            adb exec-out screencap -p > emulator-diagnostics/screenshot.png
+      - name: Upload instrumentation reports and diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pocketmind-emulator-reports
+          if-no-files-found: warn
+          path: |
+            app/build/outputs/androidTest-results/**
+            app/build/reports/androidTests/**
+            emulator-gradle.log
+            emulator-diagnostics/**
