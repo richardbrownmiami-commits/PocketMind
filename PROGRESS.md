@@ -26,7 +26,13 @@ Updated: 2026-12-03. A milestone is complete only when its implementation, tests
   3. `e: .../SetupScreen.kt:43:26 Overload resolution ambiguity between candidates:`
   4. `fun FloatState.getValue(thisObj: Any?, property: KProperty<*>): Float`
   5. `fun DoubleState.getValue(thisObj: Any?, property: KProperty<*>): Double`
-  Applied one import correction; awaiting required Build and test CI.
+  Applied one import correction. CI attempt 2 failed on run 47117961278: both existing setup-to-chat tests could not click the Continue button because the expanded checklist exceeded the viewport. First five test failure lines:
+  1. `MainActivityComposeRobolectricTest > emptyChatShowsPromptAndSuggestions FAILED`
+  2. `java.lang.AssertionError at MainActivityComposeRobolectricTest.kt:39`
+  3. `MainActivityComposeRobolectricTest > firstLaunchShowsSetupThenChatAndFourNavigationTabs FAILED`
+  4. `java.lang.AssertionError at MainActivityComposeRobolectricTest.kt:27`
+  5. `55 tests completed, 2 failed, 2 skipped`
+  Applied vertical scrolling to the setup checklist so Continue remains reachable on short screens; awaiting required Build and test CI.
 
 ## Known problems
 

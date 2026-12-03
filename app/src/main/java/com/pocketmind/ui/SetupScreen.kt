@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -50,7 +52,7 @@ fun SetupScreen(onContinue: () -> Unit) {
 
     Box(Modifier.fillMaxSize().testTag("navigation_destination_4")) {
         Column(
-            Modifier.fillMaxSize().padding(24.dp).testTag("setup_screen"),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp).testTag("setup_screen"),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Text("Welcome to PocketMind", style = MaterialTheme.typography.headlineMedium)
