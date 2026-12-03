@@ -31,7 +31,10 @@ abstract class PocketMindUiScreenshotTest(private val themeName: String) {
         capture("01-setup")
 
         composeRule.onNodeWithTag("nav_chat").performClick()
-        composeRule.onNodeWithText("What can I help with?").assertExists()
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText("What can I help with?")
+                .fetchSemanticsNodes().isNotEmpty()
+        }
         capture("02-empty-chat")
 
         val context = ApplicationProvider.getApplicationContext<Context>()

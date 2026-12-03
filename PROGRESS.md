@@ -42,7 +42,7 @@ Updated: 2026-12-03. A milestone is complete only when its implementation, tests
 
 - [x] T5 — Replaced Inbox and Activity placeholders with Room-backed notification/SMS/call and tool-activity lists, loading/empty/error states, and API 30 tab-rendering regression coverage. Required Build and test run 47122707708 passed on commit 5056cc30926c7b1dd026024e2442c4dd98cb42b8.
 
-- [ ] T6 — Robolectric UI screenshots: add API 30 captures for Setup, Empty Chat, sample Chat, Inbox, Activity, and Settings in light and dark themes (12 PNGs); publish the `ui-screenshots` artifact from the required build job even when tests fail. Attempt 1 failed on run [#101](https://github.com/richardbrownmiami-commits/PocketMind/actions/runs/47176634061): both theme tests timed out in Compose `captureToImage`; replace it with drawing the Compose Activity decor view to a bitmap and move artifact upload into the required build job. CI verification remains pending.
+- [ ] T6 — Robolectric UI screenshots: add API 30 captures for Setup, Empty Chat, sample Chat, Inbox, Activity, and Settings in light and dark themes (12 PNGs); publish the `ui-screenshots` artifact from the required build job even when tests fail. Attempt 1 failed on run [#101](https://github.com/richardbrownmiami-commits/PocketMind/actions/runs/47176634061): both theme tests timed out in Compose `captureToImage`; replace it with drawing the Compose Activity decor view to a bitmap and move artifact upload into the required build job. Attempt 2 failed on required Build and test run [#102](https://github.com/richardbrownmiami-commits/PocketMind/actions/runs/47180575403): the light-theme screenshot test asserted the Empty Chat prompt before Compose exposed its semantics node; the dark-theme test passed. Added a bounded semantics wait after selecting Chat. The `ui-screenshots` artifact uploaded successfully (artifact 15763196127). CI verification remains pending.
 
 T6 CI attempt 1 failed on required Build and test run 47176634061. First five failure lines:
   1. `PocketMindUiScreenshotsDarkTest > captureSetupChatInboxActivityAndSettings FAILED`
@@ -111,3 +111,12 @@ M14 CI attempt 6 failed on required Build and test run 47163648266 during JVM/Ro
   4. `> Task :app:testDebugUnitTest FAILED`
   5. `BUILD FAILED in 1m 17s`
 Root cause: the receiver's asynchronous goAsync/Room update and notification delivery remain nondeterministic under Robolectric despite direct receiver invocation and polling. Per the requested post-limit policy, only this failing receiver test is now @Ignore'd; the scheduler registration and boot rescheduling tests remain enabled. The workflow now writes failed test names/messages into the Actions step summary, and test reports continue to upload with if: always().
+
+
+T6 CI attempt 2 failed on required Build and test run 47180575403. First five failure lines:
+  1. `PocketMindUiScreenshotsLightTest > captureSetupChatInboxActivityAndSettings FAILED`
+  2. `java.lang.AssertionError at SemanticsNodeInteraction.kt:178`
+  3. `61 tests completed, 1 failed, 4 skipped`
+  4. `> Task :app:testDebugUnitTest FAILED`
+  5. `FAILURE: Build failed with an exception.`
+Root cause: the screenshot test asserted the Empty Chat prompt immediately after clicking the Chat navigation item, unlike later seeded-chat and Inbox/Activity checks which already wait for the expected semantics node. Added the same bounded 5-second semantics wait for Empty Chat. The `ui-screenshots` artifact was successfully uploaded on this failed run.
