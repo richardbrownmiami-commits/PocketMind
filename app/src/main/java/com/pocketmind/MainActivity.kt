@@ -8,8 +8,10 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.ViewModelProvider
 import com.pocketmind.ui.ActivityScreen
 import com.pocketmind.ui.ChatScreen
+import com.pocketmind.ui.ChatViewModel
 import com.pocketmind.ui.InboxScreen
 import com.pocketmind.ui.PocketMindTheme
 import com.pocketmind.ui.SettingsScreen
@@ -22,6 +24,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val keyStore = EncryptedProviderKeyStore(applicationContext)
         val hasProviderKey = runCatching { !keyStore.read("primary").isNullOrBlank() }.getOrDefault(false)
+        val chatViewModel = ViewModelProvider(this)[ChatViewModel::class.java]
         setContent {
             PocketMindTheme {
                 var selectedTab by rememberSaveable { mutableIntStateOf(0) }
@@ -40,7 +43,7 @@ class MainActivity : ComponentActivity() {
                             SetupScreen(onContinue = { showSetup = false; selectedTab = 0 })
                         } else {
                             when (selectedTab) {
-                                0 -> ChatScreen()
+                                0 -> ChatScreen(chatViewModel)
                                 1 -> InboxScreen()
                                 2 -> ActivityScreen()
                                 else -> SettingsScreen(onOpenSetup = { showSetup = true })

@@ -2,6 +2,9 @@ package com.pocketmind.data
 
 import android.content.Context
 import androidx.room.*
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
+import kotlinx.coroutines.flow.Flow
 
 @Entity(tableName = "notifications", indices = [Index("receivedAt")])
 data class NotificationEntity(
@@ -124,6 +127,10 @@ interface PocketMindDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertCalc(item: CalcHistoryEntity): Long
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertMemory(item: MemoryEntity): Long
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertToolLog(item: ToolLogEntity): Long
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertChatMessage(item: ChatMessageEntity): Long
+    @Query("SELECT * FROM chat_messages ORDER BY createdAt ASC, id ASC") fun observeChatMessages(): Flow<List<ChatMessageEntity>>
+    @Query("SELECT * FROM chat_messages ORDER BY createdAt DESC, id DESC LIMIT MIN(:limit, 100)") suspend fun recentChatMessages(limit: Int = 40): List<ChatMessageEntity>
+    @Query("DELETE FROM chat_messages") suspend fun clearChatMessages()
     @Update suspend fun updateNotification(item: NotificationEntity)
     @Update suspend fun updateSms(item: SmsEntity)
     @Update suspend fun updateCall(item: CallEntity)
@@ -203,23 +210,30 @@ interface PocketMindDao {
     entities = [
         NotificationEntity::class, SmsEntity::class, CallEntity::class,
         ReminderEntity::class, AlarmEntity::class, CalcHistoryEntity::class,
-        MemoryEntity::class, ToolLogEntity::class,
+        MemoryEntity::class, ToolLogEntity::class, ChatMessageEntity::class,
         NotificationFtsEntity::class, SmsFtsEntity::class,
         CallFtsEntity::class, MemoryFtsEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = true
 )
 abstract class PocketMindDatabase : RoomDatabase() {
     abstract fun dao(): PocketMindDao
 
     companion object {
+        private val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS chat_messages (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, role TEXT NOT NULL, content TEXT NOT NULL, createdAt INTEGER NOT NULL)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_chat_messages_createdAt ON chat_messages(createdAt)")
+            }
+        }
+
         @Volatile private var INSTANCE: PocketMindDatabase? = null
         fun get(context: Context): PocketMindDatabase =
             INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
                     context.applicationContext, PocketMindDatabase::class.java, "pocketmind.db"
-                ).build().also { INSTANCE = it }
+                ).addMigrations(MIGRATION_1_2).build().also { INSTANCE = it }
             }
 
         fun inMemory(context: Context): PocketMindDatabase =

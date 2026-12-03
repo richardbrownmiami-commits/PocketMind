@@ -59,3 +59,7 @@ CI and x86_64 emulator results do not establish real-device compatibility. Follo
 - A green build does not prove SMS/call-log distribution-policy eligibility, notification-listener behavior on every OEM, or background survival.
 - Reminder/alarm/timer records are persisted, but due-time scheduling and notification delivery are not implemented.
 - No test can substitute for physical ARMv7 and 2–3 GB RAM validation.
+
+## Chat screen and conversation storage
+
+The chat UI is backed by a lifecycle-scoped ChatViewModel and Room chat_messages table. Existing v1 databases are upgraded with the Room 1-to-2 migration. The JVM suite includes chat message persistence and clear coverage. Provider requests require a saved encrypted primary key and valid provider/model settings.

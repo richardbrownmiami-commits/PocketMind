@@ -11,6 +11,7 @@ androidxTest = "1.6.1"
 androidxTestRunner = "1.6.2"
 androidxTestExt = "1.2.1"
 okhttp = "4.12.0"
+lifecycle = "2.8.7"
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
@@ -23,6 +24,7 @@ compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeB
 activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activity" }
 compose-ui = { module = "androidx.compose.ui:ui" }
 material3 = { module = "androidx.compose.material3:material3" }
+lifecycle-viewmodel-ktx = { module = "androidx.lifecycle:lifecycle-viewmodel-ktx", version.ref = "lifecycle" }
 junit = { module = "junit:junit", version.ref = "junit" }
 room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" }
 room-ktx = { module = "androidx.room:room-ktx", version.ref = "room" }

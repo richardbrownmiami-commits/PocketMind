@@ -26,7 +26,15 @@ class MainActivityComposeRobolectricTest {
         composeRule.onNodeWithTag("nav_inbox").assertExists()
         composeRule.onNodeWithTag("nav_activity").assertExists()
         composeRule.onNodeWithTag("nav_settings").assertExists()
-        composeRule.onNodeWithText("Message").assertExists()
+        composeRule.onNodeWithTag("chat_input").assertExists()
+        composeRule.onNodeWithTag("chat_send").assertExists()
+    }
+
+    @Test
+    fun emptyChatShowsPromptAndSuggestions() {
+        composeRule.onNodeWithTag("setup_continue").performClick()
+        composeRule.onNodeWithText("What can I help with?").assertExists()
+        composeRule.onNodeWithTag("chat_suggestion").assertExists()
     }
 
     @Test
