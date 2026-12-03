@@ -21,7 +21,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val keyStore = EncryptedProviderKeyStore(applicationContext)
-        val hasProviderKey = runCatching { keyStore.read("primary").isNotBlank() }.getOrDefault(false)
+        val hasProviderKey = runCatching { !keyStore.read("primary").isNullOrBlank() }.getOrDefault(false)
         setContent {
             PocketMindTheme {
                 var selectedTab by rememberSaveable { mutableIntStateOf(0) }
