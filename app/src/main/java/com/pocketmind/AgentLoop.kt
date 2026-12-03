@@ -7,7 +7,7 @@ fun interface CompletionGateway {
 data class AgentTurn(val messages: JSONArray, val response: String)
 class AgentRunner(private val provider: CompletionGateway, private val registry: ToolRegistry, private val maxRounds: Int = 4, private val maxCallsPerRound: Int = 4) {
  init { require(maxRounds in 1..8); require(maxCallsPerRound in 1..8) }
- suspend fun runTurn(previousMessages: JSONArray, userText: String, config: ProviderConfig, confirmWrite: suspend (ProviderToolCall) -> Boolean, fallback: ProviderConfig? = null): AgentTurn {
+ suspend fun runTurn(previousMessages: JSONArray, userText: String, config: ProviderConfig, fallback: ProviderConfig? = null, confirmWrite: suspend (ProviderToolCall) -> Boolean): AgentTurn {
   require(userText.isNotBlank() && userText.length <= 4000) { "Message must be 1 to 4000 characters" }
   val messages = JSONArray(previousMessages.toString())
   if (messages.length() == 0 || messages.getJSONObject(0).optString("role") != "system")
