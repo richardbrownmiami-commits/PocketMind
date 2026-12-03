@@ -1,0 +1,19 @@
+package com.pocketmind.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+
+@Composable
+fun InboxScreen() {
+    Column(Modifier.fillMaxSize().padding(20.dp).testTag("inbox_screen"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Inbox", style = androidx.compose.material3.MaterialTheme.typography.headlineMedium)
+        Text("Notifications, SMS and calls will appear here.")
+    }
+}

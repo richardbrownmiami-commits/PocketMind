@@ -1,7 +1,9 @@
 package com.pocketmind
 
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -16,11 +18,27 @@ class MainActivityComposeRobolectricTest {
     val composeRule = createAndroidComposeRule<MainActivity>()
 
     @Test
-    fun mainActivityRendersChatAndInboxScreen() {
-        assertTrue(composeRule.onAllNodesWithText("PocketMind").fetchSemanticsNodes().isNotEmpty())
-        assertTrue(composeRule.onAllNodesWithText("Chat").fetchSemanticsNodes().isNotEmpty())
-        assertTrue(composeRule.onAllNodesWithText("Message").fetchSemanticsNodes().isNotEmpty())
-        assertTrue(composeRule.onAllNodesWithText("Send").fetchSemanticsNodes().isNotEmpty())
-        assertTrue(composeRule.onAllNodesWithText("Inbox summary").fetchSemanticsNodes().isNotEmpty())
+    fun firstLaunchShowsSetupThenChatAndFourNavigationTabs() {
+        composeRule.onNodeWithTag("setup_screen").assertExists()
+        composeRule.onNodeWithTag("setup_continue").performClick()
+        composeRule.onNodeWithTag("chat_screen").assertExists()
+        composeRule.onNodeWithTag("nav_chat").assertExists()
+        composeRule.onNodeWithTag("nav_inbox").assertExists()
+        composeRule.onNodeWithTag("nav_activity").assertExists()
+        composeRule.onNodeWithTag("nav_settings").assertExists()
+        composeRule.onNodeWithText("Message").assertExists()
+    }
+
+    @Test
+    fun navigationSwitchesBetweenIndependentScreens() {
+        composeRule.onNodeWithTag("setup_continue").performClick()
+        composeRule.onNodeWithTag("nav_inbox").performClick()
+        composeRule.onNodeWithTag("inbox_screen").assertExists()
+        composeRule.onNodeWithTag("nav_activity").performClick()
+        composeRule.onNodeWithTag("activity_screen").assertExists()
+        composeRule.onNodeWithTag("nav_settings").performClick()
+        composeRule.onNodeWithTag("settings_screen").assertExists()
+        composeRule.onNodeWithTag("open_setup_button").performClick()
+        composeRule.onNodeWithTag("setup_screen").assertExists()
     }
 }
