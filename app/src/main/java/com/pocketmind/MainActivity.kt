@@ -45,7 +45,7 @@ class MainActivity : ComponentActivity() {
                             0 -> ChatScreen(chatViewModel)
                             1 -> InboxScreen()
                             2 -> ActivityScreen()
-                            else -> SettingsScreen(settingsViewModel, onOpenSetup = { showSetup = true })
+                            else -> SettingsScreen(settingsViewModel, onOpenSetup = { showSetup = true; selectedTab = 0 })
                         }
                     }
                 }
