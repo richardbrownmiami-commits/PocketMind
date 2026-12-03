@@ -76,8 +76,8 @@ fun ChatScreen(viewModel: ChatViewModel) {
             ) {
                 Text("What can I help with?", style = MaterialTheme.typography.headlineSmall)
                 Text("Ask a question or choose a suggestion.", style = MaterialTheme.typography.bodyMedium)
-                listOf("Summarize my recent notifications", "Help me plan my day", "Calculate 18% of 250").forEach { suggestion ->
-                    TextButton(onClick = { draft = suggestion }, modifier = Modifier.testTag("chat_suggestion")) {
+                listOf("Summarize my recent notifications", "Help me plan my day", "Calculate 18% of 250").forEachIndexed { index, suggestion ->
+                    TextButton(onClick = { draft = suggestion }, modifier = Modifier.testTag("chat_suggestion_$index")) {
                         Text(suggestion)
                     }
                 }

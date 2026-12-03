@@ -34,7 +34,7 @@ class MainActivityComposeRobolectricTest {
     fun emptyChatShowsPromptAndSuggestions() {
         composeRule.onNodeWithTag("setup_continue").performClick()
         composeRule.onNodeWithText("What can I help with?").assertExists()
-        composeRule.onNodeWithTag("chat_suggestion").assertExists()
+        composeRule.onNodeWithTag("chat_suggestion_0").assertExists()
     }
 
     @Test
