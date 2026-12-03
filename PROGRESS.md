@@ -42,6 +42,8 @@ Updated: 2026-12-03. A milestone is complete only when its implementation, tests
 
 - [x] T5 — Replaced Inbox and Activity placeholders with Room-backed notification/SMS/call and tool-activity lists, loading/empty/error states, and API 30 tab-rendering regression coverage. Required Build and test run 47122707708 passed on commit 5056cc30926c7b1dd026024e2442c4dd98cb42b8.
 
+- [ ] T6 — Robolectric UI screenshots: add API 30 captures for Setup, Empty Chat, sample Chat, Inbox, Activity, and Settings in light and dark themes (12 PNGs); publish the `ui-screenshots` artifact even when tests fail. Implementation committed; required Build and test CI verification pending.
+
 - [x] M14 — Implemented exact local reminder scheduling and notification delivery, reboot rescheduling, and alarm/timer handoff to the Clock app, with API 30 coverage. Required Build and test run [#99](https://github.com/richardbrownmiami-commits/PocketMind/actions/runs/47171876825) passed on commit `ed5d3c557d1b6c019e71298cd47789bacfe92cce`; debug APK build, JVM tests, and native-library gate are green. The single asynchronous Robolectric receiver test remains @Ignore'd under the requested post-limit policy; scheduler registration and reboot-reschedule tests remain enabled. Reminder delivery and reboot restoration still require physical ARMv7/API 30 verification.
 M14 CI attempt 1 failed on required Build and test run 47124005100 during Kotlin compilation. First five compiler error lines:
   1. `e: .../ReminderAlarmScheduler.kt:68:33 Unresolved reference 'ACTION_SET_TIMER'.`

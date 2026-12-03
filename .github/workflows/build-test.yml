@@ -113,3 +113,11 @@ jobs:
             app/build/reports/androidTests/**
             emulator-gradle.log
             emulator-diagnostics/**
+
+      - name: Upload UI screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-screenshots
+          if-no-files-found: warn
+          path: app/build/reports/ui-screenshots/**/*.png
