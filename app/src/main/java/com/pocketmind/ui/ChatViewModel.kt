@@ -22,6 +22,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 class ChatViewModel(application: Application) : AndroidViewModel(application) {
+    private val appContext: Application = application
     private val dao = PocketMindDatabase.get(application).dao()
     private val settings = application.getSharedPreferences("agent_settings", Application.MODE_PRIVATE)
     private val keyStore = EncryptedProviderKeyStore(application.applicationContext)
@@ -74,11 +75,11 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                         dao,
                         webTools = webTools,
                         scheduleReminder = { id, triggerAt, title ->
-                            ReminderAlarmScheduler.schedule(application, ReminderAlarmScheduler.KIND_REMINDER, id, triggerAt, title)
+                            ReminderAlarmScheduler.schedule(appContext, ReminderAlarmScheduler.KIND_REMINDER, id, triggerAt, title)
                         },
                         scheduleAlarm = { id, triggerAt, label, isTimer ->
-                            ReminderAlarmScheduler.schedule(application, if (isTimer) ReminderAlarmScheduler.KIND_TIMER else ReminderAlarmScheduler.KIND_ALARM, id, triggerAt, label)
-                            ReminderAlarmScheduler.launchClockIntent(application, triggerAt, label, isTimer)
+                            ReminderAlarmScheduler.schedule(appContext, if (isTimer) ReminderAlarmScheduler.KIND_TIMER else ReminderAlarmScheduler.KIND_ALARM, id, triggerAt, label)
+                            ReminderAlarmScheduler.launchClockIntent(appContext, triggerAt, label, isTimer)
                         }
                     ),
                     blockPrivateData = settings.getBoolean("block_private_data", true),

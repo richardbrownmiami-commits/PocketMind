@@ -66,3 +66,12 @@ M14 CI attempt 2 failed on required Build and test run 47127915744 during Kotlin
   4. `* What went wrong:`
   5. `Execution failed for task ':app:compileDebugKotlin'.`
 Root cause: the alarm branch retained two AlarmManager.EXTRA_* references after the timer branch was corrected. Both now use AlarmClock extras.
+
+
+M14 CI attempt 3 failed on required Build and test run 47128380564 during Kotlin compilation. First five compiler error lines:
+  1. `e: .../ChatViewModel.kt:77:61 Cannot access 'val application: Application': it is private in 'androidx/lifecycle/AndroidViewModel'.`
+  2. `e: .../ChatViewModel.kt:80:61 Cannot access 'val application: Application': it is private in 'androidx/lifecycle/AndroidViewModel'.`
+  3. `e: .../ChatViewModel.kt:81:70 Cannot access 'val application: Application': it is private in 'androidx/lifecycle/AndroidViewModel'.`
+  4. `> Task :app:compileDebugKotlin FAILED`
+  5. `Execution failed for task ':app:compileDebugKotlin'.`
+Root cause: the scheduler callbacks referenced AndroidViewModel's private inherited `application` property rather than the constructor argument. Added an explicit private `appContext` property and routed reminder/alarm/timer callbacks through it.
