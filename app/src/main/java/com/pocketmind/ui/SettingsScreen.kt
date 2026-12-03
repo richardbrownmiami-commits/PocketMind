@@ -2,21 +2,133 @@ package com.pocketmind.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import com.pocketmind.ProviderKind
 
 @Composable
-fun SettingsScreen(onOpenSetup: () -> Unit) {
-    Column(Modifier.fillMaxSize().padding(20.dp).testTag("settings_screen"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Settings", style = androidx.compose.material3.MaterialTheme.typography.headlineMedium)
-        OutlinedButton(onClick = onOpenSetup, modifier = Modifier.testTag("open_setup_button")) {
-            Text("Device setup and permissions")
+fun SettingsScreen(viewModel: SettingsViewModel, onOpenSetup: () -> Unit) {
+    val state by viewModel.state.collectAsState()
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp).testTag("settings_screen"),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("Provider settings", style = androidx.compose.material3.MaterialTheme.typography.headlineMedium)
+        ProviderPicker("Primary provider", state.provider, "settings_provider") { selected ->
+            viewModel.edit { it.copy(provider = selected, baseUrl = selected.endpoint) }
         }
+        SecretField("API key", state.apiKey, state.revealKey, "settings_api_key",
+            { value -> viewModel.edit { it.copy(apiKey = value) } },
+            { viewModel.edit { it.copy(revealKey = !it.revealKey) } }, true)
+        OutlinedTextField(state.model, { value -> viewModel.edit { it.copy(model = value) } },
+            label = { Text("Model ID") }, modifier = Modifier.fillMaxWidth().testTag("settings_model"))
+        if (state.provider == ProviderKind.OPENROUTER) {
+            OutlinedButton(onClick = viewModel::loadOpenRouterModels, enabled = !state.loadingModels,
+                modifier = Modifier.testTag("settings_load_models")) { Text(if (state.loadingModels) "Loading models…" else "Load tool-capable OpenRouter models") }
+            state.models.take(30).forEachIndexed { index, model ->
+                OutlinedButton(onClick = { viewModel.edit { it.copy(model = model) } },
+                    modifier = Modifier.fillMaxWidth().testTag("settings_model_option_" + index)) { Text(model) }
+            }
+            Text("Free-provider notice: OpenRouter free model availability and rate limits vary.")
+        }
+        if (state.provider == ProviderKind.CUSTOM) {
+            OutlinedTextField(state.baseUrl, { value -> viewModel.edit { it.copy(baseUrl = value) } },
+                label = { Text("HTTPS base URL") }, modifier = Modifier.fillMaxWidth().testTag("settings_base_url"))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = viewModel::save, modifier = Modifier.testTag("settings_save")) { Text("Save settings") }
+            OutlinedButton(onClick = viewModel::testConnection, modifier = Modifier.testTag("settings_test_connection")) { Text("Test connection") }
+        }
+        Text("Fallback provider")
+        Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+            Text("Enable fallback")
+            Switch(state.fallbackEnabled, { value -> viewModel.edit { it.copy(fallbackEnabled = value) } },
+                modifier = Modifier.testTag("settings_fallback_enabled"))
+        }
+        ProviderPicker("Fallback provider", state.fallbackProvider, "settings_fallback_provider") { selected ->
+            viewModel.edit { it.copy(fallbackProvider = selected, fallbackBaseUrl = selected.endpoint) }
+        }
+        SecretField("Fallback API key", state.fallbackApiKey, false, "settings_fallback_key",
+            { value -> viewModel.edit { it.copy(fallbackApiKey = value) } }, {}, false)
+        OutlinedTextField(state.fallbackModel, { value -> viewModel.edit { it.copy(fallbackModel = value) } },
+            label = { Text("Fallback model ID") }, modifier = Modifier.fillMaxWidth().testTag("settings_fallback_model"))
+        Text("Web search")
+        var webExpanded by remember { mutableStateOf(false) }
+        Row {
+            OutlinedButton(onClick = { webExpanded = true }, modifier = Modifier.testTag("settings_web_provider")) { Text(state.webSearchProvider) }
+            DropdownMenu(expanded = webExpanded, onDismissRequest = { webExpanded = false }) {
+                listOf("BRAVE", "TAVILY").forEach { provider ->
+                    DropdownMenuItem(text = { Text(provider) }, onClick = {
+                        viewModel.edit { it.copy(webSearchProvider = provider) }; webExpanded = false
+                    })
+                }
+            }
+        }
+        SecretField("Web search API key", state.webSearchKey, false, "settings_web_key",
+            { value -> viewModel.edit { it.copy(webSearchKey = value) } }, {}, false)
+        Text("Privacy")
+        SettingSwitch("Block private data in web requests", state.blockPrivateData, "settings_block_private_data") { value ->
+            viewModel.edit { it.copy(blockPrivateData = value) }
+        }
+        SettingSwitch("Redact personal data before sending", state.redactPersonalData, "settings_redact_personal_data") { value ->
+            viewModel.edit { it.copy(redactPersonalData = value) }
+        }
+        Text(state.status, modifier = Modifier.testTag("settings_status"))
+        OutlinedButton(onClick = onOpenSetup, modifier = Modifier.testTag("open_setup_button")) { Text("Device setup and permissions") }
+    }
+}
+
+@Composable
+private fun ProviderPicker(label: String, selected: ProviderKind, tag: String, onSelected: (ProviderKind) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Row {
+        Text(label + ": ")
+        OutlinedButton(onClick = { expanded = true }, modifier = Modifier.testTag(tag)) { Text(selected.name) }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            ProviderKind.values().forEach { kind ->
+                DropdownMenuItem(text = { Text(kind.name) }, onClick = { onSelected(kind); expanded = false })
+            }
+        }
+    }
+}
+
+@Composable
+private fun SecretField(label: String, value: String, reveal: Boolean, tag: String,
+                        onValue: (String) -> Unit, onReveal: () -> Unit, allowReveal: Boolean) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        OutlinedTextField(value, onValue, label = { Text(label) }, singleLine = true,
+            visualTransformation = if (reveal) VisualTransformation.None else PasswordVisualTransformation(),
+            modifier = Modifier.fillMaxWidth().testTag(tag))
+        if (allowReveal) OutlinedButton(onClick = onReveal, modifier = Modifier.testTag(tag + "_reveal")) {
+            Text(if (reveal) "Hide key" else "Reveal key")
+        }
+    }
+}
+
+@Composable
+private fun SettingSwitch(label: String, checked: Boolean, tag: String, onChecked: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(label, modifier = Modifier.weight(1f))
+        Switch(checked, onChecked, modifier = Modifier.testTag(tag))
     }
 }

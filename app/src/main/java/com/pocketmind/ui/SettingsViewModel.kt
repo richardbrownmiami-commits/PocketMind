@@ -1,0 +1,128 @@
+package com.pocketmind.ui
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.pocketmind.EncryptedProviderKeyStore
+import com.pocketmind.ProviderClient
+import com.pocketmind.ProviderConfig
+import com.pocketmind.ProviderKind
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import org.json.JSONArray
+import org.json.JSONObject
+
+data class SettingsUiState(
+    val provider: ProviderKind = ProviderKind.OPENROUTER, val apiKey: String = "", val model: String = "",
+    val baseUrl: String = ProviderKind.OPENROUTER.endpoint, val revealKey: Boolean = false,
+    val fallbackEnabled: Boolean = false, val fallbackProvider: ProviderKind = ProviderKind.GROQ,
+    val fallbackApiKey: String = "", val fallbackModel: String = "",
+    val fallbackBaseUrl: String = ProviderKind.GROQ.endpoint,
+    val webSearchProvider: String = "BRAVE", val webSearchKey: String = "",
+    val blockPrivateData: Boolean = true, val redactPersonalData: Boolean = true,
+    val status: String = "Settings are stored on this device.",
+    val models: List<String> = emptyList(), val loadingModels: Boolean = false
+)
+
+class SettingsViewModel(application: Application) : AndroidViewModel(application) {
+    private val prefs = application.getSharedPreferences("agent_settings", Application.MODE_PRIVATE)
+    private val keyStore = EncryptedProviderKeyStore(application.applicationContext)
+    private val http = OkHttpClient()
+    private val _state = MutableStateFlow(load())
+    val state = _state.asStateFlow()
+
+    private fun load(): SettingsUiState {
+        val provider = runCatching { ProviderKind.valueOf(prefs.getString("provider", "OPENROUTER")!!) }.getOrDefault(ProviderKind.OPENROUTER)
+        val fallback = runCatching { ProviderKind.valueOf(prefs.getString("fallback_provider", "GROQ")!!) }.getOrDefault(ProviderKind.GROQ)
+        return SettingsUiState(
+            provider = provider,
+            apiKey = runCatching { keyStore.read(provider.name.lowercase()) ?: keyStore.read("primary").orEmpty() }.getOrDefault(""),
+            model = prefs.getString("model", "").orEmpty(),
+            baseUrl = prefs.getString("base_url", provider.endpoint).orEmpty().ifBlank { provider.endpoint },
+            fallbackEnabled = prefs.getBoolean("fallback_enabled", false), fallbackProvider = fallback,
+            fallbackApiKey = runCatching { keyStore.read("fallback") }.getOrNull().orEmpty(),
+            fallbackModel = prefs.getString("fallback_model", "").orEmpty(),
+            fallbackBaseUrl = prefs.getString("fallback_base_url", fallback.endpoint).orEmpty().ifBlank { fallback.endpoint },
+            webSearchProvider = prefs.getString("web_search_provider", "BRAVE").orEmpty(),
+            webSearchKey = runCatching { keyStore.read("web_search") }.getOrNull().orEmpty(),
+            blockPrivateData = prefs.getBoolean("block_private_data", true),
+            redactPersonalData = prefs.getBoolean("redact_personal_data", true)
+        )
+    }
+
+    fun edit(change: (SettingsUiState) -> SettingsUiState) { _state.value = change(_state.value) }
+
+    fun save() {
+        val s = _state.value
+        try {
+            if (s.apiKey.isNotBlank() && s.model.isNotBlank()) ProviderConfig(s.provider, s.baseUrl, s.model, s.apiKey).validated()
+            if (s.fallbackEnabled && s.fallbackApiKey.isNotBlank() && s.fallbackModel.isNotBlank()) ProviderConfig(s.fallbackProvider, s.fallbackBaseUrl, s.fallbackModel, s.fallbackApiKey).validated()
+            check(prefs.edit().putString("provider", s.provider.name).putString("model", s.model.trim())
+                .putString("base_url", s.baseUrl.trim()).putBoolean("fallback_enabled", s.fallbackEnabled)
+                .putString("fallback_provider", s.fallbackProvider.name).putString("fallback_model", s.fallbackModel.trim())
+                .putString("fallback_base_url", s.fallbackBaseUrl.trim()).putString("web_search_provider", s.webSearchProvider)
+                .putBoolean("block_private_data", s.blockPrivateData).putBoolean("redact_personal_data", s.redactPersonalData).commit())
+            if (s.apiKey.isBlank()) { keyStore.delete(s.provider.name.lowercase()); keyStore.delete("primary") }
+            else { keyStore.save(s.provider.name.lowercase(), s.apiKey.trim()); keyStore.save("primary", s.apiKey.trim()) }
+            if (s.fallbackApiKey.isBlank()) keyStore.delete("fallback") else keyStore.save("fallback", s.fallbackApiKey.trim())
+            if (s.webSearchKey.isBlank()) keyStore.delete("web_search") else keyStore.save("web_search", s.webSearchKey.trim())
+            _state.value = s.copy(status = "Settings saved securely.")
+        } catch (e: Exception) {
+            _state.value = s.copy(status = "Could not save settings: " + (e.message ?: "invalid configuration"))
+        }
+    }
+
+    fun testConnection() {
+        val s = _state.value
+        viewModelScope.launch {
+            _state.value = s.copy(status = "Testing provider connection…")
+            try {
+                val config = ProviderConfig(s.provider, s.baseUrl, s.model, s.apiKey).validated()
+                val messages = JSONArray().put(JSONObject().put("role", "user").put("content", "Reply with OK."))
+                val reply = withContext(Dispatchers.IO) { ProviderClient(http).complete(config, messages) }
+                _state.value = _state.value.copy(status = if (reply.content.isNotBlank()) "Connection successful." else "Connected; provider returned an empty reply.")
+            } catch (e: Exception) {
+                _state.value = _state.value.copy(status = "Connection failed: " + (e.message ?: "unknown error").take(160))
+            }
+        }
+    }
+
+    fun loadOpenRouterModels() {
+        val s = _state.value
+        if (s.provider != ProviderKind.OPENROUTER || s.apiKey.isBlank()) {
+            edit { it.copy(status = "Enter an OpenRouter API key to load models.") }; return
+        }
+        viewModelScope.launch {
+            _state.value = s.copy(loadingModels = true, status = "Loading tool-capable OpenRouter models…")
+            try {
+                val found = withContext(Dispatchers.IO) {
+                    val req = Request.Builder().url(s.baseUrl.trimEnd('/') + "/models").header("Authorization", "Bearer " + s.apiKey).get().build()
+                    http.newCall(req).execute().use { response ->
+                        if (!response.isSuccessful) error("Models request HTTP " + response.code)
+                        val data = JSONObject(response.body?.string().orEmpty()).optJSONArray("data") ?: JSONArray()
+                        buildList {
+                            for (i in 0 until data.length()) {
+                                val item = data.optJSONObject(i) ?: continue
+                                val supported = item.optJSONArray("supported_parameters") ?: JSONArray()
+                                if ((0 until supported.length()).any { supported.optString(it) == "tools" }) {
+                                    val id = item.optString("id")
+                                    if (id.isNotBlank()) add(id)
+                                }
+                            }
+                        }.take(100)
+                    }
+                }
+                _state.value = _state.value.copy(models = found, loadingModels = false,
+                    status = "Loaded " + found.size + " tool-capable models. You can also enter a model ID manually.")
+            } catch (e: Exception) {
+                _state.value = _state.value.copy(loadingModels = false,
+                    status = "Model discovery failed: " + (e.message ?: "unknown error").take(140) + ". Enter a model ID manually.")
+            }
+        }
+    }
+}

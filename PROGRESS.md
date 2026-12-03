@@ -16,6 +16,7 @@ Updated: 2026-12-03. A milestone is complete only when its implementation, tests
 - [x] M12 — final README, TESTING.md, platform/security manual, and physical phone acceptance checklist added/updated. Required build CI passed on commit `117acea69e8801f389cbd676bbd6e828db9d644d` (run 46977794246); docs milestone verified.
 - [x] M13 T1 — Navigation shell: Scaffold/top app bar/four-tab bottom navigation, saveable selected tab, first-run setup gate, static light/dark Material 3 theme, separated screen composables and tagged navigation elements. Verified by green required CI run 47054222655.
 - [x] M13 T2 — Chat experience: Room-backed message history, ChatViewModel/StateFlow, provider-backed agent send flow, message bubbles, selectable text, pinned composer, thinking/status/error retry, tool confirmation, suggestions and clear action. Verified by green required CI run 47081519756 (debug APK build, JVM/Robolectric tests and native-library gate).
+- [ ] M13 T3 — Provider settings UI and SettingsViewModel: provider/model/key management, encrypted primary/fallback/web-search credentials, connection check, OpenRouter tool-capable model discovery, privacy controls and free-provider guidance. Implementation pushed; awaiting required CI validation.
 
 ## Known problems
 
