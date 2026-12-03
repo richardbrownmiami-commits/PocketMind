@@ -5,14 +5,26 @@ fun interface CompletionGateway {
  suspend fun complete(primary: ProviderConfig, messages: JSONArray, tools: JSONArray?, fallback: ProviderConfig?): ProviderReply
 }
 data class AgentTurn(val messages: JSONArray, val response: String)
-class AgentRunner(private val provider: CompletionGateway, private val registry: ToolRegistry, private val maxRounds: Int = 4, private val maxCallsPerRound: Int = 4) {
+class AgentRunner(
+ private val provider: CompletionGateway,
+ private val registry: ToolRegistry,
+ private val maxRounds: Int = 4,
+ private val maxCallsPerRound: Int = 4,
+ private val blockPrivateData: Boolean = true,
+ private val redactPersonalData: Boolean = true
+) {
  init { require(maxRounds in 1..8); require(maxCallsPerRound in 1..8) }
  suspend fun runTurn(previousMessages: JSONArray, userText: String, config: ProviderConfig, fallback: ProviderConfig? = null, confirmWrite: suspend (ProviderToolCall) -> Boolean): AgentTurn {
   require(userText.isNotBlank() && userText.length <= 4000) { "Message must be 1 to 4000 characters" }
   val messages = JSONArray(previousMessages.toString())
+  for (index in 0 until messages.length()) {
+   val item = messages.optJSONObject(index) ?: continue
+   val role = item.optString("role")
+   if (role == "user" || role == "tool") item.put("content", sanitizeForProvider(item.optString("content")))
+  }
   if (messages.length() == 0 || messages.getJSONObject(0).optString("role") != "system")
    messages.put(0, JSONObject().put("role","system").put("content",PocketMindSystemPrompt.build()))
-  messages.put(JSONObject().put("role","user").put("content",PrivacyRedactor.redact(userText).take(4000)))
+  messages.put(JSONObject().put("role","user").put("content",sanitizeForProvider(userText).take(4000)))
   var untrustedInjectionObserved = false
   repeat(maxRounds) {
    trimHistory(messages)
@@ -42,7 +54,8 @@ class AgentRunner(private val provider: CompletionGateway, private val registry:
      permission==ToolPermission.LOCAL_WRITE && !confirmWrite(call) -> ToolResult.failure("User declined this action; no local change was made.")
      else -> registry.execute(call.name,call.arguments,confirmed=permission==ToolPermission.LOCAL_WRITE)
     }
-    val guarded = UntrustedInputGuard.guard("tool_"+call.name, result.json, 4000)
+    val guarded = UntrustedInputGuard.guard("tool_"+call.name, result.json, 4000,
+     redactPrivateData = blockPrivateData || redactPersonalData)
     if (guarded.containsPromptInjection) untrustedInjectionObserved = true
     messages.put(JSONObject().put("role","tool").put("tool_call_id",id).put("content",guarded.modelPayload.take(4500)))
    }
@@ -50,6 +63,10 @@ class AgentRunner(private val provider: CompletionGateway, private val registry:
   val answer="I reached the tool-step limit before completing this request. You can ask me to continue."
   messages.put(JSONObject().put("role","assistant").put("content",answer))
   return AgentTurn(messages,answer)
+ }
+ private fun sanitizeForProvider(value: String): String {
+  val secretSafe = PrivacyRedactor.redact(value)
+  return if (blockPrivateData || redactPersonalData) PrivacyRedactor.redactPrivateData(secretSafe) else secretSafe
  }
  private fun toolSchemas(): JSONArray {
   val result=JSONArray()

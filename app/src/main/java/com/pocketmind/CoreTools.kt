@@ -147,6 +147,16 @@ object PrivacyRedactor {
     fun redact(text: String): String = rules.fold(text) { value, (regex, replacement) ->
         regex.replace(value, replacement)
     }
+
+    /** Masks contact identifiers when the user enables the private-data network safeguard. */
+    fun redactPrivateData(text: String): String {
+        val withoutEmails = Regex("(?i)\\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}\\b")
+            .replace(text, "[REDACTED EMAIL]")
+        return Regex("(?<![A-Za-z0-9])\\+?\\d[\\d ()-]{8,}\\d(?![A-Za-z0-9])")
+            .replace(withoutEmails) { match ->
+                if (match.value.count(Char::isDigit) >= 10) "[REDACTED PHONE]" else match.value
+            }
+    }
 }
 
 data class TimeRange(val startMillis: Long, val endMillis: Long) {

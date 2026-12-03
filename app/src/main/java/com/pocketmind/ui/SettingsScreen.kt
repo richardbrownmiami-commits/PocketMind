@@ -102,9 +102,10 @@ fun SettingsScreen(viewModel: SettingsViewModel, onOpenSetup: () -> Unit) {
         SecretField("Web search API key", state.webSearchKey, false, "settings_web_key",
             { value -> viewModel.edit { it.copy(webSearchKey = value) } }, {}, false)
         Text("Privacy")
-        SettingSwitch("Block private data in web requests", state.blockPrivateData, "settings_block_private_data") { value ->
+        SettingSwitch("Private data: don’t send to online AI", state.blockPrivateData, "settings_block_private_data") { value ->
             viewModel.edit { it.copy(blockPrivateData = value) }
         }
+        Text("When enabled, email addresses and phone numbers are masked before provider requests. OTPs, PINs, payment-card and account numbers are always masked.")
         SettingSwitch("Redact personal data before sending", state.redactPersonalData, "settings_redact_personal_data") { value ->
             viewModel.edit { it.copy(redactPersonalData = value) }
         }

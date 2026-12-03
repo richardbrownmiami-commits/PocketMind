@@ -68,7 +68,11 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     apiKeyProvider = { runCatching { keyStore.read("web_search") }.getOrNull() },
                     providerProvider = { settings.getString("web_search_provider", "BRAVE") ?: "BRAVE" }
                 )
-                val runner = AgentRunner(ProviderClient(), ToolRegistry(dao, webTools = webTools))
+                val runner = AgentRunner(
+                    ProviderClient(), ToolRegistry(dao, webTools = webTools),
+                    blockPrivateData = settings.getBoolean("block_private_data", true),
+                    redactPersonalData = settings.getBoolean("redact_personal_data", true)
+                )
                 val result = runner.runTurn(prior, text, config, confirmWrite = { call ->
                     val deferred = CompletableDeferred<Boolean>()
                     confirmationResult = deferred

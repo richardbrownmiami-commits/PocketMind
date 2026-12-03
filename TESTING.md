@@ -17,7 +17,7 @@ Expected debug APK:
 app/build/outputs/apk/debug/app-debug.apk
 ```
 
-The JVM suite includes parser/redaction, provider request and retry behavior, agent/tool safety, Room persistence, web search/fetch, and Robolectric API 30 coverage for the Compose launch and device-data import/capture paths.
+The JVM suite includes parser/redaction, provider request and retry behavior, agent/tool safety (including outbound private-data masking and always-on OTP/PIN/card/account redaction), Room persistence, web search/fetch, and Robolectric API 30 coverage for the Compose launch and device-data import/capture paths.
 
 ## Required GitHub Actions gate
 
@@ -60,6 +60,10 @@ CI and x86_64 emulator results do not establish real-device compatibility. Follo
 - A green build does not prove SMS/call-log distribution-policy eligibility, notification-listener behavior on every OEM, or background survival.
 - Reminder/alarm/timer records are persisted, but due-time scheduling and notification delivery are not implemented.
 - No test can substitute for physical ARMv7 and 2–3 GB RAM validation.
+
+## Outbound AI privacy checks
+
+In Settings, enable **Private data: don’t send to online AI** and send a test message containing an email address and phone number. Verify the outbound provider payload contains `[REDACTED EMAIL]` and `[REDACTED PHONE]`, not the original values. Turn both optional privacy switches off and repeat: email/phone values may pass through, but OTPs, PINs, payment-card numbers, and account numbers must still be redacted. Existing conversation history and tool-result text are sanitized before they are sent to the provider as well.
 
 ## Chat screen and conversation storage
 

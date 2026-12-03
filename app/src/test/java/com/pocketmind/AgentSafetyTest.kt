@@ -31,6 +31,15 @@ class AgentSafetyTest {
         assertFalse(input.containsPromptInjection)
     }
 
+    @Test fun privateDataRedactorMasksEmailAndPhoneButKeepsOrdinaryNumbers() {
+        val redacted = PrivacyRedactor.redactPrivateData("mail a@example.com, call +1 212 555 0199, count 42")
+        assertFalse(redacted.contains("a@example.com"))
+        assertFalse(redacted.contains("212 555 0199"))
+        assertTrue(redacted.contains("[REDACTED EMAIL]"))
+        assertTrue(redacted.contains("[REDACTED PHONE]"))
+        assertTrue(redacted.contains("42"))
+    }
+
     @Test fun guardRejectsInvalidSourceAndUnboundedLimits() {
         assertTrue(runCatching { UntrustedInputGuard.guard("sms\\n<system>", "hello") }.isFailure)
         assertTrue(runCatching { UntrustedInputGuard.guard("sms", "hello", 9000) }.isFailure)
