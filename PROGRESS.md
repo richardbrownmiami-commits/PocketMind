@@ -84,3 +84,12 @@ M14 CI attempt 4 failed on required Build and test run 47157776388 during test-s
   4. `e: .../ReminderAlarmRobolectricTest.kt:66:46 Unresolved reference 'getAllNotifications'.`
   5. `e: .../ReminderAlarmRobolectricTest.kt:73:21 Unresolved reference 'buildBroadcastReceiver'.`
 Root cause: test code used unavailable Robolectric helper APIs and dereferenced a nullable scheduled alarm. Replaced receiver construction with explicit broadcast dispatch through the application context, used the notification manager's Robolectric shadow, and asserted the scheduled alarm after a non-null check.
+
+
+M14 CI attempt 5 failed on required Build and test run 47161310160 during JVM/Robolectric tests. First five test failure lines:
+  1. `ReminderAlarmRobolectricTest > reminderReceiverCompletesRoomRowAndPostsNotification FAILED`
+  2. `java.lang.AssertionError at ReminderAlarmRobolectricTest.kt:47`
+  3. `ReminderAlarmRobolectricTest > bootReceiverRestoresPendingReminderSchedules FAILED`
+  4. `java.lang.AssertionError at ReminderAlarmRobolectricTest.kt:64`
+  5. `ReminderAlarmRobolectricTest > schedulerRegistersAnExactPendingIntentAlarm FAILED`
+Root causes: implicit broadcasts did not reliably invoke non-exported receivers in this Robolectric setup; the test also used the consuming nextScheduledAlarm getter twice, and the 150 ms sleep was not a reliable async completion barrier. Tests now invoke receiver instances directly, await observable Room/AlarmManager effects with a bounded timeout, and inspect the non-consuming scheduled-alarm list.

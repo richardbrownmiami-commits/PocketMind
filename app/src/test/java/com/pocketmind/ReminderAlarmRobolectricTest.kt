@@ -11,6 +11,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertNotNull
 import org.junit.Before
 import org.junit.Test
 import org.robolectric.RobolectricTestRunner
@@ -40,8 +41,9 @@ class ReminderAlarmRobolectricTest {
         val trigger = System.currentTimeMillis() + 60_000
         ReminderAlarmScheduler.schedule(context, ReminderAlarmScheduler.KIND_REMINDER, 44L, trigger, "Call home")
         val shadow = org.robolectric.Shadows.shadowOf(context.getSystemService(Context.ALARM_SERVICE) as AlarmManager)
-        assertTrue(shadow.nextScheduledAlarm != null)
-        assertEquals(trigger, shadow.nextScheduledAlarm!!.triggerAtTime)
+        val scheduled = shadow.scheduledAlarms.singleOrNull()
+        assertNotNull("Expected exactly one AlarmManager schedule", scheduled)
+        assertEquals(trigger, scheduled!!.triggerAtTime)
     }
 
     @Test fun reminderReceiverCompletesRoomRowAndPostsNotification() = runBlocking {
@@ -53,9 +55,8 @@ class ReminderAlarmRobolectricTest {
             .putExtra(ReminderAlarmScheduler.EXTRA_KIND, ReminderAlarmScheduler.KIND_REMINDER)
             .putExtra(ReminderAlarmScheduler.EXTRA_ID, id)
             .putExtra(ReminderAlarmScheduler.EXTRA_TITLE, "Call home")
-        context.sendBroadcast(intent)
-        // Allow the receiver's IO coroutine to finish its Room write and notification post.
-        Thread.sleep(150)
+        ReminderNotificationReceiver().onReceive(context, intent)
+        awaitCondition("reminder completion") { runBlocking { database.dao().pendingReminders().isEmpty() } }
         assertTrue(database.dao().pendingReminders().isEmpty())
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         assertTrue(org.robolectric.Shadows.shadowOf(manager).allNotifications.isNotEmpty())
@@ -65,9 +66,18 @@ class ReminderAlarmRobolectricTest {
         val trigger = System.currentTimeMillis() + 120_000
         database.dao().insertReminder(com.pocketmind.data.ReminderEntity(title = "Wake", triggerAt = trigger))
         val intent = Intent(Intent.ACTION_BOOT_COMPLETED)
-        context.sendBroadcast(intent)
-        Thread.sleep(150)
+        ReminderBootReceiver().onReceive(context, intent)
         val shadow = org.robolectric.Shadows.shadowOf(context.getSystemService(Context.ALARM_SERVICE) as AlarmManager)
-        assertTrue(shadow.nextScheduledAlarm != null)
+        awaitCondition("boot reminder schedule") { shadow.scheduledAlarms.isNotEmpty() }
+        assertTrue(shadow.scheduledAlarms.isNotEmpty())
+    }
+
+    private fun awaitCondition(description: String, condition: () -> Boolean) {
+        val deadline = System.currentTimeMillis() + 2_000
+        while (System.currentTimeMillis() < deadline) {
+            if (condition()) return
+            Thread.sleep(10)
+        }
+        assertTrue("Timed out waiting for $description", condition())
     }
 }
