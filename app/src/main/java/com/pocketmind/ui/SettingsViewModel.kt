@@ -57,6 +57,15 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     fun edit(change: (SettingsUiState) -> SettingsUiState) { _state.value = change(_state.value) }
 
+    fun selectProvider(provider: ProviderKind) {
+        val key = runCatching { keyStore.read(provider.name.lowercase()) }.getOrNull().orEmpty()
+        edit { it.copy(provider = provider, apiKey = key, baseUrl = provider.endpoint) }
+    }
+
+    fun selectFallbackProvider(provider: ProviderKind) {
+        edit { it.copy(fallbackProvider = provider, fallbackBaseUrl = provider.endpoint) }
+    }
+
     fun save() {
         val s = _state.value
         try {

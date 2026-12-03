@@ -35,7 +35,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, onOpenSetup: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Provider settings", style = androidx.compose.material3.MaterialTheme.typography.headlineMedium)
         ProviderPicker("Primary provider", state.provider, "settings_provider") { selected ->
-            viewModel.edit { it.copy(provider = selected, baseUrl = selected.endpoint) }
+            viewModel.selectProvider(selected)
         }
         SecretField("API key", state.apiKey, state.revealKey, "settings_api_key",
             { value -> viewModel.edit { it.copy(apiKey = value) } },
@@ -66,7 +66,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, onOpenSetup: () -> Unit) {
                 modifier = Modifier.testTag("settings_fallback_enabled"))
         }
         ProviderPicker("Fallback provider", state.fallbackProvider, "settings_fallback_provider") { selected ->
-            viewModel.edit { it.copy(fallbackProvider = selected, fallbackBaseUrl = selected.endpoint) }
+            viewModel.selectFallbackProvider(selected)
         }
         SecretField("Fallback API key", state.fallbackApiKey, false, "settings_fallback_key",
             { value -> viewModel.edit { it.copy(fallbackApiKey = value) } }, {}, false)
