@@ -20,6 +20,14 @@ Updated: 2026-12-03. A milestone is complete only when its implementation, tests
 
 - [x] M13 T3b — OpenRouter tool-capable model discovery, fallback configuration, free-provider notice, and encrypted web-search key were already present. Wired the “Private data: don’t send to online AI” safeguard into outbound chat/history/tool payload sanitization; email and phone details are masked when enabled, while OTP/PIN/card/account redaction remains mandatory. Added JVM coverage for enabled and disabled privacy modes. Required Build and test run 47117130667 passed on commit d523abe121aeff04bce58dd0fb9f6db07778257c (debug APK build, JVM tests, native-library gate, artifact upload).
 
+- [ ] T4 — Setup permission checklist for SMS, call history, and contacts; READ_CONTACTS declared and runtime-requested. CI attempt 1 failed on run 47117532448 due to importing rememberSaveable from the wrong package. First five compiler error lines:
+  1. `e: .../SetupScreen.kt:22:33 Unresolved reference 'rememberSaveable'.`
+  2. `e: .../SetupScreen.kt:40:30 Unresolved reference 'rememberSaveable'.`
+  3. `e: .../SetupScreen.kt:43:26 Overload resolution ambiguity between candidates:`
+  4. `fun FloatState.getValue(thisObj: Any?, property: KProperty<*>): Float`
+  5. `fun DoubleState.getValue(thisObj: Any?, property: KProperty<*>): Double`
+  Applied one import correction; awaiting required Build and test CI.
+
 ## Known problems
 
 - Not yet a complete agent.
