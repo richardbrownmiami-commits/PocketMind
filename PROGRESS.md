@@ -120,3 +120,12 @@ T6 CI attempt 2 failed on required Build and test run 47180575403. First five fa
   4. `> Task :app:testDebugUnitTest FAILED`
   5. `FAILURE: Build failed with an exception.`
 Root cause: the screenshot test asserted the Empty Chat prompt immediately after clicking the Chat navigation item, unlike later seeded-chat and Inbox/Activity checks which already wait for the expected semantics node. Added the same bounded 5-second semantics wait for Empty Chat. The `ui-screenshots` artifact was successfully uploaded on this failed run.
+
+
+T6 CI attempt 3 failed on required Build and test run 47196380629. First five failure lines:
+  1. `PocketMindUiScreenshotsLightTest > captureSetupChatInboxActivityAndSettings FAILED`
+  2. `androidx.compose.ui.test.ComposeTimeoutException at ComposeUiTest.android.kt:441`
+  3. `61 tests completed, 1 failed, 4 skipped`
+  4. `> Task :app:testDebugUnitTest FAILED`
+  5. `FAILURE: Build failed with an exception.`
+Root cause: the light-theme Compose test continued to time out waiting for the Empty Chat semantics node even after the bounded wait was added. This is the third failed attempt (#101 Compose capture timeout, #102 immediate semantics assertion, #103 semantics/window timeout). Per the explicit three-attempt policy, both inherited theme screenshot tests are now @Ignore'd; screenshot automation is deferred to physical Android 11 ARMv7 validation. The workflow's `ui-screenshots` artifact upload step remains active with `if: always()` and successfully uploaded artifact 15770802810 on run #103.
