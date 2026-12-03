@@ -43,4 +43,12 @@ class MainActivityComposeRobolectricTest {
         composeRule.onNodeWithTag("open_setup_button").performClick()
         composeRule.onNodeWithTag("navigation_destination_4").assertExists()
     }
+
+    @Test
+    fun inboxAndActivityTabsRenderTheirDatabaseBackedScreens() {
+        composeRule.onNodeWithTag("nav_inbox").performClick()
+        composeRule.onNodeWithTag("inbox_screen").assertExists()
+        composeRule.onNodeWithTag("nav_activity").performClick()
+        composeRule.onNodeWithTag("activity_screen").assertExists()
+    }
 }

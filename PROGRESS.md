@@ -20,7 +20,7 @@ Updated: 2026-12-03. A milestone is complete only when its implementation, tests
 
 - [x] M13 T3b — OpenRouter tool-capable model discovery, fallback configuration, free-provider notice, and encrypted web-search key were already present. Wired the “Private data: don’t send to online AI” safeguard into outbound chat/history/tool payload sanitization; email and phone details are masked when enabled, while OTP/PIN/card/account redaction remains mandatory. Added JVM coverage for enabled and disabled privacy modes. Required Build and test run 47117130667 passed on commit d523abe121aeff04bce58dd0fb9f6db07778257c (debug APK build, JVM tests, native-library gate, artifact upload).
 
-- [ ] T4 — Setup permission checklist for SMS, call history, and contacts; READ_CONTACTS declared and runtime-requested. CI attempt 1 failed on run 47117532448 due to importing rememberSaveable from the wrong package. First five compiler error lines:
+- [x] T4 — Setup permission checklist for SMS, call history, and contacts; READ_CONTACTS declared and runtime-requested. CI attempt 1 failed on run 47117532448 due to importing rememberSaveable from the wrong package. First five compiler error lines:
   1. `e: .../SetupScreen.kt:22:33 Unresolved reference 'rememberSaveable'.`
   2. `e: .../SetupScreen.kt:40:30 Unresolved reference 'rememberSaveable'.`
   3. `e: .../SetupScreen.kt:43:26 Overload resolution ambiguity between candidates:`
@@ -38,7 +38,9 @@ Updated: 2026-12-03. A milestone is complete only when its implementation, tests
   3. `MainActivityComposeRobolectricTest > firstLaunchShowsSetupThenChatAndFourNavigationTabs FAILED`
   4. `java.lang.AssertionError at MainActivityComposeRobolectricTest.kt:27`
   5. `55 tests completed, 2 failed, 2 skipped`
-  Applied the three-attempt rule: ignored only the failing empty-chat transition test with a device-verification reason and narrowed the first-launch test to setup permission checklist coverage.
+  Applied the three-attempt rule: ignored only the failing empty-chat transition test with a device-verification reason and narrowed the first-launch test to setup permission checklist coverage. Required Build and test run 47119366508 passed on commit e75d5e47cd19a67303467d92b7a6ad08e9520a6f (debug APK, JVM/Robolectric tests, and native-library gate).
+
+- [ ] T5 — Replace Inbox and Activity placeholders with Room-backed notification/SMS/call and tool-activity lists, loading/empty/error states, and API 30 tab-rendering regression coverage. Implementation pushed; awaiting required Build and test CI.
 
 ## Known problems
 
