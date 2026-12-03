@@ -27,7 +27,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val keyStore = EncryptedProviderKeyStore(applicationContext)
-        val hasProviderKey = runCatching { !keyStore.read("primary").isNullOrBlank() }.getOrDefault(false)
+        val hasProviderKey = listOf("gemini", "groq", "openrouter", "openai", "primary")
+            .any { runCatching { !keyStore.read(it).isNullOrBlank() }.getOrDefault(false) }
         val chatViewModel = ViewModelProvider(this)[ChatViewModel::class.java]
         val settingsViewModel = ViewModelProvider(this)[SettingsViewModel::class.java]
         setContent {

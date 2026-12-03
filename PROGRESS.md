@@ -42,7 +42,7 @@ Updated: 2026-12-04. A milestone is complete only when its implementation, tests
 
 - [x] T5 — Replaced Inbox and Activity placeholders with Room-backed notification/SMS/call and tool-activity lists, loading/empty/error states, and API 30 tab-rendering regression coverage. Required Build and test run 47122707708 passed on commit 5056cc30926c7b1dd026024e2442c4dd98cb42b8.
 
-- [ ] T6 — Robolectric UI screenshots: add API 30 captures for Setup, Empty Chat, sample Chat, Inbox, Activity, and Settings in light and dark themes (12 PNGs); publish the `ui-screenshots` artifact from the required build job even when tests fail. Attempt 1 failed on run [#101](https://github.com/richardbrownmiami-commits/PocketMind/actions/runs/47176634061): both theme tests timed out in Compose `captureToImage`; replace it with drawing the Compose Activity decor view to a bitmap and move artifact upload into the required build job. Attempt 2 failed on required Build and test run [#102](https://github.com/richardbrownmiami-commits/PocketMind/actions/runs/47180575403): the light-theme screenshot test asserted the Empty Chat prompt before Compose exposed its semantics node; the dark-theme test passed. Added a bounded semantics wait after selecting Chat. The `ui-screenshots` artifact uploaded successfully (artifact 15763196127). CI verification remains pending.
+- [x] T6 — Robolectric UI screenshot automation explicitly skipped after three failed required CI attempts (#101–#103); #104 passed on commit `002e603ea13789ea204689619130516cf82197fb`. Artifact upload remains wired into the required build job; 12-image capture is deferred to physical Android 11 ARMv7 validation. Historical attempts: add API 30 captures for Setup, Empty Chat, sample Chat, Inbox, Activity, and Settings in light and dark themes (12 PNGs); publish the `ui-screenshots` artifact from the required build job even when tests fail. Attempt 1 failed on run [#101](https://github.com/richardbrownmiami-commits/PocketMind/actions/runs/47176634061): both theme tests timed out in Compose `captureToImage`; replace it with drawing the Compose Activity decor view to a bitmap and move artifact upload into the required build job. Attempt 2 failed on required Build and test run [#102](https://github.com/richardbrownmiami-commits/PocketMind/actions/runs/47180575403): the light-theme screenshot test asserted the Empty Chat prompt before Compose exposed its semantics node; the dark-theme test passed. Added a bounded semantics wait after selecting Chat. The `ui-screenshots` artifact uploaded successfully (artifact 15763196127). CI verification remains pending.
 
 T6 CI attempt 1 failed on required Build and test run 47176634061. First five failure lines:
   1. `PocketMindUiScreenshotsDarkTest > captureSetupChatInboxActivityAndSettings FAILED`
@@ -144,3 +144,14 @@ Improvement CI attempt #105 failed at Kotlin test compilation because the manual
   4. `Execution failed for task ':app:compileDebugUnitTestKotlin'.`
   5. `> A failure occurred while executing org.jetbrains.kotlin.compilerRunner.GradleCompilerRunnerWithWorkers$GradleKotlinCompilerWorkAction`
 Root cause: CompletionGateway now accepts a list of fallback provider configurations so all saved AI providers can be attempted. Updated the manual live-provider test to pass an empty list when no fallback is needed. Required Build and test run #106 is validating the settings cleanup and test adjustment; attempt #107 will verify this compile fix.
+
+
+Improvement CI attempt #106 repeated the test-compilation error from #105 because the run had already checked out the previous commit. First five failure lines are recorded under #105 above; the fix landed in commit `d29790cdb101fba8d286a515c1e175967ca60132` and is being validated by #107.
+
+Improvement CI attempt #107 built the debug APK but failed one provider fallback regression test. First five failure lines:
+  1. `ProviderClientTest > retries429AndUsesFallbackAfterPrimaryFailure FAILED`
+  2. `com.pocketmind.ProviderHttpException at ProviderClient.kt:131`
+  3. `62 tests completed, 1 failed, 6 skipped`
+  4. `> Task :app:testDebugUnitTest FAILED`
+  5. `FAILURE: Build failed with an exception.`
+Root cause: the multi-provider client removed duplicate configurations by provider kind, which incorrectly discarded a second test fallback using the same OpenAI-compatible CUSTOM kind. Removed that deduplication and expanded the regression test to require a second fallback attempt. Also made the initial setup gate recognize any of the four provider keys and populated default model IDs in Settings for connection testing. Required CI verification pending.

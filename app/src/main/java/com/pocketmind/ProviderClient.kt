@@ -87,7 +87,7 @@ class ProviderClient(
         tools: JSONArray?,
         fallback: List<ProviderConfig>
     ): ProviderReply {
-        val configs = (listOf(primary) + fallback).distinctBy { it.kind }.map { it.validated() }
+        val configs = (listOf(primary) + fallback).map { it.validated() }
         var last: Exception? = null
         for (config in configs) {
             try {

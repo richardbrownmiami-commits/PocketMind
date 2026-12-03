@@ -47,7 +47,15 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             groqApiKey = runCatching { keyStore.read("groq") ?: if (provider == ProviderKind.GROQ) keyStore.read("primary") else null }.getOrNull().orEmpty(),
             openrouterApiKey = runCatching { keyStore.read("openrouter") ?: if (provider == ProviderKind.OPENROUTER) keyStore.read("primary") else null }.getOrNull().orEmpty(),
             openaiApiKey = runCatching { keyStore.read("openai") ?: if (provider == ProviderKind.OPENAI) keyStore.read("primary") else null }.getOrNull().orEmpty(),
-            model = prefs.getString("model", "").orEmpty(),
+            model = prefs.getString("model", "").orEmpty().ifBlank {
+                when (provider) {
+                    ProviderKind.GEMINI -> "gemini-2.0-flash"
+                    ProviderKind.GROQ -> "llama-3.3-70b-versatile"
+                    ProviderKind.OPENROUTER -> "meta-llama/llama-3.3-70b-instruct:free"
+                    ProviderKind.OPENAI -> "gpt-4o-mini"
+                    ProviderKind.CUSTOM -> ""
+                }
+            },
             baseUrl = prefs.getString("base_url", provider.endpoint).orEmpty().ifBlank { provider.endpoint },
             fallbackEnabled = prefs.getBoolean("fallback_enabled", false), fallbackProvider = fallback,
             fallbackApiKey = runCatching { keyStore.read("fallback") }.getOrNull().orEmpty(),

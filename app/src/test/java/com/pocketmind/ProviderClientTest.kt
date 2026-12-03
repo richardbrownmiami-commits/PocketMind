@@ -50,8 +50,9 @@ class ProviderClientTest {
         server.useHttps(serverCertificates.sslSocketFactory(), false)
         server.enqueue(MockResponse().setResponseCode(429).setBody("rate limited"))
         server.enqueue(MockResponse().setResponseCode(200).setBody("""{"choices":[{"message":{"content":"primary ok"}}]}"""))
-        server.enqueue(MockResponse().setResponseCode(503).setBody("down"))
-        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"choices":[{"message":{"content":"fallback ok"}}]}"""))
+        server.enqueue(MockResponse().setResponseCode(503).setBody("primary down"))
+        server.enqueue(MockResponse().setResponseCode(503).setBody("first fallback down"))
+        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"choices":[{"message":{"content":"last fallback ok"}}]}"""))
         server.start()
         try {
             val http = OkHttpClient.Builder().sslSocketFactory(clientCertificates.sslSocketFactory(), clientCertificates.trustManager).build()
@@ -59,10 +60,11 @@ class ProviderClientTest {
             val messages = JSONArray().put(JSONObject().put("role", "user").put("content", "hello"))
             val config = ProviderConfig(ProviderKind.CUSTOM, server.url("/v1/").toString(), "model", "key")
             assertEquals("primary ok", client.complete(config, messages).content)
-            assertEquals("fallback ok", client.complete(config.copy(model = "primary"), messages,
-                fallback = config.copy(model = "fallback")).content)
-            assertEquals(4, server.requestCount)
-            val requests = (0 until 4).map { server.takeRequest(1, TimeUnit.SECONDS)!! }
+            val fallbackReply = client.complete(config.copy(model = "primary"), messages, null,
+                listOf(config.copy(model = "fallback-1"), config.copy(model = "fallback-2")))
+            assertEquals("last fallback ok", fallbackReply.content)
+            assertEquals(5, server.requestCount)
+            val requests = (0 until 5).map { server.takeRequest(1, TimeUnit.SECONDS)!! }
             assertEquals("Bearer key", requests.first().getHeader("Authorization"))
             assertTrue(requests.all { it.getHeader("Authorization") == "Bearer key" })
         } finally { server.shutdown() }
