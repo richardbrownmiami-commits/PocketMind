@@ -135,3 +135,12 @@ Root cause: the light-theme Compose test continued to time out waiting for the E
 - [ ] Improvement 2 — Multi-provider AI keys: Settings exposes independent encrypted Gemini, Groq, OpenRouter, and OpenAI keys; the preferred configured provider is tried first and all other configured providers are automatic fallbacks, with model defaults. Gemini/Groq/OpenRouter free-tier access depends on provider quotas; OpenAI API generally requires billing. CI verification pending.
 
 - Follow-up review: removed the duplicate legacy single-provider key field and manual single-fallback controls from Settings; the legacy custom-provider key input remains available only when Custom is selected. Added a no-key DuckDuckGo fallback regression test for the selected Brave path.
+
+
+Improvement CI attempt #105 failed at Kotlin test compilation because the manual live-provider test still passed null for the now multi-provider fallback list. First five failure lines:
+  1. `> Task :app:compileDebugUnitTestKotlin FAILED`
+  2. `e: .../LiveProviderSmokeTest.kt:59:23 Null cannot be a value of a non-null type 'kotlin.collections.List<com.pocketmind.ProviderConfig>'.`
+  3. `FAILURE: Build failed with an exception.`
+  4. `Execution failed for task ':app:compileDebugUnitTestKotlin'.`
+  5. `> A failure occurred while executing org.jetbrains.kotlin.compilerRunner.GradleCompilerRunnerWithWorkers$GradleKotlinCompilerWorkAction`
+Root cause: CompletionGateway now accepts a list of fallback provider configurations so all saved AI providers can be attempted. Updated the manual live-provider test to pass an empty list when no fallback is needed. Required Build and test run #106 is validating the settings cleanup and test adjustment; attempt #107 will verify this compile fix.

@@ -56,7 +56,7 @@ class LiveProviderSmokeTest {
             val toolReply = client.complete(config, JSONArray().put(
                 JSONObject().put("role", "user").put("content",
                     "You must call report_status exactly once with status set to ready. Do not reply with plain text.")
-            ), tools, null)
+            ), tools, emptyList())
             assertTrue("${target.label}: expected report_status tool call, received ${toolReply.toolCalls.map { it.name }}",
                 toolReply.toolCalls.any { it.name == "report_status" })
             val call = toolReply.toolCalls.first { it.name == "report_status" }
