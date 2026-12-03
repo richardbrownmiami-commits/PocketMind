@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -33,19 +32,29 @@ class MainActivity : ComponentActivity() {
         val settingsViewModel = ViewModelProvider(this)[SettingsViewModel::class.java]
         setContent {
             PocketMindTheme {
-                var selectedTab by rememberSaveable { mutableIntStateOf(0) }
-                var showSetup by rememberSaveable { mutableStateOf(!hasProviderKey) }
+                // Tab 4 is a saveable setup destination; normal navigation remains tabs 0..3.
+                var selectedTab by rememberSaveable { mutableIntStateOf(if (hasProviderKey) 0 else 4) }
                 Scaffold(
-                    topBar = { PocketMindTopBar(title = if (showSetup) "Set up PocketMind" else listOf("Chat", "Inbox", "Activity", "Settings")[selectedTab]) },
-                    bottomBar = { PocketMindNavigationBar(selectedTab = selectedTab, onSelect = { selectedTab = it; if (it != 3) showSetup = false }) }
+                    topBar = {
+                        PocketMindTopBar(
+                            title = if (selectedTab == 4) "Set up PocketMind"
+                            else listOf("Chat", "Inbox", "Activity", "Settings")[selectedTab]
+                        )
+                    },
+                    bottomBar = {
+                        PocketMindNavigationBar(
+                            selectedTab = selectedTab,
+                            onSelect = { selectedTab = it }
+                        )
+                    }
                 ) { innerPadding ->
                     Box(Modifier.padding(innerPadding)) {
-                        if (showSetup) SetupScreen(onContinue = { showSetup = false; selectedTab = 0 })
-                        else when (selectedTab) {
+                        when (selectedTab) {
                             0 -> ChatScreen(chatViewModel)
                             1 -> InboxScreen()
                             2 -> ActivityScreen()
-                            else -> SettingsScreen(settingsViewModel, onOpenSetup = { showSetup = true; selectedTab = 0 })
+                            3 -> SettingsScreen(settingsViewModel, onOpenSetup = { selectedTab = 4 })
+                            else -> SetupScreen(onContinue = { selectedTab = 0 })
                         }
                     }
                 }
