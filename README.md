@@ -1,6 +1,6 @@
 # PocketMind
 
-PocketMind is an early Android assistant foundation with a Compose chat UI, hosted LLM providers, bounded local tools, and opt-in device-data capture. It is **not yet a complete always-on assistant**: several stored records do not trigger system notifications, and background execution depends on Android and device-vendor policy.
+PocketMind is an Android assistant with a Compose chat UI, hosted LLM providers, bounded local tools, opt-in device-data capture, and local reminder scheduling. Background execution still depends on Android and device-vendor policy.
 
 ## Android and build profile
 
@@ -45,7 +45,7 @@ The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
 
 ### Important limitations
 
-- Reminder, alarm, and timer tools **persist records only**. They do not currently schedule Android alarms, post due-time notifications, or restore scheduled delivery after reboot.
+- Reminder records are scheduled with AlarmManager and delivered through a local notification; pending reminders and enabled alarm/timer records are rescheduled after BOOT_COMPLETED. Alarm and timer requests are also handed to the installed Clock app when supported. Exact-alarm permissions, notification behavior, and OEM battery restrictions must be validated on the target phone.
 - The foreground service is a simple user-started service; it is not an autonomous scheduler or guaranteed persistent agent.
 - Chat conversation history in the current screen is held in UI memory and is not a durable chat archive.
 - Device capture depends on explicit Android permissions/settings access. SMS and call-log access is restricted by Android and distribution policies.

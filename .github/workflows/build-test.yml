@@ -24,6 +24,32 @@ jobs:
         run: |
           set -o pipefail
           gradle --stacktrace assembleDebug testDebugUnitTest 2>&1 | tee gradle-build.log
+      - name: Summarize failed JVM tests
+        if: always()
+        continue-on-error: true
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import glob, os, xml.etree.ElementTree as ET
+          summary = os.environ.get("GITHUB_STEP_SUMMARY")
+          failures = []
+          for path in glob.glob("app/build/test-results/testDebugUnitTest/TEST-*.xml"):
+              try:
+                  root = ET.parse(path).getroot()
+              except (ET.ParseError, OSError):
+                  continue
+              for case in root.iter("testcase"):
+                  for node in list(case):
+                      if node.tag in ("failure", "error"):
+                          failures.append((case.get("classname", ""), case.get("name", ""), node.get("message", ""), (node.text or "").strip()))
+          with open(summary, "a", encoding="utf-8") as out:
+              out.write("## JVM test failures\\n")
+              if failures:
+                  for cls, name, message, detail in failures:
+                      out.write(f"- **{cls}.{name}** — {message}\\n  {detail[:1200]}\\n")
+              else:
+                  out.write("No failed JVM test cases were found in the available XML reports.\\n")
+          PY
       - name: Reject native libraries in APK
         shell: bash
         run: |

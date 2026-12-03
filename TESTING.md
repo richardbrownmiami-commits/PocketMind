@@ -28,9 +28,9 @@ Follow [PHONE-CHECKLIST.md](PHONE-CHECKLIST.md) on the intended 32-bit ARMv7 han
 
 ## Known test boundaries
 - Live provider calls are skipped in ordinary CI when secrets are absent.
-- Setup-to-chat and Settings-to-Setup Robolectric transition tests are ignored after repeated failures; verify those flows manually on Android 11.
+- Setup-to-chat and Settings-to-Setup Robolectric transition tests are ignored after repeated failures; verify those flows manually on Android 11. The reminder receiver Robolectric test is also ignored after repeated asynchronous receiver/Room failures; the AlarmManager registration and boot-reschedule tests remain enabled. Verify actual notification delivery on Android 11 hardware.
 - A green build does not prove SMS/call-log distribution-policy eligibility, OEM notification-listener behavior, or background survival.
-- Exact reminder/alarm/timer scheduling uses AlarmManager and local notifications; verify exact-alarm and notification behavior on the target device and OEM build.
+- Reminder delivery uses AlarmManager and local notifications; alarm/timer requests are also handed off to the installed Clock app when supported. Verify exact-alarm permission behavior, notification delivery, Clock handoff, reboot restoration, and OEM battery behavior on the target handset.
 - No test can substitute for physical ARMv7 and 2–3 GB RAM validation.
 
 ## Setup permission checklist

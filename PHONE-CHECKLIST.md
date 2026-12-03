@@ -46,7 +46,10 @@ Use this checklist on a real Android 11 (API 30) 32-bit ARMv7 device, ideally wi
 - [ ] Test calculator and time parsing with valid and invalid inputs.
 - [ ] Test local memory save/recall and confirm sensitive values are redacted.
 - [ ] Confirm a local-write tool displays an explicit confirmation and that Deny causes no local change.
-- [ ] Verify reminder/alarm/timer tools only create persisted records. **Do not expect a due-time alarm or notification**; delivery scheduling is not implemented.
+- [ ] Create a reminder at least two minutes ahead; verify a due-time notification appears and the reminder is marked complete.
+- [ ] Reboot with a future reminder pending; verify it is rescheduled and delivered after reboot.
+- [ ] Create an alarm and timer; verify the installed Clock app receives the handoff when supported and PocketMind's fallback notification works.
+- [ ] Repeat with exact-alarm access denied/re-enabled and with OEM battery restrictions; record any deferred or missed delivery.
 - [ ] Verify the tool log is bounded and redacted.
 
 ## Upgrade and release signing
