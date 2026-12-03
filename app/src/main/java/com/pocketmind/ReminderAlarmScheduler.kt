@@ -75,8 +75,8 @@ object ReminderAlarmScheduler {
             Intent(AlarmClock.ACTION_SET_ALARM)
                 .putExtra(AlarmClock.EXTRA_HOUR, local.hour)
                 .putExtra(AlarmClock.EXTRA_MINUTES, local.minute)
-                .putExtra(AlarmManager.EXTRA_MESSAGE, label)
-                .putExtra(AlarmManager.EXTRA_SKIP_UI, false)
+                .putExtra(AlarmClock.EXTRA_MESSAGE, label)
+                .putExtra(AlarmClock.EXTRA_SKIP_UI, false)
         }
         if (intent.resolveActivity(context.packageManager) != null) {
             runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }

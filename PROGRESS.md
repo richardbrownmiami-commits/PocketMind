@@ -42,7 +42,7 @@ Updated: 2026-12-03. A milestone is complete only when its implementation, tests
 
 - [x] T5 — Replaced Inbox and Activity placeholders with Room-backed notification/SMS/call and tool-activity lists, loading/empty/error states, and API 30 tab-rendering regression coverage. Required Build and test run 47122707708 passed on commit 5056cc30926c7b1dd026024e2442c4dd98cb42b8.
 
-- [ ] M14 — Implement exact local reminder scheduling and notification delivery, reboot rescheduling, alarm/timer handoff to the Clock app, and API 30 Robolectric coverage. Implementation pushed; required CI attempt 1 failed at Kotlin compilation; corrected AlarmClock imports/constants and the ChatViewModel scheduler import; awaiting retry CI.
+- [ ] M14 — Implement exact local reminder scheduling and notification delivery, reboot rescheduling, alarm/timer handoff to the Clock app, and API 30 Robolectric coverage. Implementation pushed; required CI attempts 1 and 2 failed at Kotlin compilation. Attempt 1 fixed the wrong AlarmManager class and missing ChatViewModel import; attempt 2 exposed two remaining AlarmManager extras in the alarm branch, now corrected to AlarmClock.
 M14 CI attempt 1 failed on required Build and test run 47124005100 during Kotlin compilation. First five compiler error lines:
   1. `e: .../ReminderAlarmScheduler.kt:68:33 Unresolved reference 'ACTION_SET_TIMER'.`
   2. `e: .../ReminderAlarmScheduler.kt:69:18 Unresolved reference 'putExtra'.`
@@ -58,3 +58,11 @@ Root causes: Clock intent actions/extras belong to android.provider.AlarmClock, 
 - Live provider validation requires repository secrets OPENROUTER_API_KEY, GEMINI_API_KEY, and GROQ_API_KEY and manual workflow dispatch; these secrets are never used in normal CI.
 - OEM background limits, real permission flows, and ARMv7 low-memory performance require physical-device testing.
 - Exact alarms may be deferred by Android power-management policies or OEM battery controls; verify delivery and reboot restoration on the target ARMv7 handset. Android 13+ notification permission and exact-alarm settings can also affect delivery.
+
+M14 CI attempt 2 failed on required Build and test run 47127915744 during Kotlin compilation. Compiler error lines:
+  1. `e: .../ReminderAlarmScheduler.kt:78:40 Unresolved reference 'EXTRA_MESSAGE'.`
+  2. `e: .../ReminderAlarmScheduler.kt:79:40 Unresolved reference 'EXTRA_SKIP_UI'.`
+  3. `> Task :app:compileDebugKotlin FAILED`
+  4. `* What went wrong:`
+  5. `Execution failed for task ':app:compileDebugKotlin'.`
+Root cause: the alarm branch retained two AlarmManager.EXTRA_* references after the timer branch was corrected. Both now use AlarmClock extras.
