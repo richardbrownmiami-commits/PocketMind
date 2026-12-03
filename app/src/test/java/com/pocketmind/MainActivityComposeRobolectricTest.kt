@@ -21,6 +21,8 @@ class MainActivityComposeRobolectricTest {
     @Test
     fun firstLaunchShowsSetupThenChatAndFourNavigationTabs() {
         composeRule.onNodeWithTag("setup_screen").assertExists()
+        composeRule.onNodeWithTag("setup_permission_contacts").assertExists()
+        composeRule.onNodeWithTag("setup_grant_permissions").assertExists()
         composeRule.onNodeWithTag("setup_continue").performClick()
         composeRule.onNodeWithTag("chat_screen").assertExists()
         composeRule.onNodeWithTag("nav_chat").assertExists()

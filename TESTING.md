@@ -61,6 +61,10 @@ CI and x86_64 emulator results do not establish real-device compatibility. Follo
 - Reminder/alarm/timer records are persisted, but due-time scheduling and notification delivery are not implemented.
 - No test can substitute for physical ARMv7 and 2–3 GB RAM validation.
 
+## Setup permission checklist
+
+On first launch, the setup screen lists SMS, call-history, and contacts access independently. Tap **Grant selected permissions** and verify Android 11 displays runtime permission prompts; grant or deny each permission and confirm the status refreshes. Contacts access is declared as `android.permission.READ_CONTACTS`. **Continue to Chat** remains available when permissions are skipped or denied.
+
 ## Outbound AI privacy checks
 
 In Settings, enable **Private data: don’t send to online AI** and send a test message containing an email address and phone number. Verify the outbound provider payload contains `[REDACTED EMAIL]` and `[REDACTED PHONE]`, not the original values. Turn both optional privacy switches off and repeat: email/phone values may pass through, but OTPs, PINs, payment-card numbers, and account numbers must still be redacted. Existing conversation history and tool-result text are sanitized before they are sent to the provider as well.
