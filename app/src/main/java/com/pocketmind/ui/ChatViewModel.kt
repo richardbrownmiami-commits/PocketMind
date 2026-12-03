@@ -8,6 +8,7 @@ import com.pocketmind.EncryptedProviderKeyStore
 import com.pocketmind.ProviderClient
 import com.pocketmind.ProviderConfig
 import com.pocketmind.ProviderKind
+import com.pocketmind.ReminderAlarmScheduler
 import com.pocketmind.ToolRegistry
 import com.pocketmind.WebToolService
 import com.pocketmind.data.ChatMessageEntity

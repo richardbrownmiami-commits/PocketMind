@@ -42,7 +42,15 @@ Updated: 2026-12-03. A milestone is complete only when its implementation, tests
 
 - [x] T5 — Replaced Inbox and Activity placeholders with Room-backed notification/SMS/call and tool-activity lists, loading/empty/error states, and API 30 tab-rendering regression coverage. Required Build and test run 47122707708 passed on commit 5056cc30926c7b1dd026024e2442c4dd98cb42b8.
 
-- [ ] M14 — Implement exact local reminder scheduling and notification delivery, reboot rescheduling, alarm/timer handoff to the Clock app, and API 30 Robolectric coverage. Implementation pushed; awaiting required Build and test CI.
+- [ ] M14 — Implement exact local reminder scheduling and notification delivery, reboot rescheduling, alarm/timer handoff to the Clock app, and API 30 Robolectric coverage. Implementation pushed; required CI attempt 1 failed at Kotlin compilation; corrected AlarmClock imports/constants and the ChatViewModel scheduler import; awaiting retry CI.
+M14 CI attempt 1 failed on required Build and test run 47124005100 during Kotlin compilation. First five compiler error lines:
+  1. `e: .../ReminderAlarmScheduler.kt:68:33 Unresolved reference 'ACTION_SET_TIMER'.`
+  2. `e: .../ReminderAlarmScheduler.kt:69:18 Unresolved reference 'putExtra'.`
+  3. `e: .../ReminderAlarmScheduler.kt:69:40 Unresolved reference 'EXTRA_LENGTH'.`
+  4. `e: .../ReminderAlarmScheduler.kt:70:40 Unresolved reference 'EXTRA_MESSAGE'.`
+  5. `e: .../ReminderAlarmScheduler.kt:71:40 Unresolved reference 'EXTRA_SKIP_UI'.`
+Root causes: Clock intent actions/extras belong to android.provider.AlarmClock, not AlarmManager; ChatViewModel also lacked the ReminderAlarmScheduler import. Corrected both source files before retrying CI.
+
 
 ## Known problems
 

@@ -4,6 +4,7 @@ import android.app.AlarmManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.provider.AlarmClock
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -65,15 +66,15 @@ object ReminderAlarmScheduler {
     /** Hand off alarms/timers to the user's installed Clock app when it supports these intents. */
     fun launchClockIntent(context: Context, triggerAt: Long, label: String, isTimer: Boolean) {
         val intent = if (isTimer) {
-            Intent(AlarmManager.ACTION_SET_TIMER)
-                .putExtra(AlarmManager.EXTRA_LENGTH, ((triggerAt - System.currentTimeMillis()) / 1000L).coerceAtLeast(1).toInt())
-                .putExtra(AlarmManager.EXTRA_MESSAGE, label)
-                .putExtra(AlarmManager.EXTRA_SKIP_UI, false)
+            Intent(AlarmClock.ACTION_SET_TIMER)
+                .putExtra(AlarmClock.EXTRA_LENGTH, ((triggerAt - System.currentTimeMillis()) / 1000L).coerceAtLeast(1).toInt())
+                .putExtra(AlarmClock.EXTRA_MESSAGE, label)
+                .putExtra(AlarmClock.EXTRA_SKIP_UI, false)
         } else {
             val local = Instant.ofEpochMilli(triggerAt).atZone(ZoneId.systemDefault())
-            Intent(AlarmManager.ACTION_SET_ALARM)
-                .putExtra(AlarmManager.EXTRA_HOUR, local.hour)
-                .putExtra(AlarmManager.EXTRA_MINUTES, local.minute)
+            Intent(AlarmClock.ACTION_SET_ALARM)
+                .putExtra(AlarmClock.EXTRA_HOUR, local.hour)
+                .putExtra(AlarmClock.EXTRA_MINUTES, local.minute)
                 .putExtra(AlarmManager.EXTRA_MESSAGE, label)
                 .putExtra(AlarmManager.EXTRA_SKIP_UI, false)
         }
