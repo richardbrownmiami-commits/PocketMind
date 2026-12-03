@@ -157,8 +157,10 @@ interface PocketMindDao {
     suspend fun recentCalls(limit: Int = 20): List<CallEntity>
     @Query("SELECT * FROM reminders WHERE completed = 0 ORDER BY triggerAt LIMIT 20")
     suspend fun pendingReminders(): List<ReminderEntity>
+    @Query("UPDATE reminders SET completed = 1 WHERE id = :id") suspend fun completeReminder(id: Long)
     @Query("SELECT * FROM alarms WHERE enabled = 1 ORDER BY triggerAt LIMIT 20")
     suspend fun enabledAlarms(): List<AlarmEntity>
+    @Query("UPDATE alarms SET enabled = 0 WHERE id = :id") suspend fun disableAlarm(id: Long)
     @Query("SELECT * FROM calc_history ORDER BY createdAt DESC LIMIT MIN(:limit, 20)")
     suspend fun recentCalcHistory(limit: Int = 20): List<CalcHistoryEntity>
     @Query("SELECT * FROM memory WHERE `key` = :key LIMIT 1")

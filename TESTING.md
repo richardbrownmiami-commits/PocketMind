@@ -30,7 +30,7 @@ Follow [PHONE-CHECKLIST.md](PHONE-CHECKLIST.md) on the intended 32-bit ARMv7 han
 - Live provider calls are skipped in ordinary CI when secrets are absent.
 - Setup-to-chat and Settings-to-Setup Robolectric transition tests are ignored after repeated failures; verify those flows manually on Android 11.
 - A green build does not prove SMS/call-log distribution-policy eligibility, OEM notification-listener behavior, or background survival.
-- Reminder/alarm/timer records are persisted, but due-time scheduling and notification delivery are not implemented.
+- Exact reminder/alarm/timer scheduling uses AlarmManager and local notifications; verify exact-alarm and notification behavior on the target device and OEM build.
 - No test can substitute for physical ARMv7 and 2–3 GB RAM validation.
 
 ## Setup permission checklist
@@ -44,3 +44,6 @@ Enable **Private data: don’t send to online AI** and send a test message conta
 
 ## Chat screen and conversation storage
 The chat UI uses a lifecycle-scoped ChatViewModel and Room chat_messages table. Existing v1 databases are upgraded with the Room 1-to-2 migration. Provider requests require a saved encrypted primary key and valid provider/model settings.
+
+## Reminder, alarm, and timer delivery
+Reminders are scheduled with AlarmManager and delivered through a notification channel. Pending reminders and enabled alarm/timer records are restored after BOOT_COMPLETED. Alarm and timer tools also hand off to the installed Clock app using ACTION_SET_ALARM / ACTION_SET_TIMER when supported; PocketMind retains its own scheduled notification as a fallback. On Android 13+, grant notification permission; verify delivery, reboot restoration, and OEM battery behavior on the target handset.

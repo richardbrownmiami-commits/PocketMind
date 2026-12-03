@@ -69,7 +69,17 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     providerProvider = { settings.getString("web_search_provider", "BRAVE") ?: "BRAVE" }
                 )
                 val runner = AgentRunner(
-                    ProviderClient(), ToolRegistry(dao, webTools = webTools),
+                    ProviderClient(), ToolRegistry(
+                        dao,
+                        webTools = webTools,
+                        scheduleReminder = { id, triggerAt, title ->
+                            ReminderAlarmScheduler.schedule(application, ReminderAlarmScheduler.KIND_REMINDER, id, triggerAt, title)
+                        },
+                        scheduleAlarm = { id, triggerAt, label, isTimer ->
+                            ReminderAlarmScheduler.schedule(application, if (isTimer) ReminderAlarmScheduler.KIND_TIMER else ReminderAlarmScheduler.KIND_ALARM, id, triggerAt, label)
+                            ReminderAlarmScheduler.launchClockIntent(application, triggerAt, label, isTimer)
+                        }
+                    ),
                     blockPrivateData = settings.getBoolean("block_private_data", true),
                     redactPersonalData = settings.getBoolean("redact_personal_data", true)
                 )

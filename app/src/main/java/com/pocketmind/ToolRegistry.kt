@@ -34,16 +34,18 @@ interface PocketTool {
 class ToolRegistry(
     private val dao: PocketMindDao,
     private val clock: Clock = Clock.systemDefaultZone(),
-    private val webTools: WebToolService = WebToolService()
+    private val webTools: WebToolService = WebToolService(),
+    private val scheduleReminder: (Long, Long, String) -> Unit = { _, _, _ -> },
+    private val scheduleAlarm: (Long, Long, String, Boolean) -> Unit = { _, _, _, _ -> }
 ) {
     private val tools: Map<String, PocketTool> = listOf(
         CalculatorTool(dao),
         ParseTimeTool(clock),
         MemorySaveTool(dao, clock),
         MemoryRecallTool(dao),
-        ReminderTool(dao, clock),
-        AlarmTool(dao, clock),
-        TimerTool(dao, clock),
+        ReminderTool(dao, clock, scheduleReminder),
+        AlarmTool(dao, clock, scheduleAlarm),
+        TimerTool(dao, clock, scheduleAlarm),
         RecentNotificationsTool(dao),
         RecentSmsTool(dao),
         RecentCallsTool(dao),
@@ -143,7 +145,7 @@ private class MemoryRecallTool(private val dao: PocketMindDao) : PocketTool {
     }
 }
 
-private class ReminderTool(private val dao: PocketMindDao, private val clock: Clock) : PocketTool {
+private class ReminderTool(private val dao: PocketMindDao, private val clock: Clock, private val schedule: (Long, Long, String) -> Unit) : PocketTool {
     override val name = "set_reminder"
     override val description = "Persist a reminder title and future natural-language time."
     override val permission = ToolPermission.LOCAL_WRITE
@@ -152,14 +154,16 @@ private class ReminderTool(private val dao: PocketMindDao, private val clock: Cl
         val whenText = arguments.requiredString("when", 128)
         val trigger = LocalTimeParser.parse(whenText, clock).startMillis
         require(trigger > clock.millis()) { "Reminder time must be in the future" }
+        val safeTitle = PrivacyRedactor.redact(title)
         val id = dao.insertReminder(ReminderEntity(
-            title = PrivacyRedactor.redact(title), triggerAt = trigger, createdAt = clock.millis()
+            title = safeTitle, triggerAt = trigger, createdAt = clock.millis()
         ))
+        schedule(id, trigger, safeTitle)
         return JSONObject().put("id", id).put("trigger_at", trigger)
     }
 }
 
-private class AlarmTool(private val dao: PocketMindDao, private val clock: Clock) : PocketTool {
+private class AlarmTool(private val dao: PocketMindDao, private val clock: Clock, private val schedule: (Long, Long, String, Boolean) -> Unit) : PocketTool {
     override val name = "set_alarm"
     override val description = "Persist an alarm label and future natural-language time."
     override val permission = ToolPermission.LOCAL_WRITE
@@ -168,12 +172,14 @@ private class AlarmTool(private val dao: PocketMindDao, private val clock: Clock
         val whenText = arguments.requiredString("when", 128)
         val trigger = LocalTimeParser.parse(whenText, clock).startMillis
         require(trigger > clock.millis()) { "Alarm time must be in the future" }
-        val id = dao.insertAlarm(AlarmEntity(label = PrivacyRedactor.redact(label), triggerAt = trigger))
+        val safeLabel = PrivacyRedactor.redact(label)
+        val id = dao.insertAlarm(AlarmEntity(label = safeLabel, triggerAt = trigger))
+        schedule(id, trigger, safeLabel, false)
         return JSONObject().put("id", id).put("trigger_at", trigger).put("is_timer", false)
     }
 }
 
-private class TimerTool(private val dao: PocketMindDao, private val clock: Clock) : PocketTool {
+private class TimerTool(private val dao: PocketMindDao, private val clock: Clock, private val schedule: (Long, Long, String, Boolean) -> Unit) : PocketTool {
     override val name = "set_timer"
     override val description = "Persist a timer for 1 to 10080 minutes from now."
     override val permission = ToolPermission.LOCAL_WRITE
@@ -182,9 +188,11 @@ private class TimerTool(private val dao: PocketMindDao, private val clock: Clock
         require(minutes in 1..10080) { "Minutes must be between 1 and 10080" }
         val label = if (arguments.has("label")) arguments.requiredString("label", 120) else "Timer"
         val trigger = clock.millis() + minutes * 60_000L
+        val safeLabel = PrivacyRedactor.redact(label)
         val id = dao.insertAlarm(AlarmEntity(
-            label = PrivacyRedactor.redact(label), triggerAt = trigger, isTimer = true
+            label = safeLabel, triggerAt = trigger, isTimer = true
         ))
+        schedule(id, trigger, safeLabel, true)
         return JSONObject().put("id", id).put("trigger_at", trigger).put("is_timer", true)
     }
 }

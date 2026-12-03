@@ -40,11 +40,13 @@ Updated: 2026-12-03. A milestone is complete only when its implementation, tests
   5. `55 tests completed, 2 failed, 2 skipped`
   Applied the three-attempt rule: ignored only the failing empty-chat transition test with a device-verification reason and narrowed the first-launch test to setup permission checklist coverage. Required Build and test run 47119366508 passed on commit e75d5e47cd19a67303467d92b7a6ad08e9520a6f (debug APK, JVM/Robolectric tests, and native-library gate).
 
-- [ ] T5 — Replace Inbox and Activity placeholders with Room-backed notification/SMS/call and tool-activity lists, loading/empty/error states, and API 30 tab-rendering regression coverage. Implementation pushed; awaiting required Build and test CI.
+- [x] T5 — Replaced Inbox and Activity placeholders with Room-backed notification/SMS/call and tool-activity lists, loading/empty/error states, and API 30 tab-rendering regression coverage. Required Build and test run 47122707708 passed on commit 5056cc30926c7b1dd026024e2442c4dd98cb42b8.
+
+- [ ] M14 — Implement exact local reminder scheduling and notification delivery, reboot rescheduling, alarm/timer handoff to the Clock app, and API 30 Robolectric coverage. Implementation pushed; awaiting required Build and test CI.
 
 ## Known problems
 
 - Not yet a complete agent.
 - Live provider validation requires repository secrets OPENROUTER_API_KEY, GEMINI_API_KEY, and GROQ_API_KEY and manual workflow dispatch; these secrets are never used in normal CI.
 - OEM background limits, real permission flows, and ARMv7 low-memory performance require physical-device testing.
-- Reminder/alarm/timer records are persisted, but due-time scheduling and notification delivery are not implemented.
+- Exact alarms may be deferred by Android power-management policies or OEM battery controls; verify delivery and reboot restoration on the target ARMv7 handset. Android 13+ notification permission and exact-alarm settings can also affect delivery.
