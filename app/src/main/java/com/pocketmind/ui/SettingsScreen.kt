@@ -34,6 +34,12 @@ fun SettingsScreen(viewModel: SettingsViewModel, onOpenSetup: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp).testTag("settings_screen"),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Provider settings", style = androidx.compose.material3.MaterialTheme.typography.headlineMedium)
+        Text("API keys (encrypted on this device; every configured provider is an automatic fallback)")
+        SecretField("Gemini API key", state.geminiApiKey, false, "settings_gemini_key", { value -> viewModel.edit { it.copy(geminiApiKey = value, apiKey = if (it.provider == ProviderKind.GEMINI) value else it.apiKey) } }, {}, false)
+        SecretField("Groq API key", state.groqApiKey, false, "settings_groq_key", { value -> viewModel.edit { it.copy(groqApiKey = value, apiKey = if (it.provider == ProviderKind.GROQ) value else it.apiKey) } }, {}, false)
+        SecretField("OpenRouter API key", state.openrouterApiKey, false, "settings_openrouter_key", { value -> viewModel.edit { it.copy(openrouterApiKey = value, apiKey = if (it.provider == ProviderKind.OPENROUTER) value else it.apiKey) } }, {}, false)
+        SecretField("OpenAI API key", state.openaiApiKey, false, "settings_openai_key", { value -> viewModel.edit { it.copy(openaiApiKey = value, apiKey = if (it.provider == ProviderKind.OPENAI) value else it.apiKey) } }, {}, false)
+        Text("Gemini, Groq and OpenRouter may offer free-tier models subject to quotas. OpenAI API usage generally requires billing.")
         ProviderPicker("Primary provider", state.provider, "settings_provider") { selected ->
             viewModel.selectProvider(selected)
         }
@@ -46,6 +52,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, onOpenSetup: () -> Unit) {
             ProviderKind.OPENROUTER -> listOf("meta-llama/llama-3.3-70b-instruct:free")
             ProviderKind.GEMINI -> listOf("gemini-2.0-flash")
             ProviderKind.GROQ -> listOf("llama-3.3-70b-versatile")
+            ProviderKind.OPENAI -> listOf("gpt-4o-mini")
             ProviderKind.CUSTOM -> emptyList()
         }
         if (suggestedModels.isNotEmpty()) {
@@ -92,15 +99,16 @@ fun SettingsScreen(viewModel: SettingsViewModel, onOpenSetup: () -> Unit) {
         Row {
             OutlinedButton(onClick = { webExpanded = true }, modifier = Modifier.testTag("settings_web_provider")) { Text(state.webSearchProvider) }
             DropdownMenu(expanded = webExpanded, onDismissRequest = { webExpanded = false }) {
-                listOf("BRAVE", "TAVILY").forEach { provider ->
+                listOf("DUCKDUCKGO", "BRAVE", "TAVILY").forEach { provider ->
                     DropdownMenuItem(text = { Text(provider) }, onClick = {
                         viewModel.edit { it.copy(webSearchProvider = provider) }; webExpanded = false
                     })
                 }
             }
         }
-        SecretField("Web search API key", state.webSearchKey, false, "settings_web_key",
-            { value -> viewModel.edit { it.copy(webSearchKey = value) } }, {}, false)
+        Text("DuckDuckGo is free and needs no key. Configured Brave and Tavily keys are tried automatically if DuckDuckGo is unavailable or has no results.")
+        SecretField("Brave Search API key (fallback)", state.braveSearchKey, false, "settings_brave_key", { value -> viewModel.edit { it.copy(braveSearchKey = value) } }, {}, false)
+        SecretField("Tavily API key (fallback)", state.tavilySearchKey, false, "settings_tavily_key", { value -> viewModel.edit { it.copy(tavilySearchKey = value) } }, {}, false)
         Text("Privacy")
         SettingSwitch("Private data: don’t send to online AI", state.blockPrivateData, "settings_block_private_data") { value ->
             viewModel.edit { it.copy(blockPrivateData = value) }

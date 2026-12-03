@@ -38,7 +38,8 @@ class WebToolServiceTest {
             http = client, apiKeyProvider = { "test-web-key" }, providerProvider = { "BRAVE" },
             hostAllowed = { it == "localhost" },
             braveSearchEndpoint = server.url("/res/v1/web/search").toString(),
-            tavilySearchEndpoint = server.url("/search").toString()
+            tavilySearchEndpoint = server.url("/search").toString(),
+            duckDuckGoSearchEndpoint = server.url("/html/").toString()
         )
     }
 
@@ -88,9 +89,18 @@ class WebToolServiceTest {
         assertFalse(runCatching { blocked.fetch("https://127.0.0.1/private") }.isSuccess)
     }
 
-    @Test fun searchRequiresConfiguredApiKey() = runBlocking {
-        val noKey = WebToolService(apiKeyProvider = { null })
+    @Test fun searchRequiresConfiguredApiKeyWhenPaidProviderSelected() = runBlocking {
+        val noKey = WebToolService(apiKeyProvider = { null }, providerProvider = { "BRAVE" })
         val error = runCatching { noKey.search("test") }.exceptionOrNull()
-        assertTrue(error?.message.orEmpty().contains("API key"))
+        assertTrue(error?.message.orEmpty().contains("fallback"))
+    }
+
+    @Test fun duckDuckGoSearchWorksWithoutAnApiKey() = runBlocking {
+        server.enqueue(MockResponse().addHeader("Content-Type", "text/html")
+            .setBody("""<div class="result"><a class="result__a" href="https://example.com/docs">Example Docs</a><a class="result__snippet">Free result snippet</a></div>"""))
+        val ddg = WebToolService(http = client, duckDuckGoSearchEndpoint = server.url("/html/").toString())
+        val data = ddg.search("PocketMind")
+        assertEquals("duckduckgo", data.getString("provider"))
+        assertEquals("https://example.com/docs", data.getJSONArray("results").getJSONObject(0).getString("url"))
     }
 }

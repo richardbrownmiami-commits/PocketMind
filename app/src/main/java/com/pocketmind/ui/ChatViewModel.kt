@@ -49,26 +49,34 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             _error.value = false
             _status.value = "Preparing request…"
             try {
-                val kind = runCatching { ProviderKind.valueOf(settings.getString("provider", ProviderKind.OPENROUTER.name)!!) }.getOrDefault(ProviderKind.OPENROUTER)
-                val key = keyStore.read("primary").orEmpty()
-                val model = settings.getString("model", "").orEmpty()
-                val baseUrl = settings.getString("base_url", kind.endpoint).orEmpty().ifBlank { kind.endpoint }
-                val config = ProviderConfig(kind, baseUrl, model, key).validated()
-                val fallback = if (settings.getBoolean("fallback_enabled", false)) {
-                    val fallbackKind = runCatching { ProviderKind.valueOf(settings.getString("fallback_provider", "GROQ")!!) }.getOrDefault(ProviderKind.GROQ)
-                    val fallbackKey = keyStore.read("fallback").orEmpty()
-                    val fallbackModel = settings.getString("fallback_model", "").orEmpty()
-                    if (fallbackKey.isNotBlank() && fallbackModel.isNotBlank())
-                        ProviderConfig(fallbackKind, settings.getString("fallback_base_url", fallbackKind.endpoint).orEmpty(), fallbackModel, fallbackKey).validated()
-                    else null
-                } else null
+                val preferred = runCatching { ProviderKind.valueOf(settings.getString("provider", ProviderKind.OPENROUTER.name)!!) }.getOrDefault(ProviderKind.OPENROUTER)
+                val order = listOf(preferred, ProviderKind.GEMINI, ProviderKind.GROQ, ProviderKind.OPENROUTER, ProviderKind.OPENAI).distinct()
+                fun defaultModel(kind: ProviderKind) = when (kind) {
+                    ProviderKind.GEMINI -> "gemini-2.0-flash"
+                    ProviderKind.GROQ -> "llama-3.3-70b-versatile"
+                    ProviderKind.OPENROUTER -> "meta-llama/llama-3.3-70b-instruct:free"
+                    ProviderKind.OPENAI -> "gpt-4o-mini"
+                    ProviderKind.CUSTOM -> settings.getString("model", "").orEmpty()
+                }
+                val configured = order.mapNotNull { kind ->
+                    val key = if (kind == ProviderKind.CUSTOM) keyStore.read("primary").orEmpty() else keyStore.read(kind.name.lowercase()).orEmpty()
+                    if (key.isBlank()) null else {
+                        val model = if (kind == preferred) settings.getString("model", "").orEmpty().ifBlank { defaultModel(kind) } else defaultModel(kind)
+                        val base = if (kind == preferred) settings.getString("base_url", kind.endpoint).orEmpty().ifBlank { kind.endpoint } else kind.endpoint
+                        ProviderConfig(kind, base, model, key)
+                    }
+                }
+                val config = configured.firstOrNull()?.validated()
+                    ?: throw IllegalStateException("Add at least one Gemini, Groq, OpenRouter or OpenAI API key in Settings.")
+                val fallback = configured.drop(1).map { it.validated() }
                 val prior = JSONArray()
                 dao.recentChatMessages(40).asReversed().forEach { item -> prior.put(JSONObject().put("role", item.role).put("content", item.content)) }
                 dao.insertChatMessage(ChatMessageEntity(role = "user", content = text))
                 _status.value = "Thinking…"
                 val webTools = WebToolService(
                     apiKeyProvider = { runCatching { keyStore.read("web_search") }.getOrNull() },
-                    providerProvider = { settings.getString("web_search_provider", "BRAVE") ?: "BRAVE" }
+                    providerProvider = { settings.getString("web_search_provider", "DUCKDUCKGO") ?: "DUCKDUCKGO" },
+                    fallbackApiKeyProvider = { provider -> runCatching { keyStore.read("web_" + provider.lowercase()) ?: keyStore.read("web_search") }.getOrNull() }
                 )
                 val runner = AgentRunner(
                     ProviderClient(), ToolRegistry(

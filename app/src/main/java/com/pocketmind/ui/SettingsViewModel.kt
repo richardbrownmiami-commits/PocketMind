@@ -23,7 +23,8 @@ data class SettingsUiState(
     val fallbackEnabled: Boolean = false, val fallbackProvider: ProviderKind = ProviderKind.GROQ,
     val fallbackApiKey: String = "", val fallbackModel: String = "",
     val fallbackBaseUrl: String = ProviderKind.GROQ.endpoint,
-    val webSearchProvider: String = "BRAVE", val webSearchKey: String = "",
+    val geminiApiKey: String = "", val groqApiKey: String = "", val openrouterApiKey: String = "", val openaiApiKey: String = "",
+    val webSearchProvider: String = "DUCKDUCKGO", val webSearchKey: String = "", val braveSearchKey: String = "", val tavilySearchKey: String = "",
     val blockPrivateData: Boolean = true, val redactPersonalData: Boolean = true,
     val status: String = "Settings are stored on this device.",
     val models: List<String> = emptyList(), val loadingModels: Boolean = false
@@ -42,14 +43,20 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         return SettingsUiState(
             provider = provider,
             apiKey = runCatching { keyStore.read(provider.name.lowercase()) ?: keyStore.read("primary").orEmpty() }.getOrDefault(""),
+            geminiApiKey = runCatching { keyStore.read("gemini") ?: if (provider == ProviderKind.GEMINI) keyStore.read("primary") else null }.getOrNull().orEmpty(),
+            groqApiKey = runCatching { keyStore.read("groq") ?: if (provider == ProviderKind.GROQ) keyStore.read("primary") else null }.getOrNull().orEmpty(),
+            openrouterApiKey = runCatching { keyStore.read("openrouter") ?: if (provider == ProviderKind.OPENROUTER) keyStore.read("primary") else null }.getOrNull().orEmpty(),
+            openaiApiKey = runCatching { keyStore.read("openai") ?: if (provider == ProviderKind.OPENAI) keyStore.read("primary") else null }.getOrNull().orEmpty(),
             model = prefs.getString("model", "").orEmpty(),
             baseUrl = prefs.getString("base_url", provider.endpoint).orEmpty().ifBlank { provider.endpoint },
             fallbackEnabled = prefs.getBoolean("fallback_enabled", false), fallbackProvider = fallback,
             fallbackApiKey = runCatching { keyStore.read("fallback") }.getOrNull().orEmpty(),
             fallbackModel = prefs.getString("fallback_model", "").orEmpty(),
             fallbackBaseUrl = prefs.getString("fallback_base_url", fallback.endpoint).orEmpty().ifBlank { fallback.endpoint },
-            webSearchProvider = prefs.getString("web_search_provider", "BRAVE").orEmpty(),
+            webSearchProvider = prefs.getString("web_search_provider", "DUCKDUCKGO").orEmpty(),
             webSearchKey = runCatching { keyStore.read("web_search") }.getOrNull().orEmpty(),
+            braveSearchKey = runCatching { keyStore.read("web_brave") }.getOrNull().orEmpty(),
+            tavilySearchKey = runCatching { keyStore.read("web_tavily") }.getOrNull().orEmpty(),
             blockPrivateData = prefs.getBoolean("block_private_data", true),
             redactPersonalData = prefs.getBoolean("redact_personal_data", true)
         )
@@ -58,7 +65,13 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     fun edit(change: (SettingsUiState) -> SettingsUiState) { _state.value = change(_state.value) }
 
     fun selectProvider(provider: ProviderKind) {
-        val key = runCatching { keyStore.read(provider.name.lowercase()) }.getOrNull().orEmpty()
+        val key = when (provider) {
+            ProviderKind.GEMINI -> _state.value.geminiApiKey
+            ProviderKind.GROQ -> _state.value.groqApiKey
+            ProviderKind.OPENROUTER -> _state.value.openrouterApiKey
+            ProviderKind.OPENAI -> _state.value.openaiApiKey
+            ProviderKind.CUSTOM -> _state.value.apiKey
+        }
         edit { it.copy(provider = provider, apiKey = key, baseUrl = provider.endpoint) }
     }
 
@@ -76,15 +89,26 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                 .putString("fallback_provider", s.fallbackProvider.name).putString("fallback_model", s.fallbackModel.trim())
                 .putString("fallback_base_url", s.fallbackBaseUrl.trim()).putString("web_search_provider", s.webSearchProvider)
                 .putBoolean("block_private_data", s.blockPrivateData).putBoolean("redact_personal_data", s.redactPersonalData).commit())
-            if (s.apiKey.isBlank()) { keyStore.delete(s.provider.name.lowercase()); keyStore.delete("primary") }
-            else { keyStore.save(s.provider.name.lowercase(), s.apiKey.trim()); keyStore.save("primary", s.apiKey.trim()) }
+            saveKey("gemini", s.geminiApiKey); saveKey("groq", s.groqApiKey)
+            saveKey("openrouter", s.openrouterApiKey); saveKey("openai", s.openaiApiKey)
+            val selectedKey = when (s.provider) {
+                ProviderKind.GEMINI -> s.geminiApiKey
+                ProviderKind.GROQ -> s.groqApiKey
+                ProviderKind.OPENROUTER -> s.openrouterApiKey
+                ProviderKind.OPENAI -> s.openaiApiKey
+                ProviderKind.CUSTOM -> s.apiKey
+            }
+            if (selectedKey.isBlank()) keyStore.delete("primary") else keyStore.save("primary", selectedKey.trim())
             if (s.fallbackApiKey.isBlank()) keyStore.delete("fallback") else keyStore.save("fallback", s.fallbackApiKey.trim())
             if (s.webSearchKey.isBlank()) keyStore.delete("web_search") else keyStore.save("web_search", s.webSearchKey.trim())
+            saveKey("web_brave", s.braveSearchKey); saveKey("web_tavily", s.tavilySearchKey)
             _state.value = s.copy(status = "Settings saved securely.")
         } catch (e: Exception) {
             _state.value = s.copy(status = "Could not save settings: " + (e.message ?: "invalid configuration"))
         }
     }
+
+    private fun saveKey(name: String, value: String) { if (value.isBlank()) keyStore.delete(name) else keyStore.save(name, value.trim()) }
 
     fun testConnection() {
         val s = _state.value

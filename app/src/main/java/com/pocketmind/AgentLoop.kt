@@ -2,7 +2,7 @@ package com.pocketmind
 import org.json.JSONArray
 import org.json.JSONObject
 fun interface CompletionGateway {
- suspend fun complete(primary: ProviderConfig, messages: JSONArray, tools: JSONArray?, fallback: ProviderConfig?): ProviderReply
+ suspend fun complete(primary: ProviderConfig, messages: JSONArray, tools: JSONArray?, fallback: List<ProviderConfig>): ProviderReply
 }
 data class AgentTurn(val messages: JSONArray, val response: String)
 class AgentRunner(
@@ -14,7 +14,7 @@ class AgentRunner(
  private val redactPersonalData: Boolean = true
 ) {
  init { require(maxRounds in 1..8); require(maxCallsPerRound in 1..8) }
- suspend fun runTurn(previousMessages: JSONArray, userText: String, config: ProviderConfig, fallback: ProviderConfig? = null, confirmWrite: suspend (ProviderToolCall) -> Boolean): AgentTurn {
+ suspend fun runTurn(previousMessages: JSONArray, userText: String, config: ProviderConfig, fallback: List<ProviderConfig> = emptyList(), confirmWrite: suspend (ProviderToolCall) -> Boolean): AgentTurn {
   require(userText.isNotBlank() && userText.length <= 4000) { "Message must be 1 to 4000 characters" }
   val messages = JSONArray(previousMessages.toString())
   for (index in 0 until messages.length()) {

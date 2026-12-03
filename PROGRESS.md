@@ -1,6 +1,6 @@
 # PocketMind implementation progress
 
-Updated: 2026-12-03. A milestone is complete only when its implementation, tests, and GitHub Actions run are green.
+Updated: 2026-12-04. A milestone is complete only when its implementation, tests, and GitHub Actions run are green.
 
 - [x] M1 — CI green for JVM 17; debug APK artifact verified. Build pipeline green: run 46830921477 built the debug APK, passed unit tests, and passed the no-native-libraries APK gate. Artifact: pocketmind-step1 (run 46830921477).
 - [x] M2 — Room database + FTS + in-memory tests. CI verified: run 46830921477 passes database CRUD, FTS lifecycle, and bounded-filter tests.
@@ -129,3 +129,7 @@ T6 CI attempt 3 failed on required Build and test run 47196380629. First five fa
   4. `> Task :app:testDebugUnitTest FAILED`
   5. `FAILURE: Build failed with an exception.`
 Root cause: the light-theme Compose test continued to time out waiting for the Empty Chat semantics node even after the bounded wait was added. This is the third failed attempt (#101 Compose capture timeout, #102 immediate semantics assertion, #103 semantics/window timeout). Per the explicit three-attempt policy, both inherited theme screenshot tests are now @Ignore'd; screenshot automation is deferred to physical Android 11 ARMv7 validation. The workflow's `ui-screenshots` artifact upload step remains active with `if: always()` and successfully uploaded artifact 15770802810 on run #103.
+
+
+- [ ] Improvement 1 — Free web search: DuckDuckGo HTML results are the default no-key provider; configured Brave and Tavily keys are tried automatically when DuckDuckGo fails or returns no results. Public HTTPS page fetch and bounded extraction remain unchanged. CI verification pending.
+- [ ] Improvement 2 — Multi-provider AI keys: Settings exposes independent encrypted Gemini, Groq, OpenRouter, and OpenAI keys; the preferred configured provider is tried first and all other configured providers are automatic fallbacks, with model defaults. Gemini/Groq/OpenRouter free-tier access depends on provider quotas; OpenAI API generally requires billing. CI verification pending.

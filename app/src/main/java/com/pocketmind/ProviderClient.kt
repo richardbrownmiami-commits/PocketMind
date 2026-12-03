@@ -26,6 +26,7 @@ enum class ProviderKind(val endpoint: String) {
     OPENROUTER("https://openrouter.ai/api/v1"),
     GEMINI("https://generativelanguage.googleapis.com/v1beta/openai/"),
     GROQ("https://api.groq.com/openai/v1"),
+    OPENAI("https://api.openai.com/v1"),
     CUSTOM("")
 }
 
@@ -84,9 +85,9 @@ class ProviderClient(
         primary: ProviderConfig,
         messages: JSONArray,
         tools: JSONArray?,
-        fallback: ProviderConfig?
+        fallback: List<ProviderConfig>
     ): ProviderReply {
-        val configs = listOfNotNull(primary.validated(), fallback?.validated())
+        val configs = (listOf(primary) + fallback).distinctBy { it.kind }.map { it.validated() }
         var last: Exception? = null
         for (config in configs) {
             try {
@@ -99,9 +100,9 @@ class ProviderClient(
         throw last ?: IOException("Provider request failed")
     }
 
-    suspend fun complete(primary: ProviderConfig, messages: JSONArray): ProviderReply = complete(primary, messages, null, null)
+    suspend fun complete(primary: ProviderConfig, messages: JSONArray): ProviderReply = complete(primary, messages, null, emptyList())
 
-    suspend fun complete(primary: ProviderConfig, messages: JSONArray, fallback: ProviderConfig?): ProviderReply = complete(primary, messages, null, fallback)
+    suspend fun complete(primary: ProviderConfig, messages: JSONArray, fallback: ProviderConfig?): ProviderReply = complete(primary, messages, null, listOfNotNull(fallback))
 
     private suspend fun requestWithRetry(
         config: ProviderConfig, messages: JSONArray, tools: JSONArray?

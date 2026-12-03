@@ -19,50 +19,89 @@ class WebToolService(
         .connectTimeout(8, TimeUnit.SECONDS).readTimeout(8, TimeUnit.SECONDS)
         .callTimeout(12, TimeUnit.SECONDS).followRedirects(false).followSslRedirects(false).build(),
     private val apiKeyProvider: () -> String? = { null },
-    private val providerProvider: () -> String = { "BRAVE" },
+    private val providerProvider: () -> String = { "DUCKDUCKGO" },
+    private val fallbackApiKeyProvider: (String) -> String? = { apiKeyProvider() },
     private val hostAllowed: (String) -> Boolean = { host -> PublicHostPolicy.isPublicHost(host) },
     private val braveSearchEndpoint: String = "https://api.search.brave.com/res/v1/web/search",
-    private val tavilySearchEndpoint: String = "https://api.tavily.com/search"
+    private val tavilySearchEndpoint: String = "https://api.tavily.com/search",
+    private val duckDuckGoSearchEndpoint: String = "https://html.duckduckgo.com/html/"
 ) {
     private data class BoundedResponse(val text: String, val contentType: String)
 
     suspend fun search(query: String): JSONObject = withContext(Dispatchers.IO) {
         val q = query.trim()
         require(q.isNotEmpty() && q.length <= 200) { "Search query must be 1 to 200 characters" }
-        val key = apiKeyProvider()?.trim().orEmpty()
-        require(key.isNotEmpty() && key.length <= 512) { "Add a Brave Search or Tavily API key in Settings" }
-        val provider = providerProvider().uppercase()
-        val request = when (provider) {
-            "BRAVE" -> {
-                val url = braveSearchEndpoint.toHttpUrl().newBuilder()
-                    .addQueryParameter("q", q).addQueryParameter("count", "5").build()
-                Request.Builder().url(url).header("Accept", "application/json")
-                    .header("X-Subscription-Token", key).get().build()
-            }
-            "TAVILY" -> {
-                val payload = JSONObject().put("api_key", key).put("query", q)
-                    .put("search_depth", "basic").put("max_results", 5)
-                    .put("include_answer", false).toString()
-                Request.Builder().url(tavilySearchEndpoint).header("Accept", "application/json")
-                    .post(payload.toRequestBody("application/json; charset=utf-8".toMediaType())).build()
-            }
-            else -> throw IllegalArgumentException("Search provider must be BRAVE or TAVILY")
+        val selected = providerProvider().uppercase()
+        val order = when (selected) {
+            "BRAVE" -> listOf("BRAVE", "TAVILY", "DUCKDUCKGO")
+            "TAVILY" -> listOf("TAVILY", "BRAVE", "DUCKDUCKGO")
+            else -> listOf("DUCKDUCKGO", "BRAVE", "TAVILY")
         }
-        val body = JSONObject(executeBounded(request, 256 * 1024).text)
-        val source = if (provider == "BRAVE") body.optJSONObject("web")?.optJSONArray("results")
-            else body.optJSONArray("results")
+        var lastError: Exception? = null
+        for (provider in order) {
+            val key = if (provider == "DUCKDUCKGO") "" else fallbackApiKeyProvider(provider)?.trim().orEmpty()
+            if (provider != "DUCKDUCKGO" && key.isBlank()) continue
+            try {
+                val results = when (provider) {
+                    "DUCKDUCKGO" -> searchDuckDuckGo(q)
+                    "BRAVE" -> searchBrave(q, key)
+                    else -> searchTavily(q, key)
+                }
+                val paidFallback = order.drop(1).any { fallbackApiKeyProvider(it)?.isNotBlank() == true }
+                if (results.length() > 0 || provider == order.last() || (provider == "DUCKDUCKGO" && !paidFallback)) {
+                    return@withContext JSONObject().put("provider", provider.lowercase())
+                        .put("query", q).put("count", results.length()).put("results", results)
+                }
+            } catch (e: Exception) { lastError = e }
+        }
+        throw lastError ?: IllegalArgumentException("Web search is unavailable. Add a Brave or Tavily key for fallback search.")
+    }
+
+    private fun searchBrave(query: String, key: String): JSONArray {
+        val url = braveSearchEndpoint.toHttpUrl().newBuilder().addQueryParameter("q", query).addQueryParameter("count", "5").build()
+        val request = Request.Builder().url(url).header("Accept", "application/json").header("X-Subscription-Token", key).get().build()
+        val source = JSONObject(executeBounded(request, 256 * 1024).text).optJSONObject("web")?.optJSONArray("results") ?: JSONArray()
+        return normalizeResults(source, "description")
+    }
+
+    private fun searchTavily(query: String, key: String): JSONArray {
+        val payload = JSONObject().put("api_key", key).put("query", query).put("search_depth", "basic")
+            .put("max_results", 5).put("include_answer", false).toString()
+        val request = Request.Builder().url(tavilySearchEndpoint).header("Accept", "application/json")
+            .post(payload.toRequestBody("application/json; charset=utf-8".toMediaType())).build()
+        val source = JSONObject(executeBounded(request, 256 * 1024).text).optJSONArray("results") ?: JSONArray()
+        return normalizeResults(source, "content")
+    }
+
+    private fun searchDuckDuckGo(query: String): JSONArray {
+        val url = duckDuckGoSearchEndpoint.toHttpUrl().newBuilder().addQueryParameter("q", query).build()
+        val request = Request.Builder().url(url).header("User-Agent", "Mozilla/5.0 (Linux; Android 11) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36")
+            .header("Accept", "text/html").get().build()
+        val html = executeBounded(request, 256 * 1024).text
         val rows = JSONArray()
-        if (source != null) for (i in 0 until minOf(source.length(), 5)) {
+        val pattern = Regex("""(?is)<a[^>]*class=["'][^"']*result__a[^"']*["'][^>]*href=["']([^"']+)["'][^>]*>(.*?)</a>""")
+        val snippets = Regex("""(?is)<(?:a|td)[^>]*class=["'][^"']*result__snippet[^"']*["'][^>]*>(.*?)</(?:a|td)>""")
+            .findAll(html).map { plainText(it.groupValues[1]) }.iterator()
+        for (match in pattern.findAll(html).take(5)) {
+            val raw = match.groupValues[1]
+            val target = runCatching { raw.toHttpUrl().queryParameter("uddg") }.getOrNull() ?: raw.takeIf { it.startsWith("https://") }
+            if (target.isNullOrBlank() || !target.startsWith("https://")) continue
+            rows.put(JSONObject().put("title", plainText(match.groupValues[2]).take(180))
+                .put("url", target.take(2048)).put("snippet", if (snippets.hasNext()) snippets.next().take(600) else ""))
+        }
+        return rows
+    }
+
+    private fun normalizeResults(source: JSONArray, snippetField: String): JSONArray {
+        val rows = JSONArray()
+        for (i in 0 until minOf(source.length(), 5)) {
             val item = source.optJSONObject(i) ?: continue
             val title = item.optString("title").take(180)
             val url = item.optString("url").take(2048)
-            val snippet = item.optString(if (provider == "BRAVE") "description" else "content").take(600)
-            if (title.isNotBlank() && url.startsWith("https://")) {
-                rows.put(JSONObject().put("title", title).put("url", url).put("snippet", snippet))
-            }
+            if (title.isNotBlank() && url.startsWith("https://")) rows.put(JSONObject()
+                .put("title", title).put("url", url).put("snippet", item.optString(snippetField).take(600)))
         }
-        JSONObject().put("provider", provider.lowercase()).put("query", q)
-            .put("count", rows.length()).put("results", rows)
+        return rows
     }
 
     suspend fun fetch(address: String): JSONObject = withContext(Dispatchers.IO) {
