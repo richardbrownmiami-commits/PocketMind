@@ -75,3 +75,12 @@ M14 CI attempt 3 failed on required Build and test run 47128380564 during Kotlin
   4. `> Task :app:compileDebugKotlin FAILED`
   5. `Execution failed for task ':app:compileDebugKotlin'.`
 Root cause: the scheduler callbacks referenced AndroidViewModel's private inherited `application` property rather than the constructor argument. Added an explicit private `appContext` property and routed reminder/alarm/timer callbacks through it.
+
+
+M14 CI attempt 4 failed on required Build and test run 47157776388 during test-source compilation. First five compiler error lines:
+  1. `e: .../ReminderAlarmRobolectricTest.kt:48:56 Only safe (?.) or non-null asserted (!!.) calls are allowed on a nullable receiver of type 'org.robolectric.shadows.ShadowAlarmManager.ScheduledAlarm?'.`
+  2. `e: .../ReminderAlarmRobolectricTest.kt:60:21 Unresolved reference 'buildBroadcastReceiver'.`
+  3. `e: .../ReminderAlarmRobolectricTest.kt:61:48 Unresolved reference 'onReceive'.`
+  4. `e: .../ReminderAlarmRobolectricTest.kt:66:46 Unresolved reference 'getAllNotifications'.`
+  5. `e: .../ReminderAlarmRobolectricTest.kt:73:21 Unresolved reference 'buildBroadcastReceiver'.`
+Root cause: test code used unavailable Robolectric helper APIs and dereferenced a nullable scheduled alarm. Replaced receiver construction with explicit broadcast dispatch through the application context, used the notification manager's Robolectric shadow, and asserted the scheduled alarm after a non-null check.
