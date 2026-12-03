@@ -96,7 +96,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                 val reply = withContext(Dispatchers.IO) { ProviderClient(http).complete(config, messages) }
                 _state.value = _state.value.copy(status = if (reply.content.isNotBlank()) "Connection successful." else "Connected; provider returned an empty reply.")
             } catch (e: Exception) {
-                _state.value = _state.value.copy(status = "Connection failed: " + (e.message ?: "unknown error").take(160))
+                _state.value = _state.value.copy(status = "Connection failed: " + (e.message ?: e.javaClass.simpleName))
             }
         }
     }

@@ -42,6 +42,21 @@ fun SettingsScreen(viewModel: SettingsViewModel, onOpenSetup: () -> Unit) {
             { viewModel.edit { it.copy(revealKey = !it.revealKey) } }, true)
         OutlinedTextField(state.model, { value -> viewModel.edit { it.copy(model = value) } },
             label = { Text("Model ID") }, modifier = Modifier.fillMaxWidth().testTag("settings_model"))
+        val suggestedModels = when (state.provider) {
+            ProviderKind.OPENROUTER -> listOf("meta-llama/llama-3.3-70b-instruct:free")
+            ProviderKind.GEMINI -> listOf("gemini-2.0-flash")
+            ProviderKind.GROQ -> listOf("llama-3.3-70b-versatile")
+            ProviderKind.CUSTOM -> emptyList()
+        }
+        if (suggestedModels.isNotEmpty()) {
+            Text("Suggested models")
+            suggestedModels.forEachIndexed { index, model ->
+                OutlinedButton(onClick = { viewModel.edit { it.copy(model = model) } },
+                    modifier = Modifier.fillMaxWidth().testTag("settings_suggested_model_" + index)) {
+                    Text(model)
+                }
+            }
+        }
         if (state.provider == ProviderKind.OPENROUTER) {
             OutlinedButton(onClick = viewModel::loadOpenRouterModels, enabled = !state.loadingModels,
                 modifier = Modifier.testTag("settings_load_models")) { Text(if (state.loadingModels) "Loading models…" else "Load tool-capable OpenRouter models") }
