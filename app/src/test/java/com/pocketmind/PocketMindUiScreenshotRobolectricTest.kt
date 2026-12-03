@@ -2,13 +2,12 @@ package com.pocketmind
 
 import android.content.Context
 import android.graphics.Bitmap
-import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.test.captureToImage
+import android.graphics.Canvas
+import android.view.View
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import com.pocketmind.data.ChatMessageEntity
@@ -76,7 +75,10 @@ abstract class PocketMindUiScreenshotTest(private val themeName: String) {
 
     private fun capture(fileName: String) {
         composeRule.waitForIdle()
-        val bitmap = composeRule.onRoot().captureToImage().asAndroidBitmap()
+        val decorView = composeRule.activity.window.decorView
+        composeRule.waitUntil(5_000) { decorView.width > 0 && decorView.height > 0 }
+        val bitmap = Bitmap.createBitmap(decorView.width, decorView.height, Bitmap.Config.ARGB_8888)
+        decorView.draw(Canvas(bitmap))
         val directory = File("build/reports/ui-screenshots/$themeName")
         assertTrue("Could not create screenshot directory: $directory", directory.mkdirs() || directory.isDirectory)
         val output = File(directory, "$fileName.png")
