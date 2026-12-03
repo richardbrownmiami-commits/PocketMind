@@ -6,14 +6,6 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
-@Entity(tableName = "chat_messages", indices = [Index("createdAt")])
-data class ChatMessageEntity(
-    @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val role: String,
-    val content: String,
-    val createdAt: Long = System.currentTimeMillis()
-)
-
 @Entity(tableName = "notifications", indices = [Index("receivedAt")])
 data class NotificationEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
