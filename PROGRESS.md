@@ -133,3 +133,5 @@ Root cause: the light-theme Compose test continued to time out waiting for the E
 
 - [ ] Improvement 1 — Free web search: DuckDuckGo HTML results are the default no-key provider; configured Brave and Tavily keys are tried automatically when DuckDuckGo fails or returns no results. Public HTTPS page fetch and bounded extraction remain unchanged. CI verification pending.
 - [ ] Improvement 2 — Multi-provider AI keys: Settings exposes independent encrypted Gemini, Groq, OpenRouter, and OpenAI keys; the preferred configured provider is tried first and all other configured providers are automatic fallbacks, with model defaults. Gemini/Groq/OpenRouter free-tier access depends on provider quotas; OpenAI API generally requires billing. CI verification pending.
+
+- Follow-up review: removed the duplicate legacy single-provider key field and manual single-fallback controls from Settings; the legacy custom-provider key input remains available only when Custom is selected. Added a no-key DuckDuckGo fallback regression test for the selected Brave path.

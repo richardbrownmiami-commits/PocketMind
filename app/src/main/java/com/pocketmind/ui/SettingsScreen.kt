@@ -43,9 +43,11 @@ fun SettingsScreen(viewModel: SettingsViewModel, onOpenSetup: () -> Unit) {
         ProviderPicker("Primary provider", state.provider, "settings_provider") { selected ->
             viewModel.selectProvider(selected)
         }
-        SecretField("API key", state.apiKey, state.revealKey, "settings_api_key",
-            { value -> viewModel.edit { it.copy(apiKey = value) } },
-            { viewModel.edit { it.copy(revealKey = !it.revealKey) } }, true)
+        if (state.provider == ProviderKind.CUSTOM) {
+            SecretField("Custom provider API key", state.apiKey, state.revealKey, "settings_api_key",
+                { value -> viewModel.edit { it.copy(apiKey = value) } },
+                { viewModel.edit { it.copy(revealKey = !it.revealKey) } }, true)
+        }
         OutlinedTextField(state.model, { value -> viewModel.edit { it.copy(model = value) } },
             label = { Text("Model ID") }, modifier = Modifier.fillMaxWidth().testTag("settings_model"))
         val suggestedModels = when (state.provider) {
@@ -81,19 +83,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, onOpenSetup: () -> Unit) {
             Button(onClick = viewModel::save, modifier = Modifier.testTag("settings_save")) { Text("Save settings") }
             OutlinedButton(onClick = viewModel::testConnection, modifier = Modifier.testTag("settings_test_connection")) { Text("Test connection") }
         }
-        Text("Fallback provider")
-        Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-            Text("Enable fallback")
-            Switch(state.fallbackEnabled, { value -> viewModel.edit { it.copy(fallbackEnabled = value) } },
-                modifier = Modifier.testTag("settings_fallback_enabled"))
-        }
-        ProviderPicker("Fallback provider", state.fallbackProvider, "settings_fallback_provider") { selected ->
-            viewModel.selectFallbackProvider(selected)
-        }
-        SecretField("Fallback API key", state.fallbackApiKey, false, "settings_fallback_key",
-            { value -> viewModel.edit { it.copy(fallbackApiKey = value) } }, {}, false)
-        OutlinedTextField(state.fallbackModel, { value -> viewModel.edit { it.copy(fallbackModel = value) } },
-            label = { Text("Fallback model ID") }, modifier = Modifier.fillMaxWidth().testTag("settings_fallback_model"))
+        Text("AI fallback is automatic: PocketMind tries the selected provider first, then every other provider with a saved key.")
         Text("Web search")
         var webExpanded by remember { mutableStateOf(false) }
         Row {

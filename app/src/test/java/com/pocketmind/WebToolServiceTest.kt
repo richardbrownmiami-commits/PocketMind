@@ -89,10 +89,14 @@ class WebToolServiceTest {
         assertFalse(runCatching { blocked.fetch("https://127.0.0.1/private") }.isSuccess)
     }
 
-    @Test fun searchRequiresConfiguredApiKeyWhenPaidProviderSelected() = runBlocking {
-        val noKey = WebToolService(apiKeyProvider = { null }, providerProvider = { "BRAVE" })
-        val error = runCatching { noKey.search("test") }.exceptionOrNull()
-        assertTrue(error?.message.orEmpty().contains("fallback"))
+    @Test fun selectedPaidProviderFallsBackToDuckDuckGoWithoutAKey() = runBlocking {
+        server.enqueue(MockResponse().addHeader("Content-Type", "text/html")
+            .setBody("""<div class="result"><a class="result__a" href="https://example.com/free">Free result</a></div>"""))
+        val noKey = WebToolService(http = client, apiKeyProvider = { null }, providerProvider = { "BRAVE" },
+            duckDuckGoSearchEndpoint = server.url("/html/").toString())
+        val data = noKey.search("test")
+        assertEquals("duckduckgo", data.getString("provider"))
+        assertEquals(1, data.getInt("count"))
     }
 
     @Test fun duckDuckGoSearchWorksWithoutAnApiKey() = runBlocking {
