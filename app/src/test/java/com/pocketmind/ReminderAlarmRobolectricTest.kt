@@ -74,6 +74,15 @@ class ReminderAlarmRobolectricTest {
         assertTrue("scheduledAlarms=${shadow.scheduledAlarms}", shadow.scheduledAlarms.isNotEmpty())
     }
 
+    @Test fun plannerUsesInjectedClockAndFakeAlarmGateway() {
+        val clock = java.time.Clock.fixed(java.time.Instant.parse("2026-12-04T00:00:00Z"), java.time.ZoneOffset.UTC)
+        val scheduled = mutableListOf<Long>()
+        val planner = ReminderPlanner(clock, AlarmGateway { _, _, triggerAt, _ -> scheduled += triggerAt })
+        assertTrue("Future alarm is accepted", planner.schedule(ReminderAlarmScheduler.KIND_REMINDER, 1L, clock.millis() + 60_000L, "test"))
+        assertEquals("Gateway receives exact trigger", listOf(clock.millis() + 60_000L), scheduled)
+        assertTrue("Past alarm is rejected", !planner.schedule(ReminderAlarmScheduler.KIND_REMINDER, 2L, clock.millis(), "past"))
+    }
+
     private fun awaitCondition(description: String, condition: () -> Boolean) {
         val deadline = System.currentTimeMillis() + 2_000
         while (System.currentTimeMillis() < deadline) {

@@ -23,22 +23,32 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.10.2
-      - name: Require release signing secrets and prepare keystore
+      - name: Check release signing secrets and prepare keystore
+        id: signing
         shell: bash
         run: |
           set -euo pipefail
+          missing=()
           for name in ANDROID_SIGNING_KEYSTORE_BASE64 ANDROID_SIGNING_STORE_PASSWORD ANDROID_SIGNING_KEY_ALIAS ANDROID_SIGNING_KEY_PASSWORD; do
-            if [[ -z "${!name:-}" ]]; then
-              echo "::error::Repository secret $name is required to publish an installable signed release APK."
-              exit 1
-            fi
+            if [[ -z "${!name:-}" ]]; then missing+=("$name"); fi
           done
-          printf '%s' "$ANDROID_SIGNING_KEYSTORE_BASE64" | base64 --decode > "$ANDROID_SIGNING_KEYSTORE_PATH"
-          test -s "$ANDROID_SIGNING_KEYSTORE_PATH"
-          chmod 600 "$ANDROID_SIGNING_KEYSTORE_PATH"
+          if (( ${#missing[@]} > 0 )); then
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "Release signing unavailable. Missing repository secrets: ${missing[*]}. A debug APK will be built and uploaded as an artifact." >> "$GITHUB_STEP_SUMMARY"
+          else
+            printf '%s' "$ANDROID_SIGNING_KEYSTORE_BASE64" | base64 --decode > "$ANDROID_SIGNING_KEYSTORE_PATH"
+            test -s "$ANDROID_SIGNING_KEYSTORE_PATH"
+            chmod 600 "$ANDROID_SIGNING_KEYSTORE_PATH"
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          fi
       - name: Build minified signed release APK
+        if: steps.signing.outputs.available == 'true'
         run: gradle --stacktrace assembleRelease
+      - name: Build debug APK fallback when signing secrets are missing
+        if: steps.signing.outputs.available != 'true'
+        run: gradle --stacktrace assembleDebug
       - name: Reject native libraries in release APK
+        if: steps.signing.outputs.available == 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -50,8 +60,10 @@ jobs:
             exit 1
           fi
       - name: Verify APK signature
+        if: steps.signing.outputs.available == 'true'
         run: apksigner verify --verbose app/build/outputs/apk/release/app-release.apk
       - name: Publish APK on GitHub Release
+        if: steps.signing.outputs.available == 'true'
         uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true
@@ -65,3 +77,11 @@ jobs:
           path: |
             app/build/outputs/apk/release/*.apk
             release-apk-entries.txt
+
+      - name: Upload debug APK fallback
+        if: steps.signing.outputs.available != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: pocketmind-v0.1.1-debug-fallback
+          if-no-files-found: error
+          path: app/build/outputs/apk/debug/app-debug.apk

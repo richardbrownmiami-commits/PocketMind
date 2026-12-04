@@ -20,7 +20,7 @@ import org.json.JSONObject
 data class SettingsUiState(
     val provider: ProviderKind = ProviderKind.OPENROUTER, val apiKey: String = "", val model: String = "",
     val baseUrl: String = ProviderKind.OPENROUTER.endpoint, val revealKey: Boolean = false,
-    val fallbackEnabled: Boolean = false, val fallbackProvider: ProviderKind = ProviderKind.GROQ,
+    val fallbackEnabled: Boolean = true, val fallbackProvider: ProviderKind = ProviderKind.GROQ,
     val fallbackApiKey: String = "", val fallbackModel: String = "",
     val fallbackBaseUrl: String = ProviderKind.GROQ.endpoint,
     val geminiApiKey: String = "", val groqApiKey: String = "", val openrouterApiKey: String = "", val openaiApiKey: String = "",
@@ -57,7 +57,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                 }
             },
             baseUrl = prefs.getString("base_url", provider.endpoint).orEmpty().ifBlank { provider.endpoint },
-            fallbackEnabled = prefs.getBoolean("fallback_enabled", false), fallbackProvider = fallback,
+            fallbackEnabled = prefs.getBoolean("fallback_enabled", true), fallbackProvider = fallback,
             fallbackApiKey = runCatching { keyStore.read("fallback") }.getOrNull().orEmpty(),
             fallbackModel = prefs.getString("fallback_model", "").orEmpty(),
             fallbackBaseUrl = prefs.getString("fallback_base_url", fallback.endpoint).orEmpty().ifBlank { fallback.endpoint },
@@ -129,6 +129,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                 _state.value = _state.value.copy(status = if (reply.content.isNotBlank()) "Connection successful." else "Connected; provider returned an empty reply.")
             } catch (e: Exception) {
                 _state.value = _state.value.copy(status = "Connection failed: " + (e.message ?: e.javaClass.simpleName))
+                prefs.edit().putString("last_provider_error", e.message ?: e.javaClass.simpleName).apply()
             }
         }
     }

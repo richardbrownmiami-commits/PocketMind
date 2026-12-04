@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.pocketmind.AgentRunner
+import com.pocketmind.DataSync
 import com.pocketmind.EncryptedProviderKeyStore
 import com.pocketmind.ProviderClient
 import com.pocketmind.ProviderConfig
@@ -50,7 +51,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             _status.value = "Preparing request…"
             try {
                 val preferred = runCatching { ProviderKind.valueOf(settings.getString("provider", ProviderKind.OPENROUTER.name)!!) }.getOrDefault(ProviderKind.OPENROUTER)
-                val order = listOf(preferred, ProviderKind.GEMINI, ProviderKind.GROQ, ProviderKind.OPENROUTER, ProviderKind.OPENAI).distinct()
+                val order = if (settings.getBoolean("fallback_enabled", true)) listOf(preferred, ProviderKind.GEMINI, ProviderKind.GROQ, ProviderKind.OPENROUTER, ProviderKind.OPENAI).distinct() else listOf(preferred)
                 fun defaultModel(kind: ProviderKind) = when (kind) {
                     ProviderKind.GEMINI -> "gemini-2.0-flash"
                     ProviderKind.GROQ -> "llama-3.3-70b-versatile"
@@ -81,6 +82,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 val runner = AgentRunner(
                     ProviderClient(), ToolRegistry(
                         dao,
+                        context = appContext,
+                        beforeInboxRead = { DataSync(appContext, dao).sync("before_inbox_tool") },
                         webTools = webTools,
                         scheduleReminder = { id, triggerAt, title ->
                             ReminderAlarmScheduler.schedule(appContext, ReminderAlarmScheduler.KIND_REMINDER, id, triggerAt, title)
@@ -101,7 +104,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                         if (confirmationResult === deferred) confirmationResult = null
                         _confirmation.value = null
                     }
-                }, fallback = fallback)
+                }, fallback = fallback, onToolStatus = { toolStatus -> _status.value = toolStatus })
                 dao.insertChatMessage(ChatMessageEntity(role = "assistant", content = result.response))
                 lastFailedMessage = null
                 _status.value = "Ready"
@@ -109,6 +112,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 lastFailedMessage = text
                 _error.value = true
                 _status.value = "Request failed: " + (e.message ?: "unknown error").take(180)
+                settings.edit().putString("last_provider_error", _status.value).apply()
             } finally { _sending.value = false }
         }
     }

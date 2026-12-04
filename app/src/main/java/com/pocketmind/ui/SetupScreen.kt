@@ -1,7 +1,11 @@
 package com.pocketmind.ui
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.PowerManager
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -14,77 +18,172 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-
-private data class SetupPermission(val label: String, val permission: String, val tag: String)
-
-private val setupPermissions = listOf(
-    SetupPermission("SMS messages", Manifest.permission.READ_SMS, "setup_permission_sms"),
-    SetupPermission("Call history", Manifest.permission.READ_CALL_LOG, "setup_permission_calls"),
-    SetupPermission("Contacts", Manifest.permission.READ_CONTACTS, "setup_permission_contacts")
-)
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
+import com.pocketmind.DataSync
+import com.pocketmind.PocketMindForegroundService
+import com.pocketmind.data.PocketMindDatabase
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
-fun SetupScreen(onContinue: () -> Unit) {
+fun SetupScreen(onContinue: () -> Unit, refreshKey: Int = 0) {
     val context = LocalContext.current
-    var permissionRefresh by rememberSaveable { mutableIntStateOf(0) }
-    val permissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions()
-    ) { permissionRefresh++ }
-    val permissionStates = remember(permissionRefresh) {
-        setupPermissions.map { permission ->
-            permission to (context.checkSelfPermission(permission.permission) == PackageManager.PERMISSION_GRANTED)
-        }
+    val scope = rememberCoroutineScope()
+    var refresh by rememberSaveable { mutableIntStateOf(0) }
+    var importing by remember { mutableStateOf(false) }
+    var importResult by remember { mutableStateOf("") }
+    var serviceEnabled by remember { mutableStateOf(context.getSharedPreferences("device_sync", 0).getBoolean("service_enabled", false)) }
+    val permissions = listOf(
+        Manifest.permission.READ_SMS,
+        Manifest.permission.RECEIVE_SMS,
+        Manifest.permission.READ_CALL_LOG,
+        Manifest.permission.READ_CONTACTS
+    )
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        refresh++
+        scope.launch { withContext(Dispatchers.IO) {
+            DataSync(context, PocketMindDatabase.get(context).dao()).sync("setup_permission_result", force = true)
+        } }
     }
-    val missingPermissions = permissionStates.filterNot { it.second }.map { it.first.permission }
+    val granted = remember(refresh, refreshKey) { permissions.associateWith { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED } }
+    val notificationEnabled = remember(refresh, refreshKey) {
+        NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)
+    }
+    val power = context.getSystemService(PowerManager::class.java)
+    val batteryAllowed = remember(refresh, refreshKey) { power?.isIgnoringBatteryOptimizations(context.packageName) == true }
+    fun launchSettings(action: String, fallback: String = Settings.ACTION_SETTINGS) {
+        try { context.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        catch (_: Exception) { runCatching { context.startActivity(Intent(fallback).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+    }
+    LaunchedEffect(refreshKey) { refresh++ }
 
     Box(Modifier.fillMaxSize().testTag("navigation_destination_4")) {
-        Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp).testTag("setup_screen"),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp).testTag("setup_screen"),
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Welcome to PocketMind", style = MaterialTheme.typography.headlineMedium)
-            Text("Connect an AI provider in Settings to start chatting. Your API key is encrypted on this device.")
-            Text("Setup checklist", style = MaterialTheme.typography.titleMedium)
-            Text(
-                "Grant only the access you want PocketMind to use. You can change permissions later in Android Settings.",
-                style = MaterialTheme.typography.bodyMedium
-            )
-            permissionStates.forEach { (permission, granted) ->
-                Row(
-                    Modifier.fillMaxWidth().testTag(permission.tag),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(permission.label)
-                    Text(if (granted) "Allowed" else "Not allowed")
+            Text("Connect an AI provider in Settings. Grant only the device access you want PocketMind to use.")
+            Text("Device access", style = MaterialTheme.typography.titleLarge)
+            Card(Modifier.fillMaxWidth().testTag("setup_card_sms")) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("SMS messages", style = MaterialTheme.typography.titleMedium)
+                    Text("Import recent messages and receive new SMS broadcasts.")
+                    Text(if (granted[Manifest.permission.READ_SMS] == true && granted[Manifest.permission.RECEIVE_SMS] == true) "Allowed" else "Not allowed",
+                        modifier = Modifier.testTag("setup_permission_sms"))
+                    Button(onClick = { launcher.launch(arrayOf(Manifest.permission.READ_SMS, Manifest.permission.RECEIVE_SMS)) },
+                        modifier = Modifier.testTag("setup_allow_sms")) { Text("Allow") }
                 }
             }
-            OutlinedButton(
-                onClick = { if (missingPermissions.isNotEmpty()) permissionLauncher.launch(missingPermissions.toTypedArray()) },
-                enabled = missingPermissions.isNotEmpty(),
-                modifier = Modifier.testTag("setup_grant_permissions")
-            ) {
-                Text(if (missingPermissions.isEmpty()) "Permissions complete" else "Grant selected permissions")
+            Card(Modifier.fillMaxWidth().testTag("setup_card_calls")) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Call history", style = MaterialTheme.typography.titleMedium)
+                    Text("Import recent incoming, outgoing, missed and rejected calls.")
+                    Text(if (granted[Manifest.permission.READ_CALL_LOG] == true) "Allowed" else "Not allowed",
+                        modifier = Modifier.testTag("setup_permission_calls"))
+                    Button(onClick = { launcher.launch(arrayOf(Manifest.permission.READ_CALL_LOG)) },
+                        modifier = Modifier.testTag("setup_allow_calls")) { Text("Allow") }
+                }
             }
-            Text(
-                "PocketMind imports a bounded recent window after you grant access. You can skip this step and continue.",
-                style = MaterialTheme.typography.bodySmall
-            )
-            Button(onClick = onContinue, modifier = Modifier.testTag("setup_continue")) {
-                Text("Continue to Chat")
+            Card(Modifier.fillMaxWidth().testTag("setup_card_contacts")) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Contacts", style = MaterialTheme.typography.titleMedium)
+                    Text("Resolve phone numbers to saved contact names.")
+                    Text(if (granted[Manifest.permission.READ_CONTACTS] == true) "Allowed" else "Not allowed",
+                        modifier = Modifier.testTag("setup_permission_contacts"))
+                    Button(onClick = { launcher.launch(arrayOf(Manifest.permission.READ_CONTACTS)) },
+                        modifier = Modifier.testTag("setup_allow_contacts")) { Text("Allow") }
+                }
             }
+            Card(Modifier.fillMaxWidth().testTag("setup_card_notification_access")) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Notification access", style = MaterialTheme.typography.titleMedium)
+                    Text(if (notificationEnabled) "Enabled" else "Not enabled")
+                    Text("Android only allows this from a special settings screen. Find PocketMind in the list and turn it on.")
+                    Button(onClick = { launchSettings(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS) },
+                        modifier = Modifier.testTag("setup_notification_settings")) { Text("Open Notification access settings") }
+                }
+            }
+            Card(Modifier.fillMaxWidth().testTag("setup_card_battery")) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Battery optimization", style = MaterialTheme.typography.titleMedium)
+                    Text(if (batteryAllowed) "Allowed" else "Not allowed")
+                    Text("Allow background imports and reminders to run more reliably.")
+                    Button(onClick = {
+                        try { context.startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + context.packageName))) }
+                        catch (_: Exception) { launchSettings(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS) }
+                    }, modifier = Modifier.testTag("setup_battery_allow")) { Text("Allow unrestricted battery") }
+                }
+            }
+            Card(Modifier.fillMaxWidth().testTag("setup_card_service")) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Background service", style = MaterialTheme.typography.titleMedium)
+                    Text("Keep a visible local background-service notification while enabled.")
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(if (serviceEnabled) "Active" else "Off")
+                        Switch(checked = serviceEnabled, onCheckedChange = { enabled ->
+                            serviceEnabled = enabled
+                            context.getSharedPreferences("device_sync", 0).edit().putBoolean("service_enabled", enabled).apply()
+                            val intent = Intent(context, PocketMindForegroundService::class.java)
+                                .setAction(if (enabled) PocketMindForegroundService.ACTION_START else PocketMindForegroundService.ACTION_STOP)
+                            if (enabled) ContextCompat.startForegroundService(context, intent) else context.startService(intent)
+                        }, modifier = Modifier.testTag("setup_service_switch"))
+                    }
+                }
+            }
+            Card(Modifier.fillMaxWidth().testTag("setup_card_unused_permissions")) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Remove permissions if app is unused", style = MaterialTheme.typography.titleMedium)
+                    Text("Android may revoke permissions automatically. Open app details, choose Permissions, then turn off Remove permissions if app is unused.")
+                    OutlinedButton(onClick = {
+                        try { context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName))) }
+                        catch (_: Exception) { launchSettings(Settings.ACTION_SETTINGS) }
+                    }, modifier = Modifier.testTag("setup_unused_permissions")) { Text("Open app details") }
+                }
+            }
+            Card(Modifier.fillMaxWidth().testTag("setup_card_import")) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Import now", style = MaterialTheme.typography.titleMedium)
+                    Text("Read up to 300 recent SMS messages and calls into the local Inbox.")
+                    Button(enabled = !importing, onClick = {
+                        importing = true
+                        scope.launch {
+                            val result = withContext(Dispatchers.IO) {
+                                DataSync(context, PocketMindDatabase.get(context).dao()).sync("setup_import", force = true)
+                            }
+                            importResult = if (result.errors.isEmpty()) "Imported ${result.smsImported} SMS, ${result.callsImported} calls"
+                                else "Imported ${result.smsImported} SMS, ${result.callsImported} calls. " + result.errors.joinToString("; ")
+                            importing = false
+                            refresh++
+                        }
+                    }, modifier = Modifier.testTag("setup_import_now")) { Text("Import now") }
+                    if (importing) CircularProgressIndicator()
+                    if (importResult.isNotBlank()) Text(importResult, modifier = Modifier.testTag("setup_import_result"))
+                }
+            }
+            Text("Android may automatically revoke permissions when an app is unused.")
+            OutlinedButton(onClick = { launcher.launch(permissions.toTypedArray()) },
+                modifier = Modifier.testTag("setup_grant_permissions")) { Text("Allow selected permissions") }
+            Button(onClick = onContinue, modifier = Modifier.fillMaxWidth().testTag("setup_continue")) { Text("Continue to Chat") }
         }
     }
 }

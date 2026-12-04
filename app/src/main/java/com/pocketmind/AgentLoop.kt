@@ -14,7 +14,7 @@ class AgentRunner(
  private val redactPersonalData: Boolean = true
 ) {
  init { require(maxRounds in 1..8); require(maxCallsPerRound in 1..8) }
- suspend fun runTurn(previousMessages: JSONArray, userText: String, config: ProviderConfig, fallback: List<ProviderConfig> = emptyList(), confirmWrite: suspend (ProviderToolCall) -> Boolean): AgentTurn {
+ suspend fun runTurn(previousMessages: JSONArray, userText: String, config: ProviderConfig, fallback: List<ProviderConfig> = emptyList(), confirmWrite: suspend (ProviderToolCall) -> Boolean, onToolStatus: (String) -> Unit = {}): AgentTurn {
   require(userText.isNotBlank() && userText.length <= 4000) { "Message must be 1 to 4000 characters" }
   val messages = JSONArray(previousMessages.toString())
   for (index in 0 until messages.length()) {
@@ -48,12 +48,17 @@ class AgentRunner(
    messages.put(JSONObject().put("role","assistant").put("content",reply.content.take(2000)).put("tool_calls",assistantCalls))
    calls.forEachIndexed { i,call ->
     val id=call.id.takeIf { it.isNotBlank() } ?: "pocketmind_call_$i"
+    val label = when (call.name) { "recent_sms", "get_sms" -> "Reading SMS…"; "recent_calls", "get_calls" -> "Reading call history…"; "recent_notifications", "get_notifications" -> "Reading notifications…"; "inbox_summary" -> "Checking Inbox…"; else -> "Running ${call.name}…" }
+    onToolStatus(label)
     val permission=registry.permissionFor(call.name)
     val result=when {
      permission==null -> ToolResult.failure("Unknown tool")
      permission==ToolPermission.LOCAL_WRITE && !confirmWrite(call) -> ToolResult.failure("User declined this action; no local change was made.")
      else -> registry.execute(call.name,call.arguments,confirmed=permission==ToolPermission.LOCAL_WRITE)
     }
+    val count = runCatching { JSONObject(result.json).getJSONObject("data").optInt("count", -1) }.getOrDefault(-1)
+    val completion = if (count >= 0) "Checked $count " + when (call.name) { "recent_sms", "get_sms" -> "messages"; "recent_calls", "get_calls" -> "calls"; "recent_notifications", "get_notifications" -> "notifications"; else -> "items" } else if (result.succeeded) "Completed ${call.name}" else "Could not complete ${call.name}"
+    onToolStatus(completion)
     val guarded = UntrustedInputGuard.guard("tool_"+call.name, result.json, 4000,
      redactPrivateData = blockPrivateData || redactPersonalData)
     if (guarded.containsPromptInjection) untrustedInjectionObserved = true

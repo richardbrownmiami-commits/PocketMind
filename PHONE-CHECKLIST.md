@@ -13,7 +13,7 @@ Use this checklist on a real Android 11 (API 30) 32-bit ARMv7 device, ideally wi
 
 ## Provider and chat
 
-- [ ] Configure one provider name (`OPENROUTER`, `GEMINI`, or `GROQ`), a valid model ID, and a test API key.
+- [ ] Choose one provider (`OPENROUTER`, `GEMINI`, `GROQ`, `OPENAI`, or `CUSTOM`), a valid model ID, and a test API key.
 - [ ] Save settings, close/reopen the app, and verify the provider configuration remains available.
 - [ ] Verify a normal chat request and a provider error/rate-limit response are handled visibly.
 - [ ] Configure Brave or Tavily search separately; verify search works with a valid key and fails clearly without one.
@@ -23,13 +23,17 @@ Use this checklist on a real Android 11 (API 30) 32-bit ARMv7 device, ideally wi
 
 ## Device-data permissions and privacy
 
-- [ ] Confirm SMS and call-log access is requested only when the tester taps the permission action.
-- [ ] Grant SMS/call-log permissions and import a bounded recent window; verify counts and sample rows in Inbox summary.
+- [ ] In Setup, grant READ_SMS and RECEIVE_SMS, READ_CALL_LOG, and READ_CONTACTS (as desired).
+- [ ] Open Notification access settings, find PocketMind, and enable it; return and verify Enabled status.
+- [ ] Allow unrestricted battery use if available; enable the Background service only if persistent observer registration is desired.
+- [ ] Tap Import now and verify the Inbox status card counts, last-import timestamp, and imported rows.
 - [ ] Deny each permission and retry import; verify the app does not read protected data without the grant.
 - [ ] Revoke permissions in Android Settings and verify subsequent reads fail safely.
-- [ ] Enable notification access in Android Settings; post a test notification from another app and refresh Inbox summary.
+- [ ] Post a test notification from another app and verify it appears in Inbox; active notifications present when the listener connects should also be imported.
 - [ ] Disable notification access and verify capture stops.
 - [ ] Use synthetic test messages only; verify obvious OTP/card/account-number patterns are redacted before storage/display.
+- [ ] Ask PocketMind: “any missed calls today?”, “read my latest SMS”, “what notifications did I get?”, “remind me in 2 minutes”, and “what is 15% of 2400”.
+- [ ] Use Inbox → Copy diagnostics if any expected count is 0; the report must contain no message bodies, phone numbers, or API keys.
 - [ ] Review logcat and tool activity for accidental exposure of API keys or personal data.
 
 ## Background, reboot, and resource pressure

@@ -15,6 +15,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
 
@@ -33,15 +34,16 @@ object ReminderAlarmScheduler {
     private const val CHANNEL_ID = "pocketmind_reminders"
 
     fun schedule(context: Context, kind: String, id: Long, triggerAt: Long, title: String) {
-        require(kind in setOf(KIND_REMINDER, KIND_ALARM, KIND_TIMER))
-        if (triggerAt <= System.currentTimeMillis()) return
-        val pending = pendingIntent(context, kind, id, title)
-        val manager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        try {
-            manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending)
-        } catch (_: SecurityException) {
-            manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending)
-        }
+        val planner = ReminderPlanner(Clock.systemDefaultZone(), AlarmGateway { itemKind, itemId, at, label ->
+            val pending = pendingIntent(context, itemKind, itemId, label)
+            val manager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            try {
+                manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
+            } catch (_: SecurityException) {
+                manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
+            }
+        })
+        planner.schedule(kind, id, triggerAt, title)
     }
 
     fun cancel(context: Context, kind: String, id: Long) {

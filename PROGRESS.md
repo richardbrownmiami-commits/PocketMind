@@ -2,6 +2,21 @@
 
 Updated: 2026-12-04. A milestone is complete only when its implementation, tests, and GitHub Actions run are green.
 
+- [ ] **PocketMind 0.1.1 — unified device-data import, Inbox, agent, UX, CI and release (single change set; CI verification pending).**
+  - [ ] 1. DataSync: bounded Bundle provider queries, permission/error handling, dedupe, contact resolution/backfill, redaction, JSON last result, global Mutex, JVM fake-source tests.
+  - [ ] 2. Triggers: setup permission return, app start/resume, 60-second throttle, manual force import, debounced SMS/call ContentObservers in service and resumed Activity, stale pre-inbox-tool sync.
+  - [ ] 3. Permissions/manifest: READ_SMS, RECEIVE_SMS, READ_CALL_LOG, READ_CONTACTS, battery-optimization request, thin SMS capture and no LIMIT sortOrder queries.
+  - [ ] 4. Notification access: onboarding settings deep link/status, active notification ingest, dedupe, blank skip, redaction and safe listener rebind.
+  - [ ] 5. Setup: scrollable permission/status cards, battery/service/unused-permission controls, Import now result, preserved tags and Settings/Inbox entry points.
+  - [ ] 6. Inbox: AndroidViewModel StateFlow/Room flows, 50-row lists, counts/status/last sync, diagnostics clipboard, relative times, actionable empty states.
+  - [ ] 7. Tools/agent: contact labels, bounded reads, actionable empty reasons, sync-before-read, privacy masking, untrusted-data rules and confirmation safeguards.
+  - [ ] 8. Reminders/alarms/timers: exact-alarm planner with injected Clock/gateway, notification receiver/channel, Room fired state, boot restore and Clock app handoff.
+  - [ ] 9. Chat/Settings: message copy, suggestions, retry, provider key reveal, model suggestions, fallback switch, privacy hint, web search and setup navigation.
+  - [ ] 10. Screenshots: remove Robolectric capture tooling after three failed attempts; preserve a CI artifact explaining the deferral.
+  - [ ] 11. Tests: DataSync, notification ingestion, tool empty reasons/sync hook, planner fake, Room migration and existing Compose/provider safety regression coverage.
+  - [ ] 12. CI: compile dependency job, Gradle --continue, test failure summary, debug/release APK assembly, native-library gates and always-uploaded reports/artifacts.
+  - [ ] 13. Docs/release: README, TESTING.md, phone checklist, v0.1.1 tag, signed release or named-secret debug artifact fallback.
+
 - [x] M1 — CI green for JVM 17; debug APK artifact verified. Build pipeline green: run 46830921477 built the debug APK, passed unit tests, and passed the no-native-libraries APK gate. Artifact: pocketmind-step1 (run 46830921477).
 - [x] M2 — Room database + FTS + in-memory tests. CI verified: run 46830921477 passes database CRUD, FTS lifecycle, and bounded-filter tests.
 - [x] M3 — Tool registry and calculator/parse_time/memory/reminder/alarm/timer tools with tests. CI verified: run 46837746899 passed provider encryption, HTTPS retry/fallback, parser, unit-test, APK, and no-native-library gates.
@@ -65,8 +80,8 @@ Root causes: Clock intent actions/extras belong to android.provider.AlarmClock, 
 ## Known problems
 
 - Live provider validation requires repository secrets OPENROUTER_API_KEY, GEMINI_API_KEY, and GROQ_API_KEY and manual workflow dispatch; these secrets are never used in normal CI.
-- OEM background limits, real permission flows, and ARMv7 low-memory performance require physical-device testing.
-- Exact alarms may be deferred by Android power-management policies or OEM battery controls; verify delivery and reboot restoration on the target ARMv7 handset. Android 13+ notification permission and exact-alarm settings can also affect delivery.
+- Real Android permission dialogs, provider access, OEM notification behavior, battery limits, reboot delivery, and ARMv7 low-memory performance require physical-device testing.
+
 
 M14 CI attempt 2 failed on required Build and test run 47127915744 during Kotlin compilation. Compiler error lines:
   1. `e: .../ReminderAlarmScheduler.kt:78:40 Unresolved reference 'EXTRA_MESSAGE'.`

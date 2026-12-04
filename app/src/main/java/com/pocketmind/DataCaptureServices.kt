@@ -7,11 +7,13 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.ComponentName
 import android.content.pm.PackageManager
 import android.database.Cursor
 import android.os.Build
 import android.provider.CallLog
 import android.provider.Telephony
+import android.provider.ContactsContract
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import androidx.core.app.NotificationCompat
@@ -49,6 +51,7 @@ object NotificationIngestor {
         val safeTitle = CaptureSanitizer.safeText(title, 300)
         val safeBody = CaptureSanitizer.safeText(text, 2000)
         if (safeTitle.isBlank() && safeBody.isBlank()) return
+        if (dao.hasNotification(packageName.take(200), postTime, safeTitle, safeBody)) return
         dao.insertNotification(
             NotificationEntity(
                 packageName = packageName.take(200),
@@ -65,6 +68,18 @@ object NotificationIngestor {
 class PocketMindNotificationListener : NotificationListenerService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    override fun onListenerConnected() {
+        super.onListenerConnected()
+        try { activeNotifications.orEmpty().filter { it.packageName != packageName }.forEach { onNotificationPosted(it) } }
+        catch (_: SecurityException) { }
+        catch (_: IllegalStateException) { }
+    }
+
+    override fun onListenerDisconnected() {
+        super.onListenerDisconnected()
+        runCatching { requestRebind(ComponentName(this, PocketMindNotificationListener::class.java)) }
+    }
+
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         if (sbn == null || sbn.packageName == packageName) return
         val packageName = sbn.packageName
@@ -72,6 +87,7 @@ class PocketMindNotificationListener : NotificationListenerService() {
         val title = extras.getCharSequence(Notification.EXTRA_TITLE)
         val text = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)
             ?: extras.getCharSequence(Notification.EXTRA_TEXT)
+        if (title.isNullOrBlank() && text.isNullOrBlank()) return
         val postTime = sbn.postTime
         val appName = try {
             val info = packageManager.getApplicationInfo(packageName, 0)
@@ -108,96 +124,50 @@ class PocketMindSmsReceiver : BroadcastReceiver() {
         if (messages.isEmpty()) return
         val pending = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-            try {
-                val dao = PocketMindDatabase.get(context.applicationContext).dao()
-                val groups = messages.groupBy { it.originatingAddress.orEmpty() }
-                groups.forEach { (address, parts) ->
-                    if (address.isBlank()) return@forEach
-                    val body = parts.joinToString(separator = "") { it.messageBody.orEmpty() }
-                    val received = parts.maxOfOrNull { it.timestampMillis } ?: System.currentTimeMillis()
-                    val safeBody = CaptureSanitizer.safeText(body, 4000)
-                    if (safeBody.isNotBlank() && !dao.hasSms(address, received, safeBody)) {
-                        dao.insertSms(SmsEntity(address = address.take(200), contactName = null, body = safeBody, receivedAt = received))
-                    }
-                }
-            } finally {
-                pending.finish()
+            try { SmsCapture.persist(context.applicationContext, messages) }
+            finally { pending.finish() }
+        }
+    }
+}
+
+object SmsCapture {
+    suspend fun persist(context: Context, messages: Array<android.telephony.SmsMessage>) {
+        val dao = PocketMindDatabase.get(context).dao()
+        val content = AndroidDeviceContentSource(context)
+        messages.groupBy { it.originatingAddress.orEmpty() }.forEach { (address, parts) ->
+            if (address.isBlank()) return@forEach
+            val body = CaptureSanitizer.safeText(parts.joinToString("") { it.messageBody.orEmpty() }, 4000)
+            val received = parts.maxOfOrNull { it.timestampMillis } ?: System.currentTimeMillis()
+            if (body.isNotBlank() && !dao.hasSms(address, received, body)) {
+                val name = if (content.hasPermission(android.Manifest.permission.READ_CONTACTS))
+                    runCatching { content.lookupContact(address) }.getOrNull() else null
+                dao.insertSms(SmsEntity(address = address.take(200), contactName = name, body = body, receivedAt = received))
             }
         }
     }
 }
 
-/** Explicitly invoked by onboarding; imports only a bounded recent window after permission checks. */
 object DeviceDataImporter {
     suspend fun importRecentSms(context: Context, dao: PocketMindDao, limit: Int = 100): Int {
-        require(limit in 1..100)
-        check(context.checkSelfPermission(android.Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED) {
-            "SMS permission is not granted"
-        }
-        var imported = 0
-        val uri = Telephony.Sms.CONTENT_URI
-        val projection = arrayOf(Telephony.Sms.ADDRESS, Telephony.Sms.BODY, Telephony.Sms.DATE)
-        context.contentResolver.query(uri, projection, null, null, Telephony.Sms.DATE + " DESC LIMIT " + limit)?.use { cursor ->
-            val addressIndex = cursor.getColumnIndexOrThrow(Telephony.Sms.ADDRESS)
-            val bodyIndex = cursor.getColumnIndexOrThrow(Telephony.Sms.BODY)
-            val dateIndex = cursor.getColumnIndexOrThrow(Telephony.Sms.DATE)
-            while (cursor.moveToNext()) {
-                val address = cursor.getString(addressIndex).orEmpty()
-                val body = CaptureSanitizer.safeText(cursor.getString(bodyIndex), 4000)
-                val date = cursor.getLong(dateIndex)
-                if (address.isNotBlank() && body.isNotBlank() && !dao.hasSms(address, date, body)) {
-                    dao.insertSms(SmsEntity(address = address.take(200), contactName = null, body = body, receivedAt = date))
-                    imported++
-                }
-            }
-        }
-        return imported
+        require(limit in 1..300)
+        return DataSync(context, dao).sync("legacy_sms_import", force = true).smsImported
     }
-
     suspend fun importRecentCalls(context: Context, dao: PocketMindDao, limit: Int = 100): Int {
-        require(limit in 1..100)
-        check(context.checkSelfPermission(android.Manifest.permission.READ_CALL_LOG) == PackageManager.PERMISSION_GRANTED) {
-            "Call-log permission is not granted"
-        }
-        var imported = 0
-        val projection = arrayOf(
-            CallLog.Calls.NUMBER, CallLog.Calls.CACHED_NAME, CallLog.Calls.DATE,
-            CallLog.Calls.DURATION, CallLog.Calls.TYPE
-        )
-        context.contentResolver.query(
-            CallLog.Calls.CONTENT_URI, projection, null, null,
-            CallLog.Calls.DATE + " DESC LIMIT " + limit
-        )?.use { cursor ->
-            val numberIndex = cursor.getColumnIndexOrThrow(CallLog.Calls.NUMBER)
-            val nameIndex = cursor.getColumnIndexOrThrow(CallLog.Calls.CACHED_NAME)
-            val dateIndex = cursor.getColumnIndexOrThrow(CallLog.Calls.DATE)
-            val durationIndex = cursor.getColumnIndexOrThrow(CallLog.Calls.DURATION)
-            val typeIndex = cursor.getColumnIndexOrThrow(CallLog.Calls.TYPE)
-            while (cursor.moveToNext()) {
-                val number = cursor.getString(numberIndex).orEmpty()
-                val date = cursor.getLong(dateIndex)
-                if (!dao.hasCall(number, date)) {
-                    dao.insertCall(
-                        CallEntity(
-                            number = number.take(80),
-                            contactName = if (cursor.isNull(nameIndex)) null else CaptureSanitizer.safeText(cursor.getString(nameIndex), 120),
-                            date = date,
-                            durationSeconds = cursor.getLong(durationIndex).coerceAtLeast(0),
-                            callType = cursor.getInt(typeIndex)
-                        )
-                    )
-                    imported++
-                }
-            }
-        }
-        return imported
+        require(limit in 1..300)
+        return DataSync(context, dao).sync("legacy_calls_import", force = true).callsImported
     }
 }
 
 /** User-started foreground notification for persistent local agent availability. */
 class PocketMindForegroundService : android.app.Service() {
+    private var observers: DeviceDataObservers? = null
     override fun onCreate() {
         super.onCreate()
+        observers = DeviceDataObservers(this) {
+            CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+                DataSync(applicationContext, PocketMindDatabase.get(applicationContext).dao()).sync("service_content_observer")
+            }
+        }.also { it.register() }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(CHANNEL_ID, "PocketMind background service", NotificationManager.IMPORTANCE_LOW)
             getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
@@ -227,6 +197,8 @@ class PocketMindForegroundService : android.app.Service() {
     }
 
     override fun onBind(intent: Intent?) = null
+
+    override fun onDestroy() { observers?.unregister(); observers = null; super.onDestroy() }
 
     companion object {
         const val ACTION_START = "com.pocketmind.action.START"

@@ -39,7 +39,10 @@ class ToolRegistryTest {
     @Test fun registryExposesPermissionAndRejectsUnknownTool() = runBlocking {
         assertEquals(ToolPermission.LOCAL_READ, registry.permissionFor("parse_time"))
         assertEquals(ToolPermission.LOCAL_WRITE, registry.permissionFor("set_reminder"))
-        assertEquals(14, registry.definitions().size)
+        assertEquals(17, registry.definitions().size)
+        assertEquals(ToolPermission.LOCAL_READ, registry.permissionFor("get_sms"))
+        assertEquals(ToolPermission.LOCAL_READ, registry.permissionFor("get_calls"))
+        assertEquals(ToolPermission.LOCAL_READ, registry.permissionFor("get_notifications"))
         assertTrue(registry.definitions().first { it.getString("name") == "set_reminder" }
             .getBoolean("requires_confirmation"))
         assertFalse(registry.definitions().first { it.getString("name") == "parse_time" }
@@ -143,5 +146,24 @@ class ToolRegistryTest {
         assertFalse(registry.execute("calculator", JSONObject().put("expression", "1 / 0"), confirmed = true).succeeded)
         assertEquals(2, database.dao().recentToolLog().size)
         assertTrue(database.dao().recentToolLog().all { !it.succeeded })
+    }
+
+    @Test fun emptyInboxToolsReturnActionableReasonsAndRunSyncHook() = runBlocking {
+        val sms = registry.execute("recent_sms", JSONObject())
+        val smsData = JSONObject(sms.json).getJSONObject("data")
+        assertEquals("permission_missing:READ_SMS", smsData.getString("reason"))
+        assertTrue(smsData.getString("fix").contains("allow SMS"))
+        val calls = registry.execute("recent_calls", JSONObject())
+        assertEquals("permission_missing:READ_CALL_LOG", JSONObject(calls.json).getJSONObject("data").getString("reason"))
+        val notifications = registry.execute("recent_notifications", JSONObject())
+        assertEquals("notification_access_off", JSONObject(notifications.json).getJSONObject("data").getString("reason"))
+        val summary = registry.execute("inbox_summary", JSONObject())
+        assertEquals("nothing_imported_yet", JSONObject(summary.json).getJSONObject("data").getString("reason"))
+
+        var syncCount = 0
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val syncRegistry = ToolRegistry(database.dao(), clock, context = context, beforeInboxRead = { syncCount++ })
+        syncRegistry.execute("recent_sms", JSONObject())
+        assertEquals("Inbox query invokes the stale-sync hook first", 1, syncCount)
     }
 }

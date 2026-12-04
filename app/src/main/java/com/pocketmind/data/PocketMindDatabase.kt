@@ -17,7 +17,7 @@ data class NotificationEntity(
     val isRead: Boolean = false
 )
 
-@Entity(tableName = "sms", indices = [Index("receivedAt"), Index("address")])
+@Entity(tableName = "sms", indices = [Index("receivedAt"), Index("address"), Index("address", "receivedAt")])
 data class SmsEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val address: String,
@@ -27,7 +27,7 @@ data class SmsEntity(
     val messageType: Int = 1
 )
 
-@Entity(tableName = "calls", indices = [Index("date")])
+@Entity(tableName = "calls", indices = [Index("date"), Index("number", "date")])
 data class CallEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val number: String,
@@ -144,6 +144,15 @@ interface PocketMindDao {
     @Query("SELECT COUNT(*) FROM notifications WHERE isRead = 0") suspend fun countUnreadNotifications(): Int
     @Query("SELECT COUNT(*) FROM sms") suspend fun countSms(): Int
     @Query("SELECT COUNT(*) FROM calls") suspend fun countCalls(): Int
+    @Query("SELECT COUNT(*) FROM notifications") fun observeNotificationCount(): Flow<Int>
+    @Query("SELECT COUNT(*) FROM sms") fun observeSmsCount(): Flow<Int>
+    @Query("SELECT COUNT(*) FROM calls") fun observeCallCount(): Flow<Int>
+    @Query("SELECT * FROM notifications ORDER BY receivedAt DESC LIMIT 50") fun observeInboxNotifications(): Flow<List<NotificationEntity>>
+    @Query("SELECT * FROM sms ORDER BY receivedAt DESC LIMIT 50") fun observeInboxSms(): Flow<List<SmsEntity>>
+    @Query("SELECT * FROM calls ORDER BY date DESC LIMIT 50") fun observeInboxCalls(): Flow<List<CallEntity>>
+    @Query("SELECT * FROM sms WHERE address = :address AND receivedAt = :date LIMIT 1") suspend fun findSmsByAddressAndDate(address: String, date: Long): SmsEntity?
+    @Query("SELECT * FROM calls WHERE number = :number AND date = :date LIMIT 1") suspend fun findCallByNumberAndDate(number: String, date: Long): CallEntity?
+    @Query("SELECT EXISTS(SELECT 1 FROM notifications WHERE packageName = :packageName AND receivedAt = :receivedAt AND title = :title AND body = :body)") suspend fun hasNotification(packageName: String, receivedAt: Long, title: String, body: String): Boolean
 
     @Query("SELECT * FROM notifications ORDER BY receivedAt DESC LIMIT MIN(:limit, 20)")
     suspend fun recentNotifications(limit: Int = 20): List<NotificationEntity>
@@ -216,7 +225,7 @@ interface PocketMindDao {
         NotificationFtsEntity::class, SmsFtsEntity::class,
         CallFtsEntity::class, MemoryFtsEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = true
 )
 abstract class PocketMindDatabase : RoomDatabase() {
@@ -230,12 +239,19 @@ abstract class PocketMindDatabase : RoomDatabase() {
             }
         }
 
+        internal val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_sms_address_receivedAt ON sms(address, receivedAt)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_calls_number_date ON calls(number, date)")
+            }
+        }
+
         @Volatile private var INSTANCE: PocketMindDatabase? = null
         fun get(context: Context): PocketMindDatabase =
             INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
                     context.applicationContext, PocketMindDatabase::class.java, "pocketmind.db"
-                ).addMigrations(MIGRATION_1_2).build().also { INSTANCE = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build().also { INSTANCE = it }
             }
 
         fun inMemory(context: Context): PocketMindDatabase =

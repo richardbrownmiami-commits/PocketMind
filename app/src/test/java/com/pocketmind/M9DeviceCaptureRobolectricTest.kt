@@ -55,12 +55,14 @@ class M9DeviceCaptureRobolectricTest {
         val database = PocketMindDatabase.inMemory(context)
         try {
             val dao = database.dao()
-            assertEquals(1, DeviceDataImporter.importRecentSms(context, dao))
-            assertEquals(1, DeviceDataImporter.importRecentCalls(context, dao))
+            val imported = DataSync(context, dao).sync("device-provider-test", force = true)
+            assertEquals("SMS import count", 1, imported.smsImported)
+            assertEquals("Call import count", 1, imported.callsImported)
             assertEquals("Hello from SMS provider", dao.recentSms(1).single().body)
             assertEquals("Casey", dao.recentCalls(1).single().contactName)
             shadowOf(context as Application).denyPermissions(Manifest.permission.READ_SMS)
-            assertTrue(runCatching { DeviceDataImporter.importRecentSms(context, dao) }.isFailure)
+            val denied = DataSync(context, dao).sync("permission-revoked", force = true)
+            assertTrue("Denied SMS access is returned as a readable sync error: ${denied.errors}", denied.errors.contains("SMS: permission READ_SMS not granted"))
         } finally { database.close() }
     }
 

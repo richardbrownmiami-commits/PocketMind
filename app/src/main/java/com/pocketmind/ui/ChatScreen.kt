@@ -1,5 +1,6 @@
 package com.pocketmind.ui
 
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,6 +14,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -31,6 +33,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 
 @Composable
@@ -40,6 +44,7 @@ fun ChatScreen(viewModel: ChatViewModel) {
     val status by viewModel.status.collectAsState()
     val error by viewModel.error.collectAsState()
     val confirmation by viewModel.confirmation.collectAsState()
+    val clipboard = LocalClipboardManager.current
     var draft by remember { mutableStateOf("") }
     var menuExpanded by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
@@ -55,7 +60,7 @@ fun ChatScreen(viewModel: ChatViewModel) {
         ) {
             Column(Modifier.weight(1f)) {
                 Text("Your private assistant", style = MaterialTheme.typography.titleMedium)
-                Text("Messages stay on this device", style = MaterialTheme.typography.bodySmall)
+                Text("Chat requests are sent to your selected AI provider.", style = MaterialTheme.typography.bodySmall)
             }
             Box {
                 TextButton(onClick = { menuExpanded = true }, modifier = Modifier.testTag("chat_menu")) { Text("More") }
@@ -76,10 +81,8 @@ fun ChatScreen(viewModel: ChatViewModel) {
             ) {
                 Text("What can I help with?", style = MaterialTheme.typography.headlineSmall)
                 Text("Ask a question or choose a suggestion.", style = MaterialTheme.typography.bodyMedium)
-                listOf("Summarize my recent notifications", "Help me plan my day", "Calculate 18% of 250").forEachIndexed { index, suggestion ->
-                    TextButton(onClick = { draft = suggestion }, modifier = Modifier.testTag("chat_suggestion_$index")) {
-                        Text(suggestion)
-                    }
+                listOf("Any missed calls today?", "Read my latest SMS", "What notifications did I get today?", "Remind me in 2 minutes", "What is 15% of 2400?").forEachIndexed { index, suggestion ->
+                    AssistChip(onClick = { draft = suggestion }, label = { Text(suggestion) }, modifier = Modifier.testTag("chat_suggestion_$index"))
                 }
             }
         } else {
@@ -94,7 +97,7 @@ fun ChatScreen(viewModel: ChatViewModel) {
                         Surface(
                             color = if (isUser) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
                             shape = RoundedCornerShape(18.dp),
-                            modifier = Modifier.fillMaxWidth(0.88f).testTag(if (isUser) "user_message" else "assistant_message")
+                            modifier = Modifier.fillMaxWidth(0.88f).combinedClickable(onClick = {}, onLongClick = { clipboard.setText(AnnotatedString(message.content)) }).testTag(if (isUser) "user_message" else "assistant_message")
                         ) {
                             Column(Modifier.padding(12.dp)) {
                                 Text(if (isUser) "You" else "PocketMind", style = MaterialTheme.typography.labelMedium)
@@ -106,8 +109,13 @@ fun ChatScreen(viewModel: ChatViewModel) {
             }
         }
         if (sending) Text("PocketMind is thinking…", Modifier.padding(horizontal = 16.dp).testTag("chat_thinking"), style = MaterialTheme.typography.bodySmall)
-        Text(status, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).testTag("chat_status"), style = MaterialTheme.typography.bodySmall)
-        if (error) TextButton(onClick = viewModel::retry, modifier = Modifier.testTag("chat_retry")) { Text("Retry") }
+        if (status != "Ready" && status != "Conversation cleared") AssistChip(onClick = {}, label = { Text(status) }, modifier = Modifier.padding(horizontal = 16.dp).testTag("chat_tool_status"))
+        if (error) Surface(color = MaterialTheme.colorScheme.errorContainer, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+            Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(status, modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onErrorContainer)
+                TextButton(onClick = viewModel::retry, modifier = Modifier.testTag("chat_retry")) { Text("Retry") }
+            }
+        }
         Surface(tonalElevation = 2.dp) {
             Row(
                 Modifier.fillMaxWidth().padding(10.dp),

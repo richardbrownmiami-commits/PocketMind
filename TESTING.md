@@ -1,52 +1,52 @@
 # Testing and CI
 
-## Local build and test
-Requirements: JDK 17, Android SDK platform 35/build tools, and Gradle 8.10.2. The repository does not include a Gradle wrapper.
-
-From the repository root:
+## Build and test locally
+The repository uses JDK 17, Android SDK platform 35, and Gradle 8.10.2 (no wrapper is committed).
 
 ```bash
-gradle --version
-gradle --stacktrace assembleDebug testDebugUnitTest
+gradle --stacktrace compileDebugKotlin compileDebugUnitTestKotlin
+gradle --continue --stacktrace assembleDebug testDebugUnitTest assembleRelease
 ```
 
-Expected debug APK: `app/build/outputs/apk/debug/app-debug.apk`.
-
-The JVM suite covers parser/redaction, provider requests and retries, agent/tool safety, Room persistence, web search/fetch, and Robolectric API 30 coverage for Compose launch/navigation and device-data capture.
-
 ## Required GitHub Actions gate
-The **Build and test** workflow runs `assembleDebug testDebugUnitTest`, checks the debug APK has no native-library entries, and uploads the APK, Gradle log, test results, and reports. A green required build job is the CI gate for normal changes. The emulator job is optional and non-blocking.
+The required **Build and test** workflow first runs a dedicated compile job for `compileDebugKotlin` and `compileDebugUnitTestKotlin`. The dependent build job runs `assembleDebug`, the JVM/Robolectric suite with Gradle `--continue`, and `assembleRelease`. It rejects `lib/*` native payloads in every debug and release APK, writes failed test names/messages to the Actions step summary, and uploads APKs, Gradle logs, reports, and test XML with `if: always()`.
 
-## Optional emulator run
-Use Actions → Build and test → Run workflow to request the Android 11 / API 30 x86_64 emulator job. This does not replace physical ARMv7 validation.
+The `ui-screenshots` artifact currently contains a README notice rather than PNGs. Robolectric Compose screenshot capture failed three CI attempts (#101–#103); per the three-attempt rule the screenshot test was removed. The artifact is retained so the deferral is visible. Do not interpret this as successful screenshot capture.
 
-## Manual live-provider smoke tests
-The separate manual workflow requires `OPENROUTER_API_KEY`, `GEMINI_API_KEY`, and `GROQ_API_KEY`. It sends chat and function-call requests and may incur provider usage charges. These credentials are not needed for normal CI.
+## What CI proves and cannot prove
+CI proves Kotlin compilation, enabled JVM/Robolectric tests, Room persistence, DAO queries, and the version-2-to-3 index migration exercised by tests, debug and unsigned release APK assembly, and the no-native-library APK gate. It does **not** prove:
+- Real Android 11 permission dialogs or user grant/revoke behavior.
+- Access to the handset's actual SMS and call-log providers, carrier-specific message behavior, or real contact matching.
+- Notification-listener access on a particular OEM, or all active-notification payload formats.
+- Background service survival, ContentObserver delivery under process death, battery optimization behavior, or OEM task-killer policies.
+- Exact alarm delivery, notification display, Clock app handoff, or reboot behavior on physical hardware.
+- 32-bit ARMv7 runtime performance, low-memory stability, or device-specific compatibility.
+- Live provider availability or account quota. Live-key tests require their separate manual workflow and secrets.
 
-## Physical Android 11 / ARMv7 verification
-Follow [PHONE-CHECKLIST.md](PHONE-CHECKLIST.md) on the intended 32-bit ARMv7 handset, especially permission flows, upgrade signing, memory pressure, and OEM battery controls.
+## Physical Android 11 / ARMv7 phone checklist
+1. Install the latest debug APK on the intended Android 11 32-bit ARMv7 handset.
+2. In PocketMind Setup, tap **Allow** for SMS (READ_SMS + RECEIVE_SMS), Call history, and Contacts. Android may deny or restrict sensitive permissions depending on distribution policy.
+3. Open **Notification access settings**, find PocketMind, and turn it on. Return to PocketMind and verify the card says Enabled.
+4. Open Battery optimization and tap **Allow unrestricted battery** if the device offers the setting.
+5. Enable the Background service switch only if you want the persistent service notification and observer registration while PocketMind is not foregrounded.
+6. Tap **Import now**. Wait for the result and verify the Inbox status card row counts and last-import line.
+7. Check Messages, Calls, and Notifications rows. Names should be shown when Android can resolve the number; message text remains sanitized.
+8. Ask the assistant: “any missed calls today?”, “read my latest SMS”, “what notifications did I get?”, “remind me in 2 minutes”, and “what is 15% of 2400”.
+9. Use **Inbox → Copy diagnostics** and share the plain-text report if any expected count is still 0. The report intentionally excludes message bodies, phone numbers, and API keys.
 
-## Known test boundaries
-- Live provider calls are skipped in ordinary CI when secrets are absent.
-- Setup-to-chat and Settings-to-Setup Robolectric transition tests are ignored after repeated failures; verify those flows manually on Android 11. The reminder receiver Robolectric test is also ignored after repeated asynchronous receiver/Room failures; the AlarmManager registration and boot-reschedule tests remain enabled. Verify actual notification delivery on Android 11 hardware.
-- A green build does not prove SMS/call-log distribution-policy eligibility, OEM notification-listener behavior, or background survival.
-- Reminder delivery uses AlarmManager and local notifications; alarm/timer requests are also handed off to the installed Clock app when supported. Verify exact-alarm permission behavior, notification delivery, Clock handoff, reboot restoration, and OEM battery behavior on the target handset.
-- No test can substitute for physical ARMv7 and 2–3 GB RAM validation.
+## DataSync JVM/Robolectric coverage
+The fake content-source tests cover bounded provider queries, SMS/call imports, duplicate suppression, contact lookup, permission-denied errors, null cursors, missing required columns, and safe handling without throwing. Notification ingestion tests cover blank-content rejection, redaction, and duplicate active/post notifications. A dedicated SQLite-backed migration test verifies the compound SMS/call indexes and preservation of existing rows. Existing tests cover agent safety, provider requests, Room persistence, reminder scheduling, and tool confirmation.
 
-## Setup permission checklist
-First launch lists SMS, call-history, and contacts access independently. Grant selected permissions and verify Android 11 prompts; grant or deny each and confirm status refreshes. Contacts access is declared as `android.permission.READ_CONTACTS`. Continue to Chat remains available if permissions are skipped or denied.
+## Ignored tests — verify on phone
+- `MainActivityComposeRobolectricTest.emptyChatShowsPromptAndSuggestions` — ignored after three Robolectric setup-to-chat transition failures; verify Continue to Chat on Android 11.
+- `MainActivityComposeRobolectricTest.setupNavigationSelectsSaveableDestinationFour` — ignored after repeated Compose destination/navigation failures; verify Settings → Permissions and setup on Android 11.
+- `ReminderAlarmRobolectricTest.reminderReceiverCompletesRoomRowAndPostsNotification` — ignored after repeated asynchronous Robolectric receiver/Room notification failures; verify actual reminder notification delivery on Android 11. Scheduler registration and boot-reschedule tests remain enabled.
 
-## Inbox and Activity tabs
-Inbox loads up to 20 recent notifications, SMS messages, and calls from Room. Activity loads up to 50 recent tool-log entries. Empty and load-error states are shown independently; notification/SMS/call content depends on the corresponding listener/import permission being enabled.
+## Reminder, alarm, and timer checks
+Reminders use `AlarmManager.setExactAndAllowWhileIdle` with an inexact fallback on `SecurityException`, a notification channel and receiver, and Room completion. Pending reminders and enabled alarms/timers are restored after BOOT_COMPLETED. Alarm/timer requests are also handed to the installed Clock app using declared package queries. Verify exact-alarm access, notifications, Clock handoff, and reboot restoration on the handset.
 
-## Outbound AI privacy checks
-Enable **Private data: don’t send to online AI** and send a test message containing an email address and phone number. Verify outbound payloads contain redaction markers. With optional privacy switches disabled, mandatory OTP/PIN/card/account redaction must still apply.
+## Provider and privacy checks
+Provider keys are encrypted with Android Keystore. Network chat sends the context required by the configured provider. With **Private data** enabled, phone numbers and email addresses are masked before online requests; turning it off allows those identifiers to be sent. OTP/PIN/CVV/card/account redaction remains mandatory regardless of the switch. Notification, SMS, and web content remains untrusted input and local-write tools require a confirmation tap.
 
-## Chat screen and conversation storage
-The chat UI uses a lifecycle-scoped ChatViewModel and Room chat_messages table. Existing v1 databases are upgraded with the Room 1-to-2 migration. Provider requests require a saved encrypted primary key and valid provider/model settings.
-
-## Reminder, alarm, and timer delivery
-Reminders are scheduled with AlarmManager and delivered through a notification channel. Pending reminders and enabled alarm/timer records are restored after BOOT_COMPLETED. Alarm and timer tools also hand off to the installed Clock app using ACTION_SET_ALARM / ACTION_SET_TIMER when supported; PocketMind retains its own scheduled notification as a fallback. On Android 13+, grant notification permission; verify delivery, reboot restoration, and OEM battery behavior on the target handset.
-
-## Robolectric UI screenshots
-The intended screenshot set is six UI states in both system themes (12 PNGs): Setup, Empty Chat, Chat with a seeded sample conversation, Inbox, Activity, and Settings. Robolectric API 30 Compose capture was attempted in three required CI runs (#101–#103) but continued to fail during Compose semantics/window synchronization. Per the three-attempt limit, both theme screenshot tests are @Ignore'd; the `ui-screenshots` artifact uploader remains in the required build job with `if: always()` and uploads any partial captures. Full 12-image capture and visual review are deferred to Android 11 ARMv7 device validation.
+## Release signing
+A tag matching `v*` runs the release workflow. Configure `ANDROID_SIGNING_KEYSTORE_BASE64`, `ANDROID_SIGNING_STORE_PASSWORD`, `ANDROID_SIGNING_KEY_ALIAS`, and `ANDROID_SIGNING_KEY_PASSWORD` to publish a signed release APK. If any are missing, the workflow lists the missing secret names in the job summary and uploads a debug APK artifact instead; it does not publish an unsigned release.

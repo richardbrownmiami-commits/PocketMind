@@ -35,46 +35,51 @@ The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
 ## Current functionality
 
 - Compose chat interface and bounded multi-step tool-call loop.
-- Hosted OpenRouter, Gemini, and Groq provider support through OpenAI-compatible chat completions.
+- Hosted OpenRouter, Gemini, Groq, OpenAI, and custom OpenAI-compatible provider support through chat completions.
 - Provider API keys encrypted at rest with AES/GCM and Android Keystore.
 - Calculator, local-time parsing, local memory, and persisted reminder/alarm/timer records.
 - User-confirmed local-write tools; tool activity is stored with redaction and size limits.
-- Optional Brave Search or Tavily search and public HTTPS page fetch. Web results are untrusted input.
-- Opt-in notification capture, SMS broadcast capture, and bounded recent SMS/call-log import.
+- Free DuckDuckGo HTML search by default, optional Brave/Tavily fallbacks, and public HTTPS page fetch. Web results are untrusted input.
+- A unified DataSync pipeline imports up to 300 recent SMS and call-log rows, resolves contact names, deduplicates records, and reports permissions/errors.
+- Live SMS/call provider observers trigger debounced incremental imports; the foreground service can keep observers active while enabled.
+- Notification access onboarding, active-notification ingestion, deduplication, and an Inbox diagnostics report.
+- Room-backed Inbox flows show up to 50 newest notifications, SMS messages, and calls with status and import controls.
 - User-started foreground service with an ongoing notification.
 
 ### Important limitations
 
 - Reminder records are scheduled with AlarmManager and delivered through a local notification; pending reminders and enabled alarm/timer records are rescheduled after BOOT_COMPLETED. Alarm and timer requests are also handed to the installed Clock app when supported. Exact-alarm permissions, notification behavior, and OEM battery restrictions must be validated on the target phone.
 - The foreground service is a simple user-started service; it is not an autonomous scheduler or guaranteed persistent agent.
-- Chat conversation history in the current screen is held in UI memory and is not a durable chat archive.
-- Device capture depends on explicit Android permissions/settings access. SMS and call-log access is restricted by Android and distribution policies.
+- Chat conversation history is persisted locally in Room; relevant context is sent to the selected hosted provider when you chat.
+- Device capture depends on explicit Android permissions/settings access. The user must separately enable Notification access. SMS and call-log access is restricted by Android and distribution policies; verify real provider behavior on the target handset.
 - No on-device LLM inference is included. A future engine boundary exists, but current chat requests use a configured hosted provider.
 - OEM process-kill behavior, real-world ARMv7 performance, and 2–3 GB low-memory behavior still require physical-device validation.
 
 ## Configure and use
 
 1. Install the debug APK on an Android 11 or newer test device.
-2. Open PocketMind and enter a supported provider name (`OPENROUTER`, `GEMINI`, or `GROQ`), model ID, and API key.
-3. Optionally choose `BRAVE` or `TAVILY` and enter its search API key.
-4. Select **Save provider settings**. Provider keys are encrypted using Android Keystore on the device.
-5. Use Chat and grant only the device-data access you intend to test. Notification access is enabled separately in Android Settings.
+2. Open PocketMind and choose a provider (`OPENROUTER`, `GEMINI`, `GROQ`, `OPENAI`, or `CUSTOM`), enter its model ID and API key, and save settings.
+3. Open Setup and grant SMS, RECEIVE_SMS, call-log, and contacts access as desired. Open Notification access settings and enable PocketMind.
+4. Allow unrestricted battery use if reliable background imports are desired. Tap **Import now** and confirm the Inbox status card reports the expected counts.
+5. Optionally choose `BRAVE` or `TAVILY` and enter its search API key.
+6. Select **Save provider settings**. Provider keys are encrypted using Android Keystore on the device.
+7. Use Chat. Try “any missed calls today?”, “read my latest SMS”, “what notifications did I get?”, “remind me in 2 minutes”, and “what is 15% of 2400?”. Use Inbox → **Copy diagnostics** if any count remains 0. Notification access is enabled separately in Android Settings.
 
 Provider requests send the conversation context needed for the request to the selected third-party provider. Review that provider's terms and privacy policy before using personal data. Never commit API keys or signing credentials.
 
 ## CI and release APKs
 
-The required `Build and test` workflow runs on pushes, pull requests, and manual dispatch. It compiles the debug APK, runs JVM unit tests, and rejects APKs containing a native `lib/` directory. Build logs, test reports, and the debug APK are uploaded as workflow artifacts.
+The required `Build and test` workflow runs a dedicated Kotlin compile job, then builds debug and unsigned release APKs and runs JVM/Robolectric tests with `--continue`. It rejects APKs containing a native `lib/` directory and uploads APKs, build logs, test reports, and a `ui-screenshots` artifact. Screenshot PNG capture was removed after three Robolectric failures; that artifact contains a deferral note, not images.
 
 A manually dispatched run also attempts the optional Android 11 API 30 x86_64 emulator instrumentation job. That job is marked continue-on-error and is not a required build gate; it uploads instrumentation reports, a screenshot, and logcat diagnostics.
 
-A tag matching `v*` triggers the release workflow. It builds a minified release APK, rejects native libraries, verifies the APK signature, and attaches the APK to a GitHub Release. Configure these repository Actions secrets first:
+A tag matching `v*` triggers the release workflow. With signing secrets configured, it builds a minified release APK, rejects native libraries, verifies the signature, and attaches the APK to a GitHub Release. If any signing secret is missing, it lists the missing names and uploads a debug APK artifact instead. Configure these repository Actions secrets to publish a signed release:
 
 - `ANDROID_SIGNING_KEYSTORE_BASE64`
 - `ANDROID_SIGNING_STORE_PASSWORD`
 - `ANDROID_SIGNING_KEY_ALIAS`
 - `ANDROID_SIGNING_KEY_PASSWORD`
 
-Keep the same release keystore and key alias backed up securely for every update. **Do not generate a replacement keystore for an existing app identity**: Android will reject an update signed by a different key. The release workflow fails when signing secrets are missing.
+Keep the same release keystore and key alias backed up securely for every update. **Do not generate a replacement keystore for an existing app identity**: Android will reject an update signed by a different key. The release workflow publishes a debug APK artifact when signing secrets are missing.
 
 See [TESTING.md](TESTING.md), [PHONE-CHECKLIST.md](PHONE-CHECKLIST.md), and [PLATFORM_MANUAL.md](PLATFORM_MANUAL.md) for verification and security details.

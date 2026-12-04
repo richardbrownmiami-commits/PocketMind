@@ -35,10 +35,10 @@ fun SettingsScreen(viewModel: SettingsViewModel, onOpenSetup: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Provider settings", style = androidx.compose.material3.MaterialTheme.typography.headlineMedium)
         Text("API keys (encrypted on this device; every configured provider is an automatic fallback)")
-        SecretField("Gemini API key", state.geminiApiKey, false, "settings_gemini_key", { value -> viewModel.edit { it.copy(geminiApiKey = value, apiKey = if (it.provider == ProviderKind.GEMINI) value else it.apiKey) } }, {}, false)
-        SecretField("Groq API key", state.groqApiKey, false, "settings_groq_key", { value -> viewModel.edit { it.copy(groqApiKey = value, apiKey = if (it.provider == ProviderKind.GROQ) value else it.apiKey) } }, {}, false)
-        SecretField("OpenRouter API key", state.openrouterApiKey, false, "settings_openrouter_key", { value -> viewModel.edit { it.copy(openrouterApiKey = value, apiKey = if (it.provider == ProviderKind.OPENROUTER) value else it.apiKey) } }, {}, false)
-        SecretField("OpenAI API key", state.openaiApiKey, false, "settings_openai_key", { value -> viewModel.edit { it.copy(openaiApiKey = value, apiKey = if (it.provider == ProviderKind.OPENAI) value else it.apiKey) } }, {}, false)
+        SecretField("Gemini API key", state.geminiApiKey, state.revealKey, "settings_gemini_key", { value -> viewModel.edit { it.copy(geminiApiKey = value, apiKey = if (it.provider == ProviderKind.GEMINI) value else it.apiKey) } }, { viewModel.edit { it.copy(revealKey = !it.revealKey) } }, true)
+        SecretField("Groq API key", state.groqApiKey, state.revealKey, "settings_groq_key", { value -> viewModel.edit { it.copy(groqApiKey = value, apiKey = if (it.provider == ProviderKind.GROQ) value else it.apiKey) } }, { viewModel.edit { it.copy(revealKey = !it.revealKey) } }, true)
+        SecretField("OpenRouter API key", state.openrouterApiKey, state.revealKey, "settings_openrouter_key", { value -> viewModel.edit { it.copy(openrouterApiKey = value, apiKey = if (it.provider == ProviderKind.OPENROUTER) value else it.apiKey) } }, { viewModel.edit { it.copy(revealKey = !it.revealKey) } }, true)
+        SecretField("OpenAI API key", state.openaiApiKey, state.revealKey, "settings_openai_key", { value -> viewModel.edit { it.copy(openaiApiKey = value, apiKey = if (it.provider == ProviderKind.OPENAI) value else it.apiKey) } }, { viewModel.edit { it.copy(revealKey = !it.revealKey) } }, true)
         Text("Gemini, Groq and OpenRouter may offer free-tier models subject to quotas. OpenAI API usage generally requires billing.")
         ProviderPicker("Primary provider", state.provider, "settings_provider") { selected ->
             viewModel.selectProvider(selected)
@@ -51,7 +51,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, onOpenSetup: () -> Unit) {
         OutlinedTextField(state.model, { value -> viewModel.edit { it.copy(model = value) } },
             label = { Text("Model ID") }, modifier = Modifier.fillMaxWidth().testTag("settings_model"))
         val suggestedModels = when (state.provider) {
-            ProviderKind.OPENROUTER -> listOf("meta-llama/llama-3.3-70b-instruct:free")
+            ProviderKind.OPENROUTER -> listOf("meta-llama/llama-3.3-70b-instruct:free", "qwen/qwen-2.5-72b-instruct:free", "deepseek/deepseek-r1:free")
             ProviderKind.GEMINI -> listOf("gemini-2.0-flash")
             ProviderKind.GROQ -> listOf("llama-3.3-70b-versatile")
             ProviderKind.OPENAI -> listOf("gpt-4o-mini")
@@ -83,7 +83,8 @@ fun SettingsScreen(viewModel: SettingsViewModel, onOpenSetup: () -> Unit) {
             Button(onClick = viewModel::save, modifier = Modifier.testTag("settings_save")) { Text("Save settings") }
             OutlinedButton(onClick = viewModel::testConnection, modifier = Modifier.testTag("settings_test_connection")) { Text("Test connection") }
         }
-        Text("AI fallback is automatic: PocketMind tries the selected provider first, then every other provider with a saved key.")
+        SettingSwitch("Automatic provider fallback", state.fallbackEnabled, "settings_fallback_enabled") { value -> viewModel.edit { it.copy(fallbackEnabled = value) } }
+        Text("When enabled, PocketMind tries the selected provider first, then every other configured provider.")
         Text("Web search")
         var webExpanded by remember { mutableStateOf(false) }
         Row {
@@ -103,12 +104,12 @@ fun SettingsScreen(viewModel: SettingsViewModel, onOpenSetup: () -> Unit) {
         SettingSwitch("Private data: don’t send to online AI", state.blockPrivateData, "settings_block_private_data") { value ->
             viewModel.edit { it.copy(blockPrivateData = value) }
         }
-        Text("When enabled, email addresses and phone numbers are masked before provider requests. OTPs, PINs, payment-card and account numbers are always masked.")
+        Text("When enabled, email addresses and phone numbers are masked before provider requests. OTPs, PINs, payment-card and account numbers are always masked. Turning this off lets the AI see full phone numbers and emails.")
         SettingSwitch("Redact personal data before sending", state.redactPersonalData, "settings_redact_personal_data") { value ->
             viewModel.edit { it.copy(redactPersonalData = value) }
         }
         Text(state.status, modifier = Modifier.testTag("settings_status"))
-        OutlinedButton(onClick = onOpenSetup, modifier = Modifier.testTag("open_setup_button")) { Text("Device setup and permissions") }
+        OutlinedButton(onClick = onOpenSetup, modifier = Modifier.testTag("open_setup_button")) { Text("Permissions and setup") }
     }
 }
 
