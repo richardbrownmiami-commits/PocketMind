@@ -208,3 +208,14 @@ First five failure lines from the test output:
 5. `M9AgentRobolectricTest > fiveCommonRequestsCallTheirLocalToolsAndReturnGroundedAnswers FAILED`
 
 Also failed: `ToolRegistryTest.inboxToolsReturnRedactedBoundedLocalData` because the test expected limit 11 to be rejected while the implementation intentionally accepts up to 20. Fix: preserve trailing-lambda source compatibility by placing `onToolStatus` before `confirmWrite`, and update the boundary test to reject 21 with the actual result in its assertion message. No app safety or confirmation behavior is weakened. Required CI re-run pending.
+
+
+### CI attempt #113 — Room KSP schema export failure (commit 734b394ed8ea0b05be36f59ec0e12bf6bf152f8c)
+The dedicated compile job passed. The build job failed during Room KSP processing before APK assembly or tests. First five error lines:
+1. `> Task :app:kspDebugKotlin FAILED`
+2. `e: [ksp] java.lang.IllegalStateException: Empty schema file`
+3. `at androidx.room.migration.bundle.SchemaBundle$Companion.deserialize(SchemaBundle.kt:69)`
+4. `at androidx.room.vo.Database.exportSchema(Database.kt:110)`
+5. `at androidx.room.DatabaseProcessingStep.process(DatabaseProcessingStep.kt:134)`
+
+The schema output location was a source-tree directory that could retain an incomplete generated schema between KSP invocations. Moved the Room schema export destination to the module build directory (`app/build/room-schemas`), keeping `exportSchema = true` and the explicit versioned migration. This makes generated schema output cleanable with the module build and avoids consuming a stale/empty generated file. Required CI re-run pending.
