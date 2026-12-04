@@ -14,7 +14,7 @@ class AgentRunner(
  private val redactPersonalData: Boolean = true
 ) {
  init { require(maxRounds in 1..8); require(maxCallsPerRound in 1..8) }
- suspend fun runTurn(previousMessages: JSONArray, userText: String, config: ProviderConfig, fallback: List<ProviderConfig> = emptyList(), confirmWrite: suspend (ProviderToolCall) -> Boolean = { false }, onToolStatus: (String) -> Unit = {}): AgentTurn {
+ suspend fun runTurn(previousMessages: JSONArray, userText: String, config: ProviderConfig, fallback: List<ProviderConfig> = emptyList(), onToolStatus: (String) -> Unit = {}, confirmWrite: suspend (ProviderToolCall) -> Boolean = { false }): AgentTurn {
   require(userText.isNotBlank() && userText.length <= 4000) { "Message must be 1 to 4000 characters" }
   val messages = JSONArray(previousMessages.toString())
   for (index in 0 until messages.length()) {

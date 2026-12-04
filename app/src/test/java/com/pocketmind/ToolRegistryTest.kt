@@ -124,7 +124,8 @@ class ToolRegistryTest {
         assertFalse(sms.json.contains("987654"))
         val calls = registry.execute("recent_calls", JSONObject())
         assertTrue(calls.json.contains("Bob"))
-        assertTrue(registry.execute("recent_notifications", JSONObject().put("limit", 11)).succeeded.not())
+        val invalidLimit = registry.execute("recent_notifications", JSONObject().put("limit", 21))
+        assertFalse("A 21-row request must be rejected; actual result=${invalidLimit.json}", invalidLimit.succeeded)
         listOf("recent_notifications", "recent_sms", "recent_calls", "inbox_summary", "recent_tool_log", "web_search", "web_fetch")
             .forEach { assertEquals(ToolPermission.LOCAL_READ, registry.permissionFor(it)) }
     }

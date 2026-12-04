@@ -195,3 +195,16 @@ First five error lines from the required compile job:
 - `e: file:///home/runner/work/PocketMind/PocketMind/app/src/test/java/com/pocketmind/AgentRunnerTest.kt:56:81 No value passed for parameter 'confirmWrite'.`
 - `e: file:///home/runner/work/PocketMind/PocketMind/app/src/test/java/com/pocketmind/AgentRunnerTest.kt:62:92 No value passed for parameter 'confirmWrite'.`
 - `e: file:///home/runner/work/PocketMind/PocketMind/app/src/test/java/com/pocketmind/AgentRunnerTest.kt:67:81 No value passed for parameter 'confirmWrite'.`
+
+
+### CI attempt #112 — JVM behavior regressions (commit 4312f9cfef7859ab9a06c4a85c354308efc73e42)
+The compile job passed. The required build job assembled debug and release APKs, but four JVM tests failed because the newly added optional tool-status callback was placed after the trailing confirmation lambda, so existing trailing-lambda callers accidentally bound their confirmation callback as a status callback. The notification-limit regression assertion also still expected the previous 10-row cap after the implementation correctly increased the supported limit to 20.
+
+First five failure lines from the test output:
+1. `AgentRunnerTest > completesToolRoundTripAndReturnsAssistantAnswer FAILED`
+2. `java.lang.AssertionError: Read-only tool must not ask for confirmation`
+3. `AgentRunnerTest > writeToolExecutesOnlyAfterPositiveConfirmation FAILED`
+4. `java.lang.NullPointerException at AgentRunnerTest.kt:68`
+5. `M9AgentRobolectricTest > fiveCommonRequestsCallTheirLocalToolsAndReturnGroundedAnswers FAILED`
+
+Also failed: `ToolRegistryTest.inboxToolsReturnRedactedBoundedLocalData` because the test expected limit 11 to be rejected while the implementation intentionally accepts up to 20. Fix: preserve trailing-lambda source compatibility by placing `onToolStatus` before `confirmWrite`, and update the boundary test to reject 21 with the actual result in its assertion message. No app safety or confirmation behavior is weakened. Required CI re-run pending.
