@@ -224,7 +224,11 @@ private class RecentNotificationsTool(private val dao: PocketMindDao, private va
     override val permission = ToolPermission.LOCAL_READ
     override suspend fun execute(arguments: JSONObject): JSONObject {
         val limit = arguments.optInt("limit", 20).also { require(it in 1..20) { "Limit must be 1 to 20" } }
-        val items = dao.recentNotifications(limit)
+        val app = arguments.optString("app").takeIf { it.isNotBlank() }
+        val since = arguments.optionalLong("since")
+        val until = arguments.optionalLong("until")
+        val filtered = app != null || since != null || until != null
+        val items = (if (filtered) dao.filterNotifications(app, since, until, null) else dao.recentNotifications(limit)).take(limit)
         val rows = org.json.JSONArray()
         items.forEach { item ->
             rows.put(JSONObject()
@@ -246,7 +250,11 @@ private class RecentSmsTool(private val dao: PocketMindDao, private val context:
     override val permission = ToolPermission.LOCAL_READ
     override suspend fun execute(arguments: JSONObject): JSONObject {
         val limit = arguments.optInt("limit", 10).also { require(it in 1..20) { "Limit must be 1 to 20" } }
-        val items = dao.recentSms(limit)
+        val sender = arguments.optString("sender").takeIf { it.isNotBlank() }
+        val since = arguments.optionalLong("since")
+        val until = arguments.optionalLong("until")
+        val filtered = sender != null || since != null || until != null
+        val items = (if (filtered) dao.filterSms(sender, since, until, null) else dao.recentSms(limit)).take(limit)
         val rows = org.json.JSONArray()
         items.forEach { item ->
             rows.put(JSONObject()
@@ -266,7 +274,12 @@ private class RecentCallsTool(private val dao: PocketMindDao, private val contex
     override val permission = ToolPermission.LOCAL_READ
     override suspend fun execute(arguments: JSONObject): JSONObject {
         val limit = arguments.optInt("limit", 10).also { require(it in 1..20) { "Limit must be 1 to 20" } }
-        val items = dao.recentCalls(limit)
+        val type = if (arguments.has("type") && !arguments.isNull("type")) arguments.optInt("type") else null
+        val contact = arguments.optString("contact").takeIf { it.isNotBlank() }
+        val since = arguments.optionalLong("since")
+        val until = arguments.optionalLong("until")
+        val filtered = type != null || contact != null || since != null || until != null
+        val items = (if (filtered) dao.filterCalls(type, contact, since, until) else dao.recentCalls(limit)).take(limit)
         val rows = org.json.JSONArray()
         items.forEach { item ->
             rows.put(JSONObject()
@@ -345,3 +358,6 @@ private fun addEmptyReason(result: JSONObject, context: Context?, source: String
     val fix = when (reason) { "notification_access_off" -> "Open PocketMind, Setup, Notification access and enable PocketMind."; "permission_missing:READ_SMS" -> "Open PocketMind, Inbox, Fix permissions and allow SMS."; "permission_missing:READ_CALL_LOG" -> "Open PocketMind, Inbox, Fix permissions and allow Call history."; else -> "Open PocketMind, Inbox and tap Import now." }
     result.put("rows", org.json.JSONArray()).put("reason", reason).put("fix", fix)
 }
+
+private fun JSONObject.optionalLong(key: String): Long? =
+    if (has(key) && !isNull(key)) optLong(key) else null

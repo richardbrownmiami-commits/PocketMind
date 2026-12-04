@@ -6,6 +6,8 @@ import androidx.lifecycle.viewModelScope
 import com.pocketmind.AgentRunner
 import com.pocketmind.DataSync
 import com.pocketmind.EncryptedProviderKeyStore
+import com.pocketmind.LocalAnswerEngine
+import com.pocketmind.LocalIntent
 import com.pocketmind.ProviderClient
 import com.pocketmind.ProviderConfig
 import com.pocketmind.ProviderKind
@@ -39,6 +41,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     val confirmation: StateFlow<String?> = _confirmation.asStateFlow()
     private var confirmationResult: CompletableDeferred<Boolean>? = null
     private var lastFailedMessage: String? = null
+    private var localConversationContext: LocalIntent? = null
 
     init { viewModelScope.launch { dao.observeChatMessages().collect { _messages.value = it } } }
 
@@ -50,6 +53,18 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             _error.value = false
             _status.value = "Preparing request…"
             try {
+                val toolRegistry = createToolRegistry()
+                _status.value = "Checking on-device data…"
+                val localResult = LocalAnswerEngine(toolRegistry).answer(text, localConversationContext)
+                if (localResult.handled) {
+                    localConversationContext = localResult.nextContext
+                    dao.insertChatMessage(ChatMessageEntity(role = "user", content = text))
+                    dao.insertChatMessage(ChatMessageEntity(role = "assistant", content = localResult.response.orEmpty()))
+                    lastFailedMessage = null
+                    _status.value = "Answered on this device"
+                    return@launch
+                }
+                localConversationContext = null
                 val preferred = runCatching { ProviderKind.valueOf(settings.getString("provider", ProviderKind.OPENROUTER.name)!!) }.getOrDefault(ProviderKind.OPENROUTER)
                 val order = if (settings.getBoolean("fallback_enabled", true)) listOf(preferred, ProviderKind.GEMINI, ProviderKind.GROQ, ProviderKind.OPENROUTER, ProviderKind.OPENAI).distinct() else listOf(preferred)
                 fun defaultModel(kind: ProviderKind) = when (kind) {
@@ -74,25 +89,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 dao.recentChatMessages(40).asReversed().forEach { item -> prior.put(JSONObject().put("role", item.role).put("content", item.content)) }
                 dao.insertChatMessage(ChatMessageEntity(role = "user", content = text))
                 _status.value = "Thinking…"
-                val webTools = WebToolService(
-                    apiKeyProvider = { runCatching { keyStore.read("web_search") }.getOrNull() },
-                    providerProvider = { settings.getString("web_search_provider", "DUCKDUCKGO") ?: "DUCKDUCKGO" },
-                    fallbackApiKeyProvider = { provider -> runCatching { keyStore.read("web_" + provider.lowercase()) ?: keyStore.read("web_search") }.getOrNull() }
-                )
                 val runner = AgentRunner(
-                    ProviderClient(), ToolRegistry(
-                        dao,
-                        context = appContext,
-                        beforeInboxRead = { DataSync(appContext, dao).sync("before_inbox_tool") },
-                        webTools = webTools,
-                        scheduleReminder = { id, triggerAt, title ->
-                            ReminderAlarmScheduler.schedule(appContext, ReminderAlarmScheduler.KIND_REMINDER, id, triggerAt, title)
-                        },
-                        scheduleAlarm = { id, triggerAt, label, isTimer ->
-                            ReminderAlarmScheduler.schedule(appContext, if (isTimer) ReminderAlarmScheduler.KIND_TIMER else ReminderAlarmScheduler.KIND_ALARM, id, triggerAt, label)
-                            ReminderAlarmScheduler.launchClockIntent(appContext, triggerAt, label, isTimer)
-                        }
-                    ),
+                    ProviderClient(), toolRegistry,
                     blockPrivateData = settings.getBoolean("block_private_data", true),
                     redactPersonalData = settings.getBoolean("redact_personal_data", true)
                 )
@@ -116,11 +114,30 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             } finally { _sending.value = false }
         }
     }
+
+    private fun createToolRegistry(): ToolRegistry = ToolRegistry(
+        dao,
+        context = appContext,
+        beforeInboxRead = { DataSync(appContext, dao).sync("before_inbox_tool") },
+        webTools = WebToolService(
+            apiKeyProvider = { runCatching { keyStore.read("web_search") }.getOrNull() },
+            providerProvider = { settings.getString("web_search_provider", "DUCKDUCKGO") ?: "DUCKDUCKGO" },
+            fallbackApiKeyProvider = { provider -> runCatching { keyStore.read("web_" + provider.lowercase()) ?: keyStore.read("web_search") }.getOrNull() }
+        ),
+        scheduleReminder = { id, triggerAt, title ->
+            ReminderAlarmScheduler.schedule(appContext, ReminderAlarmScheduler.KIND_REMINDER, id, triggerAt, title)
+        },
+        scheduleAlarm = { id, triggerAt, label, isTimer ->
+            ReminderAlarmScheduler.schedule(appContext, if (isTimer) ReminderAlarmScheduler.KIND_TIMER else ReminderAlarmScheduler.KIND_ALARM, id, triggerAt, label)
+            ReminderAlarmScheduler.launchClockIntent(appContext, triggerAt, label, isTimer)
+        }
+    )
+
     fun retry() { lastFailedMessage?.let(::send) }
     fun resolveConfirmation(approved: Boolean) { confirmationResult?.takeIf { it.isActive }?.complete(approved); _confirmation.value = null }
     fun clearConversation() {
         if (_sending.value) return
-        viewModelScope.launch { dao.clearChatMessages(); lastFailedMessage = null; _error.value = false; _status.value = "Conversation cleared" }
+        viewModelScope.launch { dao.clearChatMessages(); lastFailedMessage = null; localConversationContext = null; _error.value = false; _status.value = "Conversation cleared" }
     }
     override fun onCleared() { confirmationResult?.cancel(); super.onCleared() }
 }

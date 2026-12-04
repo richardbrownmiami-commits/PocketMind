@@ -62,7 +62,7 @@ fun ChatScreen(viewModel: ChatViewModel) {
         ) {
             Column(Modifier.weight(1f)) {
                 Text("Your private assistant", style = MaterialTheme.typography.titleMedium)
-                Text("Chat requests are sent to your selected AI provider.", style = MaterialTheme.typography.bodySmall)
+                Text("Local questions are answered on-device; open-ended chat uses your selected AI provider.", style = MaterialTheme.typography.bodySmall)
             }
             Box {
                 TextButton(onClick = { menuExpanded = true }, modifier = Modifier.testTag("chat_menu")) { Text("More") }

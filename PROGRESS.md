@@ -1,8 +1,9 @@
 # PocketMind implementation progress
 
-Updated: 2026-12-04. A milestone is complete only when its implementation, tests, and GitHub Actions run are green.
+Updated: 2026-12-05. A milestone is complete only when its implementation, tests, and GitHub Actions run are green.
 
 - [ ] **PocketMind 0.1.1 — unified device-data import, Inbox, agent, UX, CI and release (single change set; CI verification pending).**
+- [ ] **Local-first conversation gate — implementation pushed; required CI verification pending.** Added a conservative local intent gate before provider configuration, on-device answers for arithmetic/call/SMS/notification/Inbox queries, date/contact filters, and short follow-up context. Personal statements and ambiguous topic mentions remain on the conversation path. Local lookups use existing Room-backed tools and their sync/privacy safeguards; no model or network request is made for supported local queries. Tests cover conversational false positives, local requests, filtering, follow-ups, and calculator answers.
   - [ ] 1. DataSync: bounded Bundle provider queries, permission/error handling, dedupe, contact resolution/backfill, redaction, JSON last result, global Mutex, JVM fake-source tests.
   - [ ] 2. Triggers: setup permission return, app start/resume, 60-second throttle, manual force import, debounced SMS/call ContentObservers in service and resumed Activity, stale pre-inbox-tool sync.
   - [ ] 3. Permissions/manifest: READ_SMS, RECEIVE_SMS, READ_CALL_LOG, READ_CONTACTS, battery-optimization request, thin SMS capture and no LIMIT sortOrder queries.
