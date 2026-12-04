@@ -131,7 +131,7 @@ class PocketMindSmsReceiver : BroadcastReceiver() {
 }
 
 object SmsCapture {
-    suspend fun persist(context: Context, messages: Array<android.telephony.SmsMessage>) {
+    suspend fun persist(context: Context, messages: Array<out android.telephony.SmsMessage>) {
         val dao = PocketMindDatabase.get(context).dao()
         val content = AndroidDeviceContentSource(context)
         messages.groupBy { it.originatingAddress.orEmpty() }.forEach { (address, parts) ->

@@ -180,3 +180,9 @@ Improvement CI attempt #106 first five failure lines (same compile error as #105
   5. `> A failure occurred while executing org.jetbrains.kotlin.compilerRunner.GradleCompilerRunnerWithWorkers$GradleKotlinCompilerWorkAction`
 
 Required Build and test run [#108](https://github.com/richardbrownmiami-commits/PocketMind/actions/runs/47201016795) passed on commit `3054ab9ac2bb8fc583a59304cf097f6e24026409`: debug APK assembled, all enabled JVM/Robolectric tests passed, native-library APK gate passed, and artifacts uploaded. Debug APK artifact: `pocketmind-step1` (artifact ID `15771927135`).
+
+
+### CI attempt #110 — compile failure (commit 48e67a795f5a9053362bcfb89e667aa1e645018b)
+First error lines from the required compile job:
+- `e: file:///home/runner/work/PocketMind/PocketMind/app/src/main/java/com/pocketmind/DataCaptureServices.kt:127:66 Argument type mismatch: actual type is 'kotlin.Array<CapturedType(out android.telephony.SmsMessage!)>', but 'kotlin.Array<android.telephony.SmsMessage>' was expected.`
+- `e: file:///home/runner/work/PocketMind/PocketMind/app/src/main/java/com/pocketmind/ui/ChatScreen.kt:100:69 This foundation API is experimental and is likely to change or be removed in the future.`
