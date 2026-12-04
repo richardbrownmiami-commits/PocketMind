@@ -186,3 +186,12 @@ Required Build and test run [#108](https://github.com/richardbrownmiami-commits/
 First error lines from the required compile job:
 - `e: file:///home/runner/work/PocketMind/PocketMind/app/src/main/java/com/pocketmind/DataCaptureServices.kt:127:66 Argument type mismatch: actual type is 'kotlin.Array<CapturedType(out android.telephony.SmsMessage!)>', but 'kotlin.Array<android.telephony.SmsMessage>' was expected.`
 - `e: file:///home/runner/work/PocketMind/PocketMind/app/src/main/java/com/pocketmind/ui/ChatScreen.kt:100:69 This foundation API is experimental and is likely to change or be removed in the future.`
+
+
+### CI attempt #111 — unit-test Kotlin compilation failure (commit 8ad2aa145da07e7fdd63d2b723a8ff8a19a4491a)
+First five error lines from the required compile job:
+- `e: file:///home/runner/work/PocketMind/PocketMind/app/src/test/java/com/pocketmind/AgentRunnerTest.kt:31:84 No value passed for parameter 'confirmWrite'.`
+- `e: file:///home/runner/work/PocketMind/PocketMind/app/src/test/java/com/pocketmind/AgentRunnerTest.kt:44:63 No value passed for parameter 'confirmWrite'.`
+- `e: file:///home/runner/work/PocketMind/PocketMind/app/src/test/java/com/pocketmind/AgentRunnerTest.kt:56:81 No value passed for parameter 'confirmWrite'.`
+- `e: file:///home/runner/work/PocketMind/PocketMind/app/src/test/java/com/pocketmind/AgentRunnerTest.kt:62:92 No value passed for parameter 'confirmWrite'.`
+- `e: file:///home/runner/work/PocketMind/PocketMind/app/src/test/java/com/pocketmind/AgentRunnerTest.kt:67:81 No value passed for parameter 'confirmWrite'.`

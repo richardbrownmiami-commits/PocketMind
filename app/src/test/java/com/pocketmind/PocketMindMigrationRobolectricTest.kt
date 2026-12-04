@@ -5,6 +5,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteOpenHelper
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.core.app.ApplicationProvider
+import com.pocketmind.data.PocketMindDatabase
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
