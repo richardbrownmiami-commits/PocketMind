@@ -20,6 +20,7 @@
         android:label="PocketMind"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:usesCleartextTraffic="false">
+        <activity android:name="com.pocketmind.dev.DeveloperTestActivity" android:exported="false" android:label="PocketMind Dev Test Lab" />
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
