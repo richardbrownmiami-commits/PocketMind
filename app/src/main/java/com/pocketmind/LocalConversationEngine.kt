@@ -56,6 +56,29 @@ class LocalQuestionParser {
             return previous.copy(datePhrase = followUp.groupValues[1])
         }
 
+        // Short modifier follow-ups inherit the prior device-data entity instead of
+        // being misrouted to AI just because the user omitted "calls", "SMS", etc.
+        if (previous != null && previous.kind != LocalIntentKind.CALCULATION) {
+            val modifier = normalized.removePrefix("what about ").removePrefix("and ")
+                .removePrefix("how about ").removePrefix("also ").trim().removeSuffix("?").trim()
+            if (modifier.isNotBlank() && modifier.length <= 48) {
+                when {
+                    previous.kind == LocalIntentKind.CALLS &&
+                        Regex("^(?:the )?(?:missed|unanswered) (?:ones|calls?)$").matches(modifier) ->
+                        return previous.copy(callType = android.provider.CallLog.Calls.MISSED_TYPE)
+                    previous.kind == LocalIntentKind.CALLS &&
+                        Regex("^(?:all|every) calls?$").matches(modifier) ->
+                        return previous.copy(callType = null)
+                    previous.kind in setOf(LocalIntentKind.SMS, LocalIntentKind.NOTIFICATIONS) &&
+                        Regex("^(?:the )?unread (?:ones|messages?|texts?|notifications?)$").matches(modifier) ->
+                        return previous.copy(unreadOnly = true)
+                    previous.kind in setOf(LocalIntentKind.SMS, LocalIntentKind.NOTIFICATIONS) &&
+                        Regex("^(?:the )?read (?:ones|messages?|texts?|notifications?)$").matches(modifier) ->
+                        return previous.copy(unreadOnly = false)
+                }
+            }
+        }
+
         // Prefer the combined Inbox entity before matching its component words.
         val kind = when {
             Regex("\\b(?:inbox|messages and calls)\\b").containsMatchIn(normalized) -> LocalIntentKind.INBOX_SUMMARY
