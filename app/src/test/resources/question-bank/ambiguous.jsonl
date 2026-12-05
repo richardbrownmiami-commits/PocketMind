@@ -1,0 +1,40 @@
+{"text":"maybe later","expectedRoute":"UNSURE","category":"ambiguous"}
+{"text":"blue or green","expectedRoute":"UNSURE","category":"ambiguous"}
+{"text":"I am thinking","expectedRoute":"UNSURE","category":"ambiguous"}
+{"text":"that sounds interesting","expectedRoute":"UNSURE","category":"ambiguous"}
+{"text":"not sure yet","expectedRoute":"UNSURE","category":"ambiguous"}
+{"text":"perhaps tomorrow","expectedRoute":"UNSURE","category":"ambiguous"}
+{"text":"something different","expectedRoute":"UNSURE","category":"ambiguous"}
+{"text":"can you help me","expectedRoute":"UNSURE","category":"ambiguous"}
+{"text":"I have a question","expectedRoute":"UNSURE","category":"ambiguous"}
+{"text":"let me think","expectedRoute":"UNSURE","category":"ambiguous"}
+{"text":"okay then","expectedRoute":"UNSURE","category":"ambiguous"}
+{"text":"whatever works","expectedRoute":"UNSURE","category":"ambiguous"}
+{"text":"interesting idea","expectedRoute":"UNSURE","category":"ambiguous"}
+{"text":"I will decide","expectedRoute":"UNSURE","category":"ambiguous"}
+{"text":"could be possible","expectedRoute":"UNSURE","category":"ambiguous"}
+{"text":"not right now","expectedRoute":"UNSURE","category":"ambiguous"}
+{"text":"maybe another time","expectedRoute":"UNSURE","category":"ambiguous"}
+{"text":"tell me more later","expectedRoute":"UNSURE","category":"ambiguous"}
+{"text":"I am not certain","expectedRoute":"UNSURE","category":"ambiguous"}
+{"text":"hmm","expectedRoute":"UNSURE","category":"ambiguous"}
+{"text":"maybe that is fine","expectedRoute":"UNSURE","category":"ambiguous"}
+{"text":"I will think about it","expectedRoute":"UNSURE","category":"ambiguous"}
+{"text":"not today","expectedRoute":"UNSURE","category":"ambiguous"}
+{"text":"something may happen","expectedRoute":"UNSURE","category":"ambiguous"}
+{"text":"perhaps it is okay","expectedRoute":"UNSURE","category":"ambiguous"}
+{"text":"I am undecided","expectedRoute":"UNSURE","category":"ambiguous"}
+{"text":"that could work","expectedRoute":"UNSURE","category":"ambiguous"}
+{"text":"we shall see","expectedRoute":"UNSURE","category":"ambiguous"}
+{"text":"let me consider","expectedRoute":"UNSURE","category":"ambiguous"}
+{"text":"I cannot decide","expectedRoute":"UNSURE","category":"ambiguous"}
+{"text":"it depends on things","expectedRoute":"UNSURE","category":"ambiguous"}
+{"text":"maybe yes maybe no","expectedRoute":"UNSURE","category":"ambiguous"}
+{"text":"I am not ready","expectedRoute":"UNSURE","category":"ambiguous"}
+{"text":"some other time","expectedRoute":"UNSURE","category":"ambiguous"}
+{"text":"not quite sure","expectedRoute":"UNSURE","category":"ambiguous"}
+{"text":"hmm okay","expectedRoute":"UNSURE","category":"ambiguous"}
+{"text":"that is possible","expectedRoute":"UNSURE","category":"ambiguous"}
+{"text":"I have no idea","expectedRoute":"UNSURE","category":"ambiguous"}
+{"text":"let us wait","expectedRoute":"UNSURE","category":"ambiguous"}
+{"text":"nothing comes to mind","expectedRoute":"UNSURE","category":"ambiguous"}

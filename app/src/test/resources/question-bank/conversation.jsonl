@@ -1,0 +1,150 @@
+{"text":"hello","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"hi","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"hey","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"hello there","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"hi assistant","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"hey PocketMind","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"good morning","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"good night","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"thank you","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"thanks","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"thank you very much","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"how are you","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"tell me a joke","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"hello my friend","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"hey there","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"thanks a lot","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"good morning to you","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"good night assistant","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"I want to chat","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"thank you for helping","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"hello again","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"hi there friend","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"hey assistant","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"good afternoon","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"good evening","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"what's up","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"how is your day","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"can we chat","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"I'm bored","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"I am bored","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"nice to meet you","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"see you later","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"goodbye for now","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"bye bye","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"take care","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"no problem","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"you're welcome","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"that helps","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"I appreciate it","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"well done","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"great work","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"awesome job","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"cool thanks","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"thank you assistant","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"thanks for that","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"thanks again","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"many thanks","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"I feel happy","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"I feel sad","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"I am excited","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"tell me a joke please","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"tell me a funny story","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"how are you today","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"how are things","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"how's it going","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"hello my assistant","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"hey friend","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"good morning friend","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"good night friend","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"see you soon","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"take care of yourself","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"I appreciate your help","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"that was helpful","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"you are great","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"you are awesome","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"that's cool","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"sounds good","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"all right","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"okay great","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"perfect thanks","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"nice work","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"well done assistant","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"thank you so much","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"thanks a bunch","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"much appreciated","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"I am grateful","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"I feel good","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"I am tired","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"I am bored today","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"let's chat","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"can we talk","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"just saying hello","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"just checking in","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"how is everything","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"how have you been","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"what's happening","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"what is up today","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"good to see you","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"glad to meet you","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"pleased to meet you","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"bye for now","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"talk to you later","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"until next time","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"have a nice day","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"have a good night","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"have a great day","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"have a good evening","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"have a good morning","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"you're helpful","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"you made me smile","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"that is great","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"that is awesome","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"that is cool","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"excellent work","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"fantastic","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"brilliant","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"wonderful","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"amazing","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"thanks for helping","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"thank you for your time","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"hello PocketMind","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"hey PocketMind","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"hi PocketMind","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"good morning PocketMind","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"good evening PocketMind","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"good afternoon PocketMind","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"how are you doing","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"how is your evening","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"how is your morning","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"how is your afternoon","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"can you tell a joke","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"I would like a joke","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"tell me something funny","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"make me laugh","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"I need a laugh","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"I want to relax","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"I want to chat with you","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"let us talk","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"let's talk","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"I just want to talk","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"you are kind","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"you are funny","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"you are smart","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"I like this","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"I like talking","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"this is nice","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"that sounds nice","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"I feel great","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"I feel okay","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"I am doing well","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"thanks for listening","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"thank you for being here","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"appreciate that","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"no worries","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"you're the best","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"you did well","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"good job","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"nice one","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"cool idea","expectedRoute":"CONVERSATION","category":"conversation"}
+{"text":"great idea","expectedRoute":"CONVERSATION","category":"conversation"}
