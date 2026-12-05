@@ -259,3 +259,13 @@ Required Build and test [#119](https://github.com/richardbrownmiami-commits/Pock
 The previous 200-case command-template test is retained as historical routing coverage, not accepted as realistic human-style Q&A validation. Source inspection found missing relative-hour extraction in the question parser; notification unread filtering was not passed by its tool; SMS had no persisted read state despite Android exposing Telephony.Sms.READ; 20-row query caps were incorrectly reused as total counts; and common social chat fell through to provider setup when no API key was configured.
 
 This change adds SMS read-state schema migration and import mapping, typed unread and relative-time filters, exact filtered counts separate from bounded displayed rows, offline replies for common social chat, and populated multi-row Room fixtures tested through LocalAnswerEngine -> ToolRegistry -> DAO. Fixture data is synthetic, not live phone data. Required CI verification is pending.
+
+
+### Human-style local DB mock test — CI attempt #121
+Required Build and test run [#121](https://github.com/richardbrownmiami-commits/PocketMind/actions/runs/47503895101) failed during Kotlin compilation on commit `61f880d899f168c3a527e480d815229a82e91475`. The compiler found the newly added offline responder was not imported into ChatViewModel; the unresolved symbol then caused a secondary type mismatch. First reported failure lines:
+1. `ChatViewModel.kt:68:35 Unresolved reference 'LocalConversationResponder'.`
+2. `> Task :app:compileDebugKotlin FAILED`
+3. `ChatViewModel.kt:71:91 Argument type mismatch: actual type is 'kotlin.Any', but 'kotlin.String' was expected.`
+4. `BUILD FAILED in 24s`
+
+Corrected the missing import. Source review also caught that the answer engine was still reading the displayed row count in the SMS/notification count paths; it now uses the DAO's exact `total_count` and keeps the bounded display rows separate from the aggregate count. The call-list formatter now iterates only the returned rows, not the full aggregate count. Required CI re-run pending.

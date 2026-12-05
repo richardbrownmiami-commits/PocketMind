@@ -7,6 +7,7 @@ import com.pocketmind.AgentRunner
 import com.pocketmind.DataSync
 import com.pocketmind.EncryptedProviderKeyStore
 import com.pocketmind.LocalAnswerEngine
+import com.pocketmind.LocalConversationResponder
 import com.pocketmind.LocalIntent
 import com.pocketmind.ProviderClient
 import com.pocketmind.ProviderConfig

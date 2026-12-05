@@ -199,7 +199,8 @@ class LocalAnswerEngine(
             val qualifier = if (query.callType == android.provider.CallLog.Calls.MISSED_TYPE) "missed " else ""
             return "You have $count $qualifier$noun$dateLabel."
         }
-        val names = (0 until count).map { rows!!.getJSONObject(it).optString("contact", "Unknown caller") }
+        val shown = rows?.length() ?: 0
+        val names = (0 until shown).map { rows!!.getJSONObject(it).optString("contact", "Unknown caller") }
         val people = names.take(4).joinToString(", ")
         val suffix = if (count > 4) " and ${count - 4} more" else ""
         return "You have ${count} $typeLabel${if (count == 1) "" else "s"}$dateLabel: $people$suffix."
@@ -212,7 +213,7 @@ class LocalAnswerEngine(
         addDateRange(args, query.datePhrase)
         val data = toolData("recent_sms", args)
         val rows = data.optJSONArray("items")
-        val count = rows?.length() ?: 0
+        val count = data.optInt("total_count", rows?.length() ?: 0)
         if (count == 0) return emptyLookup(data, "I couldn't find any captured text messages.")
         if (query.action == LocalQueryAction.COUNT) {
             val noun = if (count == 1) "text message" else "text messages"
