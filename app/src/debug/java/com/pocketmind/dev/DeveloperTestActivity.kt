@@ -119,6 +119,12 @@ class DeveloperTestActivity : ComponentActivity() {
 
     private suspend fun runSession(onStatus: (String) -> Unit, onProgress: (Int) -> Unit) {
         val dao = testDb.dao()
+        dao.clearNotifications()
+        dao.clearSms()
+        dao.clearCalls()
+        dao.clearReminders()
+        dao.clearAlarms()
+        dao.clearToolLogs()
         seedFakeDatabase(dao)
         val questions = buildQuestionBank()
         logFile.writeText("")
@@ -284,8 +290,8 @@ class DeveloperTestActivity : ComponentActivity() {
 
     private suspend fun writeExport(uri: Uri) {
         val liveDao = PocketMindDatabase.get(applicationContext).dao()
-        val chat = liveDao.recentChatMessages(10000).asReversed()
-        val liveTools = liveDao.recentToolLog(10000).asReversed()
+        val chat = liveDao.allChatMessages()
+        val liveTools = liveDao.allToolLogs()
         contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { writer ->
             if (logFile.exists()) logFile.forEachLine { writer.appendLine(it) }
             chat.forEach { message ->
