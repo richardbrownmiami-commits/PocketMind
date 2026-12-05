@@ -58,14 +58,15 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 _status.value = "Checking on-device data…"
                 val localResult = LocalAnswerEngine(toolRegistry).answer(text, localConversationContext)
                 if (localResult.handled) {
-                    localConversationContext = localResult.nextContext
+                    localConversationContext = localResult.nextContext ?: localConversationContext
                     dao.insertChatMessage(ChatMessageEntity(role = "user", content = text))
                     dao.insertChatMessage(ChatMessageEntity(role = "assistant", content = localResult.response.orEmpty()))
                     lastFailedMessage = null
                     _status.value = "Answered on this device"
                     return@launch
                 }
-                localConversationContext = null
+                // Keep the last local query context across conversational/AI turns.
+                // A short follow-up can then refine the same device-data request.
                 val casualReply = LocalConversationResponder.reply(text)
                 if (casualReply != null) {
                     dao.insertChatMessage(ChatMessageEntity(role = "user", content = text))
