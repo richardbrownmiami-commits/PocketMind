@@ -91,7 +91,7 @@ class ChatViewModel(application: Application, testDatabase: PocketMindDatabase? 
                     return@launch
                 }
                 val toolRegistry = createToolRegistry()
-                if (pipelineResult.route == QuestionRoute.CONVERSATION) {
+                if (result.route == QuestionRoute.CONVERSATION) {
                     val casualReply = LocalConversationResponder.reply(text)
                     if (casualReply != null) {
                         dao.insertChatMessage(ChatMessageEntity(role = "user", content = text, source = "local"))
@@ -101,7 +101,7 @@ class ChatViewModel(application: Application, testDatabase: PocketMindDatabase? 
                         return@launch
                     }
                 }
-                if (pipelineResult.route == QuestionRoute.CONVERSATION) {
+                if (result.route == QuestionRoute.CONVERSATION) {
                     val casualReply = LocalConversationResponder.reply(text)
                     if (casualReply != null) {
                         dao.insertChatMessage(ChatMessageEntity(role = "user", content = text, source = "local"))
@@ -111,7 +111,7 @@ class ChatViewModel(application: Application, testDatabase: PocketMindDatabase? 
                         return@launch
                     }
                 }
-                if (pipelineResult.route == QuestionRoute.CONVERSATION && !hasConfiguredProviderKey()) {
+                if (result.route == QuestionRoute.CONVERSATION && !hasConfiguredProviderKey()) {
                     val response = when {
                         text.trim().equals("hi", true) || text.trim().startsWith("hello", true) || text.trim().startsWith("hey", true) -> "Hello! What would you like to work on?"
                         text.contains("thank", true) -> "You're welcome."
@@ -123,13 +123,13 @@ class ChatViewModel(application: Application, testDatabase: PocketMindDatabase? 
                     _status.value = "Ready"
                     return@launch
                 }
-                if (testMode && pipelineResult.route in setOf(QuestionRoute.KNOWLEDGE, QuestionRoute.DEVICE_ACTION, QuestionRoute.CONVERSATION)) {
+                if (testMode && result.route in setOf(QuestionRoute.KNOWLEDGE, QuestionRoute.DEVICE_ACTION, QuestionRoute.CONVERSATION)) {
                     dao.insertChatMessage(ChatMessageEntity(role = "user", content = text, source = "local"))
                     dao.insertChatMessage(ChatMessageEntity(role = "assistant", content = "AI_REQUIRED — external AI, web, and device actions are blocked in this test.", source = "local"))
                     _status.value = "AI_REQUIRED — external calls blocked in test"
                     return@launch
                 }
-                if (pipelineResult.route == QuestionRoute.KNOWLEDGE && !hasConfiguredProviderKey()) {
+                if (result.route == QuestionRoute.KNOWLEDGE && !hasConfiguredProviderKey()) {
                     _status.value = "Searching public sources…"
                     val answer = answerKnowledgeWithoutKey(text)
                     dao.insertChatMessage(ChatMessageEntity(role = "user", content = text, source = "web"))
@@ -139,7 +139,7 @@ class ChatViewModel(application: Application, testDatabase: PocketMindDatabase? 
                 }
                 _status.value = "Checking on-device data…"
                 val isCalculation = Regex("""^(?:what is|what's|whats|calculate|compute|work out|how much is)\s+""").containsMatchIn(text.lowercase())
-                val localResult = if (pipelineResult.route == QuestionRoute.UNSURE && isCalculation)
+                val localResult = if (result.route == QuestionRoute.UNSURE && isCalculation)
                     LocalAnswerEngine(toolRegistry).answer(text, localConversationContext)
                 else com.pocketmind.LocalEngineResult(handled = false)
                 if (localResult.handled) {
@@ -150,7 +150,7 @@ class ChatViewModel(application: Application, testDatabase: PocketMindDatabase? 
                     _status.value = "Answered on this device"
                     return@launch
                 }
-                if (pipelineResult.route == QuestionRoute.UNSURE && (testMode || !hasConfiguredProviderKey())) {
+                if (result.route == QuestionRoute.UNSURE && (testMode || !hasConfiguredProviderKey())) {
                     dao.insertChatMessage(ChatMessageEntity(role = "user", content = text, source = "local"))
                     dao.insertChatMessage(ChatMessageEntity(role = "assistant", content = result.answer, source = "local"))
                     _status.value = "Clarification needed"
