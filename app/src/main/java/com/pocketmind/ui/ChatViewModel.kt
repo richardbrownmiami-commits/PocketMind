@@ -67,8 +67,8 @@ class ChatViewModel(application: Application, testDatabase: PocketMindDatabase? 
             try {
                 val startedAt = System.currentTimeMillis()
                 val pipelineState = conversationStateStore.load()
-                pipelineResult = QuestionPipeline(dao, markNotificationsReported = !testMode).handle(text, pipelineState)
-                val result = pipelineResult
+                val result = QuestionPipeline(dao, markNotificationsReported = !testMode).handle(text, pipelineState)
+                pipelineResult = result
                 conversationStateStore.save(pipelineState)
                 val digest = MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
                 val redacted = text.replace(Regex("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}"), "[email]")
@@ -123,6 +123,12 @@ class ChatViewModel(application: Application, testDatabase: PocketMindDatabase? 
                     _status.value = "Ready"
                     return@launch
                 }
+                if (testMode && pipelineResult.route in setOf(QuestionRoute.KNOWLEDGE, QuestionRoute.DEVICE_ACTION, QuestionRoute.CONVERSATION)) {
+                    dao.insertChatMessage(ChatMessageEntity(role = "user", content = text, source = "local"))
+                    dao.insertChatMessage(ChatMessageEntity(role = "assistant", content = "AI_REQUIRED — external AI, web, and device actions are blocked in this test.", source = "local"))
+                    _status.value = "AI_REQUIRED — external calls blocked in test"
+                    return@launch
+                }
                 if (pipelineResult.route == QuestionRoute.KNOWLEDGE && !hasConfiguredProviderKey()) {
                     _status.value = "Searching public sources…"
                     val answer = answerKnowledgeWithoutKey(text)
@@ -144,7 +150,7 @@ class ChatViewModel(application: Application, testDatabase: PocketMindDatabase? 
                     _status.value = "Answered on this device"
                     return@launch
                 }
-                if (pipelineResult.route == QuestionRoute.UNSURE && !hasConfiguredProviderKey()) {
+                if (pipelineResult.route == QuestionRoute.UNSURE && (testMode || !hasConfiguredProviderKey())) {
                     dao.insertChatMessage(ChatMessageEntity(role = "user", content = text, source = "local"))
                     dao.insertChatMessage(ChatMessageEntity(role = "assistant", content = pipelineResult.answer, source = "local"))
                     _status.value = "Clarification needed"
