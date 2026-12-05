@@ -294,3 +294,5 @@ Updated the existing DAO filter regression test to pass `unread = null`, preserv
 
 - Follow-up cleanup: removed the former 200-case template bank and the failing seeded Room mock test from the regular JVM unit-test suite; their exploratory workload now lives only in the debug Dev Test Lab, outside the release APK and routine test runs. Kept focused local-engine regression tests.
 - Fixed the migration test's top-level JUnit @Test function by moving it inside its test class; this was the cause of the prior JUnit initialization error.
+
+- Export can be used before the synthetic run as well: the debug lab creates an empty JSONL session file on launch, so existing Chat screen history and tool logs can be exported independently.
