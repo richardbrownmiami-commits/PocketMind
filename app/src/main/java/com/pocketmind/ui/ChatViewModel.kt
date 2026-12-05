@@ -33,7 +33,8 @@ import org.json.JSONObject
 
 data class ChatTurnReport(val question: String, val route: String, val sqlText: String, val sqlParameters: List<String>, val answerSource: String, val answer: String, val status: String, val error: String? = null)
 
-class ChatViewModel(application: Application, testDatabase: PocketMindDatabase? = null, private val testMode: Boolean = false, private val closeTestDatabaseOnClear: Boolean = false) : AndroidViewModel(application) {
+class ChatViewModel(application: Application, testDatabase: PocketMindDatabase?, private val testMode: Boolean, private val closeTestDatabaseOnClear: Boolean) : AndroidViewModel(application) {
+    constructor(application: Application) : this(application, null, false, false)
     private val appContext: Application = application
     private val database = testDatabase ?: PocketMindDatabase.get(application)
     private val dao = database.dao()
