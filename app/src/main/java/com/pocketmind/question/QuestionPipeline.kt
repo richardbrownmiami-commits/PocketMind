@@ -95,8 +95,8 @@ class SlotFiller(private val time:DeviceTimeParser=DeviceTimeParser()){
  val parsed=parts.mapIndexed{i,p->
   val neighbor=partTypes.getOrNull(i-1)?.takeIf{it.isNotEmpty()}?:partTypes.getOrNull(i+1)?.takeIf{it.isNotEmpty()}
   val ts=partTypes[i].ifEmpty{neighbor?:emptyList()}
-  val (a,g)=agg(p);val name=person(p);val alias=DataSchema.aliases.entries.firstOrNull{Regex("(?<![a-z0-9])"+Regex.escape(it.key)+"(?![a-z0-9])",RegexOption.IGNORE_CASE).containsMatchIn(p)}?.value;val (s,u)=time.bounds(p);QuerySpec(ts,if("notification" in ts)alias?:name else null,if(ts.any{it=="call"||it=="sms"})name else null,status=status(p),since=s?:global.first,until=u?:global.second,aggregation=a,groupBy=g)}
- val valid=parsed.filter{it.eventTypes.isNotEmpty()};if(valid.size>1)return valid.map{if(it.since==null)it.copy(since=global.first?:valid.first().since,until=global.second?:valid.first().until)else it}
+  val (a,g)=agg(p);val name=person(p);val alias=DataSchema.aliases.entries.firstOrNull{Regex("(?<![a-z0-9])"+Regex.escape(it.key)+"(?![a-z0-9])",RegexOption.IGNORE_CASE).containsMatchIn(p)}?.value;val (s,u)=time.bounds(p);QuerySpec(ts,if("notification" in ts)alias?:name else null,if(ts.any{it=="call"||it=="sms"})name else null,status=status(p),since=s,until=u,aggregation=a,groupBy=g)}
+ val valid=parsed.filter{it.eventTypes.isNotEmpty()};if(valid.size>1){val inheritedSince=valid.firstNotNullOfOrNull{it.since}?:global.first;val inheritedUntil=valid.firstNotNullOfOrNull{it.until}?:global.second;return valid.map{if(it.since==null||it.until==null)it.copy(since=it.since?:inheritedSince,until=it.until?:inheritedUntil)else it}}
  if(valid.isNotEmpty())return valid
  val prior=state.lastQuerySpecs.lastOrNull()?.let{runCatching{QuerySpec.fromJson(it)}.getOrNull()}?:return emptyList()
  return listOf(prior.copy(since=global.first?:prior.since,until=global.second?:prior.until,status=status(q)?:prior.status))}
