@@ -5,13 +5,16 @@ import java.time.Clock
 import java.util.Locale
 
 enum class LocalIntentKind { CALLS, SMS, NOTIFICATIONS, INBOX_SUMMARY, CALCULATION }
+enum class LocalQueryAction { LIST, COUNT, LATEST, SEARCH }
 
 data class LocalIntent(
     val kind: LocalIntentKind,
     val datePhrase: String? = null,
     val contact: String? = null,
     val callType: Int? = null,
-    val expression: String? = null
+    val expression: String? = null,
+    val source: String? = null,
+    val action: LocalQueryAction = LocalQueryAction.LIST
 )
 
 data class LocalEngineResult(
@@ -21,85 +24,98 @@ data class LocalEngineResult(
 )
 
 /**
- * Conservative, deterministic local request classifier.
+ * The only conversation-vs-device-data routing layer.
  *
- * Topic mentions and personal statements are deliberately not enough to trigger device-data access.
- * Only recognizable retrieval questions/commands are routed locally.
+ * It first recognizes a stored-data entity (calls, SMS, notifications, Inbox), then extracts
+ * query intent and available slots (person/sender, app/source, time, call type). It does not
+ * recognize complete question phrases and never creates SQL from user text.
  */
-class LocalConversationGate {
-    private val conversationalOpeners = listOf(
-        "i wonder ", "i was wondering ", "i'm worried ", "im worried ",
-        "i think ", "i feel ", "i got ", "i received ", "i missed ",
-        "i hate ", "i love ", "i wish ", "i hope ", "i remember ",
-        "i heard ", "i saw ", "why do people ", "tell me about ",
-        "talk about ", "just saying "
+class LocalQuestionParser {
+    private val datePhrases = listOf(
+        "yesterday evening", "yesterday morning", "this morning", "this afternoon",
+        "last night", "last week", "this week", "last month", "this month",
+        "yesterday", "today", "tonight"
     )
 
-    fun classify(text: String, previous: LocalIntent? = null): LocalIntent? {
+    fun parse(text: String, previous: LocalIntent? = null): LocalIntent? {
         if (text.isBlank() || text.length > 4000) return null
         val normalized = text.lowercase(Locale.ROOT)
             .replace('’', '\'')
+            .replace(Regex("[\\t\\r\\n]+"), " ")
             .replace(Regex("\\s+"), " ")
             .trim()
-        if (conversationalOpeners.any { normalized.startsWith(it) }) return null
 
-        val followUp = Regex("^(?:and |what about |how about |since )?(today|yesterday|this morning|yesterday evening|last night|last week)\\??$")
+        parseCalculation(normalized)?.let {
+            return LocalIntent(LocalIntentKind.CALCULATION, expression = it)
+        }
+
+        val followUp = Regex("^(?:and |what about |how about |since )?(today|yesterday|this morning|yesterday evening|last night|last week|this week)\\??$")
             .matchEntire(normalized)
-        if (previous != null && followUp != null) {
+        if (previous != null && previous.kind != LocalIntentKind.CALCULATION && followUp != null) {
             return previous.copy(datePhrase = followUp.groupValues[1])
         }
 
-        parseCalculation(normalized)?.let { return LocalIntent(LocalIntentKind.CALCULATION, expression = it) }
-
-        val date = listOf(
-            "yesterday evening", "this morning", "last night", "last week",
-            "after lunch", "yesterday", "today", "tonight"
-        ).firstOrNull { Regex("\\b" + Regex.escape(it) + "\\b").containsMatchIn(normalized) }
-
-        val callRequest = listOf(
-            Regex("\\bwho\\s+(?:called|rang)\\b"),
-            Regex("\\b(?:did|has|have)\\s+(?:anyone|[a-z][a-z'-]{1,30})\\s+(?:try\\s+to\\s+)?(?:call|ring)\\b"),
-            Regex("\\b(?:any|show|check|list|find|read|count|how many)\\b.{0,45}\\b(?:missed calls?|call log|call history|recent calls?)\\b"),
-            Regex("\\bhow many calls?\\b.{0,35}\\b(?:missed|did i miss)\\b"),
-            Regex("\\bmissed calls?\\b.*\\?$")
-        ).any { it.containsMatchIn(normalized) }
-        if (callRequest) {
-            val missed = Regex("\\bmissed calls?\\b|\\bdid i miss\\b|\\bdidn't answer\\b|\\bdid not answer\\b").containsMatchIn(normalized)
-            val contact = Regex("\\b(?:did|has|have)\\s+([a-z][a-z'-]{1,30})\\s+(?:try\\s+to\\s+)?(?:call|ring)\\b")
-                .find(normalized)?.groupValues?.get(1)
-                ?: Regex("\\bfrom\\s+([a-z][a-z'-]{1,30})\\b").find(normalized)?.groupValues?.get(1)
-            return LocalIntent(
-                LocalIntentKind.CALLS, date, contact,
-                if (missed) android.provider.CallLog.Calls.MISSED_TYPE else null
-            )
+        val kind = when {
+            Regex("\\b(?:calls?|called|calling|rang|ring|call log|call history)\\b").containsMatchIn(normalized) -> LocalIntentKind.CALLS
+            Regex("\\b(?:sms|texts?|text messages?|messaged|messaged me|texted)\\b").containsMatchIn(normalized) -> LocalIntentKind.SMS
+            Regex("\\b(?:notifications?|alerts?)\\b").containsMatchIn(normalized) -> LocalIntentKind.NOTIFICATIONS
+            Regex("\\b(?:inbox|messages and calls)\\b").containsMatchIn(normalized) -> LocalIntentKind.INBOX_SUMMARY
+            else -> return null
         }
 
-        val smsRequest = listOf(
-            Regex("\\b(?:read|show|check|find|list|open)\\b.{0,40}\\b(?:sms|texts?|text messages?)\\b"),
-            Regex("\\b(?:latest|recent)\\s+(?:sms|texts?|text messages?)\\b"),
-            Regex("\\bwho\\s+(?:texted|messaged)\\b"),
-            Regex("\\bwhat\\s+(?:sms|text messages?)\\b.{0,35}\\b(?:today|yesterday|received)\\b")
-        ).any { it.containsMatchIn(normalized) }
-        if (smsRequest) {
-            val sender = Regex("\\bfrom\\s+([a-z][a-z'-]{1,30})\\b").find(normalized)?.groupValues?.get(1)
-            return LocalIntent(LocalIntentKind.SMS, date, sender)
-        }
-
-        val notificationRequest = listOf(
-            Regex("\\bwhat notifications?\\b.{0,45}\\b(?:did i get|have i got|received|today|yesterday)\\b"),
-            Regex("\\b(?:show|check|read|list|find)\\b.{0,40}\\bnotifications?\\b"),
-            Regex("\\b(?:latest|recent) notifications?\\b")
-        ).any { it.containsMatchIn(normalized) }
-        if (notificationRequest) {
-            return LocalIntent(LocalIntentKind.NOTIFICATIONS, date)
-        }
-
-        val summaryRequest = Regex("\\b(?:summari[sz]e|summary|overview)\\b.{0,35}\\b(?:inbox|messages|calls|notifications)\\b")
+        // Conceptual questions and ordinary statements stay in chat. A stored-data entity alone
+        // is never enough: require a retrieval/count question or an explicit retrieval command.
+        val whyOrConceptual = Regex("^(?:why|how do|how does|what is a |what are )\\b").containsMatchIn(normalized)
+        if (whyOrConceptual) return null
+        val explicitAction = Regex("\\b(?:show|check|list|find|read|open|get|fetch|display|retrieve|search|count|summari[sz]e|overview)\\b")
+            .containsMatchIn(normalized)
+        val questionIntent = Regex("^(?:who|what|which|when|where|did|does|do|has|have|any|is there|are there|how many)\\b")
             .containsMatchIn(normalized) ||
-            Regex("\\bhow many\\b.{0,45}\\b(?:notifications|sms|texts|calls)\\b").containsMatchIn(normalized)
-        if (summaryRequest) return LocalIntent(LocalIntentKind.INBOX_SUMMARY, date)
+            Regex("\\b(?:who|what|which|when|where)\\b.{0,60}\\?$").containsMatchIn(normalized)
+        val latestIntent = Regex("\\b(?:latest|recent|last)\\b").containsMatchIn(normalized) &&
+            Regex("\\b(?:my|me|i|mine)\\b").containsMatchIn(normalized)
+        if (!explicitAction && !questionIntent && !latestIntent) return null
+        if (kind == LocalIntentKind.INBOX_SUMMARY && !explicitAction &&
+            !Regex("\\b(?:how many|what is|what's|overview|summary)\\b").containsMatchIn(normalized)) return null
 
-        return null
+        val date = datePhrases.firstOrNull {
+            Regex("\\b" + Regex.escape(it) + "\\b").containsMatchIn(normalized)
+        }
+        val missed = Regex("\\bmissed\\b|\\bdidn't answer\\b|\\bdid not answer\\b").containsMatchIn(normalized)
+        val contact = extractPerson(normalized, kind)
+        val source = if (kind == LocalIntentKind.NOTIFICATIONS) extractSource(normalized) else null
+        val action = when {
+            Regex("\\b(?:how many|count|number of)\\b").containsMatchIn(normalized) -> LocalQueryAction.COUNT
+            Regex("\\b(?:latest|newest|most recent)\\b").containsMatchIn(normalized) -> LocalQueryAction.LATEST
+            Regex("\\b(?:search|find)\\b").containsMatchIn(normalized) -> LocalQueryAction.SEARCH
+            else -> LocalQueryAction.LIST
+        }
+
+        return LocalIntent(
+            kind = kind,
+            datePhrase = date,
+            contact = contact,
+            callType = if (kind == LocalIntentKind.CALLS && missed) android.provider.CallLog.Calls.MISSED_TYPE else null,
+            source = source,
+            action = action
+        )
+    }
+
+    private fun extractPerson(text: String, kind: LocalIntentKind): String? {
+        if (kind == LocalIntentKind.NOTIFICATIONS || kind == LocalIntentKind.INBOX_SUMMARY) return null
+        val patterns = listOf(
+            Regex("\\bfrom\\s+([a-z][a-z0-9_' -]{1,35}?)(?=\\s+(?:today|yesterday|this|last|on|at|in)\\b|[?.!,]|$)"),
+            Regex("\\b(?:did|does|has|have)\\s+([a-z][a-z'-]{1,25})\\s+(?:try to )?(?:call|ring|text|message)\\b")
+        )
+        return patterns.firstNotNullOfOrNull { pattern ->
+            pattern.find(text)?.groupValues?.get(1)?.trim()?.takeIf { it !in setOf("me", "i", "my", "anyone", "someone") }
+        }
+    }
+
+    private fun extractSource(text: String): String? {
+        val match = Regex("\\b(?:from|on|via)\\s+([a-z][a-z0-9 ._-]{1,35}?)(?=\\s+(?:today|yesterday|this|last|with|and)\\b|[?.!,]|$)")
+            .find(text) ?: return null
+        return match.groupValues[1].trim().takeIf { it !in setOf("me", "my phone", "my device") }
     }
 
     private fun parseCalculation(text: String): String? {
@@ -119,38 +135,38 @@ class LocalConversationGate {
     }
 }
 
-/** Local-first response engine. Unsupported or ambiguous messages return to the normal chat path. */
+/** Executes only typed, whitelisted Room-backed queries and formats their local results. */
 class LocalAnswerEngine(
     private val registry: ToolRegistry,
     private val clock: Clock = Clock.systemDefaultZone(),
-    private val gate: LocalConversationGate = LocalConversationGate()
+    private val parser: LocalQuestionParser = LocalQuestionParser()
 ) {
     suspend fun answer(text: String, previous: LocalIntent? = null): LocalEngineResult {
-        val intent = gate.classify(text, previous) ?: return LocalEngineResult(handled = false)
+        val query = parser.parse(text, previous) ?: return LocalEngineResult(handled = false)
         return try {
-            val response = when (intent.kind) {
-                LocalIntentKind.CALCULATION -> "The answer is ${Calculator.evaluate(intent.expression!!)}."
-                LocalIntentKind.CALLS -> answerCalls(intent)
-                LocalIntentKind.SMS -> answerSms(intent)
-                LocalIntentKind.NOTIFICATIONS -> answerNotifications(intent)
+            val response = when (query.kind) {
+                LocalIntentKind.CALCULATION -> "The answer is ${Calculator.evaluate(query.expression!!)}."
+                LocalIntentKind.CALLS -> answerCalls(query)
+                LocalIntentKind.SMS -> answerSms(query)
+                LocalIntentKind.NOTIFICATIONS -> answerNotifications(query)
                 LocalIntentKind.INBOX_SUMMARY -> answerSummary()
             }
-            LocalEngineResult(true, response, intent.takeIf { it.kind != LocalIntentKind.CALCULATION })
+            LocalEngineResult(true, response, query.takeIf { it.kind != LocalIntentKind.CALCULATION })
         } catch (_: Exception) {
             LocalEngineResult(true, "I couldn't complete that local lookup. Please try asking in a different way.")
         }
     }
 
-    private suspend fun answerCalls(intent: LocalIntent): String {
+    private suspend fun answerCalls(query: LocalIntent): String {
         val args = JSONObject().put("limit", 20)
-        intent.callType?.let { args.put("type", it) }
-        intent.contact?.let { args.put("contact", it) }
-        addDateRange(args, intent.datePhrase)
+        query.callType?.let { args.put("type", it) }
+        query.contact?.let { args.put("contact", it) }
+        addDateRange(args, query.datePhrase)
         val data = toolData("recent_calls", args)
         val rows = data.optJSONArray("items")
         val count = rows?.length() ?: 0
-        val dateLabel = intent.datePhrase?.let { " $it" }.orEmpty()
-        val typeLabel = if (intent.callType == android.provider.CallLog.Calls.MISSED_TYPE) "missed call" else "call"
+        val dateLabel = query.datePhrase?.let { " $it" }.orEmpty()
+        val typeLabel = if (query.callType == android.provider.CallLog.Calls.MISSED_TYPE) "missed call" else "call"
         if (count == 0) return emptyLookup(data, "I couldn't find any $typeLabel records$dateLabel in PocketMind's captured call history.")
         val names = (0 until count).map { rows!!.getJSONObject(it).optString("contact", "Unknown caller") }
         val people = names.take(4).joinToString(", ")
@@ -158,10 +174,10 @@ class LocalAnswerEngine(
         return "You have ${count} $typeLabel${if (count == 1) "" else "s"}$dateLabel: $people$suffix."
     }
 
-    private suspend fun answerSms(intent: LocalIntent): String {
+    private suspend fun answerSms(query: LocalIntent): String {
         val args = JSONObject().put("limit", 20)
-        intent.contact?.let { args.put("sender", it) }
-        addDateRange(args, intent.datePhrase)
+        query.contact?.let { args.put("sender", it) }
+        addDateRange(args, query.datePhrase)
         val data = toolData("recent_sms", args)
         val rows = data.optJSONArray("items")
         val count = rows?.length() ?: 0
@@ -173,15 +189,16 @@ class LocalAnswerEngine(
         else "I found $count text messages. The latest is from $sender: “$body”"
     }
 
-    private suspend fun answerNotifications(intent: LocalIntent): String {
+    private suspend fun answerNotifications(query: LocalIntent): String {
         val args = JSONObject().put("limit", 20)
-        addDateRange(args, intent.datePhrase)
+        query.source?.let { args.put("app", it) }
+        addDateRange(args, query.datePhrase)
         val data = toolData("recent_notifications", args)
         val rows = data.optJSONArray("items")
         val count = rows?.length() ?: 0
         if (count == 0) return emptyLookup(data, "I couldn't find any captured notifications.")
         val latest = rows!!.getJSONObject(0)
-        return "You received $count notification${if (count == 1) "" else "s"}${intent.datePhrase?.let { " $it" }.orEmpty()}. Latest: ${latest.optString("app", "App")} — ${latest.optString("title", "Notification")}."
+        return "You received $count notification${if (count == 1) "" else "s"}${query.datePhrase?.let { " $it" }.orEmpty()}. Latest: ${latest.optString("app", "App")} — ${latest.optString("title", "Notification")}."
     }
 
     private suspend fun answerSummary(): String {
