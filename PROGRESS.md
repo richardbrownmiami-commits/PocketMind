@@ -339,3 +339,12 @@ The prior "switched to production database" change misread the requirement and w
 - Registered it as a non-exported internal Activity in the production manifest; removed its second launcher intent. It is opened from Settings inside the existing PocketMind app.
 - Kept the separate `pocketmind-dev-lab.db` synthetic dataset and production Room schema/engine. The lab never seeds or clears `pocketmind.db`.
 - Build, tests, release APK assembly, and APK artifact verification are pending.
+
+
+## Conversation-aware local-first routing — implementation and CI pending
+
+- Kept the existing routing sequence: LocalAnswerEngine/Room-backed tools first, offline social replies where applicable, then the existing AgentRunner and configured AI provider for general conversation.
+- Improved short contextual follow-ups so phrases such as "what about missed calls?", "and unread messages?", and "what about unread notifications?" inherit the previous local data intent rather than falling through to AI.
+- Preserved the last local query context across ordinary offline and AI conversation turns, allowing a later short follow-up to continue the prior device-data question. New local data queries still replace that context; calculations do not erase it.
+- Added regression coverage for missed-call and unread-message/notification follow-ups using the existing LocalAnswerEngine and test Room database.
+- No new engine, parser, database, or provider path introduced. Required CI build and test verification is pending.
