@@ -83,7 +83,7 @@ class ChatViewModel(application: Application, testDatabase: PocketMindDatabase? 
                     elapsedMs = System.currentTimeMillis() - startedAt
                 ))
                 dao.trimAppLog()
-                if (pipelineResult.route == QuestionRoute.DEVICE_DATA) {
+                if (result.route == QuestionRoute.DEVICE_DATA) {
                     dao.insertChatMessage(ChatMessageEntity(role = "user", content = text, source = "local"))
                     dao.insertChatMessage(ChatMessageEntity(role = "assistant", content = result.answer, source = "local"))
                     lastFailedMessage = null
