@@ -318,3 +318,16 @@ Debug and release KSP tasks were concurrently exporting the same Room schema out
 - Each run records actual parsing/filter extraction, actual local answer or unhandled result, execution duration, live row counts, and actual tool arguments/result/success. It does not call online providers; provider-fallback gaps are labelled explicitly.
 - Export retains real Chat history and production tool logs. Personal message and result text is redacted in exported records.
 - Build and test CI verification is pending for this revision.
+
+
+## Correction — retain isolated synthetic test database (supersedes mistaken live-DB entry above)
+
+The prior "switched to production database" change misread the requirement and was incorrect. The intended test strategy is:
+
+- Keep a separate debug-only database file, `pocketmind-dev-lab.db`, so tests never read or mutate personal device records in `pocketmind.db`.
+- Use the exact same Room database class, entities, table names, columns, types, indices, and DAO query implementations as production. Only the database filename/instance and row contents differ.
+- Prefill the isolated database with synthetic rows shaped exactly like production rows, then run the real production `LocalQuestionParser`, `LocalAnswerEngine`, `ToolRegistry`, and DAO queries against those rows.
+- Inspect actual parsed intents, selected tools, arguments, database results, local answers, exceptions, and execution outcomes. Do not inject expected answers or claim success merely because a question ran.
+- Keep actual Chat screen history and production tool logs as a separate export section for comparison; they are not the synthetic dataset.
+- Restore the debug test activity to the isolated synthetic database and restore the DAO batch seed/clear methods used only to prepare that database. These helpers are never called on the live database.
+- Build and test CI verification is pending.
