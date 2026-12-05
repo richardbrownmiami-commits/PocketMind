@@ -64,3 +64,11 @@ dependencies {
 tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
     systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
 }
+
+
+// Room's debug and release KSP tasks export the same versioned schema file.
+// Serialize them when both APK variants are assembled in one CI invocation to
+// prevent concurrent writers from leaving an empty schema bundle.
+tasks.matching { it.name == "kspReleaseKotlin" }.configureEach {
+    mustRunAfter("kspDebugKotlin")
+}

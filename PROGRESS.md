@@ -296,3 +296,15 @@ Updated the existing DAO filter regression test to pass `unread = null`, preserv
 - Fixed the migration test's top-level JUnit @Test function by moving it inside its test class; this was the cause of the prior JUnit initialization error.
 
 - Export can be used before the synthetic run as well: the debug lab creates an empty JSONL session file on launch, so existing Chat screen history and tool logs can be exported independently.
+
+
+### DEV PR CI attempt #1 — Room schema export race
+
+The compile job passed, but the build job failed while Gradle assembled both APK variants. First five relevant failure lines:
+1. `> Task :app:kspReleaseKotlin FAILED`
+2. `e: [ksp] java.lang.IllegalStateException: Empty schema file`
+3. `Execution failed for task ':app:kspReleaseKotlin'.`
+4. `Compilation error. See log for more details`
+5. `BUILD FAILED in 1m 24s`
+
+Debug and release KSP tasks were concurrently exporting the same Room schema output. Added an explicit task ordering so `kspReleaseKotlin` runs after `kspDebugKotlin` when both variants are built together. No database schema or app behavior changed. Required CI re-run pending.
