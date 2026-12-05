@@ -64,7 +64,7 @@ class QuestionHarnessActivity : ComponentActivity() {
                         Text("PocketMind main-chat integration test", style = MaterialTheme.typography.titleMedium)
                         Text("The chat below is the production ChatScreen. The runner submits through the same ChatViewModel.send() method as the Send button, using only an isolated in-memory Room database.")
                         Button(onClick = { runSuite() }, enabled = !running, modifier = Modifier.fillMaxWidth()) {
-                            Text(if (running) "Running…" else "Run test (\${questions.size} questions)")
+                            Text(if (running) "Running…" else "Run test (${questions.size} questions)")
                         }
                         Text(reportText, style = MaterialTheme.typography.bodySmall)
                         androidx.compose.foundation.layout.Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -83,7 +83,7 @@ class QuestionHarnessActivity : ComponentActivity() {
         val apps = listOf("WhatsApp", "Gmail", "Calendar", "Teams", "Messages", "Instagram")
         apps.forEachIndexed { i, app ->
             dao.insertNotification(NotificationEntity(
-                packageName = "com.test.\${app.lowercase()}", appName = app,
+                packageName = "com.test.${app.lowercase()}", appName = app,
                 title = listOf("Invoice ready", "New message", "Meeting reminder")[i % 3],
                 body = "Synthetic test notification from $app", receivedAt = now - (i + 1) * 3_600_000L,
                 isRead = i % 2 == 0
@@ -91,12 +91,12 @@ class QuestionHarnessActivity : ComponentActivity() {
         }
         listOf("Alice", "Maya", "Sam", "Jordan", "Dad").forEachIndexed { i, person ->
             dao.insertSms(SmsEntity(
-                address = "+1555000\${100 + i}", contactName = person,
+                address = "+1555000${100 + i}", contactName = person,
                 body = "Synthetic test SMS from $person", receivedAt = now - (i + 1) * 1_800_000L,
                 messageType = 1, isRead = i % 2 == 0
             ))
             dao.insertCall(CallEntity(
-                number = "+1555000\${100 + i}", contactName = person,
+                number = "+1555000${100 + i}", contactName = person,
                 date = now - (i + 1) * 5_400_000L, durationSeconds = 45L + i * 30L,
                 callType = if (i % 2 == 0) 3 else 1
             ))
@@ -120,7 +120,7 @@ class QuestionHarnessActivity : ComponentActivity() {
                 openers.forEach { opener ->
                     periods.forEach { period ->
                         qualifiers.forEach { qualifier ->
-                            add("\$opener \$entity\$qualifier \${if (period.isBlank()) "" else " $period"}?".replace(Regex("\\s+"), " ").trim())
+                            add("$opener $entity$qualifier ${if (period.isBlank()) "" else " $period"}?".replace(Regex("\\s+"), " ").trim())
                         }
                     }
                 }
@@ -144,11 +144,11 @@ class QuestionHarnessActivity : ComponentActivity() {
             val records = JSONArray()
             val report = StringBuilder()
             report.append("POCKETMIND MAIN CHAT TEST REPORT\n")
-            report.append("Run: \${Instant.now()}\n")
+            report.append("Run: ${Instant.now()}\n")
             report.append("Database: isolated in-memory Room database (synthetic records only)\n")
             report.append("Submission: ChatScreen -> ChatViewModel.send() -> production response handling\n")
             report.append("AI / web / external device actions: blocked and labelled AI_REQUIRED\n")
-            report.append("Question count: \${questions.size}\n\n")
+            report.append("Question count: ${questions.size}\n\n")
             questions.forEachIndexed { index, question ->
                 val turn = awaitChatTurn(question)
                 records.put(JSONObject()
@@ -160,18 +160,18 @@ class QuestionHarnessActivity : ComponentActivity() {
                     .put("answer", turn.answer)
                     .put("status", turn.status)
                     .put("error", turn.error))
-                report.append("\${index + 1}. Q: \${turn.question}\n")
-                report.append("   Route: \${turn.route}; source: \${turn.answerSource}; status: \${turn.status}\n")
-                if (turn.sqlText.isNotBlank()) report.append("   SQL: \${turn.sqlText}\n   Parameters: \${turn.sqlParameters}\n")
-                report.append("   Answer: \${turn.answer.take(320)}\n")
-                if (turn.error != null) report.append("   Error: \${turn.error}\n")
+                report.append("${index + 1}. Q: ${turn.question}\n")
+                report.append("   Route: ${turn.route}; source: ${turn.answerSource}; status: ${turn.status}\n")
+                if (turn.sqlText.isNotBlank()) report.append("   SQL: ${turn.sqlText}\n   Parameters: ${turn.sqlParameters}\n")
+                report.append("   Answer: ${turn.answer.take(320)}\n")
+                if (turn.error != null) report.append("   Error: ${turn.error}\n")
                 report.append("\n")
-                if (index % 25 == 0) reportText = "Processed \${index + 1}/\${questions.size} questions…"
+                if (index % 25 == 0) reportText = "Processed ${index + 1}/${questions.size} questions…"
             }
             val dir = File(filesDir, "question-harness").apply { mkdirs() }
             File(dir, "latest-chat-report.json").writeText(records.toString(2))
             File(dir, "latest-chat-report.txt").writeText(report.toString())
-            reportText = "Completed \${questions.size} questions. Report saved to app files: question-harness/latest-chat-report.txt"
+            reportText = "Completed ${questions.size} questions. Report saved to app files: question-harness/latest-chat-report.txt"
             running = false
         }
     }
