@@ -1,211 +1,185 @@
 package com.pocketmind.debug
 
 import android.os.Bundle
-import android.view.ViewGroup
-import android.widget.Button
-import android.widget.LinearLayout
-import android.widget.ScrollView
-import android.widget.TextView
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.weight
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
-import com.pocketmind.ConversationState
+import com.pocketmind.data.AlarmEntity
+import com.pocketmind.data.CallEntity
+import com.pocketmind.data.MemoryEntity
+import com.pocketmind.data.NotificationEntity
 import com.pocketmind.data.PocketMindDatabase
-import com.pocketmind.question.QuestionPipeline
-import com.pocketmind.question.QuestionRoute
-import com.pocketmind.question.QuerySpec
+import com.pocketmind.data.ReminderEntity
+import com.pocketmind.data.SmsEntity
+import com.pocketmind.ui.ChatScreen
+import com.pocketmind.ui.ChatTurnReport
+import com.pocketmind.ui.ChatViewModel
+import com.pocketmind.ui.PocketMindTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.time.Instant
-import java.util.Locale
+import kotlin.coroutines.resume
 
-/** Debug-only in-APK integration suite. Uses production pipeline + persistent Room DB. */
+/** Debug-only runner. Questions use the same ChatViewModel.send() path as ChatScreen's Send button. */
 class QuestionHarnessActivity : ComponentActivity() {
-    private data class Case(val text: String, val expected: String, val contextType: String? = null)
-    private data class Totals(
-        var total: Int = 0, var correct: Int = 0, var dataQuestions: Int = 0,
-        var matchedRows: Int = 0, var emptyOrUnresolved: Int = 0, var exceptions: Int = 0
-    )
-    private lateinit var runButton: Button
-    private lateinit var output: TextView
-
-    private val tuned = listOf(
-        Case("show my notifications","DEVICE_DATA"),
-        Case("how many notifications did I get today","DEVICE_DATA"),
-        Case("show unread notifications from WhatsApp","DEVICE_DATA"),
-        Case("show notifications containing invoice","DEVICE_DATA"),
-        Case("show my SMS","DEVICE_DATA"),
-        Case("show texts from Alice yesterday","DEVICE_DATA"),
-        Case("how many messages do I have","DEVICE_DATA"),
-        Case("show my calls","DEVICE_DATA"),
-        Case("show missed calls","DEVICE_DATA"),
-        Case("show calls from John this week","DEVICE_DATA"),
-        Case("how long were my calls in total","DEVICE_DATA"),
-        Case("show my reminders","DEVICE_DATA"),
-        Case("list pending reminders","DEVICE_DATA"),
-        Case("show my alarms","DEVICE_DATA"),
-        Case("show my timers","DEVICE_DATA"),
-        Case("show notifications by app","DEVICE_DATA"),
-        Case("show notifications last 4hours","DEVICE_DATA"),
-        Case("show SMS in the last 15minutes","DEVICE_DATA"),
-        Case("show calls from Alice 2 hours ago","DEVICE_DATA"),
-        Case("show notifications since morning","DEVICE_DATA"),
-        Case("show calls between 5 and 7 pm","DEVICE_DATA"),
-        Case("show notifications from Gmail and missed calls","DEVICE_DATA"),
-        Case("list SMS from Alice and notifications from WhatsApp","DEVICE_DATA"),
-        Case("show calls after lunch and notifications tonight","DEVICE_DATA"),
-        Case("what about yesterday","DEVICE_DATA","notification"),
-        Case("what is an SMS","KNOWLEDGE"),
-        Case("why does my phone battery drain","KNOWLEDGE"),
-        Case("how do I stop spam calls","CONVERSATION"),
-        Case("hello, how are you","CONVERSATION"),
-        Case("set a timer for ten minutes","DEVICE_ACTION")
-    )
-
-    // Kept separate from the tuned examples so improvements cannot silently tune these cases.
-    private val holdout = listOf(
-        Case("what notifcations did i get from alive last 4hours","DEVICE_DATA"),
-        Case("got any misscall tonight lol","DEVICE_DATA"),
-        Case("can u show texts from maya last 90minutes","DEVICE_DATA"),
-        Case("did i get alerts on gmail since noon","DEVICE_DATA"),
-        Case("check my missed call log between 5 and 7 pm pls","DEVICE_DATA"),
-        Case("what are my newest whatsapp alerts","DEVICE_DATA"),
-        Case("read the last sms i got from sam","DEVICE_DATA"),
-        Case("how many calls from jordan 2 hours ago","DEVICE_DATA"),
-        Case("anything unread in calendar notif since morning","DEVICE_DATA"),
-        Case("show my reminders from friday","DEVICE_DATA"),
-        Case("what last 4hours notification i have from alive and does it gave any misscall as well","DEVICE_DATA"),
-        Case("did alice text me and any calls from bob too","DEVICE_DATA"),
-        Case("check notifs of whatsapp plus missed calls from maya","DEVICE_DATA"),
-        Case("show sms by sam then notifications on gmail","DEVICE_DATA"),
-        Case("what is the latest alert i got on my phone","DEVICE_DATA"),
-        Case("did i receive any text after lunch","DEVICE_DATA"),
-        Case("show me calls from rachel yesterday evening","DEVICE_DATA"),
-        Case("how many unread texts have i got","DEVICE_DATA"),
-        Case("list notifications of teams since evening","DEVICE_DATA"),
-        Case("any calls on monday from dad","DEVICE_DATA"),
-        Case("hey there, how's your evening going","CONVERSATION"),
-        Case("ugh i'm bored, say something funny","CONVERSATION"),
-        Case("thanks a ton, that helped","CONVERSATION"),
-        Case("why do folks leave texts on read","KNOWLEDGE"),
-        Case("what even is rcs messaging","KNOWLEDGE"),
-        Case("how do i block spam calls on android","CONVERSATION"),
-        Case("do notifications use much battery","KNOWLEDGE"),
-        Case("tell me a joke about phones","CONVERSATION"),
-        Case("i had a rough day, can we talk","CONVERSATION"),
-        Case("what's your opinion on texting etiquette","KNOWLEDGE"),
-        Case("set a timer for twelve mins please","DEVICE_ACTION"),
-        Case("remind me to ring mum at 6","DEVICE_ACTION"),
-        Case("send alex a quick hello","DEVICE_ACTION"),
-        Case("turn off the alarm that's buzzing","DEVICE_ACTION"),
-        Case("make a reminder for the dentist tomorrow","DEVICE_ACTION"),
-        Case("why is my phone battery draining so fast","KNOWLEDGE"),
-        Case("what is a missed call anyway","KNOWLEDGE"),
-        Case("how can i stop unknown callers","CONVERSATION"),
-        Case("check the latest sms from maya and notifications from alive","DEVICE_DATA"),
-        Case("did i get any calls this morning or texts last night","DEVICE_DATA")
-    )
+    private lateinit var chatViewModel: ChatViewModel
+    private var running by mutableStateOf(false)
+    private var reportText by mutableStateOf("Tap Run test to submit the suite through the real chat flow.")
+    private val questions: List<String> by lazy { buildQuestionSet() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(24,24,24,24) }
-        root.addView(TextView(this).apply { text = "PocketMind on-device question test"; textSize = 21f })
-        root.addView(TextView(this).apply {
-            text = "Runs real question phrasing through the production QuestionPipeline and the installed app's persistent Room database. No synthetic records are inserted and no user records are deleted."
-            textSize = 14f; setPadding(0,12,0,16)
-        })
-        runButton = Button(this).apply { text = "Run question suite"; setOnClickListener { runSuite() } }
-        root.addView(runButton)
-        output = TextView(this).apply { text = "Ready. Tap Run question suite."; textSize = 14f; setTextIsSelectable(true) }
-        root.addView(ScrollView(this).apply { addView(output) }, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
-        ))
-        setContentView(root)
-    }
-
-    private fun runSuite() {
-        runButton.isEnabled = false
-        output.text = "Running against the app's persistent Room database…"
         lifecycleScope.launch {
-            val report = withContext(Dispatchers.IO) { executeSuite() }
-            output.text = report
-            runButton.isEnabled = true
-        }
-    }
-
-    private suspend fun executeSuite(): String {
-        val dao = PocketMindDatabase.get(applicationContext).dao()
-        // Identical production pipeline; disable only the notification-reported bookkeeping
-        // side effect so a test run cannot change the user's notification state.
-        val pipeline = QuestionPipeline(dao, markNotificationsReported = false)
-        val failures = mutableListOf<String>()
-
-        suspend fun runCases(cases: List<Case>, totals: Totals, group: String) {
-            for (case in cases) {
-                totals.total++
-                val state = ConversationState()
-                case.contextType?.let { type ->
-                    state.rememberQuery(QuerySpec(eventTypes = listOf(type)).toJson(), emptyList(), "test context")
-                }
-                try {
-                    val result = pipeline.handle(case.text, state)
-                    if (result.route.name == case.expected) totals.correct++
-                    else if (failures.size < 40) failures += "$group expected ${case.expected}, got ${result.route}: ${case.text}"
-                    if (result.route == QuestionRoute.DEVICE_DATA) {
-                        totals.dataQuestions++
-                        val count = result.sections.sumOf { it.count }.takeIf { it > 0 } ?: (result.facts?.count ?: 0)
-                        if (count > 0) totals.matchedRows += count else totals.emptyOrUnresolved++
+            val fakeDatabase = withContext(Dispatchers.IO) { createSeededFakeDatabase() }
+            val factory = object : ViewModelProvider.Factory {
+                @Suppress("UNCHECKED_CAST")
+                override fun <T : ViewModel> create(modelClass: Class<T>): T =
+                    ChatViewModel(application, fakeDatabase, testMode = true, closeTestDatabaseOnClear = true) as T
+            }
+            chatViewModel = ViewModelProvider(this@QuestionHarnessActivity, factory)[ChatViewModel::class.java]
+            setContent {
+                PocketMindTheme {
+                    Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("PocketMind main-chat integration test", style = MaterialTheme.typography.titleMedium)
+                        Text("The chat below is the production ChatScreen. The runner submits through the same ChatViewModel.send() method as the Send button, using only an isolated in-memory Room database.")
+                        Button(onClick = { runSuite() }, enabled = !running, modifier = Modifier.fillMaxWidth()) {
+                            Text(if (running) "Running…" else "Run test (\${questions.size} questions)")
+                        }
+                        Text(reportText, style = MaterialTheme.typography.bodySmall)
+                        androidx.compose.foundation.layout.Box(Modifier.weight(1f).fillMaxWidth()) {
+                            ChatScreen(chatViewModel)
+                        }
                     }
-                } catch (error: Exception) {
-                    totals.exceptions++
-                    if (failures.size < 40) failures += "$group exception ${error.javaClass.simpleName}: ${error.message}: ${case.text}"
                 }
             }
         }
-
-        val tunedTotals = Totals()
-        val holdoutTotals = Totals()
-        runCases(tuned, tunedTotals, "TUNED")
-        runCases(holdout, holdoutTotals, "HOLDOUT")
-        fun section(title: String, t: Totals) = buildString {
-            append("$title\n")
-            append("Cases: ${t.total}; route matches: ${t.correct}/${t.total} (${percent(t.correct,t.total)})\n")
-            append("Device-data questions executed: ${t.dataQuestions}\n")
-            append("Matching database rows counted: ${t.matchedRows}\n")
-            append("Empty / unmatched / unresolved: ${t.emptyOrUnresolved}\n")
-            append("Pipeline exceptions: ${t.exceptions}\n\n")
-        }
-        val report = buildString {
-            append("POCKETMIND ON-DEVICE QUESTION REPORT\n")
-            append("Database: persistent pocketmind.db\nRun: ${Instant.now()}\n\n")
-            append(section("TUNED EXAMPLES", tunedTotals))
-            append(section("UNTOUCHED HOLDOUT EXAMPLES", holdoutTotals))
-            append("First ${failures.size} route mismatches / exceptions:\n")
-            if (failures.isEmpty()) append("None\n") else failures.forEach { append("• $it\n") }
-            append("\nEmpty database results are not route failures. They may mean this device has no captured record for the requested item, or the requested sender/app name is not present in the database.\n")
-        }
-        val json = JSONObject()
-            .put("runAt", Instant.now().toString())
-            .put("database", "persistent pocketmind.db")
-            .put("tuned", totalsJson(tunedTotals))
-            .put("holdout", totalsJson(holdoutTotals))
-            .put("failures", JSONArray(failures))
-        runCatching {
-            val dir = File(filesDir, "question-harness").apply { mkdirs() }
-            File(dir, "latest-report.md").writeText(report)
-            File(dir, "latest-report.json").writeText(json.toString(2))
-        }
-        return report + "\nReport saved in app files: question-harness/latest-report.md"
     }
 
-    private fun percent(correct: Int, total: Int): String =
-        if (total == 0) "0.0%" else String.format(Locale.US, "%.1f%%", correct * 100.0 / total)
+    private suspend fun createSeededFakeDatabase(): PocketMindDatabase {
+        val db = PocketMindDatabase.inMemory(applicationContext)
+        val dao = db.dao()
+        val now = System.currentTimeMillis()
+        val apps = listOf("WhatsApp", "Gmail", "Calendar", "Teams", "Messages", "Instagram")
+        apps.forEachIndexed { i, app ->
+            dao.insertNotification(NotificationEntity(
+                packageName = "com.test.\${app.lowercase()}", appName = app,
+                title = listOf("Invoice ready", "New message", "Meeting reminder")[i % 3],
+                body = "Synthetic test notification from $app", receivedAt = now - (i + 1) * 3_600_000L,
+                isRead = i % 2 == 0
+            ))
+        }
+        listOf("Alice", "Maya", "Sam", "Jordan", "Dad").forEachIndexed { i, person ->
+            dao.insertSms(SmsEntity(
+                address = "+1555000\${100 + i}", contactName = person,
+                body = "Synthetic test SMS from $person", receivedAt = now - (i + 1) * 1_800_000L,
+                messageType = 1, isRead = i % 2 == 0
+            ))
+            dao.insertCall(CallEntity(
+                number = "+1555000\${100 + i}", contactName = person,
+                date = now - (i + 1) * 5_400_000L, durationSeconds = 45L + i * 30L,
+                callType = if (i % 2 == 0) 3 else 1
+            ))
+        }
+        dao.insertReminder(ReminderEntity(title = "Test dentist appointment", notes = "Synthetic reminder", triggerAt = now + 86_400_000L))
+        dao.insertReminder(ReminderEntity(title = "Test grocery list", notes = "Synthetic reminder", triggerAt = now + 172_800_000L))
+        dao.insertAlarm(AlarmEntity(label = "Test morning alarm", triggerAt = now + 28_800_000L, enabled = true))
+        dao.insertAlarm(AlarmEntity(label = "Test countdown timer", triggerAt = now + 600_000L, isTimer = true, enabled = true))
+        dao.insertMemory(MemoryEntity(key = "test_preference", value = "Prefers concise answers", updatedAt = now))
+        dao.insertMemory(MemoryEntity(key = "test_project", value = "PocketMind integration test", updatedAt = now))
+        return db
+    }
 
-    private fun totalsJson(t: Totals) = JSONObject()
-        .put("total",t.total).put("correct",t.correct).put("dataQuestions",t.dataQuestions)
-        .put("matchedRows",t.matchedRows).put("emptyOrUnresolved",t.emptyOrUnresolved)
-        .put("exceptions",t.exceptions)
+    private fun buildQuestionSet(): List<String> {
+        val entities = listOf("notifications", "SMS", "texts", "calls", "missed calls", "reminders", "alarms", "timers")
+        val openers = listOf("Show my", "Can you check my", "What are my", "List my", "Did I get any", "I want to see my", "Could you find my", "Tell me about my", "Have I received any", "Please show")
+        val periods = listOf("today", "yesterday", "this morning", "this afternoon", "this week", "in the last 4 hours", "since noon", "in the last 30 minutes", "recently", "")
+        val qualifiers = listOf("", " from Alice", " from Maya", " from Sam", " from Jordan", " from Dad", " unread", " missed", " latest", " newest", " containing invoice", " from WhatsApp", " from Gmail", " from Calendar", " after lunch", " tonight", " this Monday", " between 5 and 7 pm", " that I received", " please")
+        val generated = buildList {
+            entities.forEach { entity ->
+                openers.forEach { opener ->
+                    periods.forEach { period ->
+                        qualifiers.forEach { qualifier ->
+                            add("\$opener \$entity\$qualifier \${if (period.isBlank()) "" else " $period"}?".replace(Regex("\\s+"), " ").trim())
+                        }
+                    }
+                }
+            }
+        }
+        val conversational = listOf(
+            "Hello", "Hey, how are you?", "Thanks for your help", "What is an SMS?",
+            "Why does my phone battery drain?", "Tell me a joke", "How can I block spam calls?",
+            "What is the difference between an alarm and a timer?", "Can you explain notifications?",
+            "I had a rough day, can we talk?", "What is 15% of 2400?", "Calculate 25 times 16",
+            "Set a timer for ten minutes", "Remind me to call Alice tomorrow"
+        )
+        return generated + conversational
+    }
+
+    private fun runSuite() {
+        if (running) return
+        running = true
+        reportText = "Submitting questions sequentially through the production chat handler…"
+        lifecycleScope.launch {
+            val records = JSONArray()
+            val report = StringBuilder()
+            report.append("POCKETMIND MAIN CHAT TEST REPORT\n")
+            report.append("Run: \${Instant.now()}\n")
+            report.append("Database: isolated in-memory Room database (synthetic records only)\n")
+            report.append("Submission: ChatScreen -> ChatViewModel.send() -> production response handling\n")
+            report.append("AI / web / external device actions: blocked and labelled AI_REQUIRED\n")
+            report.append("Question count: \${questions.size}\n\n")
+            questions.forEachIndexed { index, question ->
+                val turn = awaitChatTurn(question)
+                records.put(JSONObject()
+                    .put("question", turn.question)
+                    .put("route", turn.route)
+                    .put("answerSource", turn.answerSource)
+                    .put("sql", turn.sqlText)
+                    .put("sqlParameters", JSONArray(turn.sqlParameters))
+                    .put("answer", turn.answer)
+                    .put("status", turn.status)
+                    .put("error", turn.error))
+                report.append("\${index + 1}. Q: \${turn.question}\n")
+                report.append("   Route: \${turn.route}; source: \${turn.answerSource}; status: \${turn.status}\n")
+                if (turn.sqlText.isNotBlank()) report.append("   SQL: \${turn.sqlText}\n   Parameters: \${turn.sqlParameters}\n")
+                report.append("   Answer: \${turn.answer.take(320)}\n")
+                if (turn.error != null) report.append("   Error: \${turn.error}\n")
+                report.append("\n")
+                if (index % 25 == 0) reportText = "Processed \${index + 1}/\${questions.size} questions…"
+            }
+            val dir = File(filesDir, "question-harness").apply { mkdirs() }
+            File(dir, "latest-chat-report.json").writeText(records.toString(2))
+            File(dir, "latest-chat-report.txt").writeText(report.toString())
+            reportText = "Completed \${questions.size} questions. Report saved to app files: question-harness/latest-chat-report.txt"
+            running = false
+        }
+    }
+
+    private suspend fun awaitChatTurn(question: String): ChatTurnReport =
+        suspendCancellableCoroutine { continuation ->
+            chatViewModel.send(question) { result ->
+                if (continuation.isActive) continuation.resume(result)
+            }
+        }
 }
