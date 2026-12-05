@@ -308,3 +308,13 @@ The compile job passed, but the build job failed while Gradle assembled both APK
 5. `BUILD FAILED in 1m 24s`
 
 Debug and release KSP tasks were concurrently exporting the same Room schema output. Added an explicit task ordering so `kspReleaseKotlin` runs after `kspDebugKotlin` when both variants are built together. No database schema or app behavior changed. Required CI re-run pending.
+
+
+## DEV test lab switched to the production database — implementation in progress
+
+- Replaced synthetic-dataset testing with a debug-only manual question runner connected through `PocketMindDatabase.get(applicationContext)`, the exact production Room singleton and `pocketmind.db` used by `ChatViewModel`.
+- Runs `LocalQuestionParser -> LocalAnswerEngine -> ToolRegistry -> production PocketMindDao`; Inbox reads invoke the same `DataSync` pre-read synchronization hook as normal Chat.
+- Removed synthetic seeding, generated fake question banks, the separate test database, and synthetic-only DAO batch-insert/table-clear APIs. The lab does not modify or clear live device-data rows.
+- Each run records actual parsing/filter extraction, actual local answer or unhandled result, execution duration, live row counts, and actual tool arguments/result/success. It does not call online providers; provider-fallback gaps are labelled explicitly.
+- Export retains real Chat history and production tool logs. Personal message and result text is redacted in exported records.
+- Build and test CI verification is pending for this revision.
