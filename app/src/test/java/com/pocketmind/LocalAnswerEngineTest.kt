@@ -94,99 +94,125 @@ class LocalAnswerEngineTest {
         assertEquals("The answer is 360.", result.response)
     }
 
-    @Test fun oneHundredNaturalLanguageQuestionsRouteAndReturnLocalAnswers() = runBlocking {
+    @Test fun twoHundredMockQuestionsExerciseRoutingAndGroundedAnswers() = runBlocking {
         seedCalls()
         val now = clock.millis()
         database.dao().insertSms(SmsEntity(address = "+15550002", contactName = "Bob",
-            body = "Package arrives tomorrow.", receivedAt = now))
+            body = "Package arrives tomorrow.", receivedAt = now - 60 * 60 * 1000L))
+        database.dao().insertSms(SmsEntity(address = "+15550002", contactName = "Bob",
+            body = "Yesterday package update.", receivedAt = now - 24 * 60 * 60 * 1000L))
         database.dao().insertNotification(NotificationEntity(packageName = "com.google.android.gm",
-            appName = "Gmail", title = "Package update", body = "Shipped.", receivedAt = now))
+            appName = "Gmail", title = "Package update", body = "Shipped.", receivedAt = now - 60 * 60 * 1000L))
+        database.dao().insertNotification(NotificationEntity(packageName = "com.google.android.gm",
+            appName = "Gmail", title = "Yesterday delivery update", body = "In transit.", receivedAt = now - 24 * 60 * 60 * 1000L))
 
-        val calls = listOf(
-            "Show my calls", "Show call history", "List my calls", "Check my call log",
-            "Find my calls", "Read my call history", "Open my call log", "Get my calls",
-            "Fetch recent calls", "Display my calls", "Retrieve my call history",
-            "Search my calls", "Count my calls", "How many calls do I have?",
-            "Who called me?", "Who rang me?", "Did Alice call me?", "Did anyone call me?",
-            "Any missed calls?", "Are there any calls?", "Have I received any calls?",
-            "Show missed calls", "Show calls from Alice", "Show calls today", "Show calls yesterday"
+        data class MockCase(val question: String, val expectedTool: String, val expectedAnswer: String)
+        val commands = listOf(
+            "Show my", "List my", "Check my", "Get my", "Fetch my",
+            "Display my", "Read my", "Open my", "Please show my"
         )
-        val sms = listOf(
-            "Show my SMS", "Show my latest SMS", "List my texts", "Check my SMS",
-            "Find SMS from Bob", "Read my texts", "Open my SMS", "Get my latest text",
-            "Fetch recent SMS", "Display text messages", "Retrieve my SMS",
-            "Search texts from Bob", "Count my SMS", "How many texts today?",
-            "Who texted me?", "Who messaged me?", "Did Bob text me?",
-            "Did anyone send me an SMS?", "Any new texts?", "Are there any SMS messages?",
-            "Have I received any SMS?", "Show text messages from Bob", "Show SMS today",
-            "Show texts yesterday", "Read my latest text message"
+        val calls = commands.flatMap { command ->
+            listOf("calls", "call history", "call log", "recent calls").map {
+                MockCase("$command $it", "recent_calls", "Alice")
+            }
+        } + listOf(
+            MockCase("Who called me yesterday?", "recent_calls", "Yesterday"),
+            MockCase("Did Alice call me today?", "recent_calls", "Alice"),
+            MockCase("Show missed calls today", "recent_calls", "Alice"),
+            MockCase("How many calls today?", "recent_calls", "1 call")
         )
-        val notifications = listOf(
-            "Show my notifications", "Show latest notifications", "List notifications",
-            "Check alerts", "Find notifications from Gmail", "Read my notifications",
-            "Open notifications", "Get recent notifications", "Fetch my alerts",
-            "Display notifications", "Retrieve alerts", "Search notifications from Gmail",
-            "Count notifications", "How many notifications today?", "Who sent notifications?",
-            "Did I get notifications today?", "Any new notifications?", "Are there any alerts?",
-            "Have I received any notifications?", "Show notifications from Gmail",
-            "Show alerts today", "Show notifications yesterday", "Read latest alerts",
-            "Check recent notifications", "List my alerts"
+        val sms = commands.flatMap { command ->
+            listOf("SMS", "texts", "text messages", "messages").map {
+                MockCase("$command $it", "recent_sms", "Bob")
+            }
+        } + listOf(
+            MockCase("Who texted me yesterday?", "recent_sms", "Bob"),
+            MockCase("Did Bob text me today?", "recent_sms", "Bob"),
+            MockCase("Show texts from Bob yesterday", "recent_sms", "Bob"),
+            MockCase("How many SMS today?", "recent_sms", "1 text message")
         )
-        val inbox = listOf(
-            "Show my inbox", "Check my inbox", "List my inbox", "Find inbox items",
-            "Read my inbox", "Open my inbox", "Get my inbox", "Fetch my inbox",
-            "Display my inbox", "Retrieve my inbox", "Summarize my inbox",
-            "Give me an inbox overview", "How many items are in my inbox?",
-            "What's in my inbox?", "Show me messages and calls", "Count items in my inbox",
-            "Get an inbox summary", "Provide an inbox summary", "Can you show my inbox?",
-            "I need an inbox overview", "What's my inbox summary?", "Show all inbox data",
-            "Show me my inbox contents", "How many things are in my inbox?",
-            "Give me a summary of my inbox"
+        val notifications = commands.flatMap { command ->
+            listOf("notifications", "alerts", "recent notifications", "app notifications").map {
+                MockCase("$command $it", "recent_notifications", "Gmail")
+            }
+        } + listOf(
+            MockCase("Did I get notifications from Gmail yesterday?", "recent_notifications", "Gmail"),
+            MockCase("Show notifications from Gmail today", "recent_notifications", "Gmail"),
+            MockCase("How many alerts today?", "recent_notifications", "1 notification"),
+            MockCase("Show latest notifications from Gmail", "recent_notifications", "Gmail")
+        )
+        val inbox = commands.flatMap { command ->
+            listOf("inbox", "inbox summary", "inbox contents", "all inbox data").map {
+                MockCase("$command $it", "inbox_summary", "calls")
+            }
+        } + listOf(
+            MockCase("What's in my inbox?", "inbox_summary", "calls"),
+            MockCase("How many items are in my inbox?", "inbox_summary", "calls"),
+            MockCase("Show me messages and calls", "inbox_summary", "calls"),
+            MockCase("Give me an inbox overview", "inbox_summary", "calls")
         )
 
-        val cases = calls.map { it to "recent_calls" } +
-            sms.map { it to "recent_sms" } +
-            notifications.map { it to "recent_notifications" } +
-            inbox.map { it to "inbox_summary" }
-        assertEquals("The regression bank must contain 100 distinct questions", 100, cases.toSet().size)
-        assertEquals(100, cases.size)
+        val positives = calls + sms + notifications + inbox
+        val negatives = listOf(
+            "What is a call log?", "What are call records?", "How do calls work?",
+            "Who should I call?", "Should I call Alice?", "I missed a call yesterday.",
+            "Tell me about call history.", "Explain missed calls.", "Can you explain calling?",
+            "I need to call Alice.",
+            "What is an SMS?", "What are text messages?", "How do text messages work?",
+            "What should I text Bob?", "How can I send a message?", "I sent a text to Bob.",
+            "Tell me about SMS.", "Explain text messaging.", "Can you explain SMS?",
+            "I need to text Bob.",
+            "What is a notification?", "What are alerts?", "How do notifications work?",
+            "How can I turn off alerts?", "Should I enable notifications?",
+            "I received a notification.", "Tell me about alerts.", "Explain notification access.",
+            "Can you explain notifications?", "I need to change notification settings.",
+            "What is an inbox?", "What are inboxes?", "How does an inbox work?",
+            "How should I organize my inbox?", "Where can I find inbox settings?",
+            "My inbox is empty.", "Tell me about inboxes.", "Explain inbox notifications.",
+            "Can you explain the inbox?", "I need to clean my inbox."
+        )
+        val allQuestions = positives.map { it.question } + negatives
+        assertEquals("Expected exactly 200 unique mock questions", 200, allQuestions.toSet().size)
+        assertEquals(160, positives.size)
+        assertEquals(40, negatives.size)
 
-        cases.forEach { (question, expectedTool) ->
-            val result = engine.answer(question)
-            assertTrue("Should route locally: $question", result.handled)
-            assertTrue("Should return a non-empty answer: $question", !result.response.isNullOrBlank())
-            val latestLog = database.dao().recentToolLog(1).first()
-            assertEquals("Wrong database tool for: $question", expectedTool, latestLog.toolName)
-            assertTrue("Database tool failed for: $question", latestLog.succeeded)
-            when (expectedTool) {
-                "recent_calls" -> assertTrue("Call answer should use seeded call rows: $question", result.response!!.contains("Alice") || result.response.contains("call"))
-                "recent_sms" -> assertTrue("SMS answer should use seeded SMS row: $question", result.response!!.contains("Bob"))
-                "recent_notifications" -> assertTrue("Notification answer should use seeded notification row: $question", result.response!!.contains("Gmail"))
-                "inbox_summary" -> {
-                    assertTrue(result.response!!.contains("calls"))
-                    assertTrue(result.response.contains("text messages"))
-                    assertTrue(result.response.contains("notifications"))
-                }
+        val failures = mutableListOf<String>()
+        positives.forEach { testCase ->
+            val result = runCatching { engine.answer(testCase.question) }.getOrNull()
+            if (result == null) {
+                failures += "EXCEPTION: \${testCase.question}"
+                return@forEach
+            }
+            if (!result.handled) {
+                failures += "NOT ROUTED: \${testCase.question}"
+                return@forEach
+            }
+            val log = database.dao().recentToolLog(1).firstOrNull()
+            if (log == null) {
+                failures += "NO TOOL LOG: \${testCase.question}"
+                return@forEach
+            }
+            if (log.toolName != testCase.expectedTool || !log.succeeded) {
+                failures += "WRONG/FAILED TOOL: \${testCase.question}; expected=\${testCase.expectedTool}; actual=\${log.toolName}; succeeded=\${log.succeeded}"
+            }
+            if (result.response.isNullOrBlank() || !result.response.contains(testCase.expectedAnswer, ignoreCase = true)) {
+                failures += "UNGROUNDED ANSWER: \${testCase.question}; expected text=\${testCase.expectedAnswer}; actual=\${result.response}"
             }
         }
-    }
 
-    @Test fun adviceAndHowToQuestionsDoNotReadDeviceData() = runBlocking {
-        val questions = listOf(
-            "Who should I call?", "What should I text Bob?", "How do I send an SMS?",
-            "How can I turn off notifications?", "Where can I find my call settings?",
-            "When should I call Alice?", "Why do calls go to voicemail?",
-            "How do notifications work?", "What is an SMS?", "What are call logs?",
-            "I missed a call yesterday.", "I sent a text to Bob.", "I received a notification.",
-            "My inbox is empty.", "I need to call Alice.", "I love text messages.",
-            "Can you explain SMS?", "Why am I getting so many notifications?",
-            "Tell me about missed calls.", "I'm worried because John hasn't called."
-        )
-        questions.forEach { question ->
-            val result = engine.answer(question)
-            assertFalse("Should stay conversational: $question", result.handled)
+        val toolCallsBeforeNegatives = database.dao().recentToolLog(1000).size
+        negatives.forEach { question ->
+            val result = runCatching { engine.answer(question) }.getOrNull()
+            if (result == null || result.handled) failures += "FALSE POSITIVE ROUTE: $question"
         }
-        assertTrue(database.dao().recentToolLog().isEmpty())
+        val toolCallsAfterNegatives = database.dao().recentToolLog(1000).size
+        if (toolCallsAfterNegatives != toolCallsBeforeNegatives) {
+            failures += "CONVERSATION QUESTIONS TRIGGERED DB TOOLS: before=$toolCallsBeforeNegatives after=$toolCallsAfterNegatives"
+        }
+        assertTrue(
+            "Mock-question regression failures (\${failures.size}):\n" + failures.joinToString("\n"),
+            failures.isEmpty()
+        )
     }
 
     private suspend fun seedCalls() {

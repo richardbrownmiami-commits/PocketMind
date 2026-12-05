@@ -3,7 +3,7 @@
 Updated: 2026-12-05. A milestone is complete only when its implementation, tests, and GitHub Actions run are green.
 
 - [ ] **PocketMind 0.1.1 — unified device-data import, Inbox, agent, UX, CI and release (single change set; CI verification pending).**
-- [ ] **Local-first SQL question routing — 100-question regression expansion; required CI verification pending.** Expanded the Room-backed engine test bank to 100 distinct natural-language retrieval questions (25 each for calls, SMS, notifications and Inbox), asserting the selected whitelisted tool succeeds and the returned answer reflects seeded database records. Added 20 advice/how-to/conversation negatives to catch false-positive routing, and tightened question intent so advice and navigation questions remain conversational. This is automated deterministic test coverage, not a claim of 100 live-device conversations; physical Android 11 validation remains separate.
+- [ ] **Local-first SQL question routing — 200-question mock regression and two-layer refinement; required CI verification pending.** Expanded deterministic in-memory Room mock testing to 200 distinct natural-language inputs: 160 retrieval questions (40 each for calls, SMS, notifications and Inbox) plus 40 conceptual/advice/statement negatives. Each positive case checks the routed whitelisted tool, successful execution, and an answer containing the expected seeded record; all 40 negatives must stay conversational without invoking a local tool. The suite aggregates every result instead of stopping at the first failure. This validates the routing and answer-engine layers under mock data, not live conversations or physical-device capture.
   - [ ] 1. DataSync: bounded Bundle provider queries, permission/error handling, dedupe, contact resolution/backfill, redaction, JSON last result, global Mutex, JVM fake-source tests.
   - [ ] 2. Triggers: setup permission return, app start/resume, 60-second throttle, manual force import, debounced SMS/call ContentObservers in service and resumed Activity, stale pre-inbox-tool sync.
   - [ ] 3. Permissions/manifest: READ_SMS, RECEIVE_SMS, READ_CALL_LOG, READ_CONTACTS, battery-optimization request, thin SMS capture and no LIMIT sortOrder queries.
@@ -220,3 +220,14 @@ The dedicated compile job passed. The build job failed during Room KSP processin
 5. `at androidx.room.DatabaseProcessingStep.process(DatabaseProcessingStep.kt:134)`
 
 The schema output location was a source-tree directory that could retain an incomplete generated schema between KSP invocations. Moved the Room schema export destination to the module build directory (`app/build/room-schemas`), keeping `exportSchema = true` and the explicit versioned migration. This makes generated schema output cleanable with the module build and avoids consuming a stale/empty generated file. Required CI re-run pending.
+
+
+### Local question-routing mock test — CI attempt #117
+The required Build and test run [#117](https://github.com/richardbrownmiami-commits/PocketMind/actions/runs/47494177441) failed on commit \`bd91435807f79ced3a727f4d56d547fcfd31d69e\`. Kotlin compilation passed; 77 tests completed with 2 failures and 4 skipped. First five failure lines:
+1. \`LocalAnswerEngineTest > adviceAndHowToQuestionsDoNotReadDeviceData FAILED\`
+2. \`java.lang.AssertionError at LocalAnswerEngineTest.kt:174\`
+3. \`LocalAnswerEngineTest > oneHundredNaturalLanguageQuestionsRouteAndReturnLocalAnswers FAILED\`
+4. \`java.lang.AssertionError at LocalAnswerEngineTest.kt:97\`
+5. \`77 tests completed, 2 failed, 4 skipped\`
+
+Failure details: the conceptual question \`What is an SMS?\` was incorrectly routed as an SMS database request because the classifier recognized only the \`what is a\` form, not the \`what is an\` form. The question \`Show texts yesterday\` had no matching yesterday SMS fixture; the fixture contained only a current-day Bob message, so the expected Bob answer was invalid for that time filter. The revised parser distinguishes definitions/advice/statements from retrieval-shaped requests, and the replacement 200-case mock suite seeds both today and yesterday records and aggregates all outcomes.

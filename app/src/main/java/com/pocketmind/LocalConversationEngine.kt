@@ -55,33 +55,51 @@ class LocalQuestionParser {
             return previous.copy(datePhrase = followUp.groupValues[1])
         }
 
+        // Prefer the combined Inbox entity before matching its component words.
         val kind = when {
-            Regex("\\b(?:calls?|called|calling|rang|ring|call log|call history)\\b").containsMatchIn(normalized) -> LocalIntentKind.CALLS
-            Regex("\\b(?:sms|texts?|text messages?|messaged|messaged me|texted)\\b").containsMatchIn(normalized) -> LocalIntentKind.SMS
-            Regex("\\b(?:notifications?|alerts?)\\b").containsMatchIn(normalized) -> LocalIntentKind.NOTIFICATIONS
             Regex("\\b(?:inbox|messages and calls)\\b").containsMatchIn(normalized) -> LocalIntentKind.INBOX_SUMMARY
+            Regex("\\b(?:calls?|called|calling|rang|ring|call log|call history)\\b").containsMatchIn(normalized) -> LocalIntentKind.CALLS
+            Regex("\\b(?:sms|texts?|text messages?|messages?|messaged|texted)\\b").containsMatchIn(normalized) -> LocalIntentKind.SMS
+            Regex("\\b(?:notifications?|alerts?)\\b").containsMatchIn(normalized) -> LocalIntentKind.NOTIFICATIONS
             else -> return null
         }
 
-        // Conceptual questions and ordinary statements stay in chat. A stored-data entity alone
-        // is never enough: require a retrieval/count question or an explicit retrieval command.
-        val whyOrConceptual = Regex("^(?:why|how do|how does|what is a |what are )\\b").containsMatchIn(normalized)
-        if (whyOrConceptual) return null
-        val explicitAction = Regex("\\b(?:show|check|list|find|read|open|get|fetch|display|retrieve|search|count|summari[sz]e|overview)\\b")
-            .containsMatchIn(normalized)
-        val howToOrAdvice = Regex("^(?:how do i|how can i|where can i|where do i|what should i|who should i|when should i)\\b")
-            .containsMatchIn(normalized)
-        if (howToOrAdvice) return null
-        val eventQuestion = Regex("\\b(?:called|call|rang|texted|messaged|sent|received|got|missed|notifications?|alerts?|calls?|texts?|sms|text messages?)\\b")
-            .containsMatchIn(normalized)
-        val questionIntent = Regex("^(?:did|does|do|has|have|any|is there|are there|how many)\\b")
-            .containsMatchIn(normalized) ||
-            (Regex("^(?:who|what|which|when|where)\\b").containsMatchIn(normalized) && eventQuestion)
+        // Definitions, explanations, advice, and statements are conversational even when
+        // they mention a local-data entity. Only retrieval-shaped requests reach the DB layer.
+        val conceptualDefinition =
+            Regex("^(?:what is|what's|whats)\\s+(?:(?:a|an|the)\\s+)?(?:sms|text messages?|texts?|calls?|call logs?|call history|notifications?|alerts?|inbox)\\b")
+                .containsMatchIn(normalized) ||
+            Regex("^what are\\s+(?:sms|text messages?|texts?|calls?|call logs?|call history|notifications?|alerts?|inboxes)\\b")
+                .containsMatchIn(normalized)
+        val explanationRequest = Regex(
+            "^(?:why\\b|how do\\b|how does\\b|can you explain\\b|could you explain\\b|explain\\b|tell me about\\b)"
+        ).containsMatchIn(normalized)
+        if (conceptualDefinition || explanationRequest) return null
+
+        val adviceRequest = Regex(
+            "^(?:how do i\\b|how can i\\b|where can i\\b|where do i\\b|what should i\\b|who should i\\b|when should i\\b|should i\\b|can i\\b|could i\\b|where should i\\b)"
+        ).containsMatchIn(normalized)
+        if (adviceRequest) return null
+
+        val explicitAction = Regex(
+            "^(?:please\\s+)?(?:show|check|list|find|read|open|get|fetch|display|retrieve|search|count|summari[sz]e|overview|give me)\\b"
+        ).containsMatchIn(normalized) || Regex(
+            "^(?:can|could|would) you (?:please )?(?:show|check|list|find|read|open|get|fetch|display|retrieve|search|count|summari[sz]e)\\b"
+        ).containsMatchIn(normalized)
+
+        val eventQuestion = Regex(
+            "\\b(?:called|call|rang|texted|messaged|sent|received|got|missed|notifications?|alerts?|calls?|texts?|sms|text messages?|messages?)\\b"
+        ).containsMatchIn(normalized)
+        val questionLead = Regex(
+            "^(?:did|does|do|has|have|any|is there|are there|how many|who|what|which|when|where)\\b"
+        ).containsMatchIn(normalized)
+        val inboxQuestion = kind == LocalIntentKind.INBOX_SUMMARY && Regex(
+            "^(?:what(?:'s| is)\\s+(?:in|inside|my)\\b|how many\\b|any\\b|do i have\\b|is there\\b|are there\\b|can you show\\b|could you show\\b)"
+        ).containsMatchIn(normalized)
+        val questionIntent = (questionLead && eventQuestion) || inboxQuestion
         val latestIntent = Regex("\\b(?:latest|recent|last)\\b").containsMatchIn(normalized) &&
             Regex("\\b(?:my|me|i|mine)\\b").containsMatchIn(normalized)
         if (!explicitAction && !questionIntent && !latestIntent) return null
-        if (kind == LocalIntentKind.INBOX_SUMMARY && !explicitAction &&
-            !Regex("\\b(?:how many|what is|what's|overview|summary|any|do i have|is there|are there)\\b").containsMatchIn(normalized)) return null
 
         val date = datePhrases.firstOrNull {
             Regex("\\b" + Regex.escape(it) + "\\b").containsMatchIn(normalized)
@@ -109,8 +127,8 @@ class LocalQuestionParser {
     private fun extractPerson(text: String, kind: LocalIntentKind): String? {
         if (kind == LocalIntentKind.NOTIFICATIONS || kind == LocalIntentKind.INBOX_SUMMARY) return null
         val patterns = listOf(
-            Regex("\\bfrom\\s+([a-z][a-z0-9_' -]{1,35}?)(?=\\s+(?:today|yesterday|this|last|on|at|in)\\b|[?.!,]|$)"),
-            Regex("\\b(?:did|does|has|have)\\s+([a-z][a-z'-]{1,25})\\s+(?:try to )?(?:call|ring|text|message)\\b")
+            Regex("\\b(?:from|by|with)\\s+([a-z][a-z0-9_' -]{1,35}?)(?=\\s+(?:today|yesterday|this|last|on|at|in)\\b|[?.!,]|$)"),
+            Regex("\\b(?:did|does|has|have)\\s+([a-z][a-z'-]{1,25})\\s+(?:try to )?(?:call|ring|text|message|send)\\b")
         )
         return patterns.firstNotNullOfOrNull { pattern ->
             pattern.find(text)?.groupValues?.get(1)?.trim()?.takeIf { it !in setOf("me", "i", "my", "anyone", "someone") }
@@ -173,6 +191,11 @@ class LocalAnswerEngine(
         val dateLabel = query.datePhrase?.let { " $it" }.orEmpty()
         val typeLabel = if (query.callType == android.provider.CallLog.Calls.MISSED_TYPE) "missed call" else "call"
         if (count == 0) return emptyLookup(data, "I couldn't find any $typeLabel records$dateLabel in PocketMind's captured call history.")
+        if (query.action == LocalQueryAction.COUNT) {
+            val noun = if (count == 1) "call" else "calls"
+            val qualifier = if (query.callType == android.provider.CallLog.Calls.MISSED_TYPE) "missed " else ""
+            return "You have $count $qualifier$noun$dateLabel."
+        }
         val names = (0 until count).map { rows!!.getJSONObject(it).optString("contact", "Unknown caller") }
         val people = names.take(4).joinToString(", ")
         val suffix = if (count > 4) " and ${count - 4} more" else ""
@@ -187,6 +210,10 @@ class LocalAnswerEngine(
         val rows = data.optJSONArray("items")
         val count = rows?.length() ?: 0
         if (count == 0) return emptyLookup(data, "I couldn't find any captured text messages.")
+        if (query.action == LocalQueryAction.COUNT) {
+            val noun = if (count == 1) "text message" else "text messages"
+            return "You have $count $noun\${query.datePhrase?.let { " $it" }.orEmpty()}."
+        }
         val latest = rows!!.getJSONObject(0)
         val sender = latest.optString("sender", "Unknown sender")
         val body = latest.optString("body").take(240)
@@ -202,6 +229,10 @@ class LocalAnswerEngine(
         val rows = data.optJSONArray("items")
         val count = rows?.length() ?: 0
         if (count == 0) return emptyLookup(data, "I couldn't find any captured notifications.")
+        if (query.action == LocalQueryAction.COUNT) {
+            val noun = if (count == 1) "notification" else "notifications"
+            return "You received $count $noun\${query.datePhrase?.let { " $it" }.orEmpty()}."
+        }
         val latest = rows!!.getJSONObject(0)
         return "You received $count notification${if (count == 1) "" else "s"}${query.datePhrase?.let { " $it" }.orEmpty()}. Latest: ${latest.optString("app", "App")} — ${latest.optString("title", "Notification")}."
     }
