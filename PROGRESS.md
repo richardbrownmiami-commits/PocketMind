@@ -10,6 +10,7 @@ Personal-use scope: debug APK only. One branch and one PR; tests exercise the sa
 - [x] 4. Fixed-clock Room seed, independent oracle, JSONL/Markdown reports, category/confusion/failure summaries, hard invariants, baseline and unconditional APK/report artifacts.
 - [x] 5. Data bank expanded to 333 cases; tuned conversation/action/knowledge/ambiguous banks retained; 40-case separate holdout with independent pass-rate report.
 - [ ] 6. Required CI: compile, debug build/tests, native-library gate, APK/report artifacts (feature branch push trigger enabled); fix whole mistake classes. One short line per CI failure.
+- [x] Holdout: 40 independently authored noisy/chatty questions in holdout.jsonl; harness writes a separate holdout.md pass-rate report.
 - [ ] 7. Honest PR report: actual CI run and measured category rates; state physical-device limitations.
 
 ## CI failures

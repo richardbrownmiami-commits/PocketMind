@@ -17,7 +17,7 @@ import org.robolectric.annotation.Config
 class PocketMindMigrationRobolectricTest {
     @Test fun versionThreeToFourAddsReportedSourceAppLogAndEventsView() {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        val name = "pocketmind-migration-v4-test.db"
+        val name = "pocketmind-migration-v4-${System.nanoTime()}.db"
         context.deleteDatabase(name)
         val configuration = SupportSQLiteOpenHelper.Configuration.builder(context)
             .name(name)
@@ -62,7 +62,7 @@ class PocketMindMigrationRobolectricTest {
 
     @Test fun versionTwoToThreeAddsCompoundLookupIndexesWithoutDroppingRows() {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        val name = "pocketmind-migration-test.db"
+        val name = "pocketmind-migration-v3-${System.nanoTime()}.db"
         context.deleteDatabase(name)
         val configuration = SupportSQLiteOpenHelper.Configuration.builder(context)
             .name(name)

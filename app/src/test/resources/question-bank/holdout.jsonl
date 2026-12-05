@@ -1,40 +1,40 @@
-{"text":"what notifications have I got from alive in the past 4 hours?","expectedRoute":"DEVICE_DATA"}
-{"text":"got any miss calls tonight?","expectedRoute":"DEVICE_DATA"}
-{"text":"can you pull my notifs since morning","expectedRoute":"DEVICE_DATA"}
-{"text":"did I receive any notifications from G mail after lunch","expectedRoute":"DEVICE_DATA"}
-{"text":"show me texts by Maya last 90minutes","expectedRoute":"DEVICE_DATA"}
-{"text":"how many call attempts from Jordan 2 hours ago","expectedRoute":"DEVICE_DATA"}
-{"text":"what are my newest alerts on WhatsApp","expectedRoute":"DEVICE_DATA"}
-{"text":"check my missed call log between 5 and 7 pm","expectedRoute":"DEVICE_DATA"}
-{"text":"anything unread in my Calendar notifications since noon","expectedRoute":"DEVICE_DATA"}
-{"text":"read the last SMS I got from Sam","expectedRoute":"DEVICE_DATA"}
-{"text":"how many notifications from Alive","expectedRoute":"DEVICE_DATA"}
-{"text":"did I get a call on Friday","expectedRoute":"DEVICE_DATA"}
-{"text":"show my reminders from yesterday evening","expectedRoute":"DEVICE_DATA"}
-{"text":"how many alarms are enabled","expectedRoute":"DEVICE_DATA"}
-{"text":"list timers from last 3hours","expectedRoute":"DEVICE_DATA"}
-{"text":"what's in my inbox right now","expectedRoute":"DEVICE_DATA"}
-{"text":"what last 4hours notification i have from alive and does it gave any misscall as well","expectedRoute":"DEVICE_DATA"}
-{"text":"did I get a text from Alice and any call from Bob as well","expectedRoute":"DEVICE_DATA"}
-{"text":"check notifs of WhatsApp plus missed calls from Maya","expectedRoute":"DEVICE_DATA"}
-{"text":"show SMS by Sam then notifications on Gmail","expectedRoute":"DEVICE_DATA"}
-{"text":"why do people leave messages unread?","expectedRoute":"CONVERSATION"}
-{"text":"what even is an SMS?","expectedRoute":"CONVERSATION"}
-{"text":"how can I block nuisance callers?","expectedRoute":"CONVERSATION"}
-{"text":"do notifications drain battery?","expectedRoute":"CONVERSATION"}
-{"text":"tell me why people ignore calls","expectedRoute":"CONVERSATION"}
-{"text":"what are call logs used for?","expectedRoute":"KNOWLEDGE"}
-{"text":"how do I turn off spam alerts?","expectedRoute":"CONVERSATION"}
-{"text":"is SMS still relevant nowadays?","expectedRoute":"CONVERSATION"}
-{"text":"what's your take on messaging etiquette?","expectedRoute":"KNOWLEDGE"}
-{"text":"explain how missed calls work","expectedRoute":"KNOWLEDGE"}
-{"text":"hey, how's your day going?","expectedRoute":"CONVERSATION"}
-{"text":"I'm a bit bored, talk to me","expectedRoute":"CONVERSATION"}
-{"text":"that was super helpful, thanks","expectedRoute":"CONVERSATION"}
-{"text":"can we chat about something random","expectedRoute":"CONVERSATION"}
-{"text":"I feel pretty good today","expectedRoute":"CONVERSATION"}
-{"text":"please set a timer for 12 minutes","expectedRoute":"DEVICE_ACTION"}
-{"text":"send a message to Alex saying hello","expectedRoute":"DEVICE_ACTION"}
-{"text":"make me a reminder to call mum","expectedRoute":"DEVICE_ACTION"}
-{"text":"stop the alarm that's ringing","expectedRoute":"DEVICE_ACTION"}
-{"text":"could you explain the difference between SMS and RCS?","expectedRoute":"CONVERSATION"}
+{"text":"what notifcations did i get from alive last 4hours","expectedRoute":"DEVICE_DATA","split":"holdout"}
+{"text":"got any misscall tonight lol","expectedRoute":"DEVICE_DATA","split":"holdout"}
+{"text":"can u show texts from maya last 90minutes","expectedRoute":"DEVICE_DATA","split":"holdout"}
+{"text":"did i get alerts on gmail since noon","expectedRoute":"DEVICE_DATA","split":"holdout"}
+{"text":"check my missed call log between 5 and 7 pm pls","expectedRoute":"DEVICE_DATA","split":"holdout"}
+{"text":"what are my newest whatsapp alerts","expectedRoute":"DEVICE_DATA","split":"holdout"}
+{"text":"read the last sms i got from sam","expectedRoute":"DEVICE_DATA","split":"holdout"}
+{"text":"how many calls from jordan 2 hours ago","expectedRoute":"DEVICE_DATA","split":"holdout"}
+{"text":"anything unread in calendar notif since morning","expectedRoute":"DEVICE_DATA","split":"holdout"}
+{"text":"show my reminders from friday","expectedRoute":"DEVICE_DATA","split":"holdout"}
+{"text":"what last 4hours notification i have from alive and does it gave any misscall as well","expectedRoute":"DEVICE_DATA","split":"holdout"}
+{"text":"did alice text me and any calls from bob too","expectedRoute":"DEVICE_DATA","split":"holdout"}
+{"text":"check notifs of whatsapp plus missed calls from maya","expectedRoute":"DEVICE_DATA","split":"holdout"}
+{"text":"show sms by sam then notifications on gmail","expectedRoute":"DEVICE_DATA","split":"holdout"}
+{"text":"what is the latest alert i got on my phone","expectedRoute":"DEVICE_DATA","split":"holdout"}
+{"text":"did i receive any text after lunch","expectedRoute":"DEVICE_DATA","split":"holdout"}
+{"text":"show me calls from rachel yesterday evening","expectedRoute":"DEVICE_DATA","split":"holdout"}
+{"text":"how many unread texts have i got","expectedRoute":"DEVICE_DATA","split":"holdout"}
+{"text":"list notifications of teams since evening","expectedRoute":"DEVICE_DATA","split":"holdout"}
+{"text":"any calls on monday from dad","expectedRoute":"DEVICE_DATA","split":"holdout"}
+{"text":"hey there, how's your evening going","expectedRoute":"CONVERSATION","split":"holdout"}
+{"text":"ugh i'm bored, say something funny","expectedRoute":"CONVERSATION","split":"holdout"}
+{"text":"thanks a ton, that helped","expectedRoute":"CONVERSATION","split":"holdout"}
+{"text":"why do folks leave texts on read","expectedRoute":"KNOWLEDGE","split":"holdout"}
+{"text":"what even is rcs messaging","expectedRoute":"KNOWLEDGE","split":"holdout"}
+{"text":"how do i block spam calls on android","expectedRoute":"CONVERSATION","split":"holdout"}
+{"text":"do notifications use much battery","expectedRoute":"KNOWLEDGE","split":"holdout"}
+{"text":"tell me a joke about phones","expectedRoute":"CONVERSATION","split":"holdout"}
+{"text":"i had a rough day, can we talk","expectedRoute":"CONVERSATION","split":"holdout"}
+{"text":"what's your opinion on texting etiquette","expectedRoute":"KNOWLEDGE","split":"holdout"}
+{"text":"set a timer for twelve mins please","expectedRoute":"DEVICE_ACTION","split":"holdout"}
+{"text":"remind me to ring mum at 6","expectedRoute":"DEVICE_ACTION","split":"holdout"}
+{"text":"send alex a quick hello","expectedRoute":"DEVICE_ACTION","split":"holdout"}
+{"text":"turn off the alarm that's buzzing","expectedRoute":"DEVICE_ACTION","split":"holdout"}
+{"text":"make a reminder for the dentist tomorrow","expectedRoute":"DEVICE_ACTION","split":"holdout"}
+{"text":"why is my phone battery draining so fast","expectedRoute":"KNOWLEDGE","split":"holdout"}
+{"text":"what is a missed call anyway","expectedRoute":"KNOWLEDGE","split":"holdout"}
+{"text":"how can i stop unknown callers","expectedRoute":"CONVERSATION","split":"holdout"}
+{"text":"check the latest sms from maya and notifications from alive","expectedRoute":"DEVICE_DATA","split":"holdout"}
+{"text":"did i get any calls this morning or texts last night","expectedRoute":"DEVICE_DATA","split":"holdout"}
