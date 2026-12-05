@@ -39,7 +39,7 @@ data class Classification(val route: QuestionRoute, val confidence: Double, val 
 data class FactSheet(val aggregation: QueryAggregation, val rows: List<EventView>, val count: Int, val spec: QuerySpec)
 data class PipelineResult(val route: QuestionRoute, val answer: String, val facts: FactSheet? = null,
                           val clarification: String? = null, val confidence: Double = 0.0,
-                          val sqlText: String = "", val argumentCount: Int = 0, val sections: List<FactSheet> = emptyList())
+                          val sqlText: String = "", val argumentCount: Int = 0, val sections: List<FactSheet> = emptyList(), val sqlParameters: List<String> = emptyList())
 
 class DeviceTimeParser(private val clock:Clock=Clock.systemDefaultZone()){
  private val days=mapOf("monday" to java.time.DayOfWeek.MONDAY,"tuesday" to java.time.DayOfWeek.TUESDAY,"wednesday" to java.time.DayOfWeek.WEDNESDAY,"thursday" to java.time.DayOfWeek.THURSDAY,"friday" to java.time.DayOfWeek.FRIDAY,"saturday" to java.time.DayOfWeek.SATURDAY,"sunday" to java.time.DayOfWeek.SUNDAY)
