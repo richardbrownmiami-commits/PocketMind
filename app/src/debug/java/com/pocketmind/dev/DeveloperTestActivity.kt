@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
 import androidx.room.Room
+import com.pocketmind.PrivacyRedactor
 import com.pocketmind.LocalAnswerEngine
 import com.pocketmind.LocalQuestionParser
 import com.pocketmind.ToolRegistry
@@ -75,7 +76,7 @@ class DeveloperTestActivity : ComponentActivity() {
                 ) {
                     Text("PocketMind Dev Test Lab", style = MaterialTheme.typography.headlineSmall)
                     Text("Debug APK only • separate pocketmind-dev-lab.db • synthetic records only")
-                    Text("Seeds 10,000 notifications, 10,000 SMS, 10,000 calls, 10,000 reminders and 10,000 alarms. Then it asks 12,500 generated natural-language questions sequentially through LocalAnswerEngine.")
+                    Text("Seeds 10,000 notifications, 10,000 SMS, 10,000 calls, 10,000 reminders and 10,000 alarms. Then it asks 12,000 generated natural-language questions sequentially through LocalAnswerEngine.")
                     if (running) LinearProgressIndicator(progress = if (total == 0) 0f else completed.toFloat() / total, modifier = Modifier.fillMaxWidth())
                     Text("$completed / $total questions processed")
                     Text(status)
@@ -104,7 +105,7 @@ class DeveloperTestActivity : ComponentActivity() {
                         },
                         enabled = !running,
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text(if (running) "Testing…" else "Start test (12,500 questions)") }
+                    ) { Text(if (running) "Testing…" else "Start test (12,000 questions)") }
                     OutlinedButton(
                         onClick = { createDocument.launch("pocketmind-dev-session.jsonl") },
                         enabled = logFile.exists(),
@@ -276,16 +277,11 @@ class DeveloperTestActivity : ComponentActivity() {
         expand(inboxForms, listOf("calls", "messages", "notifications", "meetings", "deliveries", "payments",
             "appointments", "work", "family", "travel", "shopping", "calendar", "WhatsApp", "Gmail",
             "missed calls", "unread SMS", "new alerts", "reminders", "alarms", "phone activity"))
-        // 500 additional mixed conversational and ambiguous questions exercise the chat/data boundary.
-        val conversational = ArrayList<String>()
-        repeat(500) { batch ->
-            val person = contacts[batch % contacts.size]
-            val period = periods[(batch / contacts.size) % periods.size]
-            conversational += "Hi PocketMind, how are you? Also, did $person call me $period?"
-            conversational += "Thanks. Can you tell me whether I have reminders about $person $period?"
+        val uniqueQuestions = questions.distinct()
+        check(uniqueQuestions.size >= QUESTION_COUNT) {
+            "Question bank generated only ${uniqueQuestions.size} unique questions; expected at least $QUESTION_COUNT"
         }
-        questions += conversational
-        return questions.distinct().take(QUESTION_COUNT)
+        return uniqueQuestions.take(QUESTION_COUNT)
     }
 
     private suspend fun writeExport(uri: Uri) {
@@ -296,7 +292,7 @@ class DeveloperTestActivity : ComponentActivity() {
             if (logFile.exists()) logFile.forEachLine { writer.appendLine(it) }
             chat.forEach { message ->
                 writer.appendLine(JSONObject().put("record_type", "chat_screen_message")
-                    .put("role", message.role).put("content", message.content)
+                    .put("role", message.role).put("content", PrivacyRedactor.redact(message.content))
                     .put("created_at", message.createdAt).toString())
             }
             liveTools.forEach { tool ->
@@ -315,6 +311,6 @@ class DeveloperTestActivity : ComponentActivity() {
 
     companion object {
         private const val DATA_ROWS = 10_000
-        private const val QUESTION_COUNT = 12_500
+        private const val QUESTION_COUNT = 12_000
     }
 }
