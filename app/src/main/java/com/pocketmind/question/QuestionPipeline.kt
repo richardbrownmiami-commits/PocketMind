@@ -103,7 +103,7 @@ class SlotFiller(private val time:DeviceTimeParser=DeviceTimeParser()){
  fun fill(text:String,state:ConversationState)=fillMany(text,state).firstOrNull()?:QuerySpec()
 }
 
-data class BuiltEventQuery(val query: SimpleSQLiteQuery,val sql: String,val argumentCount: Int)
+data class BuiltEventQuery(val query: SimpleSQLiteQuery,val sql: String,val argumentCount: Int,val arguments: List<Any>)
 class SqlValidator {
     fun validate(sql:String) {
         val s=sql.trim().lowercase()
@@ -139,7 +139,7 @@ class SqlBuilder(private val validator:SqlValidator=SqlValidator()) {
             }
         if(!countAggregate && !durationAggregate) args+=spec.limit.coerceIn(1,100)
         validator.validate(sql)
-        return BuiltEventQuery(SimpleSQLiteQuery(sql,args.toTypedArray()),sql,args.size)
+        return BuiltEventQuery(SimpleSQLiteQuery(sql,args.toTypedArray()),sql,args.size,args.toList())
     }
 }
 
@@ -164,15 +164,15 @@ class FactSheetRenderer(private val clock:Clock=Clock.systemDefaultZone()){
 class QuestionPipeline(private val dao:PocketMindDao,private val clock:Clock=Clock.systemDefaultZone(),private val classifier:QuestionClassifier=QuestionClassifier(),private val slots:SlotFiller=SlotFiller(DeviceTimeParser(clock)),private val sql:SqlBuilder=SqlBuilder(),private val renderer:FactSheetRenderer=FactSheetRenderer(clock),private val resolver:EntityResolver=EntityResolver(dao),private val markNotificationsReported:Boolean=true){
  suspend fun handle(text:String,state:ConversationState):PipelineResult{val c=classifier.classify(text,state);state.lastRoute=c.route.name;if(c.route!=QuestionRoute.DEVICE_DATA){state.turnsSinceData=(state.turnsSinceData+1).coerceAtMost(5);state.pendingClarification=null;return PipelineResult(c.route,"",confidence=c.confidence)}
  val specs=slots.fillMany(text,state);if(specs.isEmpty()){val p="Which device data should I check: notifications, SMS, calls, reminders, alarms, or timers?";state.pendingClarification=p;return PipelineResult(c.route,p,clarification=p,confidence=c.confidence)}
- val facts=mutableListOf<FactSheet>();val answers=mutableListOf<String>();val sqls=mutableListOf<String>();var argc=0
+ val facts=mutableListOf<FactSheet>();val answers=mutableListOf<String>();val sqls=mutableListOf<String>();val sqlParams=mutableListOf<String>();var argc=0
  for(spec0 in specs){val notif="notification" in spec0.eventTypes;val name=spec0.source?:spec0.actor;val resolved=if(notif)resolver.resolveSource(name)else resolver.resolveActor(name)
  if(name!=null&&resolved==null){val close=if(notif)resolver.closestSource(name)else resolver.closestActor(name);answers+="Unknown name '$name'. Closest captured names: ${close.joinToString(", ").ifBlank{"none"}}.";continue}
- val spec=spec0.copy(source=if(notif)resolved?.value?:spec0.source else null,actor=if(!notif)resolved?.value?:spec0.actor else null);if(spec.source!=null)state.lastResolvedEntities["source"]=spec.source;if(spec.actor!=null)state.lastResolvedEntities["actor"]=spec.actor;val built=sql.build(spec);sqls+=built.sql;argc+=built.argumentCount;val rows=dao.queryEvents(built.query)
+ val spec=spec0.copy(source=if(notif)resolved?.value?:spec0.source else null,actor=if(!notif)resolved?.value?:spec0.actor else null);if(spec.source!=null)state.lastResolvedEntities["source"]=spec.source;if(spec.actor!=null)state.lastResolvedEntities["actor"]=spec.actor;val built=sql.build(spec);sqls+=built.sql;sqlParams+=built.arguments.map { it?.toString() ?: "null" };argc+=built.argumentCount;val rows=dao.queryEvents(built.query)
  val aggregate=spec.aggregation in setOf(QueryAggregation.COUNT,QueryAggregation.EXISTS,QueryAggregation.SUM_DURATION,QueryAggregation.GROUP_BY)
  val count=when{spec.aggregation==QueryAggregation.GROUP_BY->rows.size;aggregate->rows.firstOrNull()?.eventId?.toInt()?:0;else->dao.queryEvents(sql.build(spec.copy(aggregation=QueryAggregation.COUNT)).query).firstOrNull()?.eventId?.toInt()?:0}
  val fact=FactSheet(spec.aggregation,if(aggregate&&spec.aggregation!=QueryAggregation.GROUP_BY)emptyList()else rows,count,spec);facts+=fact
  if(rows.isEmpty()){val baseline=dao.queryEvents(sql.build(spec.copy(source=null,actor=null,status=null,since=null,until=null,text=null,aggregation=QueryAggregation.COUNT)).query).firstOrNull()?.eventId?.toInt()?:0;answers+=if(baseline>0)"I looked at $baseline ${spec.eventTypes.joinToString("/")} records; none matched those filters."else"No ${spec.eventTypes.joinToString("/")} records are captured. Check permission and run PocketMind import/sync."}else answers+=renderer.render(fact)
  val ids=rows.filter{it.refTable=="notifications"}.map{it.refId};if(ids.isNotEmpty()&&markNotificationsReported)dao.markNotificationsReported(ids,clock.millis());state.rememberQuery(spec.toJson(),if(aggregate)emptyList()else rows.map{it.refId},"matched=$count")}
  state.pendingClarification=null;state.turnsSinceData=0;val answer=answers.mapIndexed{i,a->if(specs.size>1)"Section ${i+1}:\n$a"else a}.joinToString("\n\n")
- return PipelineResult(c.route,answer,facts.firstOrNull(),confidence=c.confidence,sqlText=sqls.joinToString("; "),argumentCount=argc,sections=facts)}
+ return PipelineResult(c.route,answer,facts.firstOrNull(),confidence=c.confidence,sqlText=sqls.joinToString("; "),argumentCount=argc,sections=facts,sqlParameters=sqlParams)}
 }
