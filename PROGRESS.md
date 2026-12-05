@@ -269,3 +269,14 @@ Required Build and test run [#121](https://github.com/richardbrownmiami-commits/
 4. `BUILD FAILED in 24s`
 
 Corrected the missing import. Source review also caught that the answer engine was still reading the displayed row count in the SMS/notification count paths; it now uses the DAO's exact `total_count` and keeps the bounded display rows separate from the aggregate count. The call-list formatter now iterates only the returned rows, not the full aggregate count. Required CI re-run pending.
+
+
+### Human-style local DB mock test — CI attempt #122
+Required Build and test run [#122](https://github.com/richardbrownmiami-commits/PocketMind/actions/runs/47504034281) failed during unit-test Kotlin compilation on commit `9cf3f4bd3f7b269fcb6068dd888258342575bc27`. Main app Kotlin compilation passed; the test source still called the SMS DAO filter using its old four-argument signature after the unread filter was added. First five failure lines:
+1. `PocketMindDatabaseTest.kt:91:51 No value passed for parameter 'unread'.`
+2. `> Task :app:compileDebugUnitTestKotlin FAILED`
+3. `FAILURE: Build failed with an exception.`
+4. `Execution failed for task ':app:compileDebugUnitTestKotlin'.`
+5. `BUILD FAILED in 30s`
+
+Updated the existing DAO filter regression test to pass `unread = null`, preserving its intended unfiltered-read-state assertion. No production query behavior was changed for this compile fix. Required CI re-run pending.

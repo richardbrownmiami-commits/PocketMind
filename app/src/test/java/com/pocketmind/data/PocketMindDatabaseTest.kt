@@ -88,7 +88,7 @@ class PocketMindDatabaseTest {
         dao.insertSms(SmsEntity(address = "Alice", contactName = "Alice A", body = "alpha update", receivedAt = 100))
         dao.insertSms(SmsEntity(address = "Bob", contactName = "Bob B", body = "alpha update", receivedAt = 200))
         dao.insertSms(SmsEntity(address = "Alice", contactName = "Alice A", body = "other", receivedAt = 300))
-        val sms = dao.filterSms("Alice", 90, 250, "alpha")
+        val sms = dao.filterSms("Alice", 90, 250, "alpha", null)
         assertEquals(1, sms.size)
         assertEquals("Alice", sms.single().address)
 
