@@ -12,6 +12,7 @@ import com.pocketmind.LocalIntent
 import com.pocketmind.ConversationStateStore
 import com.pocketmind.question.QuestionPipeline
 import com.pocketmind.question.QuestionRoute
+import com.pocketmind.question.PipelineResult
 import com.pocketmind.data.AppLogEntity
 import java.security.MessageDigest
 import com.pocketmind.ProviderClient
@@ -30,12 +31,15 @@ import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 
-class ChatViewModel(application: Application) : AndroidViewModel(application) {
+data class ChatTurnReport(val question: String, val route: String, val sqlText: String, val sqlParameters: List<String>, val answerSource: String, val answer: String, val status: String, val error: String? = null)
+
+class ChatViewModel(application: Application, testDatabase: PocketMindDatabase? = null, private val testMode: Boolean = false, private val closeTestDatabaseOnClear: Boolean = false) : AndroidViewModel(application) {
     private val appContext: Application = application
-    private val dao = PocketMindDatabase.get(application).dao()
+    private val database = testDatabase ?: PocketMindDatabase.get(application)
+    private val dao = database.dao()
     private val settings = application.getSharedPreferences("agent_settings", Application.MODE_PRIVATE)
     private val keyStore = EncryptedProviderKeyStore(application.applicationContext)
-    private val conversationStateStore = ConversationStateStore(application.getSharedPreferences("question_pipeline_state", Application.MODE_PRIVATE))
+    private val conversationStateStore = ConversationStateStore(application.getSharedPreferences(if (testMode) "question_pipeline_state_test" else "question_pipeline_state", Application.MODE_PRIVATE))
     private val _messages = MutableStateFlow<List<ChatMessageEntity>>(emptyList())
     val messages: StateFlow<List<ChatMessageEntity>> = _messages.asStateFlow()
     private val _sending = MutableStateFlow(false)
@@ -52,34 +56,36 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     init { viewModelScope.launch { dao.observeChatMessages().collect { _messages.value = it } } }
 
-    fun send(rawText: String) {
+    fun send(rawText: String, onComplete: ((ChatTurnReport) -> Unit)? = null) {
         val text = rawText.trim()
         if (text.isBlank() || text.length > 4000 || _sending.value) return
         viewModelScope.launch {
             _sending.value = true
             _error.value = false
             _status.value = "Preparing request…"
+            var pipelineResult: PipelineResult? = null
             try {
                 val startedAt = System.currentTimeMillis()
                 val pipelineState = conversationStateStore.load()
-                val pipelineResult = QuestionPipeline(dao).handle(text, pipelineState)
+                pipelineResult = QuestionPipeline(dao, markNotificationsReported = !testMode).handle(text, pipelineState)
+                val result = pipelineResult
                 conversationStateStore.save(pipelineState)
                 val digest = MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
                 val redacted = text.replace(Regex("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}"), "[email]")
                     .replace(Regex("\\+?\\d[\\d ()-]{6,}\\d"), "[number]").take(500)
                 dao.insertAppLog(AppLogEntity(
                     timestamp = System.currentTimeMillis(), questionHash = digest, redactedText = redacted,
-                    route = pipelineResult.route.name, confidence = pipelineResult.confidence,
+                    route = result.route.name, confidence = result.confidence,
                     reasons = "question-pipeline classifier", querySpecsJson = pipelineState.lastQuerySpecs.lastOrNull().orEmpty(),
-                    sqlText = pipelineResult.sqlText, argCount = pipelineResult.argumentCount,
-                    resultCount = pipelineResult.facts?.count ?: 0,
+                    sqlText = result.sqlText, argCount = result.argumentCount,
+                    resultCount = result.facts?.count ?: 0,
                     answerSource = if (pipelineResult.route == QuestionRoute.DEVICE_DATA) "local" else "pipeline",
                     elapsedMs = System.currentTimeMillis() - startedAt
                 ))
                 dao.trimAppLog()
                 if (pipelineResult.route == QuestionRoute.DEVICE_DATA) {
                     dao.insertChatMessage(ChatMessageEntity(role = "user", content = text, source = "local"))
-                    dao.insertChatMessage(ChatMessageEntity(role = "assistant", content = pipelineResult.answer, source = "local"))
+                    dao.insertChatMessage(ChatMessageEntity(role = "assistant", content = result.answer, source = "local"))
                     lastFailedMessage = null
                     _status.value = "Answered from on-device data"
                     return@launch
@@ -191,7 +197,15 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 _error.value = true
                 _status.value = "Request failed: " + (e.message ?: "unknown error").take(180)
                 settings.edit().putString("last_provider_error", _status.value).apply()
-            } finally { _sending.value = false }
+            } finally {
+                _sending.value = false
+                if (onComplete != null) {
+                    val recent = runCatching { dao.recentChatMessages(2).asReversed() }.getOrDefault(emptyList())
+                    val assistant = recent.lastOrNull { it.role == "assistant" }
+                    val completed = pipelineResult
+                    onComplete(ChatTurnReport(text, completed?.route?.name ?: "ERROR", completed?.sqlText.orEmpty(), completed?.sqlParameters.orEmpty(), assistant?.source ?: "none", assistant?.content.orEmpty(), _status.value, if (_error.value) _status.value else null))
+                }
+            }
         }
     }
 
@@ -257,5 +271,5 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         if (_sending.value) return
         viewModelScope.launch { dao.clearChatMessages(); conversationStateStore.save(com.pocketmind.ConversationState()); lastFailedMessage = null; localConversationContext = null; _error.value = false; _status.value = "Conversation cleared" }
     }
-    override fun onCleared() { confirmationResult?.cancel(); super.onCleared() }
+    override fun onCleared() { confirmationResult?.cancel(); super.onCleared(); if (closeTestDatabaseOnClear && testMode) runCatching { database.close() } }
 }
