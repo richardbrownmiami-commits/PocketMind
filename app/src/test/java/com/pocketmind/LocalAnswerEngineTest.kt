@@ -74,6 +74,23 @@ class LocalAnswerEngineTest {
         assertFalse(today.response.contains("Yesterday"))
     }
 
+    @Test fun followUpModifiersReusePreviousDeviceDataIntent() = runBlocking {
+        seedCalls()
+        val allCalls = engine.answer("Who called me today?")
+        assertTrue(allCalls.handled)
+
+        val missedCalls = engine.answer("What about missed calls?", allCalls.nextContext)
+        assertTrue(missedCalls.handled)
+        assertTrue(missedCalls.response!!.contains("Alice"))
+        assertFalse(missedCalls.response.contains("John"))
+
+        val parser = LocalQuestionParser()
+        val smsContext = LocalIntent(LocalIntentKind.SMS)
+        assertTrue(parser.parse("and unread messages?", smsContext)!!.unreadOnly)
+        val notificationContext = LocalIntent(LocalIntentKind.NOTIFICATIONS)
+        assertTrue(parser.parse("what about unread notifications?", notificationContext)!!.unreadOnly)
+    }
+
     @Test fun smsAndNotificationRequestsUseLocalCapturedRows() = runBlocking {
         val now = clock.millis()
         database.dao().insertSms(SmsEntity(address = "+15550002", contactName = "Bob",
