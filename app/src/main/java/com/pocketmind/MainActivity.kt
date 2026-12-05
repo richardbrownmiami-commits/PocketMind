@@ -27,6 +27,7 @@ import com.pocketmind.ui.PocketMindTopBar
 import com.pocketmind.ui.SettingsScreen
 import com.pocketmind.ui.SettingsViewModel
 import com.pocketmind.ui.SetupScreen
+import com.pocketmind.dev.DeveloperTestActivity
 
 class MainActivity : ComponentActivity() {
     private var resumeRefresh by mutableIntStateOf(0)
@@ -68,7 +69,7 @@ class MainActivity : ComponentActivity() {
                             0 -> ChatScreen(chatViewModel)
                             1 -> InboxScreen(inboxViewModel, onFixPermissions = { selectedTab = 4 })
                             2 -> ActivityScreen()
-                            3 -> SettingsScreen(settingsViewModel, onOpenSetup = { selectedTab = 4 })
+                            3 -> SettingsScreen(settingsViewModel, onOpenSetup = { selectedTab = 4 }, onOpenDeveloperLab = { startActivity(android.content.Intent(this@MainActivity, DeveloperTestActivity::class.java)) })
                             else -> SetupScreen(onContinue = { selectedTab = 0 }, refreshKey = resumeRefresh)
                         }
                     }

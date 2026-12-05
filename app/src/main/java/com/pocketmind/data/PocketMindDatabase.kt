@@ -125,12 +125,25 @@ interface PocketMindDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertCall(item: CallEntity): Long
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertReminder(item: ReminderEntity): Long
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertAlarm(item: AlarmEntity): Long
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertNotifications(items: List<NotificationEntity>): List<Long>
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertSmsBatch(items: List<SmsEntity>): List<Long>
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertCalls(items: List<CallEntity>): List<Long>
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertReminders(items: List<ReminderEntity>): List<Long>
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertAlarms(items: List<AlarmEntity>): List<Long>
+    @Query("DELETE FROM notifications") suspend fun clearNotifications()
+    @Query("DELETE FROM sms") suspend fun clearSms()
+    @Query("DELETE FROM calls") suspend fun clearCalls()
+    @Query("DELETE FROM reminders") suspend fun clearReminders()
+    @Query("DELETE FROM alarms") suspend fun clearAlarms()
+    @Query("DELETE FROM tool_log") suspend fun clearToolLogs()
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertCalc(item: CalcHistoryEntity): Long
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertMemory(item: MemoryEntity): Long
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertToolLog(item: ToolLogEntity): Long
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertChatMessage(item: ChatMessageEntity): Long
     @Query("SELECT * FROM chat_messages ORDER BY createdAt ASC, id ASC") fun observeChatMessages(): Flow<List<ChatMessageEntity>>
     @Query("SELECT * FROM chat_messages ORDER BY createdAt DESC, id DESC LIMIT MIN(:limit, 100)") suspend fun recentChatMessages(limit: Int = 40): List<ChatMessageEntity>
+    @Query("SELECT * FROM chat_messages ORDER BY createdAt ASC, id ASC") suspend fun allChatMessages(): List<ChatMessageEntity>
+    @Query("SELECT * FROM tool_log ORDER BY createdAt ASC, id ASC") suspend fun allToolLogs(): List<ToolLogEntity>
     @Query("DELETE FROM chat_messages") suspend fun clearChatMessages()
     @Update suspend fun updateNotification(item: NotificationEntity)
     @Update suspend fun updateSms(item: SmsEntity)

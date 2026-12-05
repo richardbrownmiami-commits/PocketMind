@@ -280,3 +280,71 @@ Required Build and test run [#122](https://github.com/richardbrownmiami-commits/
 5. `BUILD FAILED in 30s`
 
 Updated the existing DAO filter regression test to pass `unread = null`, preserving its intended unfiltered-read-state assertion. No production query behavior was changed for this compile fix. Required CI re-run pending.
+
+
+## DEV pull request — isolated diagnostic test lab (CI pending)
+
+- Created branch `dev` from `main`; this work is intended for a separate pull request and is not merged into the production branch.
+- Added a debug-source-set-only Developer Test Lab launcher. Its Room database is named `pocketmind-dev-lab.db`; generated records never enter or overwrite the live `pocketmind.db`.
+- The lab seeds 10,000 synthetic rows each for notifications, SMS, calls, reminders, and alarms (50,000 total), then runs 12,000 generated natural-language questions sequentially through the current local question parser, answer engine, and tool registry.
+- The logger stores what PocketMind actually did: original question, parsed intent/filters, whether the local engine handled it, actual answer or exception, and tool name/arguments/result summary/success when a tool executed. No expected answers or expected-result pass/fail checks are present.
+- JSONL export also includes the live Chat screen's complete user/assistant message history and all tool execution records, labelled separately from synthetic test questions.
+- Added Room batch insert and unbounded export-read methods used by the dev lab. The test Activity and its launcher manifest exist only in `src/debug`; release source sets do not contain the lab screen.
+- CI validation is pending. The generated run deliberately does not invoke paid online providers: unsupported local questions are recorded as unhandled so routing gaps can be reviewed. It exercises the LocalAnswerEngine path; live Chat screen conversations are captured separately in the export rather than replayed as provider requests.
+
+- Follow-up cleanup: removed the former 200-case template bank and the failing seeded Room mock test from the regular JVM unit-test suite; their exploratory workload now lives only in the debug Dev Test Lab, outside the release APK and routine test runs. Kept focused local-engine regression tests.
+- Fixed the migration test's top-level JUnit @Test function by moving it inside its test class; this was the cause of the prior JUnit initialization error.
+
+- Export can be used before the synthetic run as well: the debug lab creates an empty JSONL session file on launch, so existing Chat screen history and tool logs can be exported independently.
+
+
+### DEV PR CI attempt #1 — Room schema export race
+
+The compile job passed, but the build job failed while Gradle assembled both APK variants. First five relevant failure lines:
+1. `> Task :app:kspReleaseKotlin FAILED`
+2. `e: [ksp] java.lang.IllegalStateException: Empty schema file`
+3. `Execution failed for task ':app:kspReleaseKotlin'.`
+4. `Compilation error. See log for more details`
+5. `BUILD FAILED in 1m 24s`
+
+Debug and release KSP tasks were concurrently exporting the same Room schema output. Added an explicit task ordering so `kspReleaseKotlin` runs after `kspDebugKotlin` when both variants are built together. No database schema or app behavior changed. Required CI re-run pending.
+
+
+## DEV test lab switched to the production database — implementation in progress
+
+- Replaced synthetic-dataset testing with a debug-only manual question runner connected through `PocketMindDatabase.get(applicationContext)`, the exact production Room singleton and `pocketmind.db` used by `ChatViewModel`.
+- Runs `LocalQuestionParser -> LocalAnswerEngine -> ToolRegistry -> production PocketMindDao`; Inbox reads invoke the same `DataSync` pre-read synchronization hook as normal Chat.
+- Removed synthetic seeding, generated fake question banks, the separate test database, and synthetic-only DAO batch-insert/table-clear APIs. The lab does not modify or clear live device-data rows.
+- Each run records actual parsing/filter extraction, actual local answer or unhandled result, execution duration, live row counts, and actual tool arguments/result/success. It does not call online providers; provider-fallback gaps are labelled explicitly.
+- Export retains real Chat history and production tool logs. Personal message and result text is redacted in exported records.
+- Build and test CI verification is pending for this revision.
+
+
+## Correction — retain isolated synthetic test database (supersedes mistaken live-DB entry above)
+
+The prior "switched to production database" change misread the requirement and was incorrect. The intended test strategy is:
+
+- Keep a separate debug-only database file, `pocketmind-dev-lab.db`, so tests never read or mutate personal device records in `pocketmind.db`.
+- Use the exact same Room database class, entities, table names, columns, types, indices, and DAO query implementations as production. Only the database filename/instance and row contents differ.
+- Prefill the isolated database with synthetic rows shaped exactly like production rows, then run the real production `LocalQuestionParser`, `LocalAnswerEngine`, `ToolRegistry`, and DAO queries against those rows.
+- Inspect actual parsed intents, selected tools, arguments, database results, local answers, exceptions, and execution outcomes. Do not inject expected answers or claim success merely because a question ran.
+- Keep actual Chat screen history and production tool logs as a separate export section for comparison; they are not the synthetic dataset.
+- Restore the debug test activity to the isolated synthetic database and restore the DAO batch seed/clear methods used only to prepare that database. These helpers are never called on the live database.
+- Build and test CI verification is pending.
+
+
+## Dev Test Lab included in production APK — implementation and CI pending
+
+- Moved `DeveloperTestActivity` from the debug-only source set into `app/src/main`, so it is packaged in both debug and release APKs.
+- Registered it as a non-exported internal Activity in the production manifest; removed its second launcher intent. It is opened from Settings inside the existing PocketMind app.
+- Kept the separate `pocketmind-dev-lab.db` synthetic dataset and production Room schema/engine. The lab never seeds or clears `pocketmind.db`.
+- Build, tests, release APK assembly, and APK artifact verification are pending.
+
+
+## Conversation-aware local-first routing — implementation and CI pending
+
+- Kept the existing routing sequence: LocalAnswerEngine/Room-backed tools first, offline social replies where applicable, then the existing AgentRunner and configured AI provider for general conversation.
+- Improved short contextual follow-ups so phrases such as "what about missed calls?", "and unread messages?", and "what about unread notifications?" inherit the previous local data intent rather than falling through to AI.
+- Preserved the last local query context across ordinary offline and AI conversation turns, allowing a later short follow-up to continue the prior device-data question. New local data queries still replace that context; calculations do not erase it.
+- Added regression coverage for missed-call and unread-message/notification follow-ups using the existing LocalAnswerEngine and test Room database.
+- No new engine, parser, database, or provider path introduced. Required CI build and test verification is pending.

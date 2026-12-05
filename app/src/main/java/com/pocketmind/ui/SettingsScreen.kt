@@ -29,7 +29,7 @@ import androidx.compose.ui.unit.dp
 import com.pocketmind.ProviderKind
 
 @Composable
-fun SettingsScreen(viewModel: SettingsViewModel, onOpenSetup: () -> Unit) {
+fun SettingsScreen(viewModel: SettingsViewModel, onOpenSetup: () -> Unit, onOpenDeveloperLab: () -> Unit) {
     val state by viewModel.state.collectAsState()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp).testTag("settings_screen"),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -110,6 +110,9 @@ fun SettingsScreen(viewModel: SettingsViewModel, onOpenSetup: () -> Unit) {
         }
         Text(state.status, modifier = Modifier.testTag("settings_status"))
         OutlinedButton(onClick = onOpenSetup, modifier = Modifier.testTag("open_setup_button")) { Text("Permissions and setup") }
+        Text("Developer diagnostics")
+        Text("Run the local-first engine against synthetic records in an isolated copy of the production Room schema. Your real PocketMind data is not modified.")
+        OutlinedButton(onClick = onOpenDeveloperLab, modifier = Modifier.testTag("open_developer_test_lab")) { Text("Open Dev Test Lab") }
     }
 }
 
