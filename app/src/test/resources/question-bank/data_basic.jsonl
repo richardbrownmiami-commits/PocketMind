@@ -178,3 +178,23 @@
 {"text":"list reminders containing payment","expectedRoute":"DEVICE_DATA","category":"basic"}
 {"text":"show timers by status today","expectedRoute":"DEVICE_DATA","category":"basic"}
 {"text":"find notifications containing travel","expectedRoute":"DEVICE_DATA","category":"basic"}
+
+{"text":"show notifications last 4hours","expectedRoute":"DEVICE_DATA"}
+{"text":"show SMS in the last 15minutes","expectedRoute":"DEVICE_DATA"}
+{"text":"show calls from Alice 2 hours ago","expectedRoute":"DEVICE_DATA"}
+{"text":"show notifications since morning","expectedRoute":"DEVICE_DATA"}
+{"text":"show notifications since noon","expectedRoute":"DEVICE_DATA"}
+{"text":"show calls since evening","expectedRoute":"DEVICE_DATA"}
+{"text":"show notifications tonight","expectedRoute":"DEVICE_DATA"}
+{"text":"show calls between 5 and 7 pm","expectedRoute":"DEVICE_DATA"}
+{"text":"show calls from Alice on monday","expectedRoute":"DEVICE_DATA"}
+{"text":"show notifications after lunch","expectedRoute":"DEVICE_DATA"}
+{"text":"what are my latest notifications","expectedRoute":"DEVICE_DATA"}
+{"text":"what is the last SMS I got","expectedRoute":"DEVICE_DATA"}
+{"text":"did I get any missed calls","expectedRoute":"DEVICE_DATA"}
+{"text":"show my calls from Alice","expectedRoute":"DEVICE_DATA"}
+{"text":"read my texts by Bob","expectedRoute":"DEVICE_DATA"}
+{"text":"what is an SMS","expectedRoute":"KNOWLEDGE"}
+{"text":"how do I stop spam calls","expectedRoute":"CONVERSATION"}
+{"text":"why do people ignore messages","expectedRoute":"CONVERSATION"}
+{"text":"do you think notifications are useful","expectedRoute":"CONVERSATION"}

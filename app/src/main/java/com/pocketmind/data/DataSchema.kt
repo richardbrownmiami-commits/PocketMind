@@ -8,7 +8,7 @@ object DataSchema {
     val eventTypes = listOf(
         EventType("notification", setOf("notification","notifications","notif","alert","alerts","push"), "notifications"),
         EventType("sms", setOf("sms","text","texts","message","messages","msg","msgs"), "sms"),
-        EventType("call", setOf("call","calls","misscall","missed call","ring"), "calls"),
+        EventType("call", setOf("call","calls","misscall","miss call","missed call","ring"), "calls"),
         EventType("reminder", setOf("reminder","reminders","todo","todos","task","tasks"), "reminders"),
         EventType("alarm", setOf("alarm","alarms","wake up"), "alarms"),
         EventType("timer", setOf("timer","timers","countdown","countdowns"), "alarms")

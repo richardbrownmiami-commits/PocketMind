@@ -328,7 +328,6 @@ abstract class PocketMindDatabase : RoomDatabase() {
         internal val MIGRATION_3_4 = object : Migration(3, 4) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE sms ADD COLUMN isRead INTEGER NOT NULL DEFAULT 0")
-                db.execSQL("ALTER TABLE sms ADD COLUMN isRead INTEGER NOT NULL DEFAULT 0")
                 db.execSQL("ALTER TABLE notifications ADD COLUMN reportedAt INTEGER")
                 db.execSQL("ALTER TABLE chat_messages ADD COLUMN source TEXT NOT NULL DEFAULT 'provider'")
                 db.execSQL("""CREATE TABLE IF NOT EXISTS app_log (

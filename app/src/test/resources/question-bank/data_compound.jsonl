@@ -58,3 +58,18 @@
 {"text":"count missed calls from Bob last 7 days","expectedRoute":"DEVICE_DATA","category":"compound"}
 {"text":"show reminders due today by status","expectedRoute":"DEVICE_DATA","category":"compound"}
 {"text":"show timers and alarms by type","expectedRoute":"DEVICE_DATA","category":"compound"}
+
+{"text":"what last 4hours notification i have from alive and does it gave any misscall as well","expectedRoute":"DEVICE_DATA"}
+{"text":"show notifications from Gmail and missed calls","expectedRoute":"DEVICE_DATA"}
+{"text":"list SMS from Alice and notifications from WhatsApp","expectedRoute":"DEVICE_DATA"}
+{"text":"show unread notifications from Calendar plus missed calls from John","expectedRoute":"DEVICE_DATA"}
+{"text":"calls from Maya yesterday and texts from Bob","expectedRoute":"DEVICE_DATA"}
+{"text":"notifications on WhatsApp last 2 hours and missed calls as well","expectedRoute":"DEVICE_DATA"}
+{"text":"show SMS by Alice then calls by Bob","expectedRoute":"DEVICE_DATA"}
+{"text":"notifications of Gmail and messages from Sam","expectedRoute":"DEVICE_DATA"}
+{"text":"show calls after lunch and notifications tonight","expectedRoute":"DEVICE_DATA"}
+{"text":"miss call and SMS from Alice","expectedRoute":"DEVICE_DATA"}
+{"text":"show notifications from an unknown app and missed calls","expectedRoute":"DEVICE_DATA"}
+{"text":"how many notifications since noon and any missed calls","expectedRoute":"DEVICE_DATA"}
+{"text":"read my latest SMS and show the latest notifications","expectedRoute":"DEVICE_DATA"}
+{"text":"notifications from Gmail last 4 hours as well as calls from Alice last 2 hours","expectedRoute":"DEVICE_DATA"}

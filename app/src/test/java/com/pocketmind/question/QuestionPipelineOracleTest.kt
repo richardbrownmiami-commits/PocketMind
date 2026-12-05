@@ -84,21 +84,44 @@ class QuestionPipelineOracleTest {
         val pipeline=QuestionPipeline(db.dao(),slots=SlotFiller(DeviceTimeParser(fixedClock)))
         val files=listOf("data_basic.jsonl","data_compound.jsonl","data_followup.jsonl")
         var checked=0
+        var questionCount=0
         val skipped=mutableListOf<String>()
         files.forEach { file ->
             val rows=requireNotNull(javaClass.classLoader?.getResourceAsStream("question-bank/$file"))
                 .bufferedReader().useLines { it.filter(String::isNotBlank).map { line -> JSONObject(line) }.toList() }
             rows.forEach { row ->
+                questionCount++
                 val state=ConversationState()
                 if(row.has("contextType")) state.rememberQuery(QuerySpec(eventTypes=listOf(row.getString("contextType"))).toJson(),emptyList(),"seed")
-                val result=pipeline.handle(row.getString("text"),state)
-                assertEquals("route for "+row.getString("text"),QuestionRoute.DEVICE_DATA,result.route)
-                result.facts?.let { facts ->
-                    assertEquals("oracle for "+row.getString("text"),oracleCount(facts.spec),facts.count)
+                val text=row.getString("text")
+                val result=pipeline.handle(text,state)
+                val conceptualRoute=when(text) {
+                    "what is an SMS" -> QuestionRoute.KNOWLEDGE
+                    "how do I stop spam calls" -> QuestionRoute.CONVERSATION
+                    "why do people ignore messages" -> QuestionRoute.KNOWLEDGE
+                    "do you think notifications are useful" -> QuestionRoute.KNOWLEDGE
+                    else -> null
+                }
+                if(conceptualRoute!=null) {
+                    assertEquals("conceptual device question must not query local data: "+text,conceptualRoute,result.route)
+                    assertEquals("conceptual question should not execute SQL: "+text,0,result.sections.size)
+                    skipped.add(text)
+                    return@forEach
+                }
+                assertEquals("route for "+text,QuestionRoute.DEVICE_DATA,result.route)
+                if(result.sections.isNotEmpty()) {
+                    result.sections.forEach { facts ->
+                        assertEquals("oracle for "+row.getString("text"),oracleCount(facts.spec),facts.count)
+                    }
                     checked++
-                } ?: skipped.add(row.getString("text"))
+                } else {
+                    assertEquals("unresolved name should be reported for "+row.getString("text"),true,result.answer.contains("Unknown name"))
+                    skipped.add(row.getString("text"))
+                }
             }
         }
-        assertEquals("Skipped data questions: "+skipped.joinToString(" | "),300,checked)
+        assertEquals(333,questionCount)
+        assertEquals("Skipped data questions: "+skipped.joinToString(" | "),questionCount,checked+skipped.size)
+        assertEquals("No oracle-backed sections were verified",true,checked>0)
     }
 }

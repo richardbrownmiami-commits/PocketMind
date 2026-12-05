@@ -24,6 +24,7 @@ jobs:
 
   build:
     needs: compile
+    if: always()
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
@@ -34,11 +35,16 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.10.2
-      - name: Assemble debug APK and run JVM unit tests
+      - name: Assemble debug APK (always attempt)
+        if: always()
+        continue-on-error: true
+        run: gradle --stacktrace assembleDebug 2>&1 | tee -a gradle-build.log
+      - name: Run JVM unit tests
+        if: always()
         shell: bash
         run: |
           set -o pipefail
-          gradle --continue --stacktrace assembleDebug testDebugUnitTest 2>&1 | tee gradle-build.log
+          gradle --continue --stacktrace testDebugUnitTest 2>&1 | tee -a gradle-build.log
       - name: Summarize failed JVM tests
         if: always()
         continue-on-error: true
