@@ -79,7 +79,7 @@ class ChatViewModel(application: Application, testDatabase: PocketMindDatabase? 
                     reasons = "question-pipeline classifier", querySpecsJson = pipelineState.lastQuerySpecs.lastOrNull().orEmpty(),
                     sqlText = result.sqlText, argCount = result.argumentCount,
                     resultCount = result.facts?.count ?: 0,
-                    answerSource = if (pipelineResult.route == QuestionRoute.DEVICE_DATA) "local" else "pipeline",
+                    answerSource = if (result.route == QuestionRoute.DEVICE_DATA) "local" else "pipeline",
                     elapsedMs = System.currentTimeMillis() - startedAt
                 ))
                 dao.trimAppLog()
@@ -152,7 +152,7 @@ class ChatViewModel(application: Application, testDatabase: PocketMindDatabase? 
                 }
                 if (pipelineResult.route == QuestionRoute.UNSURE && (testMode || !hasConfiguredProviderKey())) {
                     dao.insertChatMessage(ChatMessageEntity(role = "user", content = text, source = "local"))
-                    dao.insertChatMessage(ChatMessageEntity(role = "assistant", content = pipelineResult.answer, source = "local"))
+                    dao.insertChatMessage(ChatMessageEntity(role = "assistant", content = result.answer, source = "local"))
                     _status.value = "Clarification needed"
                     return@launch
                 }
