@@ -53,6 +53,7 @@ class DeveloperTestActivity : ComponentActivity() {
         testDb = Room.databaseBuilder(applicationContext, PocketMindDatabase::class.java, "pocketmind-dev-lab.db")
             .build()
         logFile = File(cacheDir, "pocketmind-dev-session.jsonl")
+        if (!logFile.exists()) logFile.createNewFile()
         setContent {
             PocketMindTheme {
                 var status by remember { mutableStateOf("Ready. The test uses an isolated fake Room database.") }
