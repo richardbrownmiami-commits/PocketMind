@@ -331,3 +331,11 @@ The prior "switched to production database" change misread the requirement and w
 - Keep actual Chat screen history and production tool logs as a separate export section for comparison; they are not the synthetic dataset.
 - Restore the debug test activity to the isolated synthetic database and restore the DAO batch seed/clear methods used only to prepare that database. These helpers are never called on the live database.
 - Build and test CI verification is pending.
+
+
+## Dev Test Lab included in production APK — implementation and CI pending
+
+- Moved `DeveloperTestActivity` from the debug-only source set into `app/src/main`, so it is packaged in both debug and release APKs.
+- Registered it as a non-exported internal Activity in the production manifest; removed its second launcher intent. It is opened from Settings inside the existing PocketMind app.
+- Kept the separate `pocketmind-dev-lab.db` synthetic dataset and production Room schema/engine. The lab never seeds or clears `pocketmind.db`.
+- Build, tests, release APK assembly, and APK artifact verification are pending.
