@@ -119,7 +119,7 @@ class LocalAnswerEngineTest {
             MockCase("Who called me yesterday?", "recent_calls", "Yesterday"),
             MockCase("Did Alice call me today?", "recent_calls", "Alice"),
             MockCase("Show missed calls today", "recent_calls", "Alice"),
-            MockCase("How many calls today?", "recent_calls", "1 call")
+            MockCase("How many calls today?", "recent_calls", "2 calls")
         )
         val sms = commands.flatMap { command ->
             listOf("SMS", "texts", "text messages", "messages").map {
@@ -180,23 +180,23 @@ class LocalAnswerEngineTest {
         positives.forEach { testCase ->
             val result = runCatching { engine.answer(testCase.question) }.getOrNull()
             if (result == null) {
-                failures += "EXCEPTION: \${testCase.question}"
+                failures += "EXCEPTION: ${testCase.question}"
                 return@forEach
             }
             if (!result.handled) {
-                failures += "NOT ROUTED: \${testCase.question}"
+                failures += "NOT ROUTED: ${testCase.question}"
                 return@forEach
             }
             val log = database.dao().recentToolLog(1).firstOrNull()
             if (log == null) {
-                failures += "NO TOOL LOG: \${testCase.question}"
+                failures += "NO TOOL LOG: ${testCase.question}"
                 return@forEach
             }
             if (log.toolName != testCase.expectedTool || !log.succeeded) {
-                failures += "WRONG/FAILED TOOL: \${testCase.question}; expected=\${testCase.expectedTool}; actual=\${log.toolName}; succeeded=\${log.succeeded}"
+                failures += "WRONG/FAILED TOOL: ${testCase.question}; expected=${testCase.expectedTool}; actual=${log.toolName}; succeeded=${log.succeeded}"
             }
             if (result.response.isNullOrBlank() || !result.response.contains(testCase.expectedAnswer, ignoreCase = true)) {
-                failures += "UNGROUNDED ANSWER: \${testCase.question}; expected text=\${testCase.expectedAnswer}; actual=\${result.response}"
+                failures += "UNGROUNDED ANSWER: ${testCase.question}; expected text=${testCase.expectedAnswer}; actual=${result.response}"
             }
         }
 
@@ -210,7 +210,7 @@ class LocalAnswerEngineTest {
             failures += "CONVERSATION QUESTIONS TRIGGERED DB TOOLS: before=$toolCallsBeforeNegatives after=$toolCallsAfterNegatives"
         }
         assertTrue(
-            "Mock-question regression failures (\${failures.size}):\n" + failures.joinToString("\n"),
+            "Mock-question regression failures (${failures.size}):\n" + failures.joinToString("\n"),
             failures.isEmpty()
         )
     }

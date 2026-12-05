@@ -231,3 +231,14 @@ The required Build and test run [#117](https://github.com/richardbrownmiami-comm
 5. \`77 tests completed, 2 failed, 4 skipped\`
 
 Failure details: the conceptual question \`What is an SMS?\` was incorrectly routed as an SMS database request because the classifier recognized only the \`what is a\` form, not the \`what is an\` form. The question \`Show texts yesterday\` had no matching yesterday SMS fixture; the fixture contained only a current-day Bob message, so the expected Bob answer was invalid for that time filter. The revised parser distinguishes definitions/advice/statements from retrieval-shaped requests, and the replacement 200-case mock suite seeds both today and yesterday records and aggregates all outcomes.
+
+
+### 200-question mock regression — CI attempt #118
+The required Build and test run [#118](https://github.com/richardbrownmiami-commits/PocketMind/actions/runs/47500515725) failed during Kotlin compilation on commit \`4ecf30164d69d733e7d11529d90d31be033fa070\`. First five compiler failure lines:
+1. \`e: .../LocalConversationEngine.kt:215:71 Unexpected tokens (use ';' to separate expressions on the same line)\`
+2. \`e: .../LocalConversationEngine.kt:234:75 Unexpected tokens (use ';' to separate expressions on the same line)\`
+3. \`> Task :app:kspDebugKotlin FAILED\`
+4. \`* What went wrong:\`
+5. \`> Compilation error. See log for more details\`
+
+Root cause: nested Kotlin string-template expressions in the new SMS and notification count formatters were escaped as literal text during source generation. Replaced them with explicit local date labels. Also corrected the mock fixture expectation: two call records (Alice and John) are present today, so the correct count is two, not one. Test diagnostics now interpolate the failing question and actual result.

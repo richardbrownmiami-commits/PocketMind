@@ -212,7 +212,8 @@ class LocalAnswerEngine(
         if (count == 0) return emptyLookup(data, "I couldn't find any captured text messages.")
         if (query.action == LocalQueryAction.COUNT) {
             val noun = if (count == 1) "text message" else "text messages"
-            return "You have $count $noun\${query.datePhrase?.let { " $it" }.orEmpty()}."
+            val dateLabel = query.datePhrase?.let { " $it" }.orEmpty()
+            return "You have $count $noun$dateLabel."
         }
         val latest = rows!!.getJSONObject(0)
         val sender = latest.optString("sender", "Unknown sender")
@@ -231,7 +232,8 @@ class LocalAnswerEngine(
         if (count == 0) return emptyLookup(data, "I couldn't find any captured notifications.")
         if (query.action == LocalQueryAction.COUNT) {
             val noun = if (count == 1) "notification" else "notifications"
-            return "You received $count $noun\${query.datePhrase?.let { " $it" }.orEmpty()}."
+            val dateLabel = query.datePhrase?.let { " $it" }.orEmpty()
+            return "You received $count $noun$dateLabel."
         }
         val latest = rows!!.getJSONObject(0)
         return "You received $count notification${if (count == 1) "" else "s"}${query.datePhrase?.let { " $it" }.orEmpty()}. Latest: ${latest.optString("app", "App")} — ${latest.optString("title", "Notification")}."
