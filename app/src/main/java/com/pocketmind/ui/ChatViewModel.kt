@@ -186,7 +186,7 @@ class ChatViewModel(application: Application, testDatabase: PocketMindDatabase? 
                     blockPrivateData = settings.getBoolean("block_private_data", true),
                     redactPersonalData = settings.getBoolean("redact_personal_data", true)
                 )
-                val result = runner.runTurn(prior, text, config, confirmWrite = { call ->
+                val agentResult = runner.runTurn(prior, text, config, confirmWrite = { call ->
                     val deferred = CompletableDeferred<Boolean>()
                     confirmationResult = deferred
                     _confirmation.value = "PocketMind wants to run ‘" + call.name + "’ and change local data.\n\n" + call.arguments.toString().take(700)
@@ -195,7 +195,7 @@ class ChatViewModel(application: Application, testDatabase: PocketMindDatabase? 
                         _confirmation.value = null
                     }
                 }, fallback = fallback, onToolStatus = { toolStatus -> _status.value = toolStatus })
-                dao.insertChatMessage(ChatMessageEntity(role = "assistant", content = result.response))
+                dao.insertChatMessage(ChatMessageEntity(role = "assistant", content = agentResult.response))
                 lastFailedMessage = null
                 _status.value = "Ready"
             } catch (e: Exception) {
