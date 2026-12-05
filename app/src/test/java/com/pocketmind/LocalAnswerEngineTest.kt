@@ -215,6 +215,63 @@ class LocalAnswerEngineTest {
         )
     }
 
+
+
+    @Test fun humanStyleQuestionsQueryPopulatedRoomDataAndReturnGroundedTotals() = runBlocking {
+        val now = clock.millis()
+        repeat(36) { i ->
+            database.dao().insertSms(SmsEntity(
+                address = "+1555000" + i.toString().padStart(2, '0'),
+                contactName = listOf("Alice", "Bob", "John", "Maya")[i % 4],
+                body = "Fixture message $i", receivedAt = now - i * 10 * 60_000L,
+                isRead = i % 4 != 0
+            ))
+        }
+        repeat(48) { i ->
+            val app = listOf("Gmail", "WhatsApp", "Calendar", "Bank")[i % 4]
+            database.dao().insertNotification(NotificationEntity(
+                packageName = "com.test." + app.lowercase(), appName = app,
+                title = "Fixture alert $i", body = "Test body",
+                receivedAt = now - i * 10 * 60_000L, isRead = i % 4 != 0
+            ))
+        }
+        repeat(30) { i ->
+            database.dao().insertCall(CallEntity(
+                number = "+1666000$i", contactName = listOf("Alice", "Bob", "John")[i % 3],
+                date = now - i * 15 * 60_000L, durationSeconds = if (i % 3 == 0) 0 else 45,
+                callType = if (i % 3 == 0) android.provider.CallLog.Calls.MISSED_TYPE else android.provider.CallLog.Calls.INCOMING_TYPE
+            ))
+        }
+        val cases = listOf(
+            Triple("How many text messages have I got?", "recent_sms", "36 text messages"),
+            Triple("How many unread SMS do I have?", "recent_sms", "9 unread text messages"),
+            Triple("How many notifications in the last 3 hours?", "recent_notifications", "18 notifications"),
+            Triple("How many unread notifications?", "recent_notifications", "12 unread notifications"),
+            Triple("How many calls did I get in the last 2 hours?", "recent_calls", "8 calls")
+        )
+        val failures = mutableListOf<String>()
+        for ((question, tool, expected) in cases) {
+            val result = engine.answer(question)
+            if (!result.handled || result.response?.contains(expected, true) != true) {
+                failures += "$question => ${result.response} (expected $expected)"
+            }
+            val log = database.dao().recentToolLog(1).firstOrNull()
+            if (log?.toolName != tool || log.succeeded != true) failures += "$question => wrong tool log: $log"
+            if (question.contains("unread", true) && !org.json.JSONObject(log?.arguments ?: "{}").optBoolean("unread")) {
+                failures += "$question => unread filter missing from SQL tool arguments"
+            }
+        }
+        assertTrue("Human-style populated Room failures:\n" + failures.joinToString("\n"), failures.isEmpty())
+    }
+
+    @Test fun ordinarySocialConversationGetsOfflineReplyWithoutDataIntent() {
+        val parser = LocalQuestionParser()
+        listOf("Hey!", "How are you?", "Thanks", "What can you do?", "Good night").forEach { question ->
+            assertNotNull("Offline reply missing: $question", LocalConversationResponder.reply(question))
+            assertNull("Conversation must not become a data query: $question", parser.parse(question))
+        }
+    }
+
     private suspend fun seedCalls() {
         val now = clock.millis()
         database.dao().insertCall(CallEntity(number = "+15550001", contactName = "Alice",

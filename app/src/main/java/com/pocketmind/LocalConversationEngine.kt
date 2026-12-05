@@ -14,6 +14,7 @@ data class LocalIntent(
     val callType: Int? = null,
     val expression: String? = null,
     val source: String? = null,
+    val unreadOnly: Boolean = false,
     val action: LocalQueryAction = LocalQueryAction.LIST
 )
 
@@ -34,7 +35,7 @@ class LocalQuestionParser {
     private val datePhrases = listOf(
         "yesterday evening", "yesterday morning", "this morning", "this afternoon",
         "last night", "last week", "this week", "last month", "this month",
-        "yesterday", "today", "tonight"
+        "yesterday", "today", "tonight", "last hour", "past hour"
     )
 
     fun parse(text: String, previous: LocalIntent? = null): LocalIntent? {
@@ -101,7 +102,8 @@ class LocalQuestionParser {
             Regex("\\b(?:my|me|i|mine)\\b").containsMatchIn(normalized)
         if (!explicitAction && !questionIntent && !latestIntent) return null
 
-        val date = datePhrases.firstOrNull {
+        val durationPhrase = Regex("\\b(?:last|past)\\s+\\d{1,5}\\s+(?:hours?|minutes?)\\b").find(normalized)?.value
+        val date = durationPhrase ?: datePhrases.firstOrNull {
             Regex("\\b" + Regex.escape(it) + "\\b").containsMatchIn(normalized)
         }
         val missed = Regex("\\bmissed\\b|\\bdidn't answer\\b|\\bdid not answer\\b").containsMatchIn(normalized)
@@ -120,6 +122,7 @@ class LocalQuestionParser {
             contact = contact,
             callType = if (kind == LocalIntentKind.CALLS && missed) android.provider.CallLog.Calls.MISSED_TYPE else null,
             source = source,
+            unreadOnly = Regex("\\bunread\\b|\\bnot read\\b|\\bhaven't read\\b|\\bhave not read\\b").containsMatchIn(normalized),
             action = action
         )
     }
@@ -187,7 +190,7 @@ class LocalAnswerEngine(
         addDateRange(args, query.datePhrase)
         val data = toolData("recent_calls", args)
         val rows = data.optJSONArray("items")
-        val count = rows?.length() ?: 0
+        val count = data.optInt("total_count", rows?.length() ?: 0)
         val dateLabel = query.datePhrase?.let { " $it" }.orEmpty()
         val typeLabel = if (query.callType == android.provider.CallLog.Calls.MISSED_TYPE) "missed call" else "call"
         if (count == 0) return emptyLookup(data, "I couldn't find any $typeLabel records$dateLabel in PocketMind's captured call history.")
@@ -205,6 +208,7 @@ class LocalAnswerEngine(
     private suspend fun answerSms(query: LocalIntent): String {
         val args = JSONObject().put("limit", 20)
         query.contact?.let { args.put("sender", it) }
+        if (query.unreadOnly) args.put("unread", true)
         addDateRange(args, query.datePhrase)
         val data = toolData("recent_sms", args)
         val rows = data.optJSONArray("items")
@@ -213,7 +217,7 @@ class LocalAnswerEngine(
         if (query.action == LocalQueryAction.COUNT) {
             val noun = if (count == 1) "text message" else "text messages"
             val dateLabel = query.datePhrase?.let { " $it" }.orEmpty()
-            return "You have $count $noun$dateLabel."
+            return "You have $count" + (if (query.unreadOnly) " unread" else "") + " $noun$dateLabel."
         }
         val latest = rows!!.getJSONObject(0)
         val sender = latest.optString("sender", "Unknown sender")
@@ -225,6 +229,7 @@ class LocalAnswerEngine(
     private suspend fun answerNotifications(query: LocalIntent): String {
         val args = JSONObject().put("limit", 20)
         query.source?.let { args.put("app", it) }
+        if (query.unreadOnly) args.put("unread", true)
         addDateRange(args, query.datePhrase)
         val data = toolData("recent_notifications", args)
         val rows = data.optJSONArray("items")
@@ -233,7 +238,7 @@ class LocalAnswerEngine(
         if (query.action == LocalQueryAction.COUNT) {
             val noun = if (count == 1) "notification" else "notifications"
             val dateLabel = query.datePhrase?.let { " $it" }.orEmpty()
-            return "You received $count $noun$dateLabel."
+            return "You received $count" + (if (query.unreadOnly) " unread" else "") + " $noun$dateLabel."
         }
         val latest = rows!!.getJSONObject(0)
         return "You received $count notification${if (count == 1) "" else "s"}${query.datePhrase?.let { " $it" }.orEmpty()}. Latest: ${latest.optString("app", "App")} — ${latest.optString("title", "Notification")}."
@@ -241,7 +246,7 @@ class LocalAnswerEngine(
 
     private suspend fun answerSummary(): String {
         val data = toolData("inbox_summary", JSONObject())
-        return "Your PocketMind Inbox has ${data.optInt("calls")} calls, ${data.optInt("sms")} text messages, and ${data.optInt("notifications")} notifications. ${data.optInt("unread_notifications")} notifications are unread."
+        return "Your PocketMind Inbox has ${data.optInt("calls")} calls, ${data.optInt("sms")} text messages (${data.optInt("unread_sms")} unread), and ${data.optInt("notifications")} notifications (${data.optInt("unread_notifications")} unread)."
     }
 
     private suspend fun toolData(name: String, args: JSONObject): JSONObject {
@@ -259,5 +264,22 @@ class LocalAnswerEngine(
     private fun emptyLookup(data: JSONObject, fallback: String): String {
         val fix = data.optString("fix")
         return if (fix.isNotBlank()) "$fallback $fix" else fallback
+    }
+}
+
+
+/** Offline replies for everyday social chat; never invoke SQL or web search. */
+object LocalConversationResponder {
+    fun reply(raw: String): String? {
+        val text = raw.trim().lowercase(Locale.ROOT).replace(Regex("[.!?]+$"), "").trim()
+        return when {
+            Regex("^(hi|hello|hey|good morning|good afternoon|good evening|howdy)( there)?$").matches(text) -> "Hi! I'm here. You can chat with me or ask about calls, messages and notifications captured by PocketMind."
+            Regex("^(thanks|thank you|thx|cheers)( so much)?$").matches(text) -> "You're welcome! Let me know if you'd like help with anything else."
+            Regex("^(how are you|how are you doing|what's up|whats up)$").matches(text) -> "I'm doing well and ready to help. What would you like to work on?"
+            Regex("^(who are you|what are you)$").matches(text) -> "I'm PocketMind, your assistant for everyday chat, reminders and locally captured phone activity."
+            Regex("^(what can you do|help|what can you help me with)$").matches(text) -> "I can answer questions about SMS, calls and notifications in PocketMind's local database, help with calculations and reminders, and chat normally. Device-data answers depend on permissions and successful imports."
+            Regex("^(good night|bye|goodbye|see you)$").matches(text) -> "Take care! I'll be here when you need me."
+            else -> null
+        }
     }
 }

@@ -252,3 +252,10 @@ Required Build and test [#119](https://github.com/richardbrownmiami-commits/Pock
 - The 200-question case bank asserts 160 positive data requests (40 calls, 40 SMS, 40 notifications, 40 Inbox) and 40 conversational negatives. Each positive checks the exact tool route, successful tool execution, and expected seeded answer text; negatives verify no local tool is invoked.
 - Debug APK artifact: \`pocketmind-step1\`, artifact ID \`15924841598\`. Screenshot artifact ID \`15924871448\` contains the documented deferral notice; no screenshot PNGs are claimed.
 - This is deterministic mocked Room data validation. Live provider behavior and physical Android 11 ARMv7 interaction remain separate acceptance checks.
+
+
+## Human-style local database mock test and two-layer fixes (CI pending)
+
+The previous 200-case command-template test is retained as historical routing coverage, not accepted as realistic human-style Q&A validation. Source inspection found missing relative-hour extraction in the question parser; notification unread filtering was not passed by its tool; SMS had no persisted read state despite Android exposing Telephony.Sms.READ; 20-row query caps were incorrectly reused as total counts; and common social chat fell through to provider setup when no API key was configured.
+
+This change adds SMS read-state schema migration and import mapping, typed unread and relative-time filters, exact filtered counts separate from bounded displayed rows, offline replies for common social chat, and populated multi-row Room fixtures tested through LocalAnswerEngine -> ToolRegistry -> DAO. Fixture data is synthetic, not live phone data. Required CI verification is pending.

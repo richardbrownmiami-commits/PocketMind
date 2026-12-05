@@ -65,6 +65,14 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     return@launch
                 }
                 localConversationContext = null
+                val casualReply = LocalConversationResponder.reply(text)
+                if (casualReply != null) {
+                    dao.insertChatMessage(ChatMessageEntity(role = "user", content = text))
+                    dao.insertChatMessage(ChatMessageEntity(role = "assistant", content = casualReply))
+                    lastFailedMessage = null
+                    _status.value = "Answered locally"
+                    return@launch
+                }
                 val preferred = runCatching { ProviderKind.valueOf(settings.getString("provider", ProviderKind.OPENROUTER.name)!!) }.getOrDefault(ProviderKind.OPENROUTER)
                 val order = if (settings.getBoolean("fallback_enabled", true)) listOf(preferred, ProviderKind.GEMINI, ProviderKind.GROQ, ProviderKind.OPENROUTER, ProviderKind.OPENAI).distinct() else listOf(preferred)
                 fun defaultModel(kind: ProviderKind) = when (kind) {

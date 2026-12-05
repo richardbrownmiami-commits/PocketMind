@@ -142,6 +142,7 @@ class DataSync(
                     val body = rows.getColumnIndex(Telephony.Sms.BODY)
                     val date = rows.getColumnIndex(Telephony.Sms.DATE)
                     val type = rows.getColumnIndex(Telephony.Sms.TYPE)
+                    val read = rows.getColumnIndex(Telephony.Sms.READ)
                     if (address < 0 || body < 0 || date < 0) errors += "SMS: provider missing required columns"
                     else while (rows.moveToNext()) {
                         val number = if (rows.isNull(address)) "" else rows.getString(address).orEmpty()
@@ -149,7 +150,8 @@ class DataSync(
                         val received = if (rows.isNull(date)) 0L else rows.getLong(date)
                         if (number.isNotBlank() && safeBody.isNotBlank() && !dao.hasSms(number, received, safeBody)) {
                             dao.insertSms(SmsEntity(address = number.take(200), contactName = contact(number), body = safeBody, receivedAt = received,
-                                messageType = if (type >= 0 && !rows.isNull(type)) rows.getInt(type) else 1))
+                                messageType = if (type >= 0 && !rows.isNull(type)) rows.getInt(type) else 1,
+                                isRead = read >= 0 && !rows.isNull(read) && rows.getInt(read) != 0))
                             smsImported++
                         } else if (number.isNotBlank() && received > 0L) {
                             val stored = dao.findSmsByAddressAndDate(number, received)

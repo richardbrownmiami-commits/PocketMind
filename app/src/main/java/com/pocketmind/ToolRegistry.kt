@@ -227,8 +227,10 @@ private class RecentNotificationsTool(private val dao: PocketMindDao, private va
         val app = arguments.optString("app").takeIf { it.isNotBlank() }
         val since = arguments.optionalLong("since")
         val until = arguments.optionalLong("until")
-        val filtered = app != null || since != null || until != null
-        val items = (if (filtered) dao.filterNotifications(app, since, until, null) else dao.recentNotifications(limit)).take(limit)
+        val unread = if (arguments.has("unread") && !arguments.isNull("unread")) arguments.optBoolean("unread") else null
+        val filtered = app != null || since != null || until != null || unread != null
+        val items = (if (filtered) dao.filterNotifications(app, since, until, unread) else dao.recentNotifications(limit)).take(limit)
+        val total = if (filtered) dao.countFilteredNotifications(app, since, until, unread) else dao.countNotifications()
         val rows = org.json.JSONArray()
         items.forEach { item ->
             rows.put(JSONObject()
@@ -238,7 +240,7 @@ private class RecentNotificationsTool(private val dao: PocketMindDao, private va
                 .put("received_at", item.receivedAt)
                 .put("unread", !item.isRead))
         }
-        val result = JSONObject().put("count", items.size).put("items", rows)
+        val result = JSONObject().put("count", items.size).put("total_count", total).put("items", rows)
         if (items.isEmpty()) addEmptyReason(result, context, "notification")
         return result
     }
@@ -253,16 +255,18 @@ private class RecentSmsTool(private val dao: PocketMindDao, private val context:
         val sender = arguments.optString("sender").takeIf { it.isNotBlank() }
         val since = arguments.optionalLong("since")
         val until = arguments.optionalLong("until")
-        val filtered = sender != null || since != null || until != null
-        val items = (if (filtered) dao.filterSms(sender, since, until, null) else dao.recentSms(limit)).take(limit)
+        val unread = if (arguments.has("unread") && !arguments.isNull("unread")) arguments.optBoolean("unread") else null
+        val filtered = sender != null || since != null || until != null || unread != null
+        val items = (if (filtered) dao.filterSms(sender, since, until, null, unread) else dao.recentSms(limit)).take(limit)
+        val total = if (filtered) dao.countFilteredSms(sender, since, until, unread) else dao.countSms()
         val rows = org.json.JSONArray()
         items.forEach { item ->
             rows.put(JSONObject()
                 .put("sender", CaptureSanitizer.safeText(item.contactName?.takeIf { it.isNotBlank() } ?: item.address, 80))
                 .put("body", CaptureSanitizer.safeText(item.body, 500))
-                .put("received_at", item.receivedAt))
+                .put("received_at", item.receivedAt).put("unread", !item.isRead))
         }
-        val result = JSONObject().put("count", items.size).put("items", rows)
+        val result = JSONObject().put("count", items.size).put("total_count", total).put("items", rows)
         if (items.isEmpty()) addEmptyReason(result, context, "sms")
         return result
     }
@@ -280,6 +284,7 @@ private class RecentCallsTool(private val dao: PocketMindDao, private val contex
         val until = arguments.optionalLong("until")
         val filtered = type != null || contact != null || since != null || until != null
         val items = (if (filtered) dao.filterCalls(type, contact, since, until) else dao.recentCalls(limit)).take(limit)
+        val total = if (filtered) dao.countFilteredCalls(type, contact, since, until) else dao.countCalls()
         val rows = org.json.JSONArray()
         items.forEach { item ->
             rows.put(JSONObject()
@@ -288,7 +293,7 @@ private class RecentCallsTool(private val dao: PocketMindDao, private val contex
                 .put("duration_seconds", item.durationSeconds.coerceAtLeast(0))
                 .put("type", item.callType))
         }
-        val result = JSONObject().put("count", items.size).put("items", rows)
+        val result = JSONObject().put("count", items.size).put("total_count", total).put("items", rows)
         if (items.isEmpty()) addEmptyReason(result, context, "calls")
         return result
     }
@@ -302,6 +307,7 @@ private class InboxSummaryTool(private val dao: PocketMindDao, private val conte
         .put("notifications", dao.countNotifications())
         .put("unread_notifications", dao.countUnreadNotifications())
         .put("sms", dao.countSms())
+        .put("unread_sms", dao.countUnreadSms())
         .put("calls", dao.countCalls())
         .put("latest_notification_at", dao.recentNotifications(1).firstOrNull()?.receivedAt ?: JSONObject.NULL)
         .put("latest_sms_at", dao.recentSms(1).firstOrNull()?.receivedAt ?: JSONObject.NULL)

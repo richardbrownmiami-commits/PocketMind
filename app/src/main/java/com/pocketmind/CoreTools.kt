@@ -175,7 +175,8 @@ object LocalTimeParser {
         "sunday" to DayOfWeek.SUNDAY
     )
     private val durationPattern = Regex("^in (\\d{1,6}) minutes?$")
-    private val pastHoursPattern = Regex("^last (\\d{1,4}) hours?$")
+    private val pastHoursPattern = Regex("^(?:last|past) (\\d{1,4}) hours?$")
+    private val pastMinutesPattern = Regex("^(?:last|past) (\\d{1,5}) minutes?$")
 
     fun parse(value: String, clock: Clock = Clock.systemDefaultZone()): TimeRange {
         val phrase = value.trim().lowercase().replace(Regex("\\s+"), " ")
@@ -233,6 +234,10 @@ object LocalTimeParser {
             val target = clock.instant().plus(Duration.ofMinutes(minutes))
             return instantRange(target)
         }
+        if (phrase == "last hour" || phrase == "past hour") {
+            val end = clock.instant()
+            return instantRange(end.minus(Duration.ofHours(1)), end)
+        }
         pastHoursPattern.matchEntire(phrase)?.let { match ->
             val hours = match.groupValues[1].toLong()
             require(hours in 1..8760) { "Hours must be between 1 and 8760" }
@@ -240,6 +245,12 @@ object LocalTimeParser {
             return instantRange(end.minus(Duration.ofHours(hours)), end)
         }
 
+        pastMinutesPattern.matchEntire(phrase)?.let { match ->
+            val minutes = match.groupValues[1].toLong()
+            require(minutes in 1..525600) { "Minutes must be between 1 and 525600" }
+            val end = clock.instant()
+            return instantRange(end.minus(Duration.ofMinutes(minutes)), end)
+        }
         try {
             val local = LocalDateTime.parse(value.trim(), DateTimeFormatter.ISO_LOCAL_DATE_TIME)
             val instant = local.atZone(zone).toInstant()

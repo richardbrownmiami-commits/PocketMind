@@ -51,3 +51,30 @@ class PocketMindMigrationRobolectricTest {
         }
     }
 }
+
+    @Test fun versionThreeToFourAddsSmsReadStateAndPreservesRows() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val name = "pocketmind-migration-v4-test.db"
+        context.deleteDatabase(name)
+        val configuration = SupportSQLiteOpenHelper.Configuration.builder(context).name(name)
+            .callback(object : SupportSQLiteOpenHelper.Callback(3) {
+                override fun onCreate(db: SupportSQLiteDatabase) {
+                    db.execSQL("CREATE TABLE sms (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, address TEXT NOT NULL, contactName TEXT, body TEXT NOT NULL, receivedAt INTEGER NOT NULL, messageType INTEGER NOT NULL)")
+                    db.execSQL("INSERT INTO sms(address, contactName, body, receivedAt, messageType) VALUES('+15550000001', 'Sam', 'keep', 10, 1)")
+                }
+                override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+            }).build()
+        val helper = FrameworkSQLiteOpenHelperFactory().create(configuration)
+        try {
+            val db = helper.writableDatabase
+            PocketMindDatabase.MIGRATION_3_4.migrate(db)
+            val preserved = db.query("SELECT body, isRead FROM sms").use { cursor ->
+                cursor.moveToFirst()
+                cursor.getString(0) == "keep" && cursor.getInt(1) == 0
+            }
+            assertTrue("Existing SMS row preserved and defaults unread", preserved)
+        } finally {
+            helper.close()
+            context.deleteDatabase(name)
+        }
+    }

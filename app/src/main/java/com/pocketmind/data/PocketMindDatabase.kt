@@ -24,7 +24,8 @@ data class SmsEntity(
     val contactName: String?,
     val body: String,
     val receivedAt: Long,
-    val messageType: Int = 1
+    val messageType: Int = 1,
+    val isRead: Boolean = false
 )
 
 @Entity(tableName = "calls", indices = [Index("date"), Index("number", "date")])
@@ -143,6 +144,7 @@ interface PocketMindDao {
     @Query("SELECT COUNT(*) FROM notifications") suspend fun countNotifications(): Int
     @Query("SELECT COUNT(*) FROM notifications WHERE isRead = 0") suspend fun countUnreadNotifications(): Int
     @Query("SELECT COUNT(*) FROM sms") suspend fun countSms(): Int
+    @Query("SELECT COUNT(*) FROM sms WHERE isRead = 0") suspend fun countUnreadSms(): Int
     @Query("SELECT COUNT(*) FROM calls") suspend fun countCalls(): Int
     @Query("SELECT COUNT(*) FROM notifications") fun observeNotificationCount(): Flow<Int>
     @Query("SELECT COUNT(*) FROM sms") fun observeSmsCount(): Flow<Int>
@@ -182,10 +184,14 @@ interface PocketMindDao {
         WHERE (:sender IS NULL OR s.address LIKE '%' || :sender || '%' OR s.contactName LIKE '%' || :sender || '%')
           AND (:since IS NULL OR s.receivedAt >= :since)
           AND (:until IS NULL OR s.receivedAt <= :until)
+          AND (:unread IS NULL OR (:unread = 1 AND s.isRead = 0) OR (:unread = 0 AND s.isRead = 1))
           AND (:q IS NULL OR s.id IN (SELECT rowid FROM sms_fts WHERE sms_fts MATCH :q))
         ORDER BY s.receivedAt DESC LIMIT 20
     """)
-    suspend fun filterSms(sender: String?, since: Long?, until: Long?, q: String?): List<SmsEntity>
+    suspend fun filterSms(sender: String?, since: Long?, until: Long?, q: String?, unread: Boolean?): List<SmsEntity>
+
+    @Query("SELECT COUNT(*) FROM sms WHERE (:sender IS NULL OR address LIKE '%' || :sender || '%' OR contactName LIKE '%' || :sender || '%') AND (:since IS NULL OR receivedAt >= :since) AND (:until IS NULL OR receivedAt <= :until) AND (:unread IS NULL OR (:unread = 1 AND isRead = 0) OR (:unread = 0 AND isRead = 1))")
+    suspend fun countFilteredSms(sender: String?, since: Long?, until: Long?, unread: Boolean?): Int
 
     @Query("""
         SELECT c.* FROM calls c
@@ -197,6 +203,9 @@ interface PocketMindDao {
     """)
     suspend fun filterCalls(type: Int?, contact: String?, since: Long?, until: Long?): List<CallEntity>
 
+    @Query("SELECT COUNT(*) FROM calls WHERE (:type IS NULL OR callType = :type) AND (:contact IS NULL OR contactName LIKE '%' || :contact || '%' OR number LIKE '%' || :contact || '%') AND (:since IS NULL OR date >= :since) AND (:until IS NULL OR date <= :until)")
+    suspend fun countFilteredCalls(type: Int?, contact: String?, since: Long?, until: Long?): Int
+
     @Query("""
         SELECT n.* FROM notifications n
         WHERE (:app IS NULL OR n.appName LIKE '%' || :app || '%' OR n.packageName LIKE '%' || :app || '%')
@@ -206,6 +215,9 @@ interface PocketMindDao {
         ORDER BY n.receivedAt DESC LIMIT 20
     """)
     suspend fun filterNotifications(app: String?, since: Long?, until: Long?, unread: Boolean?): List<NotificationEntity>
+
+    @Query("SELECT COUNT(*) FROM notifications WHERE (:app IS NULL OR appName LIKE '%' || :app || '%' OR packageName LIKE '%' || :app || '%') AND (:since IS NULL OR receivedAt >= :since) AND (:until IS NULL OR receivedAt <= :until) AND (:unread IS NULL OR (:unread = 1 AND isRead = 0) OR (:unread = 0 AND isRead = 1))")
+    suspend fun countFilteredNotifications(app: String?, since: Long?, until: Long?, unread: Boolean?): Int
 
     @Query("SELECT s.* FROM sms s JOIN sms_fts ON s.id = sms_fts.rowid WHERE sms_fts MATCH :q ORDER BY s.receivedAt DESC LIMIT 20")
     suspend fun searchSms(q: String): List<SmsEntity>
@@ -225,7 +237,7 @@ interface PocketMindDao {
         NotificationFtsEntity::class, SmsFtsEntity::class,
         CallFtsEntity::class, MemoryFtsEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = true
 )
 abstract class PocketMindDatabase : RoomDatabase() {
@@ -246,12 +258,15 @@ abstract class PocketMindDatabase : RoomDatabase() {
             }
         }
 
+        internal val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) { db.execSQL("ALTER TABLE sms ADD COLUMN isRead INTEGER NOT NULL DEFAULT 0") }
+        }
         @Volatile private var INSTANCE: PocketMindDatabase? = null
         fun get(context: Context): PocketMindDatabase =
             INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
                     context.applicationContext, PocketMindDatabase::class.java, "pocketmind.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build().also { INSTANCE = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build().also { INSTANCE = it }
             }
 
         fun inMemory(context: Context): PocketMindDatabase =
