@@ -286,7 +286,7 @@ Updated the existing DAO filter regression test to pass `unread = null`, preserv
 
 - Created branch `dev` from `main`; this work is intended for a separate pull request and is not merged into the production branch.
 - Added a debug-source-set-only Developer Test Lab launcher. Its Room database is named `pocketmind-dev-lab.db`; generated records never enter or overwrite the live `pocketmind.db`.
-- The lab seeds 10,000 synthetic rows each for notifications, SMS, calls, reminders, and alarms (50,000 total), then runs 12,500 generated natural-language questions sequentially through the current local question parser, answer engine, and tool registry.
+- The lab seeds 10,000 synthetic rows each for notifications, SMS, calls, reminders, and alarms (50,000 total), then runs 12,000 generated natural-language questions sequentially through the current local question parser, answer engine, and tool registry.
 - The logger stores what PocketMind actually did: original question, parsed intent/filters, whether the local engine handled it, actual answer or exception, and tool name/arguments/result summary/success when a tool executed. No expected answers or expected-result pass/fail checks are present.
 - JSONL export also includes the live Chat screen's complete user/assistant message history and all tool execution records, labelled separately from synthetic test questions.
 - Added Room batch insert and unbounded export-read methods used by the dev lab. The test Activity and its launcher manifest exist only in `src/debug`; release source sets do not contain the lab screen.
