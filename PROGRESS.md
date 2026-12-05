@@ -3,7 +3,7 @@
 Updated: 2026-12-05. A milestone is complete only when its implementation, tests, and GitHub Actions run are green.
 
 - [ ] **PocketMind 0.1.1 — unified device-data import, Inbox, agent, UX, CI and release (single change set; CI verification pending).**
-- [ ] **Local-first SQL question routing — 200-question mock regression and two-layer refinement; required CI verification pending.** Expanded deterministic in-memory Room mock testing to 200 distinct natural-language inputs: 160 retrieval questions (40 each for calls, SMS, notifications and Inbox) plus 40 conceptual/advice/statement negatives. Each positive case checks the routed whitelisted tool, successful execution, and an answer containing the expected seeded record; all 40 negatives must stay conversational without invoking a local tool. The suite aggregates every result instead of stopping at the first failure. This validates the routing and answer-engine layers under mock data, not live conversations or physical-device capture.
+- [x] **Local-first SQL question routing — 200-question mock regression and two-layer refinement.** Verified by required Build and test run [#119](https://github.com/richardbrownmiami-commits/PocketMind/actions/runs/47500661879) on commit `101d60591a7d37fd00270a0c9d69c4ea787ba821`. All 200 distinct in-memory Room mock inputs passed: 160 retrieval questions (40 each for calls, SMS, notifications and Inbox) checked the selected whitelisted tool, successful execution, and expected seeded answer; 40 conceptual/advice/statement questions stayed conversational and did not invoke a local tool. The suite aggregated all outcomes rather than stopping at the first failure. CI completed 76 tests, 0 failed, 4 skipped; assembled the debug APK and passed the no-native-library APK gate. Artifact `pocketmind-step1` ID `15924841598`. This validates the routing and answer-engine layers under mock data, not live conversations or physical-device capture.
   - [ ] 1. DataSync: bounded Bundle provider queries, permission/error handling, dedupe, contact resolution/backfill, redaction, JSON last result, global Mutex, JVM fake-source tests.
   - [ ] 2. Triggers: setup permission return, app start/resume, 60-second throttle, manual force import, debounced SMS/call ContentObservers in service and resumed Activity, stale pre-inbox-tool sync.
   - [ ] 3. Permissions/manifest: READ_SMS, RECEIVE_SMS, READ_CALL_LOG, READ_CONTACTS, battery-optimization request, thin SMS capture and no LIMIT sortOrder queries.
@@ -242,3 +242,13 @@ The required Build and test run [#118](https://github.com/richardbrownmiami-comm
 5. \`> Compilation error. See log for more details\`
 
 Root cause: nested Kotlin string-template expressions in the new SMS and notification count formatters were escaped as literal text during source generation. Replaced them with explicit local date labels. Also corrected the mock fixture expectation: two call records (Alice and John) are present today, so the correct count is two, not one. Test diagnostics now interpolate the failing question and actual result.
+
+
+### 200-question local routing verification — CI attempt #119
+Required Build and test [#119](https://github.com/richardbrownmiami-commits/PocketMind/actions/runs/47500661879) passed on commit \`101d60591a7d37fd00270a0c9d69c4ea787ba821\`.
+- The dedicated compile job passed.
+- The build job assembled the debug APK and release unsigned APK, ran the JVM/Robolectric suite, and passed the native-library APK gate.
+- Test reports: 76 tests, 0 failures, 0 errors, 4 skipped. \`LocalAnswerEngineTest.twoHundredMockQuestionsExerciseRoutingAndGroundedAnswers\` passed.
+- The 200-question case bank asserts 160 positive data requests (40 calls, 40 SMS, 40 notifications, 40 Inbox) and 40 conversational negatives. Each positive checks the exact tool route, successful tool execution, and expected seeded answer text; negatives verify no local tool is invoked.
+- Debug APK artifact: \`pocketmind-step1\`, artifact ID \`15924841598\`. Screenshot artifact ID \`15924871448\` contains the documented deferral notice; no screenshot PNGs are claimed.
+- This is deterministic mocked Room data validation. Live provider behavior and physical Android 11 ARMv7 interaction remain separate acceptance checks.
