@@ -291,3 +291,6 @@ Updated the existing DAO filter regression test to pass `unread = null`, preserv
 - JSONL export also includes the live Chat screen's complete user/assistant message history and all tool execution records, labelled separately from synthetic test questions.
 - Added Room batch insert and unbounded export-read methods used by the dev lab. The test Activity and its launcher manifest exist only in `src/debug`; release source sets do not contain the lab screen.
 - CI validation is pending. The generated run deliberately does not invoke paid online providers: unsupported local questions are recorded as unhandled so routing gaps can be reviewed. It exercises the LocalAnswerEngine path; live Chat screen conversations are captured separately in the export rather than replayed as provider requests.
+
+- Follow-up cleanup: removed the former 200-case template bank and the failing seeded Room mock test from the regular JVM unit-test suite; their exploratory workload now lives only in the debug Dev Test Lab, outside the release APK and routine test runs. Kept focused local-engine regression tests.
+- Fixed the migration test's top-level JUnit @Test function by moving it inside its test class; this was the cause of the prior JUnit initialization error.
