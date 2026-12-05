@@ -94,6 +94,101 @@ class LocalAnswerEngineTest {
         assertEquals("The answer is 360.", result.response)
     }
 
+    @Test fun oneHundredNaturalLanguageQuestionsRouteAndReturnLocalAnswers() = runBlocking {
+        seedCalls()
+        val now = clock.millis()
+        database.dao().insertSms(SmsEntity(address = "+15550002", contactName = "Bob",
+            body = "Package arrives tomorrow.", receivedAt = now))
+        database.dao().insertNotification(NotificationEntity(packageName = "com.google.android.gm",
+            appName = "Gmail", title = "Package update", body = "Shipped.", receivedAt = now))
+
+        val calls = listOf(
+            "Show my calls", "Show call history", "List my calls", "Check my call log",
+            "Find my calls", "Read my call history", "Open my call log", "Get my calls",
+            "Fetch recent calls", "Display my calls", "Retrieve my call history",
+            "Search my calls", "Count my calls", "How many calls do I have?",
+            "Who called me?", "Who rang me?", "Did Alice call me?", "Did anyone call me?",
+            "Any missed calls?", "Are there any calls?", "Have I received any calls?",
+            "Show missed calls", "Show calls from Alice", "Show calls today", "Show calls yesterday"
+        )
+        val sms = listOf(
+            "Show my SMS", "Show my latest SMS", "List my texts", "Check my SMS",
+            "Find SMS from Bob", "Read my texts", "Open my SMS", "Get my latest text",
+            "Fetch recent SMS", "Display text messages", "Retrieve my SMS",
+            "Search texts from Bob", "Count my SMS", "How many texts today?",
+            "Who texted me?", "Who messaged me?", "Did Bob text me?",
+            "Did anyone send me an SMS?", "Any new texts?", "Are there any SMS messages?",
+            "Have I received any SMS?", "Show text messages from Bob", "Show SMS today",
+            "Show texts yesterday", "Read my latest text message"
+        )
+        val notifications = listOf(
+            "Show my notifications", "Show latest notifications", "List notifications",
+            "Check alerts", "Find notifications from Gmail", "Read my notifications",
+            "Open notifications", "Get recent notifications", "Fetch my alerts",
+            "Display notifications", "Retrieve alerts", "Search notifications from Gmail",
+            "Count notifications", "How many notifications today?", "Who sent notifications?",
+            "Did I get notifications today?", "Any new notifications?", "Are there any alerts?",
+            "Have I received any notifications?", "Show notifications from Gmail",
+            "Show alerts today", "Show notifications yesterday", "Read latest alerts",
+            "Check recent notifications", "List my alerts"
+        )
+        val inbox = listOf(
+            "Show my inbox", "Check my inbox", "List my inbox", "Find inbox items",
+            "Read my inbox", "Open my inbox", "Get my inbox", "Fetch my inbox",
+            "Display my inbox", "Retrieve my inbox", "Summarize my inbox",
+            "Give me an inbox overview", "How many items are in my inbox?",
+            "What's in my inbox?", "Show me messages and calls", "Count items in my inbox",
+            "Get an inbox summary", "Provide an inbox summary", "Can you show my inbox?",
+            "I need an inbox overview", "What's my inbox summary?", "Show all inbox data",
+            "Show me my inbox contents", "How many things are in my inbox?",
+            "Give me a summary of my inbox"
+        )
+
+        val cases = calls.map { it to "recent_calls" } +
+            sms.map { it to "recent_sms" } +
+            notifications.map { it to "recent_notifications" } +
+            inbox.map { it to "inbox_summary" }
+        assertEquals("The regression bank must contain 100 distinct questions", 100, cases.toSet().size)
+        assertEquals(100, cases.size)
+
+        cases.forEach { (question, expectedTool) ->
+            val result = engine.answer(question)
+            assertTrue("Should route locally: $question", result.handled)
+            assertTrue("Should return a non-empty answer: $question", !result.response.isNullOrBlank())
+            val latestLog = database.dao().recentToolLog(1).first()
+            assertEquals("Wrong database tool for: $question", expectedTool, latestLog.toolName)
+            assertTrue("Database tool failed for: $question", latestLog.succeeded)
+            when (expectedTool) {
+                "recent_calls" -> assertTrue("Call answer should use seeded call rows: $question", result.response!!.contains("Alice") || result.response.contains("call"))
+                "recent_sms" -> assertTrue("SMS answer should use seeded SMS row: $question", result.response!!.contains("Bob"))
+                "recent_notifications" -> assertTrue("Notification answer should use seeded notification row: $question", result.response!!.contains("Gmail"))
+                "inbox_summary" -> {
+                    assertTrue(result.response!!.contains("calls"))
+                    assertTrue(result.response.contains("text messages"))
+                    assertTrue(result.response.contains("notifications"))
+                }
+            }
+        }
+    }
+
+    @Test fun adviceAndHowToQuestionsDoNotReadDeviceData() = runBlocking {
+        val questions = listOf(
+            "Who should I call?", "What should I text Bob?", "How do I send an SMS?",
+            "How can I turn off notifications?", "Where can I find my call settings?",
+            "When should I call Alice?", "Why do calls go to voicemail?",
+            "How do notifications work?", "What is an SMS?", "What are call logs?",
+            "I missed a call yesterday.", "I sent a text to Bob.", "I received a notification.",
+            "My inbox is empty.", "I need to call Alice.", "I love text messages.",
+            "Can you explain SMS?", "Why am I getting so many notifications?",
+            "Tell me about missed calls.", "I'm worried because John hasn't called."
+        )
+        questions.forEach { question ->
+            val result = engine.answer(question)
+            assertFalse("Should stay conversational: $question", result.handled)
+        }
+        assertTrue(database.dao().recentToolLog().isEmpty())
+    }
+
     private suspend fun seedCalls() {
         val now = clock.millis()
         database.dao().insertCall(CallEntity(number = "+15550001", contactName = "Alice",

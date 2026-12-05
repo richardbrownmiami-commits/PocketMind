@@ -69,14 +69,19 @@ class LocalQuestionParser {
         if (whyOrConceptual) return null
         val explicitAction = Regex("\\b(?:show|check|list|find|read|open|get|fetch|display|retrieve|search|count|summari[sz]e|overview)\\b")
             .containsMatchIn(normalized)
-        val questionIntent = Regex("^(?:who|what|which|when|where|did|does|do|has|have|any|is there|are there|how many)\\b")
+        val howToOrAdvice = Regex("^(?:how do i|how can i|where can i|where do i|what should i|who should i|when should i)\\b")
+            .containsMatchIn(normalized)
+        if (howToOrAdvice) return null
+        val eventQuestion = Regex("\\b(?:called|call|rang|texted|messaged|sent|received|got|missed|notifications?|alerts?|calls?|texts?|sms|text messages?)\\b")
+            .containsMatchIn(normalized)
+        val questionIntent = Regex("^(?:did|does|do|has|have|any|is there|are there|how many)\\b")
             .containsMatchIn(normalized) ||
-            Regex("\\b(?:who|what|which|when|where)\\b.{0,60}\\?$").containsMatchIn(normalized)
+            (Regex("^(?:who|what|which|when|where)\\b").containsMatchIn(normalized) && eventQuestion)
         val latestIntent = Regex("\\b(?:latest|recent|last)\\b").containsMatchIn(normalized) &&
             Regex("\\b(?:my|me|i|mine)\\b").containsMatchIn(normalized)
         if (!explicitAction && !questionIntent && !latestIntent) return null
         if (kind == LocalIntentKind.INBOX_SUMMARY && !explicitAction &&
-            !Regex("\\b(?:how many|what is|what's|overview|summary)\\b").containsMatchIn(normalized)) return null
+            !Regex("\\b(?:how many|what is|what's|overview|summary|any|do i have|is there|are there)\\b").containsMatchIn(normalized)) return null
 
         val date = datePhrases.firstOrNull {
             Regex("\\b" + Regex.escape(it) + "\\b").containsMatchIn(normalized)
