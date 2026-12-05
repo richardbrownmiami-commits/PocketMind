@@ -13,6 +13,7 @@ Personal-use scope: debug APK only. One branch and one PR; tests exercise the sa
 - [ ] 7. Honest PR report: actual CI run and measured category rates; state physical-device limitations.
 
 ## CI failures
+- CI 47526587046: rebase merge duplicated SMS unread DAO and imports; compile blocked, fixed in next commit.
 - CI 47523739053: one follow-up lacked a typed query; conversation accuracy 57.3%; compile passed.
 - CI 47524039665: 299/300 data queries typed; conversation accuracy 57.3%; compile passed.
 - CI 47524531064: all 580 route labels correct; 299/300 data specs typed (missing countdowns synonym).

@@ -8,7 +8,6 @@ import com.pocketmind.DataSync
 import com.pocketmind.EncryptedProviderKeyStore
 import com.pocketmind.LocalAnswerEngine
 import com.pocketmind.LocalConversationResponder
-import com.pocketmind.LocalConversationResponder
 import com.pocketmind.LocalIntent
 import com.pocketmind.ConversationStateStore
 import com.pocketmind.question.QuestionPipeline

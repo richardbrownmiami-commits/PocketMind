@@ -1,7 +1,6 @@
 package com.pocketmind.data
 
 import androidx.room.ColumnInfo
-import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey

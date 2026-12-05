@@ -210,7 +210,6 @@ interface PocketMindDao {
     @Query("SELECT COUNT(*) FROM notifications WHERE isRead = 0") suspend fun countUnreadNotifications(): Int
     @Query("SELECT COUNT(*) FROM sms") suspend fun countSms(): Int
     @Query("SELECT COUNT(*) FROM sms WHERE isRead = 0") suspend fun countUnreadSms(): Int
-    @Query("SELECT COUNT(*) FROM sms WHERE isRead = 0") suspend fun countUnreadSms(): Int
     @Query("SELECT COUNT(*) FROM calls") suspend fun countCalls(): Int
     @Query("SELECT COUNT(*) FROM notifications") fun observeNotificationCount(): Flow<Int>
     @Query("SELECT COUNT(*) FROM sms") fun observeSmsCount(): Flow<Int>
