@@ -89,10 +89,16 @@ class DeveloperTestActivity : ComponentActivity() {
                                 status = "Seeding isolated Room database…"
                                 lifecycleScope.launch {
                                     try {
-                                        runSession(
-                                            onStatus = { status = it },
-                                            onProgress = { done -> completed = done }
-                                        )
+                                        withContext(Dispatchers.IO) {
+                                            runSession(
+                                                onStatus = { message ->
+                                                    lifecycleScope.launch(Dispatchers.Main) { status = message }
+                                                },
+                                                onProgress = { done ->
+                                                    lifecycleScope.launch(Dispatchers.Main) { completed = done }
+                                                }
+                                            )
+                                        }
                                         status = "Finished. $completed questions logged. Export the JSONL file."
                                     } catch (error: Exception) {
                                         status = "Test stopped: ${error.javaClass.simpleName}: ${error.message}"
@@ -131,7 +137,8 @@ class DeveloperTestActivity : ComponentActivity() {
         logFile.writeText("")
         val parser = LocalQuestionParser()
         val engine = LocalAnswerEngine(ToolRegistry(dao))
-        questions.forEachIndexed { index, question ->
+        logFile.bufferedWriter().use { writer ->
+            questions.forEachIndexed { index, question ->
             val before = dao.recentToolLog(1).firstOrNull()?.id ?: 0L
             val parsed = parser.parse(question)
             val answer = runCatching { engine.answer(question) }
@@ -163,11 +170,12 @@ class DeveloperTestActivity : ComponentActivity() {
                         .put("succeeded", it.succeeded)
                         .put("created_at", it.createdAt)
                 } ?: JSONObject.NULL)
-            logFile.appendText(record.toString() + "\n")
+            writer.appendLine(record.toString())
             if ((index + 1) % 25 == 0 || index == questions.lastIndex) {
                 onProgress(index + 1)
                 onStatus("Question ${index + 1}/${questions.size}: ${question.take(90)}")
-            }
+                }
+        }
         }
     }
 
