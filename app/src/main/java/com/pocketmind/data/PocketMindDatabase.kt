@@ -4,7 +4,39 @@ import android.content.Context
 import androidx.room.*
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import androidx.sqlite.db.SupportSQLiteQuery
 import kotlinx.coroutines.flow.Flow
+
+private const val EVENTS_VIEW_SQL = """
+SELECT id AS event_id, 'notification' AS event_type, receivedAt AS ts, appName AS source,
+           CAST(NULL AS TEXT) AS actor, title, body,
+           CASE WHEN isRead = 1 THEN 'read' ELSE 'unread' END AS status,
+           CAST(NULL AS TEXT) AS direction, CAST(NULL AS INTEGER) AS duration_s,
+           'notifications' AS ref_table, id AS ref_id FROM notifications
+    UNION ALL
+    SELECT id, 'sms', receivedAt, 'SMS', COALESCE(contactName, address), CAST(NULL AS TEXT), body,
+           CASE WHEN isRead = 1 THEN 'read' ELSE 'unread' END,
+           CASE WHEN messageType = 2 THEN 'outgoing' ELSE 'incoming' END,
+           CAST(NULL AS INTEGER), 'sms', id FROM sms
+    UNION ALL
+    SELECT id, 'call', date, 'Phone', COALESCE(contactName, number), CAST(NULL AS TEXT), CAST(NULL AS TEXT),
+           CASE callType WHEN 3 THEN 'missed' WHEN 5 THEN 'rejected' WHEN 6 THEN 'blocked'
+                WHEN 2 THEN 'outgoing' ELSE 'incoming' END,
+           CASE callType WHEN 2 THEN 'outgoing' ELSE 'incoming' END,
+           durationSeconds, 'calls', id FROM calls
+    UNION ALL
+    SELECT id, 'reminder', triggerAt, 'Reminders', CAST(NULL AS TEXT), title, notes,
+           CASE WHEN completed = 1 THEN 'fired' ELSE 'pending' END,
+           CAST(NULL AS TEXT), CAST(NULL AS INTEGER), 'reminders', id FROM reminders
+    UNION ALL
+    SELECT id, CASE WHEN isTimer = 1 THEN 'timer' ELSE 'alarm' END, triggerAt, 'Alarms',
+           CAST(NULL AS TEXT), label, CAST(NULL AS TEXT),
+           CASE WHEN enabled = 1 THEN 'enabled' ELSE 'disabled' END,
+           CAST(NULL AS TEXT), CAST(NULL AS INTEGER), 'alarms', id FROM alarms
+    UNION ALL
+    SELECT id, 'app_log', timestamp, 'PocketMind', route, redactedText, error, route,
+           CAST(NULL AS TEXT), elapsedMs, 'app_log', id FROM app_log
+"""
 
 @Entity(tableName = "notifications", indices = [Index("receivedAt")])
 data class NotificationEntity(
@@ -14,7 +46,8 @@ data class NotificationEntity(
     val title: String,
     val body: String,
     val receivedAt: Long,
-    val isRead: Boolean = false
+    val isRead: Boolean = false,
+    val reportedAt: Long? = null
 )
 
 @Entity(tableName = "sms", indices = [Index("receivedAt"), Index("address"), Index("address", "receivedAt")])
@@ -25,7 +58,7 @@ data class SmsEntity(
     val body: String,
     val receivedAt: Long,
     val messageType: Int = 1,
-    val isRead: Boolean = false
+    @ColumnInfo(defaultValue = "0") val isRead: Boolean = false
 )
 
 @Entity(tableName = "calls", indices = [Index("date"), Index("number", "date")])
@@ -83,6 +116,28 @@ data class ToolLogEntity(
     val succeeded: Boolean
 )
 
+
+@Entity(tableName = "app_log", indices = [Index("timestamp"), Index("route")])
+data class AppLogEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val timestamp: Long, val questionHash: String, val redactedText: String,
+    val route: String, val confidence: Double, val reasons: String,
+    val querySpecsJson: String, val sqlText: String, val argCount: Int,
+    val resultCount: Int, val answerSource: String, val elapsedMs: Long,
+    val error: String? = null
+)
+
+@DatabaseView(viewName = "events", value = EVENTS_VIEW_SQL)
+data class EventView(
+    @ColumnInfo(name = "event_id") val eventId: Long,
+    @ColumnInfo(name = "event_type") val eventType: String,
+    val ts: Long, val source: String?, val actor: String?, val title: String?,
+    val body: String?, val status: String?, val direction: String?,
+    @ColumnInfo(name = "duration_s") val durationSeconds: Long?,
+    @ColumnInfo(name = "ref_table") val refTable: String,
+    @ColumnInfo(name = "ref_id") val refId: Long
+)
+
 @Fts4(contentEntity = NotificationEntity::class)
 @Entity(tableName = "notification_fts")
 data class NotificationFtsEntity(
@@ -128,6 +183,16 @@ interface PocketMindDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertCalc(item: CalcHistoryEntity): Long
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertMemory(item: MemoryEntity): Long
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertToolLog(item: ToolLogEntity): Long
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertAppLog(item: AppLogEntity): Long
+    @Query("DELETE FROM app_log WHERE id NOT IN (SELECT id FROM app_log ORDER BY timestamp DESC, id DESC LIMIT 5000)") suspend fun trimAppLog()
+    @Query("SELECT * FROM app_log ORDER BY timestamp DESC LIMIT MIN(:limit, 5000)") suspend fun recentAppLog(limit: Int = 5000): List<AppLogEntity>
+    @Query("UPDATE notifications SET reportedAt = :reportedAt WHERE id IN (:ids)") suspend fun markNotificationsReported(ids: List<Long>, reportedAt: Long)
+    @Query("SELECT DISTINCT source FROM events WHERE source IS NOT NULL ORDER BY source LIMIT 200")
+    suspend fun distinctEventSources(): List<String>
+    @Query("SELECT DISTINCT actor FROM events WHERE actor IS NOT NULL ORDER BY actor LIMIT 500")
+    suspend fun distinctEventActors(): List<String>
+    @RawQuery(observedEntities = [NotificationEntity::class, SmsEntity::class, CallEntity::class, ReminderEntity::class, AlarmEntity::class, AppLogEntity::class])
+    suspend fun queryEvents(query: SupportSQLiteQuery): List<EventView>
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertChatMessage(item: ChatMessageEntity): Long
     @Query("SELECT * FROM chat_messages ORDER BY createdAt ASC, id ASC") fun observeChatMessages(): Flow<List<ChatMessageEntity>>
     @Query("SELECT * FROM chat_messages ORDER BY createdAt DESC, id DESC LIMIT MIN(:limit, 100)") suspend fun recentChatMessages(limit: Int = 40): List<ChatMessageEntity>
@@ -144,6 +209,7 @@ interface PocketMindDao {
     @Query("SELECT COUNT(*) FROM notifications") suspend fun countNotifications(): Int
     @Query("SELECT COUNT(*) FROM notifications WHERE isRead = 0") suspend fun countUnreadNotifications(): Int
     @Query("SELECT COUNT(*) FROM sms") suspend fun countSms(): Int
+    @Query("SELECT COUNT(*) FROM sms WHERE isRead = 0") suspend fun countUnreadSms(): Int
     @Query("SELECT COUNT(*) FROM sms WHERE isRead = 0") suspend fun countUnreadSms(): Int
     @Query("SELECT COUNT(*) FROM calls") suspend fun countCalls(): Int
     @Query("SELECT COUNT(*) FROM notifications") fun observeNotificationCount(): Flow<Int>
@@ -235,8 +301,9 @@ interface PocketMindDao {
         ReminderEntity::class, AlarmEntity::class, CalcHistoryEntity::class,
         MemoryEntity::class, ToolLogEntity::class, ChatMessageEntity::class,
         NotificationFtsEntity::class, SmsFtsEntity::class,
-        CallFtsEntity::class, MemoryFtsEntity::class
+        CallFtsEntity::class, MemoryFtsEntity::class, AppLogEntity::class
     ],
+    views = [EventView::class],
     version = 4,
     exportSchema = true
 )
@@ -258,9 +325,25 @@ abstract class PocketMindDatabase : RoomDatabase() {
             }
         }
 
+
         internal val MIGRATION_3_4 = object : Migration(3, 4) {
-            override fun migrate(db: SupportSQLiteDatabase) { db.execSQL("ALTER TABLE sms ADD COLUMN isRead INTEGER NOT NULL DEFAULT 0") }
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE sms ADD COLUMN isRead INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE sms ADD COLUMN isRead INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE notifications ADD COLUMN reportedAt INTEGER")
+                db.execSQL("ALTER TABLE chat_messages ADD COLUMN source TEXT NOT NULL DEFAULT 'provider'")
+                db.execSQL("""CREATE TABLE IF NOT EXISTS app_log (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, timestamp INTEGER NOT NULL,
+                    questionHash TEXT NOT NULL, redactedText TEXT NOT NULL, route TEXT NOT NULL,
+                    confidence REAL NOT NULL, reasons TEXT NOT NULL, querySpecsJson TEXT NOT NULL,
+                    sqlText TEXT NOT NULL, argCount INTEGER NOT NULL, resultCount INTEGER NOT NULL,
+                    answerSource TEXT NOT NULL, elapsedMs INTEGER NOT NULL, error TEXT)""")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_app_log_timestamp ON app_log(timestamp)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_app_log_route ON app_log(route)")
+                db.execSQL("CREATE VIEW IF NOT EXISTS events AS $EVENTS_VIEW_SQL")
+            }
         }
+
         @Volatile private var INSTANCE: PocketMindDatabase? = null
         fun get(context: Context): PocketMindDatabase =
             INSTANCE ?: synchronized(this) {
@@ -272,6 +355,7 @@ abstract class PocketMindDatabase : RoomDatabase() {
         fun inMemory(context: Context): PocketMindDatabase =
             Room.inMemoryDatabaseBuilder(context, PocketMindDatabase::class.java)
                 .allowMainThreadQueries()
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                 .build()
     }
 }

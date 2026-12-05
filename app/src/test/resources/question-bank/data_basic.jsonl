@@ -1,0 +1,180 @@
+{"text":"show my notifications","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"list notifications","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"how many notifications do I have","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"show unread alerts","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"show latest notifications","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"find notifications today","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"notifications from WhatsApp","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"show alerts from Gmail","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"count notifications","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"show notifications by app","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"what notifications arrived yesterday","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"show recent notifications","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"show my alerts","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"list all notifications","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"any new notifications","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"show read notifications","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"show unread notifications from WhatsApp","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"how many alerts today","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"show notifications containing invoice","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"find notifications about delivery","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"show my SMS","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"list my text messages","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"how many messages do I have","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"show texts from Alice","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"find SMS today","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"show latest text messages","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"list messages from Bob","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"count SMS","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"show messages containing meeting","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"show unread messages","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"show my calls","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"list recent calls","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"how many calls today","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"show missed calls","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"show calls from Alice","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"find calls yesterday","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"show latest calls","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"count missed calls","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"show call history","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"list outgoing calls","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"show my reminders","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"list pending reminders","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"how many reminders do I have","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"show completed reminders","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"find reminders today","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"show upcoming reminders","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"list reminders about shopping","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"count pending reminders","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"show my alarms","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"list enabled alarms","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"show my timers","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"list active timers","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"how many alarms are enabled","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"show disabled alarms","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"find reminders this week","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"show alarms by status","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"show timers today","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"list all timers","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"count reminders","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"show calls by type","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"show all my notifications","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"what new notifications do I have","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"check my notification history","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"show notifications from Mail","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"find unread notifications","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"count unread alerts","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"show notifications received today","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"list notifications received this week","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"show my recent alerts","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"what was my last notification","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"show notifications from Chat","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"find alerts containing meeting","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"show notifications with invoice","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"list read alerts","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"count notifications from WhatsApp","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"show all alerts today","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"show notifications from Amazon","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"find my newest notification","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"show notifications this month","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"list notifications by app","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"show all my text messages","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"check my SMS history","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"what texts did I receive today","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"show incoming SMS","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"show outgoing text messages","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"count text messages from Alice","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"find messages from Bob","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"show recent SMS messages","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"list my unread texts","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"show texts containing urgent","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"show SMS received this week","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"show the newest message","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"find text messages about dinner","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"count messages today","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"list messages from Alice today","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"show outgoing SMS from Bob","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"show my message history","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"find SMS containing project","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"show texts from Bob yesterday","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"list all received messages","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"show all calls today","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"check my call history","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"what calls did I miss","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"show incoming calls today","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"show outgoing calls yesterday","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"count calls this week","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"find calls with Alice","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"show calls from Bob","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"list missed calls today","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"show the latest call","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"show phone calls from Alice","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"count incoming calls","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"list outgoing calls this week","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"find call records today","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"show my recent missed calls","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"show call history yesterday","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"show calls by contact","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"show calls from Bob today","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"find calls this month","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"how many calls did I make","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"show all my reminders","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"what reminders are pending","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"list completed reminders","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"show reminders due this week","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"count my reminders today","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"find reminder about groceries","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"show the next reminder","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"list reminders for today","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"show reminders marked done","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"find reminders containing dentist","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"show upcoming tasks","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"count pending tasks","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"list my todo reminders","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"show reminders from yesterday","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"what tasks are still pending","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"show reminders due tomorrow","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"list reminders by status","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"find my shopping reminder","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"show completed tasks this month","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"how many reminders are overdue","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"show all my alarms","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"what alarms are enabled","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"list disabled alarms","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"show the next alarm","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"count active alarms","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"find alarm named wake up","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"show alarms scheduled today","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"list my morning alarms","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"show alarms by app","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"show the latest alarm","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"show all timers","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"what timers are active","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"list my countdown timers","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"count active timers","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"show the latest timer","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"find timer named tea","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"show timers scheduled today","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"list completed timers","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"show timers by status","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"how many timers are running","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"show notifications from Slack","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"count unread notifications this week","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"find alerts from Calendar","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"list SMS received yesterday","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"show messages from Charlie","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"count incoming texts today","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"show calls from Charlie yesterday","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"find missed calls this week","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"list reminders about bills","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"show tasks due tomorrow","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"count enabled alarms today","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"find alarms named morning","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"show timers created this week","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"list active countdowns","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"show notifications by status","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"count SMS by sender","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"show calls by contact today","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"list reminders containing payment","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"show timers by status today","expectedRoute":"DEVICE_DATA","category":"basic"}
+{"text":"find notifications containing travel","expectedRoute":"DEVICE_DATA","category":"basic"}

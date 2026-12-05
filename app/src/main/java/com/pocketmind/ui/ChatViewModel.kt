@@ -8,7 +8,13 @@ import com.pocketmind.DataSync
 import com.pocketmind.EncryptedProviderKeyStore
 import com.pocketmind.LocalAnswerEngine
 import com.pocketmind.LocalConversationResponder
+import com.pocketmind.LocalConversationResponder
 import com.pocketmind.LocalIntent
+import com.pocketmind.ConversationStateStore
+import com.pocketmind.question.QuestionPipeline
+import com.pocketmind.question.QuestionRoute
+import com.pocketmind.data.AppLogEntity
+import java.security.MessageDigest
 import com.pocketmind.ProviderClient
 import com.pocketmind.ProviderConfig
 import com.pocketmind.ProviderKind
@@ -30,6 +36,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private val dao = PocketMindDatabase.get(application).dao()
     private val settings = application.getSharedPreferences("agent_settings", Application.MODE_PRIVATE)
     private val keyStore = EncryptedProviderKeyStore(application.applicationContext)
+    private val conversationStateStore = ConversationStateStore(application.getSharedPreferences("question_pipeline_state", Application.MODE_PRIVATE))
     private val _messages = MutableStateFlow<List<ChatMessageEntity>>(emptyList())
     val messages: StateFlow<List<ChatMessageEntity>> = _messages.asStateFlow()
     private val _sending = MutableStateFlow(false)
@@ -54,26 +61,91 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             _error.value = false
             _status.value = "Preparing request…"
             try {
+                val startedAt = System.currentTimeMillis()
+                val pipelineState = conversationStateStore.load()
+                val pipelineResult = QuestionPipeline(dao).handle(text, pipelineState)
+                conversationStateStore.save(pipelineState)
+                val digest = MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
+                val redacted = text.replace(Regex("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}"), "[email]")
+                    .replace(Regex("\\+?\\d[\\d ()-]{6,}\\d"), "[number]").take(500)
+                dao.insertAppLog(AppLogEntity(
+                    timestamp = System.currentTimeMillis(), questionHash = digest, redactedText = redacted,
+                    route = pipelineResult.route.name, confidence = pipelineResult.confidence,
+                    reasons = "question-pipeline classifier", querySpecsJson = pipelineState.lastQuerySpecs.lastOrNull().orEmpty(),
+                    sqlText = pipelineResult.sqlText, argCount = pipelineResult.argumentCount,
+                    resultCount = pipelineResult.facts?.count ?: 0,
+                    answerSource = if (pipelineResult.route == QuestionRoute.DEVICE_DATA) "local" else "pipeline",
+                    elapsedMs = System.currentTimeMillis() - startedAt
+                ))
+                dao.trimAppLog()
+                if (pipelineResult.route == QuestionRoute.DEVICE_DATA) {
+                    dao.insertChatMessage(ChatMessageEntity(role = "user", content = text, source = "local"))
+                    dao.insertChatMessage(ChatMessageEntity(role = "assistant", content = pipelineResult.answer, source = "local"))
+                    lastFailedMessage = null
+                    _status.value = "Answered from on-device data"
+                    return@launch
+                }
                 val toolRegistry = createToolRegistry()
+                if (pipelineResult.route == QuestionRoute.CONVERSATION) {
+                    val casualReply = LocalConversationResponder.reply(text)
+                    if (casualReply != null) {
+                        dao.insertChatMessage(ChatMessageEntity(role = "user", content = text, source = "local"))
+                        dao.insertChatMessage(ChatMessageEntity(role = "assistant", content = casualReply, source = "local"))
+                        lastFailedMessage = null
+                        _status.value = "Answered locally"
+                        return@launch
+                    }
+                }
+                if (pipelineResult.route == QuestionRoute.CONVERSATION) {
+                    val casualReply = LocalConversationResponder.reply(text)
+                    if (casualReply != null) {
+                        dao.insertChatMessage(ChatMessageEntity(role = "user", content = text, source = "local"))
+                        dao.insertChatMessage(ChatMessageEntity(role = "assistant", content = casualReply, source = "local"))
+                        lastFailedMessage = null
+                        _status.value = "Answered locally"
+                        return@launch
+                    }
+                }
+                if (pipelineResult.route == QuestionRoute.CONVERSATION && !hasConfiguredProviderKey()) {
+                    val response = when {
+                        text.trim().equals("hi", true) || text.trim().startsWith("hello", true) || text.trim().startsWith("hey", true) -> "Hello! What would you like to work on?"
+                        text.contains("thank", true) -> "You're welcome."
+                        text.contains("how are you", true) -> "I'm here and ready to help."
+                        else -> "I'm here. Tell me what you'd like help with."
+                    }
+                    dao.insertChatMessage(ChatMessageEntity(role = "user", content = text, source = "local"))
+                    dao.insertChatMessage(ChatMessageEntity(role = "assistant", content = response, source = "local"))
+                    _status.value = "Ready"
+                    return@launch
+                }
+                if (pipelineResult.route == QuestionRoute.KNOWLEDGE && !hasConfiguredProviderKey()) {
+                    _status.value = "Searching public sources…"
+                    val answer = answerKnowledgeWithoutKey(text)
+                    dao.insertChatMessage(ChatMessageEntity(role = "user", content = text, source = "web"))
+                    dao.insertChatMessage(ChatMessageEntity(role = "assistant", content = answer, source = "web"))
+                    _status.value = "Answered from public web results"
+                    return@launch
+                }
                 _status.value = "Checking on-device data…"
-                val localResult = LocalAnswerEngine(toolRegistry).answer(text, localConversationContext)
+                val isCalculation = Regex("""^(?:what is|what's|whats|calculate|compute|work out|how much is)\s+""").containsMatchIn(text.lowercase())
+                val localResult = if (pipelineResult.route == QuestionRoute.UNSURE && isCalculation)
+                    LocalAnswerEngine(toolRegistry).answer(text, localConversationContext)
+                else com.pocketmind.LocalEngineResult(handled = false)
                 if (localResult.handled) {
                     localConversationContext = localResult.nextContext
-                    dao.insertChatMessage(ChatMessageEntity(role = "user", content = text))
-                    dao.insertChatMessage(ChatMessageEntity(role = "assistant", content = localResult.response.orEmpty()))
+                    dao.insertChatMessage(ChatMessageEntity(role = "user", content = text, source = "local"))
+                    dao.insertChatMessage(ChatMessageEntity(role = "assistant", content = localResult.response.orEmpty(), source = "local"))
                     lastFailedMessage = null
                     _status.value = "Answered on this device"
                     return@launch
                 }
-                localConversationContext = null
-                val casualReply = LocalConversationResponder.reply(text)
-                if (casualReply != null) {
-                    dao.insertChatMessage(ChatMessageEntity(role = "user", content = text))
-                    dao.insertChatMessage(ChatMessageEntity(role = "assistant", content = casualReply))
-                    lastFailedMessage = null
-                    _status.value = "Answered locally"
+                if (pipelineResult.route == QuestionRoute.UNSURE && !hasConfiguredProviderKey()) {
+                    dao.insertChatMessage(ChatMessageEntity(role = "user", content = text, source = "local"))
+                    dao.insertChatMessage(ChatMessageEntity(role = "assistant", content = pipelineResult.answer, source = "local"))
+                    _status.value = "Clarification needed"
                     return@launch
                 }
+                localConversationContext = null
                 val preferred = runCatching { ProviderKind.valueOf(settings.getString("provider", ProviderKind.OPENROUTER.name)!!) }.getOrDefault(ProviderKind.OPENROUTER)
                 val order = if (settings.getBoolean("fallback_enabled", true)) listOf(preferred, ProviderKind.GEMINI, ProviderKind.GROQ, ProviderKind.OPENROUTER, ProviderKind.OPENAI).distinct() else listOf(preferred)
                 fun defaultModel(kind: ProviderKind) = when (kind) {
@@ -95,7 +167,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     ?: throw IllegalStateException("Add at least one Gemini, Groq, OpenRouter or OpenAI API key in Settings.")
                 val fallback = configured.drop(1).map { it.validated() }
                 val prior = JSONArray()
-                dao.recentChatMessages(40).asReversed().forEach { item -> prior.put(JSONObject().put("role", item.role).put("content", item.content)) }
+                dao.recentChatMessages(100).asReversed().filter { it.source != "local" }.takeLast(40).forEach { item -> prior.put(JSONObject().put("role", item.role).put("content", item.content)) }
                 dao.insertChatMessage(ChatMessageEntity(role = "user", content = text))
                 _status.value = "Thinking…"
                 val runner = AgentRunner(
@@ -124,6 +196,44 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private fun hasConfiguredProviderKey(): Boolean {
+        val preferred = runCatching { ProviderKind.valueOf(settings.getString("provider", ProviderKind.OPENROUTER.name)!!) }.getOrDefault(ProviderKind.OPENROUTER)
+        val order = if (settings.getBoolean("fallback_enabled", true))
+            listOf(preferred, ProviderKind.GEMINI, ProviderKind.GROQ, ProviderKind.OPENROUTER, ProviderKind.OPENAI).distinct()
+        else listOf(preferred)
+        return order.any { kind ->
+            val keyName = if (kind == ProviderKind.CUSTOM) "primary" else kind.name.lowercase()
+            runCatching { keyStore.read(keyName) }.getOrNull().orEmpty().isNotBlank()
+        }
+    }
+
+    private suspend fun answerKnowledgeWithoutKey(question: String): String {
+        val web = WebToolService(
+            apiKeyProvider = { runCatching { keyStore.read("web_search") }.getOrNull() },
+            providerProvider = { settings.getString("web_search_provider", "DUCKDUCKGO") ?: "DUCKDUCKGO" },
+            fallbackApiKeyProvider = { provider -> runCatching { keyStore.read("web_" + provider.lowercase()) ?: keyStore.read("web_search") }.getOrNull() }
+        )
+        fun format(results: org.json.JSONArray, source: String): String {
+            if (results.length() == 0) return ""
+            val items = (0 until minOf(results.length(), 3)).mapNotNull { i ->
+                results.optJSONObject(i)?.let { item ->
+                    val title = item.optString("title").take(180)
+                    val snippet = item.optString("snippet").take(420)
+                    val url = item.optString("url").take(500)
+                    if (title.isBlank()) null else "$title: $snippet\n$url"
+                }
+            }
+            return "$source results for: $question\n\n" + items.joinToString("\n\n")
+        }
+        val primary = runCatching { web.search(question) }.getOrNull()
+        val primaryRows = primary?.optJSONArray("results") ?: org.json.JSONArray()
+        if (primaryRows.length() > 0) return format(primaryRows, "Web")
+        val wiki = runCatching { web.search("site:en.wikipedia.org " + question) }.getOrNull()
+        val wikiRows = wiki?.optJSONArray("results") ?: org.json.JSONArray()
+        if (wikiRows.length() > 0) return format(wikiRows, "Wikipedia-indexed")
+        return "I couldn't retrieve reliable public results for that question right now. Please try again when an internet connection is available."
+    }
+
     private fun createToolRegistry(): ToolRegistry = ToolRegistry(
         dao,
         context = appContext,
@@ -146,7 +256,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     fun resolveConfirmation(approved: Boolean) { confirmationResult?.takeIf { it.isActive }?.complete(approved); _confirmation.value = null }
     fun clearConversation() {
         if (_sending.value) return
-        viewModelScope.launch { dao.clearChatMessages(); lastFailedMessage = null; localConversationContext = null; _error.value = false; _status.value = "Conversation cleared" }
+        viewModelScope.launch { dao.clearChatMessages(); conversationStateStore.save(com.pocketmind.ConversationState()); lastFailedMessage = null; localConversationContext = null; _error.value = false; _status.value = "Conversation cleared" }
     }
     override fun onCleared() { confirmationResult?.cancel(); super.onCleared() }
 }
