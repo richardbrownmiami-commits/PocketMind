@@ -84,7 +84,7 @@ def _route(text):
         for phrase in phrases:
             retrieval_phrases.append(phrase)
     for event_id, aliases in EVENT_ALIASES.items():
-        if _contains(text, aliases[1:]):
+        if _contains(text, aliases):
             if _contains(text, CONCEPTUAL_MARKERS):
                 return "AI_REQUIRED", None
             if _contains(text, retrieval_phrases) or _contains(text, QUERY_MARKERS):
