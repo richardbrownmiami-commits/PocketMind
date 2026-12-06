@@ -357,3 +357,10 @@ A second review found a few multilingual time-hint and missed-message literals t
 ### Top-level parser isolation boundary fix
 
 The block-isolation harness incorrectly treated an unindented closing `}`, `]`, or `)` as a new statement boundary, so it reported the first dictionary as a syntax failure even though the block was merely truncated by the diagnostic splitter. Closing delimiters are now retained with their preceding expression. This is a test-harness correction only; no production engine code changed in this commit.
+
+
+## MicroPython route-parser compatibility correction — 2026-12-06
+
+- The corrected block-isolation harness now identifies the first unsupported construct in `_route`: a nested generator expression used to flatten action phrases, alongside compact one-line conditional returns.
+- Replaced the nested generator with explicit list-building loops and expanded the one-line conditionals. Also changed the Unicode helper to use a list comprehension before `join`, reducing reliance on compact generator syntax in the constrained interpreter.
+- These changes preserve the same routing decisions and phrase set. The next embedded runtime test checks whether the complete engine now parses and executes.
