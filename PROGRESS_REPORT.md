@@ -286,3 +286,10 @@ The previous run confirmed the two header insertions were present in the tempora
 - The JSON module also depends on MicroPython IO/StringIO types. Enabled the minimal `MICROPY_PY_IO` feature needed by `modjson.c` without enabling the REPL/input/readline feature set.
 - The user-module hook now registers only `modjson.c` and `modre.c`; the regex implementation remains included exactly once by upstream `modre.c`.
 - Host MicroPython smoke, Kotlin compile and APK packaging remain unverified pending the next run.
+
+
+## MicroPython filesystem stub correction — 2026-12-06
+
+- The JSON module now compiles and the host link reached MicroPython IO integration, where the embed port correctly had no platform filesystem implementation for `mp_builtin_open_obj`.
+- Added a fail-closed `open()` stub to the custom MicroPython HAL source. PocketMind does not expose a filesystem to the Python engine; attempted file access now raises an explicit `OSError` instead of linking to a missing port function.
+- The embedded runtime remains offline and filesystem-restricted. The next run must pass the host runtime smoke test before Android compilation begins.
