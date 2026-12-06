@@ -76,14 +76,18 @@ def _contains(text, phrases):
 def _route(text):
     if _contains(text, CONVERSATION_MARKERS):
         return "CONVERSATION", None
-    for action, phrases in DEVICE_ACTIONS.items():
-        if _contains(text, phrases):
+    # Iterate keys and index the mappings instead of tuple-unpacking .items().
+    # This keeps the loop target grammar conservative across embedded MicroPython builds.
+    for action in DEVICE_ACTIONS:
+        if _contains(text, DEVICE_ACTIONS[action]):
             return "DEVICE_ACTION", action
     retrieval_phrases = []
-    for phrases in ACTION_WORDS.values():
+    for action in ACTION_WORDS:
+        phrases = ACTION_WORDS[action]
         for phrase in phrases:
             retrieval_phrases.append(phrase)
-    for event_id, aliases in EVENT_ALIASES.items():
+    for event_id in EVENT_ALIASES:
+        aliases = EVENT_ALIASES[event_id]
         if _contains(text, aliases[1:]):
             if _contains(text, CONCEPTUAL_MARKERS):
                 return "AI_REQUIRED", None
