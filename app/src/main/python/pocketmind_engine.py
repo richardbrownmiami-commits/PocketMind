@@ -1,6 +1,5 @@
 """PocketMind local-first intent engine. JSON-lines in/out; no Android, SQL, DB, or network access."""
 import json
-import re
 
 def _u(*codepoints):
     return "".join([chr(value) for value in codepoints])
@@ -50,8 +49,8 @@ def _normalise(value):
     if unicodedata is not None and hasattr(unicodedata, "normalize"):
         value = unicodedata.normalize("NFKC", value)
     value = value.lower().replace(_u(0x2019), "'")
-    value = re.sub(r"[\t\r\n]+", " ", value)
-    return re.sub(r"\s+", " ", value).strip()
+    value = value.replace("\\t", " ").replace("\\r", " ").replace("\\n", " ")
+    return " ".join(value.split())
 
 def _word_char(char):
     # Keep word-boundary detection within the minimum MicroPython string API.
@@ -102,16 +101,74 @@ def _route(text):
     return "AI_REQUIRED", None
 
 def _time_filter(text):
-    match = re.search(
-        r"\b(?:today|yesterday|last night|this week|last week|last month|"
-        r"this morning|this afternoon|this evening|since morning|since noon|"
-        r"past \d{1,5} (?:minutes?|hours?|days?))\b", text)
-    if match:
-        return match.group(0)
-    for phrase in (_u(0x906, 0x91c), _u(0x915, 0x932), _u(0x92a, 0x930, 0x938, 0x94b, 0x902), _u(0x906, 0x91c, 0x20, 0x938, 0x941, 0x92c, 0x939), _u(0x906, 0x91c, 0x20, 0x926, 0x94b, 0x92a, 0x939, 0x930), _u(0x915, 0x932, 0x20, 0x930, 0x93e, 0x924),
-                   _u(0xa05, 0xa71, 0xa1c), _u(0xa15, 0xa71, 0xa32, 0xa4d, 0xa39), _u(0xa05, 0xa71, 0xa1c, 0x20, 0xa38, 0xa35, 0xa47, 0xa30, 0xa47), _u(0xa15, 0xa71, 0xa32, 0xa4d, 0xa39, 0x20, 0xa30, 0xa3e, 0xa24)):
+    english_phrases = (
+        "this afternoon", "this morning", "this evening", "last night",
+        "last week", "last month", "this week", "today", "yesterday",
+        "since morning", "since noon"
+    )
+    for phrase in english_phrases:
         if _contains(text, (phrase,)):
             return phrase
+    words = text.split()
+    index = 0
+    while index + 2 < len(words):
+        if words[index] == "past":
+            number = words[index + 1]
+            unit = words[index + 2]
+            digits = True
+            if len(number) < 1 or len(number) > 5:
+                digits = False
+            for char in number:
+                code = ord(char)
+                if code < 48 or code > 57:
+                    digits = False
+            if digits and unit in ("minute", "minutes", "hour", "hours", "day", "days"):
+                return "past " + number + " " + unit
+        index += 1
+    local_phrases = (
+        _u(0x906, 0x91c), _u(0x915, 0x932), _u(0x92a, 0x930, 0x938, 0x94b, 0x902),
+        _u(0x906, 0x91c, 0x20, 0x938, 0x941, 0x92c, 0x939),
+        _u(0x906, 0x91c, 0x20, 0x926, 0x94b, 0x92a, 0x939, 0x930),
+        _u(0x915, 0x932, 0x20, 0x930, 0x93e, 0x924),
+        _u(0xa05, 0xa71, 0xa1c), _u(0xa15, 0xa71, 0xa32, 0xa4d, 0xa39),
+        _u(0xa05, 0xa71, 0xa1c, 0x20, 0xa38, 0xa35, 0xa47, 0xa30, 0xa47),
+        _u(0xa15, 0xa71, 0xa32, 0xa4d, 0xa39, 0x20, 0xa30, 0xa3e, 0xa24)
+    )
+    for phrase in local_phrases:
+        if _contains(text, (phrase,)):
+            return phrase
+    return None
+
+def _extract_actor(text):
+    words = text.split()
+    connector_index = 0
+    while connector_index < len(words):
+        if words[connector_index] in ("from", "by", "with"):
+            actor_words = []
+            word_index = connector_index + 1
+            stop = False
+            while word_index < len(words) and not stop:
+                word = words[word_index]
+                if word in ("today", "yesterday", "last", "this"):
+                    break
+                clean = ""
+                char_index = 0
+                while char_index < len(word):
+                    char = word[char_index]
+                    if char in "?.!,":
+                        stop = True
+                        break
+                    clean += char
+                    char_index += 1
+                if clean:
+                    actor_words.append(clean)
+                if stop:
+                    break
+                word_index += 1
+            actor = " ".join(actor_words)
+            if len(actor) >= 2:
+                return _truncate(actor, 32)
+        connector_index += 1
     return None
 
 def _aggregation(text):
@@ -191,9 +248,9 @@ def _plan(text, previous):
             "text": None, "status": status,
             "limit": 20
         }
-        actor = re.search(r"\b(?:from|by|with) ([\w -]{2,32}?)(?:\s+(?:today|yesterday|last|this)\b|[?.!,]|$)", text)
+        actor = _extract_actor(text)
         if actor:
-            query["actor"] = _truncate(actor.group(1).strip(), 32)
+            query["actor"] = actor
         return {"route": route, "confidence": 0.78, "intent": "retrieve_device_data",
                 "entities": {"event_type": target}, "query": query, "action": None,
                 "requires_ai": False, "reason": "recognised_device_data"}
