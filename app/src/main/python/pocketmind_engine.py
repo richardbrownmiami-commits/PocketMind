@@ -74,7 +74,23 @@ def _contains(text, phrases):
     return False
 
 def _route(text):
-    return ("AI_REQUIRED", None)
+    if _contains(text, CONVERSATION_MARKERS):
+        return "CONVERSATION", None
+    for action, phrases in DEVICE_ACTIONS.items():
+        if _contains(text, phrases):
+            return "DEVICE_ACTION", action
+    retrieval_phrases = []
+    for phrases in ACTION_WORDS.values():
+        for phrase in phrases:
+            retrieval_phrases.append(phrase)
+    for event_id, aliases in EVENT_ALIASES.items():
+        if _contains(text, aliases[1:]):
+            if _contains(text, CONCEPTUAL_MARKERS):
+                return "AI_REQUIRED", None
+            if _contains(text, retrieval_phrases) or _contains(text, QUERY_MARKERS):
+                return "DEVICE_DATA", event_id
+            return "AI_REQUIRED", None
+    return "AI_REQUIRED", None
 
 def _time_filter(text):
     match = re.search(
