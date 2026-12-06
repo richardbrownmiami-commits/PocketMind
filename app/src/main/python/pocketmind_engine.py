@@ -73,6 +73,14 @@ def _contains(text, phrases):
             start = index + 1
     return False
 
+def _truncate(value, limit):
+    result = ""
+    index = 0
+    while index < len(value) and index < limit:
+        result += value[index]
+        index += 1
+    return result
+
 def _route(text):
     if _contains(text, CONVERSATION_MARKERS):
         return "CONVERSATION", None
@@ -134,12 +142,12 @@ def _plan(text, previous):
                 limit = 20
             actor = prior_query.get("actor")
             if isinstance(actor, str):
-                actor = actor[:32]
+                actor = _truncate(actor, 32)
             else:
                 actor = None
             source = prior_query.get("source")
             if isinstance(source, str):
-                source = source[:64]
+                source = _truncate(source, 64)
             else:
                 source = None
             status = prior_query.get("status")
@@ -184,7 +192,7 @@ def _plan(text, previous):
         }
         actor = re.search(r"\b(?:from|by|with) ([\w -]{2,32}?)(?:\s+(?:today|yesterday|last|this)\b|[?.!,]|$)", text)
         if actor:
-            query["actor"] = actor.group(1).strip()[:32]
+            query["actor"] = _truncate(actor.group(1).strip(), 32)
         return {"route": route, "confidence": 0.78, "intent": "retrieve_device_data",
                 "entities": {"event_type": target}, "query": query, "action": None,
                 "requires_ai": False, "reason": "recognised_device_data"}
@@ -212,7 +220,7 @@ def process_line(line):
         request = json.loads(line)
         return json.dumps({"ok": True, "plan": handle(request)})
     except Exception as exc:
-        return json.dumps({"ok": False, "error": str(exc)[:160]})
+        return json.dumps({"ok": False, "error": _truncate(str(exc), 160)})
 
 def main():
     import sys
