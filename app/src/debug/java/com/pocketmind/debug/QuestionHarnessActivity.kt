@@ -44,6 +44,7 @@ import kotlin.coroutines.resume
 class QuestionHarnessActivity : ComponentActivity() {
     private lateinit var chatViewModel: ChatViewModel
     private var running by mutableStateOf(false)
+    private var starting by mutableStateOf(false)
     private var testStarted by mutableStateOf(false)
     private var reportText by mutableStateOf("The isolated test database is not created until you start the test.")
     private val questions: List<String> by lazy { buildQuestionSet() }
@@ -56,8 +57,8 @@ class QuestionHarnessActivity : ComponentActivity() {
                     Text("PocketMind main-chat integration test", style = MaterialTheme.typography.titleMedium)
                     if (!testStarted) {
                         Text("This debug-only runner uses a separate in-memory Room database. Your normal app and its database are not touched.")
-                        Button(onClick = { startTest() }, enabled = !running, modifier = Modifier.fillMaxWidth()) {
-                            Text("Run test (${questions.size} questions)")
+                        Button(onClick = { startTest() }, enabled = !starting && !running, modifier = Modifier.fillMaxWidth()) {
+                            Text(if (starting) "Preparing test…" else "Run test (${questions.size} questions)")
                         }
                     } else {
                         Text("The production ChatScreen is connected to the isolated test database. The suite submits through ChatViewModel.send().")
@@ -72,8 +73,8 @@ class QuestionHarnessActivity : ComponentActivity() {
     }
 
     private fun startTest() {
-        if (testStarted || running) return
-        running = true
+        if (testStarted || running || starting) return
+        starting = true
         reportText = "Creating isolated test database…"
         lifecycleScope.launch {
             try {
@@ -84,10 +85,11 @@ class QuestionHarnessActivity : ComponentActivity() {
                         ChatViewModel(application, fakeDatabase, testMode = true, closeTestDatabaseOnClear = true) as T
                 }
                 chatViewModel = ViewModelProvider(this@QuestionHarnessActivity, factory)[ChatViewModel::class.java]
+                starting = false
                 testStarted = true
                 runSuite()
             } catch (error: Exception) {
-                running = false
+                starting = false
                 reportText = "Could not start test: ${error.message ?: "unknown error"}"
             }
         }
