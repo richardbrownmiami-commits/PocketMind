@@ -377,3 +377,8 @@ The block-isolation harness incorrectly treated an unindented closing `}`, `]`, 
 **Expected behavior:** Routing decisions and phrase sets remain unchanged; the edit only changes how mapping entries are traversed.
 
 **Validation:** Commit pushed to mei-mei; the embedded MicroPython CI smoke test has been triggered by the source change and is the required confirmation. No successful runtime result or APK integration is claimed until that run completes.
+
+
+### Follow-up: remove dynamic mapping iteration from route dispatch
+
+The first conservative-loop edit did not clear the embedded parser failure. The router dispatch is now explicit for each supported action and event category, avoiding dynamic dictionary iteration entirely while preserving the same category-specific decision order. This is a diagnostic narrowing step as well as a portability simplification. The latest MicroPython runtime CI result is still pending; no pass is claimed yet.
