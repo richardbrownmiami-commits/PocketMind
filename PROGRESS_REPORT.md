@@ -352,3 +352,8 @@ The pinned MicroPython `mpy-cross` target builds to `mpy-cross/build/mpy-cross`,
 ### Remaining escaped-literal conversion
 
 A second review found a few multilingual time-hint and missed-message literals that the first source transformation left as `\\uXXXX` strings. Those remaining literals are now converted to the same `_u(codepoints...)` form, leaving the complete MicroPython engine and smoke test free of Unicode escape syntax as well as raw UTF-8 characters.
+
+
+### Top-level parser isolation boundary fix
+
+The block-isolation harness incorrectly treated an unindented closing `}`, `]`, or `)` as a new statement boundary, so it reported the first dictionary as a syntax failure even though the block was merely truncated by the diagnostic splitter. Closing delimiters are now retained with their preceding expression. This is a test-harness correction only; no production engine code changed in this commit.

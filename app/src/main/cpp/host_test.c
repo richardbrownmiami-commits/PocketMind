@@ -37,7 +37,7 @@ static int isolate_source_blocks(const char *source) {
         if (*p != '\n' && *p != '\0') continue;
         size_t length = (size_t)(p - line);
         int top_level = length > 0 && line[0] != ' ' && line[0] != '\t' &&
-            line[0] != '#' && !continuation_line(line, length);
+            line[0] != '#' && line[0] != '}' && line[0] != ']' && line[0] != ')' && !continuation_line(line, length);
         if (top_level && used) {
             block[used] = '\0';
             pm_runtime_exec(block);
