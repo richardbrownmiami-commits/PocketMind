@@ -237,3 +237,10 @@ The previous APK contained neither a Python runtime nor the Python engine asset.
 ### Embed configuration quoting follow-up
 
 The source-generation script now passes `MP_CONFIGFILE` with a single escaped quote layer to the host source generator. The previous attempt failed before compilation, so no runtime or APK success is claimed.
+
+
+## MicroPython host compile correction — 2026-12-06
+
+- The preparation script now completes and generates the pinned MicroPython embed source package.
+- The host-runtime compile then failed because CMake passed an incorrectly escaped `MP_CONFIGFILE` macro, so `py/mpconfig.h` could not include PocketMind’s port configuration. The compiler consequently reported missing MicroPython integer typedefs; those were secondary errors from the missing config include.
+- Corrected the CMake definition to pass one quoted header path. The CPython suite passed 15/15 in the same run; the MicroPython runtime smoke test has not passed yet.
