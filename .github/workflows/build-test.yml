@@ -46,9 +46,20 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.10.2
-      - uses: android-actions/setup-android@v3
-      - name: Install pinned Android NDK and CMake
-        run: sdkmanager "ndk;27.2.12479018" "cmake;3.22.1"
+      # GitHub's Ubuntu image already provides cmdline-tools. Avoid the setup-android
+      # action's legacy "tools" package: Google removed it, so sdkmanager exits 1.
+      - name: Install Android SDK platform, build tools, NDK and CMake
+        env:
+          ANDROID_HOME: /usr/local/lib/android/sdk
+          ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+        run: |
+          yes | sdkmanager --licenses >/dev/null
+          sdkmanager --install \
+            "platform-tools" \
+            "platforms;android-35" \
+            "build-tools;35.0.0" \
+            "ndk;27.2.12479018" \
+            "cmake;3.22.1"
       - name: Prepare pinned MicroPython embed sources
         run: ./scripts/prepare_micropython.sh
       - name: Assemble debug APK and run JVM unit tests
