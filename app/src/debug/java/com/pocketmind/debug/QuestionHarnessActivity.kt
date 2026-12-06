@@ -187,6 +187,27 @@ class QuestionHarnessActivity : ComponentActivity() {
                 report.append("\n")
                 if (index % 25 == 0) reportText = "Processed ${index + 1}/${questions.size} questions…"
             }
+            val acceptanceCases = listOf(
+                Triple("Show my notifications containing invoice", "2 total", "text filter"),
+                Triple("Tell me about notifications", "6 total", "natural retrieval routing"),
+                Triple("Show my missed calls", "3 total", "missed-call status"),
+                Triple("Show my SMS from Alice", "Alice", "contact resolution")
+            )
+            var acceptancePassed = 0
+            acceptanceCases.forEach { (question, expected, label) ->
+                val turn = awaitChatTurn(question)
+                val passed = turn.route == "DEVICE_DATA" && turn.answer.contains(expected, ignoreCase = true) &&
+                    turn.sqlText.isNotBlank()
+                records.put(JSONObject().put("acceptanceCase", label).put("question", question)
+                    .put("expected", expected).put("passed", passed).put("route", turn.route)
+                    .put("sql", turn.sqlText).put("answer", turn.answer))
+                report.append("ACCEPTANCE [$label]: ").append(if (passed) "PASS" else "FAIL")
+                    .append(" — expected '").append(expected).append("'; route=").append(turn.route)
+                    .append("; answer=").append(turn.answer.take(240)).append("\n")
+                if (passed) acceptancePassed++
+            }
+            report.append("Acceptance checks: ").append(acceptancePassed).append("/")
+                .append(acceptanceCases.size).append(" passed\n\n")
             val dir = File(filesDir, "question-harness").apply { mkdirs() }
             File(dir, "latest-chat-report.json").writeText(records.toString(2))
             File(dir, "latest-chat-report.txt").writeText(report.toString())
