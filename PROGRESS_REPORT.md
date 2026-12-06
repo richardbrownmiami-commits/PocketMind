@@ -268,3 +268,8 @@ The source-generation script now passes `MP_CONFIGFILE` with a single escaped qu
 - The reduced MicroPython feature configuration removed the readline dependency, and the host compile advanced to the bundled `re1.5` support library.
 - Two upstream `re1.5` C files rely on MicroPython port macros and the C boolean type without including their defining headers directly. The preparation script now adds the required upstream `py/mpconfig.h` and `<stdbool.h>` includes to the temporary copies only; the pinned upstream repository itself remains unchanged.
 - The host-runtime smoke suite remains pending. No Android APK has been built from this integration yet.
+
+
+### Regex support include patch correction
+
+The previous shell edit used a `\n` sequence in a `sed` insert command, which GNU sed treated as literal text rather than two inserted header lines. The preparation script now uses two explicit single-line insert operations so `compilecode.c` receives `<stdbool.h>` and `py/mpconfig.h` correctly. The runtime build remains unvalidated until the next host smoke run passes.
