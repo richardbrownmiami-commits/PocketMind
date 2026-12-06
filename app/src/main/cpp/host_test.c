@@ -42,8 +42,17 @@ static int isolate_source_blocks(const char *source) {
             block[used] = '\0';
             pm_runtime_exec(block);
             if (strstr(pm_runtime_output(), "Traceback") != NULL) {
-                fprintf(stderr, "MicroPython failed in top-level block beginning at engine line %d:\n%s\n",
+                fprintf(stderr, "MicroPython failed in top-level block beginning at engine line %d:\n%s\n--- failing source block ---\n",
                     block_start, pm_runtime_output());
+                int dump_line = block_start;
+                const char *dump = block;
+                while (*dump) {
+                    const char *end = strchr(dump, '\\n');
+                    size_t count = end ? (size_t)(end - dump) : strlen(dump);
+                    fprintf(stderr, "%4d | %.*s\\n", dump_line++, (int)count, dump);
+                    if (!end) break;
+                    dump = end + 1;
+                }
                 free(block);
                 return 0;
             }
@@ -60,8 +69,17 @@ static int isolate_source_blocks(const char *source) {
         block[used] = '\0';
         pm_runtime_exec(block);
         if (strstr(pm_runtime_output(), "Traceback") != NULL) {
-            fprintf(stderr, "MicroPython failed in top-level block beginning at engine line %d:\n%s\n",
+            fprintf(stderr, "MicroPython failed in top-level block beginning at engine line %d:\n%s\n--- failing source block ---\n",
                 block_start, pm_runtime_output());
+            int dump_line = block_start;
+            const char *dump = block;
+            while (*dump) {
+                const char *end = strchr(dump, '\\n');
+                size_t count = end ? (size_t)(end - dump) : strlen(dump);
+                fprintf(stderr, "%4d | %.*s\\n", dump_line++, (int)count, dump);
+                if (!end) break;
+                dump = end + 1;
+            }
             free(block);
             return 0;
         }
