@@ -387,3 +387,8 @@ The first conservative-loop edit did not clear the embedded parser failure. The 
 ### Latest router validation — 2026-12-06
 
 The explicit router simplification initially exposed a regression in conceptual questions (for example, “What is SMS?” was being treated as a device-data query). The conceptual-marker check and full action phrase groups were restored. The latest CI run confirms the CPython orchestration suite passes again (15 tests); the embedded MicroPython runtime step is still running and remains the release gate. The native host runtime compilation is not itself sufficient evidence that the Python source executes successfully.
+
+
+### Parser failure remains open — 2026-12-06
+
+A diagnostic experiment temporarily reduced _route to a constant fallback to determine whether the function body caused the parser error. That intentionally broke local routing tests and was immediately reverted; the full routing behavior is restored in the current branch. The earlier embedded test still reports SyntaxError while isolating the _route block, and the exact parser trigger has not yet been established. The current source must not be treated as MicroPython-compatible or APK-integrated. Next debugging action is to improve the host harness so it reports the actual offending token/line rather than repeatedly reporting only the top-level block start.
