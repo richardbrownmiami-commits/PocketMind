@@ -14,7 +14,7 @@ class EngineTests(unittest.TestCase):
     def test_device_data_is_a_plan_not_sql(self):
         p = self.plan("Show my missed calls yesterday")
         self.assertEqual(p["route"], "DEVICE_DATA")
-        self.assertEqual(p["query"]["event_types"], ["calls"])
+        self.assertEqual(p["query"]["event_types"], ["call"])
         self.assertEqual(p["query"]["status"], "MISSED")
         self.assertNotIn("sql", p)
 
