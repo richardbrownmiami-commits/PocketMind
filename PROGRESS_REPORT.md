@@ -67,3 +67,63 @@ A Python source file alone does not execute inside Android. The app needs a real
 3. Add the Kotlin JNI adapter, plan validator, and local-first chat routing.
 4. Port/reconcile the useful question-pipeline functionality and tests.
 5. Run the full regression and ABI/API 30 validation before considering integration complete.
+
+
+## Progress update — 2026-12-06
+
+### Change: local Python intent engine hardening (v0.2.0)
+
+**Why this change was needed**
+
+- Phrase matching previously used substring checks. This could mistake the letters `hi` inside `this` for a greeting and incorrectly bypass device-data routing.
+- Hindi and Punjabi SMS/data phrases were not represented in the event vocabulary, so common requests fell through to AI.
+- The request context parameter was accepted but not used for short time-only follow-ups.
+- A follow-up must not blindly copy arbitrary fields from caller-provided context into a new plan.
+
+**What changed**
+
+- Replaced substring routing with explicit phrase-boundary checks that avoid regex lookbehind, reducing dependency on regex features that may be absent in MicroPython.
+- Added Hindi and Punjabi aliases for common local data categories, actions, and time phrases.
+- Added bounded time-only follow-up handling that inherits one canonical event type from the previous query.
+- Rebuilt inherited query fields from an allowlist; aggregation, result limit, actor/source lengths, and status are constrained.
+- Kept the engine plan-only: no SQL, Android API, database, or network access. Device writes remain confirmation-gated proposals.
+
+**Expected behavior**
+
+- "Show my calls this week" routes to local device-data retrieval, not smalltalk.
+- Common Hindi and Punjabi SMS requests produce a local SMS query plan.
+- A follow-up such as "today" can refine a prior SMS/call query when a valid prior plan is supplied.
+- Open-ended questions still request AI fallback; local greetings and recognized device queries do not.
+- Malformed or oversized inputs remain rejected.
+
+**Workspace test-first validation**
+
+- Ran the Python unit suite against the edited script in the workspace Python runtime before committing it.
+- Result: **12 tests passed** (including substring-boundary regression, Hindi/Punjabi routing, confirmation gating, follow-up context, context allowlisting, malformed input, and JSON-lines protocol).
+- This is desktop/workspace Python validation only. It is **not** proof that the script has run under MicroPython.
+
+**CI status observed before this update**
+
+- The previous `mei-mei` workflow's Python tests and Kotlin compile/unit-test compilation passed.
+- The full build job failed during `Assemble debug APK and run JVM unit tests`; the failure details still need to be diagnosed from the uploaded build logs/reports.
+- No ARMv7a APK or MicroPython runtime integration is claimed.
+
+### Current implementation status
+
+| Area | Status |
+|---|---|
+| Python routing and basic multilingual vocabulary | Improved prototype; limited phrase coverage, not general language understanding |
+| Python workspace tests | 12/12 passed for v0.2.0 |
+| MicroPython-specific execution test | Not yet run |
+| Embedded MicroPython native runtime | Not integrated |
+| Kotlin JNI bridge and Python chat routing | Not integrated |
+| Room query-plan execution and contextual state handoff | Not integrated |
+| ARMv7a APK build/device validation | Pending |
+| Previous full APK/JVM test workflow | Failed; root cause investigation pending |
+
+### Next work
+
+1. Diagnose the previous full build/JVM test failure before treating the Android baseline as green.
+2. Build and run the same Python tests under the pinned MicroPython runtime, then fix any runtime incompatibilities.
+3. Inspect the current Android DAO, ChatViewModel, Gradle, NDK, and CI code before implementing the JNI bridge and plan validator.
+4. Integrate only after the runtime passes its own tests; then verify local-first routing, AI fallback, Room query allowlists, and confirmation gates on ARMv7a/API 30.
