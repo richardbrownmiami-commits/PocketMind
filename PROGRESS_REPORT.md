@@ -412,3 +412,20 @@ Enabling source-line diagnostics exposed the actual parser locations instead of 
 - CPython orchestration tests passed in the latest workflow before the embedded-runtime gate.
 - The previous embedded-runtime run confirmed the parser advanced past `_route` and then failed at the first conditional expression in `_plan`.
 - The updated engine with those expressions removed is currently undergoing the actual pinned MicroPython host-runtime smoke test. No successful runtime result or APK integration is claimed until that run completes.
+
+
+## Embedded MicroPython runtime smoke passes — 2026-12-06
+
+### Additional compatibility fixes
+
+- The minimal MicroPython profile rejects or omits several APIs/syntax forms used by the CPython prototype. Removed slice expressions and conditional expressions, replaced generator-based follow-up lookup, and replaced `str.isalnum()` with explicit Unicode-safe codepoint boundary checks.
+- Enabled single-precision float support because the plan schema carries numeric confidence scores; linked `libm` for both host and Android targets.
+- Removed the engine's dependency on regular-expression behavior for normalization, time-hint extraction, and actor extraction. These are now handled by bounded string parsing, avoiding regex dialect incompatibilities in the embedded `re1.5` module.
+- The host diagnostic harness now reports the exact failing source block and source-line locations.
+
+### Validation result
+
+- CPython orchestration tests: passed in the same workflow.
+- Pinned MicroPython 1.24.1 host runtime: engine loaded and all MicroPython smoke assertions passed, including English, Hindi, Punjabi, conceptual AI fallback, confirmation-gated action planning, and contextual time follow-up.
+- Kotlin compile and unit-test compilation are still running in workflow `47665816825`: https://github.com/richardbrownmiami-commits/PocketMind/actions/runs/47665816825
+- This is a host-runtime pass, not yet an ARMv7a APK build or a physical Android 11 device test. Those gates remain open.
