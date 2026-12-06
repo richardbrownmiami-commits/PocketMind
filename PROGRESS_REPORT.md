@@ -429,3 +429,21 @@ Enabling source-line diagnostics exposed the actual parser locations instead of 
 - Pinned MicroPython 1.24.1 host runtime: engine loaded and all MicroPython smoke assertions passed, including English, Hindi, Punjabi, conceptual AI fallback, confirmation-gated action planning, and contextual time follow-up.
 - Kotlin compile and unit-test compilation are still running in workflow `47665816825`: https://github.com/richardbrownmiami-commits/PocketMind/actions/runs/47665816825
 - This is a host-runtime pass, not yet an ARMv7a APK build or a physical Android 11 device test. Those gates remain open.
+
+
+## Embedded MicroPython gate passed; Android SDK setup corrected — 2026-12-06
+
+### Verified progress
+
+- The pinned MicroPython 1.24.1 host runtime now executes the full PocketMind engine and its MicroPython test script successfully in CI. The compile job also completed Kotlin compilation and JVM unit-test compilation successfully on commit `35098213acb55a1e4a5cc4600a13064c74be471e`.
+- The Android build job then stopped before NDK setup or APK assembly because `android-actions/setup-android@v3` requested the obsolete SDK package `tools`. Google's current SDK repository no longer contains that package; `sdkmanager` reported `Failed to find package 'tools'` and exited with code 1.
+
+### Fix committed
+
+- Replaced the legacy Android setup action with explicit SDK provisioning using the runner's preinstalled command-line tools.
+- CI now accepts licenses and installs `platform-tools`, `platforms;android-35`, `build-tools;35.0.0`, pinned NDK `27.2.12479018`, and CMake `3.22.1`. This removes the deleted `tools` package from the installation request.
+
+### Remaining validation
+
+- The new workflow run must confirm SDK installation, ARMv7a native compilation, APK packaging, and APK contents (including `lib/armeabi-v7a/libpocketmind_micropython.so` and `assets/pocketmind_engine.py`).
+- No new APK is claimed until those checks complete. No physical ARMv7a Android 11 device test has been performed.
