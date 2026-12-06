@@ -9,6 +9,9 @@ import com.pocketmind.EncryptedProviderKeyStore
 import com.pocketmind.LocalAnswerEngine
 import com.pocketmind.LocalConversationResponder
 import com.pocketmind.LocalIntent
+import com.pocketmind.MicroPythonEngine
+import com.pocketmind.MicroPythonPlanValidator
+import com.pocketmind.MicroPythonRoute
 import com.pocketmind.ProviderClient
 import com.pocketmind.ProviderConfig
 import com.pocketmind.ProviderKind

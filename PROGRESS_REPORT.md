@@ -244,3 +244,12 @@ The source-generation script now passes `MP_CONFIGFILE` with a single escaped qu
 - The preparation script now completes and generates the pinned MicroPython embed source package.
 - The host-runtime compile then failed because CMake passed an incorrectly escaped `MP_CONFIGFILE` macro, so `py/mpconfig.h` could not include PocketMind’s port configuration. The compiler consequently reported missing MicroPython integer typedefs; those were secondary errors from the missing config include.
 - Corrected the CMake definition to pass one quoted header path. The CPython suite passed 15/15 in the same run; the MicroPython runtime smoke test has not passed yet.
+
+
+## MicroPython qstr configuration correction — 2026-12-06
+
+- The corrected CMake macro now loads the PocketMind port header, and the host compile proceeds beyond the earlier missing-type errors.
+- The next failure showed that MicroPython generated its qstr header using the upstream minimal example configuration, while C compilation used PocketMind extra features. That mismatch omitted qstr constants for enabled builtins.
+- The preparation script now copies the exact PocketMind `mpconfigport.h` into the temporary MicroPython embedding example directory before qstr generation. This makes source generation and C compilation use the same feature configuration.
+- Code review also caught missing Kotlin imports for the new MicroPython routing types in `ChatViewModel`; those imports are added before the next compile.
+- The MicroPython host smoke suite and APK build are still pending.
