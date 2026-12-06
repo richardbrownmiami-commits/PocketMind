@@ -10,6 +10,8 @@ mkdir -p "$(dirname "$MPY")"
 if [[ ! -d "$MPY/.git" ]]; then git clone --filter=blob:none https://github.com/micropython/micropython.git "$MPY"; fi
 git -C "$MPY" fetch --depth 1 origin "$REF"
 git -C "$MPY" checkout --detach "$REF"
+make -C "$MPY/mpy-cross" -j2
+"$MPY/mpy-cross/mpy-cross" -o "$ROOT/.build/pocketmind_engine.mpy" "$ROOT/app/src/main/python/pocketmind_engine.py"
 
 # The embed port intentionally ships only core sources. Add the two small
 # built-in modules used by PocketMind through MicroPython's supported user-C-module hook.

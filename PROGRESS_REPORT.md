@@ -316,3 +316,8 @@ The previous run confirmed the two header insertions were present in the tempora
 - The selected minimal ROM profile disables Unicode strings by default. PocketMind embeds Hindi, Punjabi and mixed-script literals directly in its source and must enable MicroPython Unicode support for those literals and normalization boundaries.
 - Enabled `MICROPY_PY_BUILTINS_STR_UNICODE` in the shared port configuration so qstr generation and host/Android compilation use the same Unicode-capable profile. The next runtime smoke run will determine whether any further syntax adaptation is needed.
 - The interpreter still has not passed its source-load smoke gate; APK assembly remains blocked pending that result.
+
+
+## MicroPython source parser diagnostic gate — 2026-12-06
+
+The interpreter still rejects the engine script with a generic `SyntaxError` despite enabling Unicode strings and detailed error reporting. Added a pinned v1.24.1 `mpy-cross` compilation of the same script to the preparation step. This separates a source-language incompatibility (which will report a source line) from an embed-runtime import/configuration problem. The `.mpy` output is a build-time diagnostic only; Android continues loading the Python source in the embedded interpreter.
