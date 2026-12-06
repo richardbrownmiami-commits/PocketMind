@@ -308,3 +308,11 @@ The previous run confirmed the two header insertions were present in the tempora
 - Loading the existing engine source fails with a MicroPython `SyntaxError: invalid syntax`. The runtime wrapper now preserves the exception output, but the current normal error-reporting mode does not show the source line.
 - Enabled MicroPython detailed error reporting for the next host smoke run so the incompatible syntax location can be isolated rather than guessed.
 - No APK build is claimed while the actual MicroPython engine script does not load.
+
+
+## MicroPython Unicode source support — 2026-12-06
+
+- Detailed MicroPython diagnostics still report a parser-level `SyntaxError` while loading the engine source, without a source line.
+- The selected minimal ROM profile disables Unicode strings by default. PocketMind embeds Hindi, Punjabi and mixed-script literals directly in its source and must enable MicroPython Unicode support for those literals and normalization boundaries.
+- Enabled `MICROPY_PY_BUILTINS_STR_UNICODE` in the shared port configuration so qstr generation and host/Android compilation use the same Unicode-capable profile. The next runtime smoke run will determine whether any further syntax adaptation is needed.
+- The interpreter still has not passed its source-load smoke gate; APK assembly remains blocked pending that result.
