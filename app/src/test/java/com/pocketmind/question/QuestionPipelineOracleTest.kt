@@ -80,6 +80,21 @@ class QuestionPipelineOracleTest {
         }
     }
 
+    @Test fun textSearchAndNaturalDeviceRetrievalAreParsedAndExecuted() = runBlocking {
+        val pipeline=QuestionPipeline(db.dao(),slots=SlotFiller(DeviceTimeParser(fixedClock)))
+        val search=pipeline.handle("Show my notifications containing invoice",ConversationState())
+        assertEquals(QuestionRoute.DEVICE_DATA,search.route)
+        assertEquals("invoice",search.sections.single().spec.text)
+        assertEquals(1,search.sections.single().count)
+        assertEquals(1,search.sections.single().rows.size)
+        assertEquals("Invoice",search.sections.single().rows.single().title)
+
+        val natural=pipeline.handle("Tell me about notifications",ConversationState())
+        assertEquals(QuestionRoute.DEVICE_DATA,natural.route)
+        assertEquals(2,natural.sections.single().count)
+        assertEquals(2,natural.sections.single().rows.size)
+    }
+
     @Test fun allDataBankQuestionsUseRealPipelineAndMatchIndependentOracle() = runBlocking {
         val pipeline=QuestionPipeline(db.dao(),slots=SlotFiller(DeviceTimeParser(fixedClock)))
         val files=listOf("data_basic.jsonl","data_compound.jsonl","data_followup.jsonl")
