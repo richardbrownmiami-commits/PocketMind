@@ -54,8 +54,9 @@ def _normalise(value):
     return re.sub(r"\s+", " ", value).strip()
 
 def _word_char(char):
-    # Avoid regex lookbehind and Unicode-regex dependencies in MicroPython.
-    return char.isalnum() or char == "_" or ord(char) > 127
+    # Keep word-boundary detection within the minimum MicroPython string API.
+    code = ord(char)
+    return (code >= 48 and code <= 57) or (code >= 65 and code <= 90) or (code >= 97 and code <= 122) or char == "_" or code > 127
 
 def _contains(text, phrases):
     # Match complete words/phrases: "hi" must not match inside "this".
