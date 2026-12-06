@@ -392,3 +392,23 @@ The explicit router simplification initially exposed a regression in conceptual 
 ### Parser failure remains open — 2026-12-06
 
 A diagnostic experiment temporarily reduced _route to a constant fallback to determine whether the function body caused the parser error. That intentionally broke local routing tests and was immediately reverted; the full routing behavior is restored in the current branch. The earlier embedded test still reports SyntaxError while isolating the _route block, and the exact parser trigger has not yet been established. The current source must not be treated as MicroPython-compatible or APK-integrated. Next debugging action is to improve the host harness so it reports the actual offending token/line rather than repeatedly reporting only the top-level block start.
+
+
+## MicroPython parser compatibility fix — 2026-12-06
+
+### Root cause identified
+
+Enabling source-line diagnostics exposed the actual parser locations instead of the misleading top-level function start. The router failed on an alias slice expression (`aliases[1:]`). After removing that expression, the parser advanced and exposed conditional expressions in `_plan` as the next incompatible construct. The minimum-ROM embed configuration is stricter than the default `mpy-cross` diagnostic compiler, so a successful default `mpy-cross` compile alone was not sufficient.
+
+### Changes
+
+- The router now passes the complete alias tuple to `_contains`; the canonical plural aliases are included rather than sliced away.
+- Replaced conditional expressions in follow-up and device-data plan construction with ordinary `if` blocks.
+- Replaced generator-based follow-up lookup with a simple loop.
+- Enabled MicroPython source-line metadata in the embedded port and corrected the host diagnostic printer so it reports the exact failing source block.
+
+### Validation
+
+- CPython orchestration tests passed in the latest workflow before the embedded-runtime gate.
+- The previous embedded-runtime run confirmed the parser advanced past `_route` and then failed at the first conditional expression in `_plan`.
+- The updated engine with those expressions removed is currently undergoing the actual pinned MicroPython host-runtime smoke test. No successful runtime result or APK integration is claimed until that run completes.
