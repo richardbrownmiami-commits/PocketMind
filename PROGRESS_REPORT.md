@@ -293,3 +293,10 @@ The previous run confirmed the two header insertions were present in the tempora
 - The JSON module now compiles and the host link reached MicroPython IO integration, where the embed port correctly had no platform filesystem implementation for `mp_builtin_open_obj`.
 - Added a fail-closed `open()` stub to the custom MicroPython HAL source. PocketMind does not expose a filesystem to the Python engine; attempted file access now raises an explicit `OSError` instead of linking to a missing port function.
 - The embedded runtime remains offline and filesystem-restricted. The next run must pass the host runtime smoke test before Android compilation begins.
+
+
+## MicroPython engine-load diagnostics — 2026-12-06
+
+- The host build now compiles and links the MicroPython core plus JSON/regex modules successfully.
+- The first execution attempt fails while loading the PocketMind script. The runtime wrapper previously cleared the captured MicroPython exception text during shutdown, hiding the cause. Initialization failure now preserves the captured output after deinitializing the interpreter so the next CI run can identify the exact incompatible import or syntax feature.
+- Runtime script execution is still not validated; APK compilation has not started because the host smoke gate correctly stops the pipeline.

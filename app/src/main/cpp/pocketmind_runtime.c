@@ -17,7 +17,7 @@ static void reset_out(void){out_len=0;overflowed=0;output[0]='\0';}
 int pm_runtime_init(const char *script) {
  if(ready)return 1;if(!script)return 0;reset_out();
  int stack_top=0;mp_embed_init(heap,sizeof(heap),&stack_top);ready=1;mp_embed_exec_str(script);
- if(overflowed||out_len){pm_runtime_shutdown();return 0;}return 1;
+ if(overflowed||out_len){mp_embed_deinit();ready=0;return 0;}return 1;
 }
 int pm_runtime_exec(const char *code){if(!ready||!code)return 0;reset_out();mp_embed_exec_str(code);return !overflowed;}
 static int put(size_t *i,char c){if(*i+1>=sizeof(source))return 0;source[(*i)++]=c;source[*i]='\0';return 1;}
