@@ -17,6 +17,8 @@ mkdir -p "$MOD"
 cp "$ROOT/app/src/main/cpp/mpconfigport.h" "$MPY/examples/embedding/mpconfigport.h"
 cp "$MPY/extmod/modjson.c" "$MPY/extmod/modre.c" "$MOD/"
 cp "$MPY/lib/re1.5/"*.c "$MOD/"
+sed -i '1i #include <stdbool.h>\n#include "py/mpconfig.h"' "$MOD/compilecode.c"
+sed -i '1i #include "py/mpconfig.h"' "$MOD/recursiveloop.c"
 cat > "$MOD/micropython.mk" <<'EOF'
 SRC_USERMOD_C += $(USERMOD_DIR)/modjson.c $(USERMOD_DIR)/modre.c
 SRC_USERMOD_LIB_C += $(USERMOD_DIR)/charclass.c $(USERMOD_DIR)/compilecode.c $(USERMOD_DIR)/dumpcode.c $(USERMOD_DIR)/recursiveloop.c

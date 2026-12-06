@@ -261,3 +261,10 @@ The source-generation script now passes `MP_CONFIGFILE` with a single escaped qu
 - Kept the runtime on MicroPython minimum ROM level and enabled only JSON and regex features required by PocketMind.
 - The embed port intentionally packages core sources only, so the preparation script now adds `modjson.c`, `modre.c`, and the upstream `re1.5` support sources through MicroPython’s supported `USER_C_MODULES` mechanism. It also packages those exact upstream sources for the Android and host CMake targets.
 - The host runtime compile and smoke test must now confirm that module registration and qstr generation are consistent before proceeding to Kotlin/NDK builds.
+
+
+## MicroPython regex support-source correction — 2026-12-06
+
+- The reduced MicroPython feature configuration removed the readline dependency, and the host compile advanced to the bundled `re1.5` support library.
+- Two upstream `re1.5` C files rely on MicroPython port macros and the C boolean type without including their defining headers directly. The preparation script now adds the required upstream `py/mpconfig.h` and `<stdbool.h>` includes to the temporary copies only; the pinned upstream repository itself remains unchanged.
+- The host-runtime smoke suite remains pending. No Android APK has been built from this integration yet.
