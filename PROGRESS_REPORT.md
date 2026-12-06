@@ -159,3 +159,35 @@ The GitHub Actions artifact contained both debug and unsigned release APKs, but 
 ### Next
 
 Wait for the new `mei-mei` CI run. If green, retrieve and inspect the exact APK artifact from that commit. Then proceed with MicroPython port validation and native ARMv7a integration as a separate, test-gated change.
+
+
+## APK build verification — 2026-12-06
+
+### Successful CI build
+
+- Branch: `mei-mei`
+- Source commit built: `25d0ee53cfe90084833a1f7741424aad4d9ee5d6`
+- Workflow: [Build and test run 47650512610](https://github.com/richardbrownmiami-commits/PocketMind/actions/runs/47650512610)
+- Overall workflow: **success**
+- Python orchestration tests: passed
+- Kotlin compile and Kotlin unit-test compilation: passed
+- JVM unit tests: passed
+- Debug APK assembly: passed
+- Release APK assembly: passed
+- APK native-library policy check: passed
+
+### Retrieved APK inspection
+
+- Debug APK extracted from the successful workflow artifact `pocketmind-step1`.
+- File: `app-debug.apk`
+- Size: 24,551,478 bytes
+- SHA-256: `d08091a5b586a9604c40b71812037d75eb218cc61ceecf63f76a053cef6f16d0`
+- APK archive inspection found no `lib/*.so` native libraries and no packaged Python script assets.
+
+### Important limitation
+
+This is a successful build of the current Android/Kotlin baseline and the Python prototype test suite. It is **not yet the requested MicroPython-powered APK**: the Python script is not packaged in the APK, there is no embedded MicroPython runtime/JNI bridge, and chat still follows the existing Kotlin local-engine/provider routing. ARMv7a-specific native packaging and on-device Android 11 validation are still pending.
+
+### Next implementation gate
+
+Before claiming the architecture is complete, pin and build the MicroPython embed port for `armeabi-v7a`, test the script under that runtime, package the native library and script, implement a serialized JNI bridge plus strict Kotlin plan validation, and route chat through Python first with existing Kotlin/Room execution and AI fallback. Rebuild and inspect the APK for the expected ARMv7a native library and Python asset.
