@@ -3,13 +3,18 @@ import unittest
 import pocketmind_engine as engine
 
 class EngineTests(unittest.TestCase):
-    def plan(self, text):
-        return engine.handle({"text": text})
+    def plan(self, text, context=None):
+        return engine.handle({"text": text, "context": context})
 
     def test_smalltalk_stays_local(self):
         p = self.plan("Hello PocketMind")
         self.assertEqual(p["route"], "CONVERSATION")
         self.assertFalse(p["requires_ai"])
+
+    def test_hi_does_not_match_inside_this(self):
+        p = self.plan("Show my calls this week")
+        self.assertEqual(p["route"], "DEVICE_DATA")
+        self.assertEqual(p["query"]["time_hint"], "this week")
 
     def test_device_data_is_a_plan_not_sql(self):
         p = self.plan("Show my missed calls yesterday")
@@ -19,7 +24,12 @@ class EngineTests(unittest.TestCase):
         self.assertNotIn("sql", p)
 
     def test_hindi_data_query(self):
-        p = self.plan("मेरे SMS दिखाओ")
+        p = self.plan("मेरे एसएमएस दिखाओ")
+        self.assertEqual(p["route"], "DEVICE_DATA")
+        self.assertEqual(p["query"]["event_types"], ["sms"])
+
+    def test_punjabi_data_query(self):
+        p = self.plan("ਮੇਰੇ ਸੁਨੇਹੇ ਦਿਖਾਓ")
         self.assertEqual(p["route"], "DEVICE_DATA")
         self.assertEqual(p["query"]["event_types"], ["sms"])
 
@@ -27,6 +37,30 @@ class EngineTests(unittest.TestCase):
         p = self.plan("Set alarm for 7 am")
         self.assertEqual(p["route"], "DEVICE_ACTION")
         self.assertTrue(p["action"]["requires_confirmation"])
+
+    def test_contextual_time_follow_up(self):
+        first = self.plan("Show my SMS yesterday")
+        next_plan = self.plan("today", first)
+        self.assertEqual(next_plan["route"], "DEVICE_DATA")
+        self.assertEqual(next_plan["query"]["event_types"], ["sms"])
+        self.assertEqual(next_plan["query"]["time_hint"], "today")
+        self.assertEqual(next_plan["reason"], "contextual_time_follow_up")
+
+    def test_invalid_context_is_not_used(self):
+        p = self.plan("today", {"query": {"event_types": ["raw_sql"]}})
+        self.assertEqual(p["route"], "AI_REQUIRED")
+
+    def test_follow_up_context_is_whitelisted_and_bounded(self):
+        p = self.plan("today", {"query": {
+            "event_types": ["sms"], "aggregation": "DROP",
+            "limit": 9999, "injected_sql": "SELECT *",
+            "actor": "x" * 80, "status": "UNKNOWN"
+        }})
+        self.assertEqual(p["query"]["aggregation"], "LIST")
+        self.assertEqual(p["query"]["limit"], 20)
+        self.assertEqual(len(p["query"]["actor"]), 32)
+        self.assertNotIn("injected_sql", p["query"])
+        self.assertIsNone(p["query"]["status"])
 
     def test_open_ended_uses_ai_fallback(self):
         p = self.plan("Explain quantum entanglement")
