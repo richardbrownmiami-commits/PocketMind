@@ -11,33 +11,33 @@ MAX_INPUT_CHARS = 4000
 MAX_LIMIT = 100
 
 EVENT_ALIASES = {
-    "call": ("calls", "call", "calls", "called", "missed call", "phone call", "कॉल", "ਕਾਲ"),
+    "call": ("calls", "call", "calls", "called", "missed call", "phone call", "\u0915\u0949\u0932", "\u0a15\u0a3e\u0a32"),
     "sms": ("sms", "sms", "text", "texts", "text message", "message", "messages",
-            "संदेश", "मैसेज", "एसएमएस", "ਸੁਨੇਹਾ", "ਸੁਨੇਹੇ", "ਮੈਸੇਜ"),
+            "\u0938\u0902\u0926\u0947\u0936", "\u092e\u0948\u0938\u0947\u091c", "\u090f\u0938\u090f\u092e\u090f\u0938", "\u0a38\u0a41\u0a28\u0a47\u0a39\u0a3e", "\u0a38\u0a41\u0a28\u0a47\u0a39\u0a47", "\u0a2e\u0a48\u0a38\u0a47\u0a1c"),
     "notification": ("notifications", "notification", "alert", "alerts",
-                     "सूचना", "नोटिफिकेशन", "ਅਲਰਟ", "ਨੋਟੀਫਿਕੇਸ਼ਨ"),
-    "reminder": ("reminders", "reminder", "task", "tasks", "याद", "रिमाइंडर", "ਯਾਦ", "ਰੀਮਾਈਂਡਰ"),
-    "alarm": ("alarms", "alarm", "timer", "timers", "अलार्म", "टाइमर", "ਅਲਾਰਮ", "ਟਾਈਮਰ"),
+                     "\u0938\u0942\u091a\u0928\u093e", "\u0928\u094b\u091f\u093f\u092b\u093f\u0915\u0947\u0936\u0928", "\u0a05\u0a32\u0a30\u0a1f", "\u0a28\u0a4b\u0a1f\u0a40\u0a2b\u0a3f\u0a15\u0a47\u0a38\u0a3c\u0a28"),
+    "reminder": ("reminders", "reminder", "task", "tasks", "\u092f\u093e\u0926", "\u0930\u093f\u092e\u093e\u0907\u0902\u0921\u0930", "\u0a2f\u0a3e\u0a26", "\u0a30\u0a40\u0a2e\u0a3e\u0a08\u0a02\u0a21\u0a30"),
+    "alarm": ("alarms", "alarm", "timer", "timers", "\u0905\u0932\u093e\u0930\u094d\u092e", "\u091f\u093e\u0907\u092e\u0930", "\u0a05\u0a32\u0a3e\u0a30\u0a2e", "\u0a1f\u0a3e\u0a08\u0a2e\u0a30"),
 }
 ACTION_WORDS = {
-    "COUNT": ("how many", "count", "number of", "कितने", "कितनी", "गिनो", "ਕਿੰਨੇ", "ਕਿੰਨੀਆਂ"),
-    "LATEST": ("latest", "newest", "most recent", "last", "सबसे नया", "नवीनतम", "ਤਾਜ਼ਾ"),
-    "SEARCH": ("search", "containing", "with the word", "जिसमें", "jisme", "ਲੱਭੋ", "ਖੋਜੋ"),
+    "COUNT": ("how many", "count", "number of", "\u0915\u093f\u0924\u0928\u0947", "\u0915\u093f\u0924\u0928\u0940", "\u0917\u093f\u0928\u094b", "\u0a15\u0a3f\u0a70\u0a28\u0a47", "\u0a15\u0a3f\u0a70\u0a28\u0a40\u0a06\u0a02"),
+    "LATEST": ("latest", "newest", "most recent", "last", "\u0938\u092c\u0938\u0947 \u0928\u092f\u093e", "\u0928\u0935\u0940\u0928\u0924\u092e", "\u0a24\u0a3e\u0a1c\u0a3c\u0a3e"),
+    "SEARCH": ("search", "containing", "with the word", "\u091c\u093f\u0938\u092e\u0947\u0902", "jisme", "\u0a32\u0a71\u0a2d\u0a4b", "\u0a16\u0a4b\u0a1c\u0a4b"),
     "LIST": ("show", "list", "display", "fetch", "get", "read", "find", "check",
-             "दिखाओ", "dikhao", "दिखा", "ਬੁਲਾਓ", "ਦਿਖਾਓ", "ਵਿਖਾਓ"),
+             "\u0926\u093f\u0916\u093e\u0913", "dikhao", "\u0926\u093f\u0916\u093e", "\u0a2c\u0a41\u0a32\u0a3e\u0a13", "\u0a26\u0a3f\u0a16\u0a3e\u0a13", "\u0a35\u0a3f\u0a16\u0a3e\u0a13"),
 }
 DEVICE_ACTIONS = {
-    "reminder_create": ("remind me", "create reminder", "set a reminder", "याद दिलाना",
-                        "याद करा", "yaad dila", "ਮੈਨੂੰ ਯਾਦ ਕਰਾਈਂ", "ਯਾਦ ਕਰਵਾ"),
-    "alarm_create": ("set alarm", "wake me", "alarm for", "अलार्म लगाओ", "ਅਲਾਰਮ ਲਗਾਓ"),
-    "timer_create": ("set timer", "timer for", "टाइमर लगाओ", "ਟਾਈਮਰ ਲਗਾਓ"),
+    "reminder_create": ("remind me", "create reminder", "set a reminder", "\u092f\u093e\u0926 \u0926\u093f\u0932\u093e\u0928\u093e",
+                        "\u092f\u093e\u0926 \u0915\u0930\u093e", "yaad dila", "\u0a2e\u0a48\u0a28\u0a42\u0a70 \u0a2f\u0a3e\u0a26 \u0a15\u0a30\u0a3e\u0a08\u0a02", "\u0a2f\u0a3e\u0a26 \u0a15\u0a30\u0a35\u0a3e"),
+    "alarm_create": ("set alarm", "wake me", "alarm for", "\u0905\u0932\u093e\u0930\u094d\u092e \u0932\u0917\u093e\u0913", "\u0a05\u0a32\u0a3e\u0a30\u0a2e \u0a32\u0a17\u0a3e\u0a13"),
+    "timer_create": ("set timer", "timer for", "\u091f\u093e\u0907\u092e\u0930 \u0932\u0917\u093e\u0913", "\u0a1f\u0a3e\u0a08\u0a2e\u0a30 \u0a32\u0a17\u0a3e\u0a13"),
 }
 CONVERSATION_MARKERS = (
     "hello", "hi", "hey", "thanks", "thank you", "good morning",
-    "नमस्ते", "धन्यवाद", "ਸਤ ਸ੍ਰੀ ਅਕਾਲ", "ਧੰਨਵਾਦ",
+    "\u0928\u092e\u0938\u094d\u0924\u0947", "\u0927\u0928\u094d\u092f\u0935\u093e\u0926", "\u0a38\u0a24 \u0a38\u0a4d\u0a30\u0a40 \u0a05\u0a15\u0a3e\u0a32", "\u0a27\u0a70\u0a28\u0a35\u0a3e\u0a26",
 )
-CONCEPTUAL_MARKERS = ("what is", "what's", "what are", "explain", "tell me about", "क्या है", "क्या होता", "ਕੀ ਹੈ", "ਕੀ ਹੁੰਦਾ")
-QUERY_MARKERS = ("how many", "who", "what", "when", "where", "did", "does", "do", "has", "have", "any", "my", "मेरे", "मेरी", "मेरा", "ਮੇਰੇ", "ਮੇਰੀ", "ਮੇਰਾ", "कितने", "कितनी", "ਕਿੰਨੇ", "ਕਿੰਨੀਆਂ")
+CONCEPTUAL_MARKERS = ("what is", "what's", "what are", "explain", "tell me about", "\u0915\u094d\u092f\u093e \u0939\u0948", "\u0915\u094d\u092f\u093e \u0939\u094b\u0924\u093e", "\u0a15\u0a40 \u0a39\u0a48", "\u0a15\u0a40 \u0a39\u0a41\u0a70\u0a26\u0a3e")
+QUERY_MARKERS = ("how many", "who", "what", "when", "where", "did", "does", "do", "has", "have", "any", "my", "\u092e\u0947\u0930\u0947", "\u092e\u0947\u0930\u0940", "\u092e\u0947\u0930\u093e", "\u0a2e\u0a47\u0a30\u0a47", "\u0a2e\u0a47\u0a30\u0a40", "\u0a2e\u0a47\u0a30\u0a3e", "\u0915\u093f\u0924\u0928\u0947", "\u0915\u093f\u0924\u0928\u0940", "\u0a15\u0a3f\u0a70\u0a28\u0a47", "\u0a15\u0a3f\u0a70\u0a28\u0a40\u0a06\u0a02")
 FOLLOW_UP_TIMES = (
     "today", "yesterday", "this morning", "this afternoon", "this evening",
     "last night", "last week", "this week", "since morning", "since noon",
@@ -46,7 +46,7 @@ FOLLOW_UP_TIMES = (
 def _normalise(value):
     if unicodedata is not None and hasattr(unicodedata, "normalize"):
         value = unicodedata.normalize("NFKC", value)
-    value = value.lower().replace("’", "'")
+    value = value.lower().replace("\u2019", "'")
     value = re.sub(r"[\t\r\n]+", " ", value)
     return re.sub(r"\s+", " ", value).strip()
 
@@ -91,8 +91,8 @@ def _time_filter(text):
         r"past \d{1,5} (?:minutes?|hours?|days?))\b", text)
     if match:
         return match.group(0)
-    for phrase in ("आज", "कल", "परसों", "आज सुबह", "आज दोपहर", "कल रात",
-                   "ਅੱਜ", "ਕੱਲ੍ਹ", "ਅੱਜ ਸਵੇਰੇ", "ਕੱਲ੍ਹ ਰਾਤ"):
+    for phrase in ("\u0906\u091c", "\u0915\u0932", "\u092a\u0930\u0938\u094b\u0902", "\u0906\u091c \u0938\u0941\u092c\u0939", "\u0906\u091c \u0926\u094b\u092a\u0939\u0930", "\u0915\u0932 \u0930\u093e\u0924",
+                   "\u0a05\u0a71\u0a1c", "\u0a15\u0a71\u0a32\u0a4d\u0a39", "\u0a05\u0a71\u0a1c \u0a38\u0a35\u0a47\u0a30\u0a47", "\u0a15\u0a71\u0a32\u0a4d\u0a39 \u0a30\u0a3e\u0a24"):
         if _contains(text, (phrase,)):
             return phrase
     return None
@@ -152,7 +152,7 @@ def _plan(text, previous):
         query = {
             "event_types": [target], "aggregation": _aggregation(text),
             "time_hint": _time_filter(text), "actor": None, "source": None,
-            "text": None, "status": "MISSED" if _contains(text, ("missed", "छूटी", "ਮਿਸਡ")) else None,
+            "text": None, "status": "MISSED" if _contains(text, ("missed", "\u091b\u0942\u091f\u0940", "\u0a2e\u0a3f\u0a38\u0a21")) else None,
             "limit": 20
         }
         actor = re.search(r"\b(?:from|by|with) ([\w -]{2,32}?)(?:\s+(?:today|yesterday|last|this)\b|[?.!,]|$)", text)

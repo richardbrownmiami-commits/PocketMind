@@ -333,3 +333,10 @@ The pinned MicroPython `mpy-cross` target builds to `mpy-cross/build/mpy-cross`,
 - The pinned `mpy-cross` compiler successfully compiles the engine source, proving the file is valid for the v1.24.1 compiler in its default configuration.
 - The embedded interpreter still reports a generic syntax error when loading the full script under PocketMind’s custom minimal configuration. The host harness now initializes a clean interpreter, tries the whole script, then isolates top-level Python blocks and reports the first failing block with its source line range.
 - This is a diagnostic-only host test change; Android runtime behavior is unchanged. The next result should identify the specific configuration-sensitive construct or show whether the issue is only whole-file execution.
+
+
+## ASCII-safe multilingual MicroPython source — 2026-12-06
+
+- The parser isolation harness narrowed the embedded source-load failure to the first top-level phrase dictionary containing raw Devanagari and Gurmukhi source characters (engine line 13). The pinned `mpy-cross` compiler accepted the same file, but the embedded port lexer rejected the raw UTF-8 source block.
+- Converted non-ASCII source characters in the engine and its MicroPython smoke test into `\\uXXXX` string escapes. The interpreter still constructs the original Hindi/Punjabi Unicode strings at runtime; only the source representation is ASCII-safe.
+- Kept Unicode string support enabled in the runtime. The next host smoke run verifies that Hindi/Punjabi matching works after the escaped literals are decoded.
