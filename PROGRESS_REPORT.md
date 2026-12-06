@@ -127,3 +127,35 @@ A Python source file alone does not execute inside Android. The app needs a real
 2. Build and run the same Python tests under the pinned MicroPython runtime, then fix any runtime incompatibilities.
 3. Inspect the current Android DAO, ChatViewModel, Gradle, NDK, and CI code before implementing the JNI bridge and plan validator.
 4. Integrate only after the runtime passes its own tests; then verify local-first routing, AI fallback, Room query allowlists, and confirmation gates on ARMv7a/API 30.
+
+
+## Build investigation and test fixes — 2026-12-06
+
+### Why the previous APK workflow was red
+
+The GitHub Actions artifact contained both debug and unsigned release APKs, but the workflow correctly marked the build failed because JVM tests failed. Inspection of the XML test reports identified two independent test problems:
+
+1. **Human-style Room count expectations were off by one.** The fixture inserts timestamps at offsets 0 through 180 minutes (inclusive) and 0 through 120 minutes (inclusive). The production time parser includes the exact lower time boundary, so the correct totals are 19 notifications and 9 calls, not 18 and 8. The query implementation was consistent with the inclusive-window contract; the test expectations were corrected.
+2. **The version 3-to-4 migration test was outside its test class.** An extra closing brace ended the class before the test method, so JUnit treated the method as an invalid static test. The method was moved inside `PocketMindMigrationRobolectricTest`.
+
+### Changes made
+
+- `app/src/test/java/com/pocketmind/LocalAnswerEngineTest.kt`: corrected the two expected inclusive-window totals.
+- `app/src/test/java/com/pocketmind/PocketMindMigrationRobolectricTest.kt`: moved the v3-to-v4 migration test into the Robolectric test class.
+
+### Expected outcome
+
+- All existing Room-backed query tests should agree with inclusive time-range semantics.
+- Both database migration tests should be discovered as ordinary JUnit instance tests.
+- CI should proceed through debug APK assembly, JVM unit tests, release APK assembly, and APK-entry validation.
+
+### Validation status
+
+- The preceding CI run did compile Kotlin and package debug and release APKs, but its overall build job failed due to the two test issues above.
+- The fixes are committed on `mei-mei`; the new CI run is the validation gate.
+- The produced APK from the earlier run is not considered a passing build and does not contain MicroPython.
+- ARMv7a packaging, MicroPython runtime, JNI, and Python-driven chat routing remain unimplemented. No claim of embedded Python integration is made.
+
+### Next
+
+Wait for the new `mei-mei` CI run. If green, retrieve and inspect the exact APK artifact from that commit. Then proceed with MicroPython port validation and native ARMv7a integration as a separate, test-gated change.
