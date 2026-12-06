@@ -94,8 +94,8 @@ def _time_filter(text):
         r"past \d{1,5} (?:minutes?|hours?|days?))\b", text)
     if match:
         return match.group(0)
-    for phrase in ("\u0906\u091c", "\u0915\u0932", "\u092a\u0930\u0938\u094b\u0902", "\u0906\u091c \u0938\u0941\u092c\u0939", "\u0906\u091c \u0926\u094b\u092a\u0939\u0930", "\u0915\u0932 \u0930\u093e\u0924",
-                   "\u0a05\u0a71\u0a1c", "\u0a15\u0a71\u0a32\u0a4d\u0a39", "\u0a05\u0a71\u0a1c \u0a38\u0a35\u0a47\u0a30\u0a47", "\u0a15\u0a71\u0a32\u0a4d\u0a39 \u0a30\u0a3e\u0a24"):
+    for phrase in (_u(0x906, 0x91c), _u(0x915, 0x932), _u(0x92a, 0x930, 0x938, 0x94b, 0x902), _u(0x906, 0x91c, 0x20, 0x938, 0x941, 0x92c, 0x939), _u(0x906, 0x91c, 0x20, 0x926, 0x94b, 0x92a, 0x939, 0x930), _u(0x915, 0x932, 0x20, 0x930, 0x93e, 0x924),
+                   _u(0xa05, 0xa71, 0xa1c), _u(0xa15, 0xa71, 0xa32, 0xa4d, 0xa39), _u(0xa05, 0xa71, 0xa1c, 0x20, 0xa38, 0xa35, 0xa47, 0xa30, 0xa47), _u(0xa15, 0xa71, 0xa32, 0xa4d, 0xa39, 0x20, 0xa30, 0xa3e, 0xa24)):
         if _contains(text, (phrase,)):
             return phrase
     return None
@@ -155,7 +155,7 @@ def _plan(text, previous):
         query = {
             "event_types": [target], "aggregation": _aggregation(text),
             "time_hint": _time_filter(text), "actor": None, "source": None,
-            "text": None, "status": "MISSED" if _contains(text, ("missed", "\u091b\u0942\u091f\u0940", "\u0a2e\u0a3f\u0a38\u0a21")) else None,
+            "text": None, "status": "MISSED" if _contains(text, ("missed", _u(0x91b, 0x942, 0x91f, 0x940), _u(0xa2e, 0xa3f, 0xa38, 0xa21))) else None,
             "limit": 20
         }
         actor = re.search(r"\b(?:from|by|with) ([\w -]{2,32}?)(?:\s+(?:today|yesterday|last|this)\b|[?.!,]|$)", text)

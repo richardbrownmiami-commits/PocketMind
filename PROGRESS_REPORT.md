@@ -347,3 +347,8 @@ The pinned MicroPython `mpy-cross` target builds to `mpy-cross/build/mpy-cross`,
 - The source-block diagnostic continued to fail at the first multilingual dictionary even after converting raw UTF-8 to `\\uXXXX` escapes. This embed profile’s lexer therefore does not accept those Unicode literal forms reliably.
 - Replaced multilingual source literals with an ASCII-only `_u()` code-point constructor. It uses MicroPython `chr()` at runtime to create the same Devanagari and Gurmukhi strings; no language aliases are removed or transliterated away.
 - Updated the MicroPython smoke cases to use the same constructor. The next host run will validate that the engine source loads and that Hindi/Punjabi queries match inside the actual runtime.
+
+
+### Remaining escaped-literal conversion
+
+A second review found a few multilingual time-hint and missed-message literals that the first source transformation left as `\\uXXXX` strings. Those remaining literals are now converted to the same `_u(codepoints...)` form, leaving the complete MicroPython engine and smoke test free of Unicode escape syntax as well as raw UTF-8 characters.
