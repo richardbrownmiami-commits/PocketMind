@@ -44,33 +44,51 @@ import kotlin.coroutines.resume
 class QuestionHarnessActivity : ComponentActivity() {
     private lateinit var chatViewModel: ChatViewModel
     private var running by mutableStateOf(false)
-    private var reportText by mutableStateOf("Tap Run test to submit the suite through the real chat flow.")
+    private var testStarted by mutableStateOf(false)
+    private var reportText by mutableStateOf("The isolated test database is not created until you start the test.")
     private val questions: List<String> by lazy { buildQuestionSet() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        lifecycleScope.launch {
-            val fakeDatabase = withContext(Dispatchers.IO) { createSeededFakeDatabase() }
-            val factory = object : ViewModelProvider.Factory {
-                @Suppress("UNCHECKED_CAST")
-                override fun <T : ViewModel> create(modelClass: Class<T>): T =
-                    ChatViewModel(application, fakeDatabase, testMode = true, closeTestDatabaseOnClear = true) as T
-            }
-            chatViewModel = ViewModelProvider(this@QuestionHarnessActivity, factory)[ChatViewModel::class.java]
-            setContent {
-                PocketMindTheme {
-                    Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("PocketMind main-chat integration test", style = MaterialTheme.typography.titleMedium)
-                        Text("The chat below is the production ChatScreen. The runner submits through the same ChatViewModel.send() method as the Send button, using only an isolated in-memory Room database.")
-                        Button(onClick = { runSuite() }, enabled = !running, modifier = Modifier.fillMaxWidth()) {
-                            Text(if (running) "Running…" else "Run test (${questions.size} questions)")
+        setContent {
+            PocketMindTheme {
+                Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("PocketMind main-chat integration test", style = MaterialTheme.typography.titleMedium)
+                    if (!testStarted) {
+                        Text("This debug-only runner uses a separate in-memory Room database. Your normal app and its database are not touched.")
+                        Button(onClick = { startTest() }, enabled = !running, modifier = Modifier.fillMaxWidth()) {
+                            Text("Run test (${questions.size} questions)")
                         }
+                    } else {
+                        Text("The production ChatScreen is connected to the isolated test database. The suite submits through ChatViewModel.send().")
                         Text(reportText, style = MaterialTheme.typography.bodySmall)
                         androidx.compose.foundation.layout.Box(Modifier.weight(1f).fillMaxWidth()) {
                             ChatScreen(chatViewModel)
                         }
                     }
                 }
+            }
+        }
+    }
+
+    private fun startTest() {
+        if (testStarted || running) return
+        running = true
+        reportText = "Creating isolated test database…"
+        lifecycleScope.launch {
+            try {
+                val fakeDatabase = withContext(Dispatchers.IO) { createSeededFakeDatabase() }
+                val factory = object : ViewModelProvider.Factory {
+                    @Suppress("UNCHECKED_CAST")
+                    override fun <T : ViewModel> create(modelClass: Class<T>): T =
+                        ChatViewModel(application, fakeDatabase, testMode = true, closeTestDatabaseOnClear = true) as T
+                }
+                chatViewModel = ViewModelProvider(this@QuestionHarnessActivity, factory)[ChatViewModel::class.java]
+                testStarted = true
+                runSuite()
+            } catch (error: Exception) {
+                running = false
+                reportText = "Could not start test: ${error.message ?: "unknown error"}"
             }
         }
     }
