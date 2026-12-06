@@ -326,3 +326,10 @@ The interpreter still rejects the engine script with a generic `SyntaxError` des
 ### mpy-cross diagnostic executable path
 
 The pinned MicroPython `mpy-cross` target builds to `mpy-cross/build/mpy-cross`, not the repository root. Corrected the preparation script to invoke the generated binary at its actual output path; the prior diagnostic run stopped before parsing the PocketMind source.
+
+
+## MicroPython parser isolation harness — 2026-12-06
+
+- The pinned `mpy-cross` compiler successfully compiles the engine source, proving the file is valid for the v1.24.1 compiler in its default configuration.
+- The embedded interpreter still reports a generic syntax error when loading the full script under PocketMind’s custom minimal configuration. The host harness now initializes a clean interpreter, tries the whole script, then isolates top-level Python blocks and reports the first failing block with its source line range.
+- This is a diagnostic-only host test change; Android runtime behavior is unchanged. The next result should identify the specific configuration-sensitive construct or show whether the issue is only whole-file execution.
