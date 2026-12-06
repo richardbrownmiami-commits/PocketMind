@@ -1,6 +1,9 @@
 """PocketMind local-first intent engine. JSON-lines in/out; no Android, SQL, DB, or network access."""
 import json
 import re
+
+def _u(*codepoints):
+    return "".join(chr(value) for value in codepoints)
 try:
     import unicodedata
 except ImportError:
@@ -11,33 +14,33 @@ MAX_INPUT_CHARS = 4000
 MAX_LIMIT = 100
 
 EVENT_ALIASES = {
-    "call": ("calls", "call", "calls", "called", "missed call", "phone call", "\u0915\u0949\u0932", "\u0a15\u0a3e\u0a32"),
+    "call": ("calls", "call", "calls", "called", "missed call", "phone call", _u(0x915, 0x949, 0x932), _u(0xa15, 0xa3e, 0xa32)),
     "sms": ("sms", "sms", "text", "texts", "text message", "message", "messages",
-            "\u0938\u0902\u0926\u0947\u0936", "\u092e\u0948\u0938\u0947\u091c", "\u090f\u0938\u090f\u092e\u090f\u0938", "\u0a38\u0a41\u0a28\u0a47\u0a39\u0a3e", "\u0a38\u0a41\u0a28\u0a47\u0a39\u0a47", "\u0a2e\u0a48\u0a38\u0a47\u0a1c"),
+            _u(0x938, 0x902, 0x926, 0x947, 0x936), _u(0x92e, 0x948, 0x938, 0x947, 0x91c), _u(0x90f, 0x938, 0x90f, 0x92e, 0x90f, 0x938), _u(0xa38, 0xa41, 0xa28, 0xa47, 0xa39, 0xa3e), _u(0xa38, 0xa41, 0xa28, 0xa47, 0xa39, 0xa47), _u(0xa2e, 0xa48, 0xa38, 0xa47, 0xa1c)),
     "notification": ("notifications", "notification", "alert", "alerts",
-                     "\u0938\u0942\u091a\u0928\u093e", "\u0928\u094b\u091f\u093f\u092b\u093f\u0915\u0947\u0936\u0928", "\u0a05\u0a32\u0a30\u0a1f", "\u0a28\u0a4b\u0a1f\u0a40\u0a2b\u0a3f\u0a15\u0a47\u0a38\u0a3c\u0a28"),
-    "reminder": ("reminders", "reminder", "task", "tasks", "\u092f\u093e\u0926", "\u0930\u093f\u092e\u093e\u0907\u0902\u0921\u0930", "\u0a2f\u0a3e\u0a26", "\u0a30\u0a40\u0a2e\u0a3e\u0a08\u0a02\u0a21\u0a30"),
-    "alarm": ("alarms", "alarm", "timer", "timers", "\u0905\u0932\u093e\u0930\u094d\u092e", "\u091f\u093e\u0907\u092e\u0930", "\u0a05\u0a32\u0a3e\u0a30\u0a2e", "\u0a1f\u0a3e\u0a08\u0a2e\u0a30"),
+                     _u(0x938, 0x942, 0x91a, 0x928, 0x93e), _u(0x928, 0x94b, 0x91f, 0x93f, 0x92b, 0x93f, 0x915, 0x947, 0x936, 0x928), _u(0xa05, 0xa32, 0xa30, 0xa1f), _u(0xa28, 0xa4b, 0xa1f, 0xa40, 0xa2b, 0xa3f, 0xa15, 0xa47, 0xa38, 0xa3c, 0xa28)),
+    "reminder": ("reminders", "reminder", "task", "tasks", _u(0x92f, 0x93e, 0x926), _u(0x930, 0x93f, 0x92e, 0x93e, 0x907, 0x902, 0x921, 0x930), _u(0xa2f, 0xa3e, 0xa26), _u(0xa30, 0xa40, 0xa2e, 0xa3e, 0xa08, 0xa02, 0xa21, 0xa30)),
+    "alarm": ("alarms", "alarm", "timer", "timers", _u(0x905, 0x932, 0x93e, 0x930, 0x94d, 0x92e), _u(0x91f, 0x93e, 0x907, 0x92e, 0x930), _u(0xa05, 0xa32, 0xa3e, 0xa30, 0xa2e), _u(0xa1f, 0xa3e, 0xa08, 0xa2e, 0xa30)),
 }
 ACTION_WORDS = {
-    "COUNT": ("how many", "count", "number of", "\u0915\u093f\u0924\u0928\u0947", "\u0915\u093f\u0924\u0928\u0940", "\u0917\u093f\u0928\u094b", "\u0a15\u0a3f\u0a70\u0a28\u0a47", "\u0a15\u0a3f\u0a70\u0a28\u0a40\u0a06\u0a02"),
-    "LATEST": ("latest", "newest", "most recent", "last", "\u0938\u092c\u0938\u0947 \u0928\u092f\u093e", "\u0928\u0935\u0940\u0928\u0924\u092e", "\u0a24\u0a3e\u0a1c\u0a3c\u0a3e"),
-    "SEARCH": ("search", "containing", "with the word", "\u091c\u093f\u0938\u092e\u0947\u0902", "jisme", "\u0a32\u0a71\u0a2d\u0a4b", "\u0a16\u0a4b\u0a1c\u0a4b"),
+    "COUNT": ("how many", "count", "number of", _u(0x915, 0x93f, 0x924, 0x928, 0x947), _u(0x915, 0x93f, 0x924, 0x928, 0x940), _u(0x917, 0x93f, 0x928, 0x94b), _u(0xa15, 0xa3f, 0xa70, 0xa28, 0xa47), _u(0xa15, 0xa3f, 0xa70, 0xa28, 0xa40, 0xa06, 0xa02)),
+    "LATEST": ("latest", "newest", "most recent", "last", _u(0x938, 0x92c, 0x938, 0x947, 0x20, 0x928, 0x92f, 0x93e), _u(0x928, 0x935, 0x940, 0x928, 0x924, 0x92e), _u(0xa24, 0xa3e, 0xa1c, 0xa3c, 0xa3e)),
+    "SEARCH": ("search", "containing", "with the word", _u(0x91c, 0x93f, 0x938, 0x92e, 0x947, 0x902), "jisme", _u(0xa32, 0xa71, 0xa2d, 0xa4b), _u(0xa16, 0xa4b, 0xa1c, 0xa4b)),
     "LIST": ("show", "list", "display", "fetch", "get", "read", "find", "check",
-             "\u0926\u093f\u0916\u093e\u0913", "dikhao", "\u0926\u093f\u0916\u093e", "\u0a2c\u0a41\u0a32\u0a3e\u0a13", "\u0a26\u0a3f\u0a16\u0a3e\u0a13", "\u0a35\u0a3f\u0a16\u0a3e\u0a13"),
+             _u(0x926, 0x93f, 0x916, 0x93e, 0x913), "dikhao", _u(0x926, 0x93f, 0x916, 0x93e), _u(0xa2c, 0xa41, 0xa32, 0xa3e, 0xa13), _u(0xa26, 0xa3f, 0xa16, 0xa3e, 0xa13), _u(0xa35, 0xa3f, 0xa16, 0xa3e, 0xa13)),
 }
 DEVICE_ACTIONS = {
-    "reminder_create": ("remind me", "create reminder", "set a reminder", "\u092f\u093e\u0926 \u0926\u093f\u0932\u093e\u0928\u093e",
-                        "\u092f\u093e\u0926 \u0915\u0930\u093e", "yaad dila", "\u0a2e\u0a48\u0a28\u0a42\u0a70 \u0a2f\u0a3e\u0a26 \u0a15\u0a30\u0a3e\u0a08\u0a02", "\u0a2f\u0a3e\u0a26 \u0a15\u0a30\u0a35\u0a3e"),
-    "alarm_create": ("set alarm", "wake me", "alarm for", "\u0905\u0932\u093e\u0930\u094d\u092e \u0932\u0917\u093e\u0913", "\u0a05\u0a32\u0a3e\u0a30\u0a2e \u0a32\u0a17\u0a3e\u0a13"),
-    "timer_create": ("set timer", "timer for", "\u091f\u093e\u0907\u092e\u0930 \u0932\u0917\u093e\u0913", "\u0a1f\u0a3e\u0a08\u0a2e\u0a30 \u0a32\u0a17\u0a3e\u0a13"),
+    "reminder_create": ("remind me", "create reminder", "set a reminder", _u(0x92f, 0x93e, 0x926, 0x20, 0x926, 0x93f, 0x932, 0x93e, 0x928, 0x93e),
+                        _u(0x92f, 0x93e, 0x926, 0x20, 0x915, 0x930, 0x93e), "yaad dila", _u(0xa2e, 0xa48, 0xa28, 0xa42, 0xa70, 0x20, 0xa2f, 0xa3e, 0xa26, 0x20, 0xa15, 0xa30, 0xa3e, 0xa08, 0xa02), _u(0xa2f, 0xa3e, 0xa26, 0x20, 0xa15, 0xa30, 0xa35, 0xa3e)),
+    "alarm_create": ("set alarm", "wake me", "alarm for", _u(0x905, 0x932, 0x93e, 0x930, 0x94d, 0x92e, 0x20, 0x932, 0x917, 0x93e, 0x913), _u(0xa05, 0xa32, 0xa3e, 0xa30, 0xa2e, 0x20, 0xa32, 0xa17, 0xa3e, 0xa13)),
+    "timer_create": ("set timer", "timer for", _u(0x91f, 0x93e, 0x907, 0x92e, 0x930, 0x20, 0x932, 0x917, 0x93e, 0x913), _u(0xa1f, 0xa3e, 0xa08, 0xa2e, 0xa30, 0x20, 0xa32, 0xa17, 0xa3e, 0xa13)),
 }
 CONVERSATION_MARKERS = (
     "hello", "hi", "hey", "thanks", "thank you", "good morning",
-    "\u0928\u092e\u0938\u094d\u0924\u0947", "\u0927\u0928\u094d\u092f\u0935\u093e\u0926", "\u0a38\u0a24 \u0a38\u0a4d\u0a30\u0a40 \u0a05\u0a15\u0a3e\u0a32", "\u0a27\u0a70\u0a28\u0a35\u0a3e\u0a26",
+    _u(0x928, 0x92e, 0x938, 0x94d, 0x924, 0x947), _u(0x927, 0x928, 0x94d, 0x92f, 0x935, 0x93e, 0x926), _u(0xa38, 0xa24, 0x20, 0xa38, 0xa4d, 0xa30, 0xa40, 0x20, 0xa05, 0xa15, 0xa3e, 0xa32), _u(0xa27, 0xa70, 0xa28, 0xa35, 0xa3e, 0xa26),
 )
-CONCEPTUAL_MARKERS = ("what is", "what's", "what are", "explain", "tell me about", "\u0915\u094d\u092f\u093e \u0939\u0948", "\u0915\u094d\u092f\u093e \u0939\u094b\u0924\u093e", "\u0a15\u0a40 \u0a39\u0a48", "\u0a15\u0a40 \u0a39\u0a41\u0a70\u0a26\u0a3e")
-QUERY_MARKERS = ("how many", "who", "what", "when", "where", "did", "does", "do", "has", "have", "any", "my", "\u092e\u0947\u0930\u0947", "\u092e\u0947\u0930\u0940", "\u092e\u0947\u0930\u093e", "\u0a2e\u0a47\u0a30\u0a47", "\u0a2e\u0a47\u0a30\u0a40", "\u0a2e\u0a47\u0a30\u0a3e", "\u0915\u093f\u0924\u0928\u0947", "\u0915\u093f\u0924\u0928\u0940", "\u0a15\u0a3f\u0a70\u0a28\u0a47", "\u0a15\u0a3f\u0a70\u0a28\u0a40\u0a06\u0a02")
+CONCEPTUAL_MARKERS = ("what is", "what's", "what are", "explain", "tell me about", _u(0x915, 0x94d, 0x92f, 0x93e, 0x20, 0x939, 0x948), _u(0x915, 0x94d, 0x92f, 0x93e, 0x20, 0x939, 0x94b, 0x924, 0x93e), _u(0xa15, 0xa40, 0x20, 0xa39, 0xa48), _u(0xa15, 0xa40, 0x20, 0xa39, 0xa41, 0xa70, 0xa26, 0xa3e))
+QUERY_MARKERS = ("how many", "who", "what", "when", "where", "did", "does", "do", "has", "have", "any", "my", _u(0x92e, 0x947, 0x930, 0x947), _u(0x92e, 0x947, 0x930, 0x940), _u(0x92e, 0x947, 0x930, 0x93e), _u(0xa2e, 0xa47, 0xa30, 0xa47), _u(0xa2e, 0xa47, 0xa30, 0xa40), _u(0xa2e, 0xa47, 0xa30, 0xa3e), _u(0x915, 0x93f, 0x924, 0x928, 0x947), _u(0x915, 0x93f, 0x924, 0x928, 0x940), _u(0xa15, 0xa3f, 0xa70, 0xa28, 0xa47), _u(0xa15, 0xa3f, 0xa70, 0xa28, 0xa40, 0xa06, 0xa02))
 FOLLOW_UP_TIMES = (
     "today", "yesterday", "this morning", "this afternoon", "this evening",
     "last night", "last week", "this week", "since morning", "since noon",
@@ -46,7 +49,7 @@ FOLLOW_UP_TIMES = (
 def _normalise(value):
     if unicodedata is not None and hasattr(unicodedata, "normalize"):
         value = unicodedata.normalize("NFKC", value)
-    value = value.lower().replace("\u2019", "'")
+    value = value.lower().replace(_u(0x2019), "'")
     value = re.sub(r"[\t\r\n]+", " ", value)
     return re.sub(r"\s+", " ", value).strip()
 

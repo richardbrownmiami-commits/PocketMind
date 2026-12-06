@@ -1,8 +1,8 @@
 def check(v, label):
     if not v: raise Exception("MicroPython assertion failed: " + label)
 p=handle({"text":"Show my calls this week"});check(p["route"]=="DEVICE_DATA" and p["query"]["event_types"]==["call"],"English")
-p=handle({"text":"\u092e\u0947\u0930\u0947 \u090f\u0938\u090f\u092e\u090f\u0938 \u0926\u093f\u0916\u093e\u0913"});check(p["route"]=="DEVICE_DATA","Hindi")
-p=handle({"text":"\u0a2e\u0a47\u0a30\u0a47 \u0a38\u0a41\u0a28\u0a47\u0a39\u0a47 \u0a26\u0a3f\u0a16\u0a3e\u0a13"});check(p["route"]=="DEVICE_DATA","Punjabi")
+p=handle({"text":_u(0x92e, 0x947, 0x930, 0x947, 0x20, 0x90f, 0x938, 0x90f, 0x92e, 0x90f, 0x938, 0x20, 0x926, 0x93f, 0x916, 0x93e, 0x913)});check(p["route"]=="DEVICE_DATA","Hindi")
+p=handle({"text":_u(0xa2e, 0xa47, 0xa30, 0xa47, 0x20, 0xa38, 0xa41, 0xa28, 0xa47, 0xa39, 0xa47, 0x20, 0xa26, 0xa3f, 0xa16, 0xa3e, 0xa13)});check(p["route"]=="DEVICE_DATA","Punjabi")
 p=handle({"text":"What is SMS?"});check(p["route"]=="AI_REQUIRED","conceptual fallback")
 p=handle({"text":"Set alarm for 7 am"});check(p["route"]=="DEVICE_ACTION" and p["action"]["requires_confirmation"],"confirmation")
 a=handle({"text":"Show my SMS yesterday"});b=handle({"text":"today","context":a});check(b["query"]["event_types"]==["sms"] and b["query"]["time_hint"]=="today","follow-up")

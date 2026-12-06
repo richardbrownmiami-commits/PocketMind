@@ -340,3 +340,10 @@ The pinned MicroPython `mpy-cross` target builds to `mpy-cross/build/mpy-cross`,
 - The parser isolation harness narrowed the embedded source-load failure to the first top-level phrase dictionary containing raw Devanagari and Gurmukhi source characters (engine line 13). The pinned `mpy-cross` compiler accepted the same file, but the embedded port lexer rejected the raw UTF-8 source block.
 - Converted non-ASCII source characters in the engine and its MicroPython smoke test into `\\uXXXX` string escapes. The interpreter still constructs the original Hindi/Punjabi Unicode strings at runtime; only the source representation is ASCII-safe.
 - Kept Unicode string support enabled in the runtime. The next host smoke run verifies that Hindi/Punjabi matching works after the escaped literals are decoded.
+
+
+## MicroPython Unicode literal compatibility adjustment — 2026-12-06
+
+- The source-block diagnostic continued to fail at the first multilingual dictionary even after converting raw UTF-8 to `\\uXXXX` escapes. This embed profile’s lexer therefore does not accept those Unicode literal forms reliably.
+- Replaced multilingual source literals with an ASCII-only `_u()` code-point constructor. It uses MicroPython `chr()` at runtime to create the same Devanagari and Gurmukhi strings; no language aliases are removed or transliterated away.
+- Updated the MicroPython smoke cases to use the same constructor. The next host run will validate that the engine source loads and that Hindi/Punjabi queries match inside the actual runtime.
