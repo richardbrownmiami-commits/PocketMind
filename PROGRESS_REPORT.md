@@ -232,3 +232,8 @@ The previous APK contained neither a Python runtime nor the Python engine asset.
 - The workflow then stopped before runtime compilation because the new preparation script had been committed without its executable bit. The script is now stored as mode `100755`.
 - Review also caught escaping errors in the first CMake and shell-script versions before the native build stage. The CMake variable references and the quoted `MP_CONFIGFILE` argument are corrected, and the MicroPython JSON error path no longer passes CPython-only keyword arguments to `json.dumps`.
 - The first run did not compile MicroPython or produce an APK. The next workflow run is the actual runtime/NDK validation gate.
+
+
+### Embed configuration quoting follow-up
+
+The source-generation script now passes `MP_CONFIGFILE` with a single escaped quote layer to the host source generator. The previous attempt failed before compilation, so no runtime or APK success is claimed.

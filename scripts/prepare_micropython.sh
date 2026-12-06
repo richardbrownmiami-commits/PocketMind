@@ -8,7 +8,7 @@ mkdir -p "$(dirname "$MPY")"
 if [[ ! -d "$MPY/.git" ]]; then git clone --filter=blob:none https://github.com/micropython/micropython.git "$MPY"; fi
 git -C "$MPY" fetch --depth 1 origin "$REF"
 git -C "$MPY" checkout --detach "$REF"
-make -C "$MPY/examples/embedding" -f micropython_embed.mk MICROPYTHON_TOP="$MPY" PACKAGE_DIR="$OUT" CFLAGS_EXTRA="-DMP_CONFIGFILE='\\"$ROOT/app/src/main/cpp/mpconfigport.h\\"'"
+make -C "$MPY/examples/embedding" -f micropython_embed.mk MICROPYTHON_TOP="$MPY" PACKAGE_DIR="$OUT" CFLAGS_EXTRA="-DMP_CONFIGFILE='\"$ROOT/app/src/main/cpp/mpconfigport.h\"'"
 test -s "$OUT/port/micropython_embed.h"
 test -s "$OUT/port/embed_util.c"
 echo "Prepared MicroPython $REF"
