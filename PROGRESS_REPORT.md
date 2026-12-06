@@ -321,3 +321,8 @@ The previous run confirmed the two header insertions were present in the tempora
 ## MicroPython source parser diagnostic gate — 2026-12-06
 
 The interpreter still rejects the engine script with a generic `SyntaxError` despite enabling Unicode strings and detailed error reporting. Added a pinned v1.24.1 `mpy-cross` compilation of the same script to the preparation step. This separates a source-language incompatibility (which will report a source line) from an embed-runtime import/configuration problem. The `.mpy` output is a build-time diagnostic only; Android continues loading the Python source in the embedded interpreter.
+
+
+### mpy-cross diagnostic executable path
+
+The pinned MicroPython `mpy-cross` target builds to `mpy-cross/build/mpy-cross`, not the repository root. Corrected the preparation script to invoke the generated binary at its actual output path; the prior diagnostic run stopped before parsing the PocketMind source.
