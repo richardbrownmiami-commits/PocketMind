@@ -1,0 +1,75 @@
+{"text":"show unread notifications from WhatsApp yesterday","expectedRoute":"DEVICE_DATA","category":"compound"}
+{"text":"count notifications from Gmail today","expectedRoute":"DEVICE_DATA","category":"compound"}
+{"text":"list SMS from Alice yesterday","expectedRoute":"DEVICE_DATA","category":"compound"}
+{"text":"show messages from Bob containing lunch","expectedRoute":"DEVICE_DATA","category":"compound"}
+{"text":"find calls from Alice this week","expectedRoute":"DEVICE_DATA","category":"compound"}
+{"text":"count missed calls yesterday","expectedRoute":"DEVICE_DATA","category":"compound"}
+{"text":"show outgoing calls from Bob today","expectedRoute":"DEVICE_DATA","category":"compound"}
+{"text":"list pending reminders about groceries","expectedRoute":"DEVICE_DATA","category":"compound"}
+{"text":"show completed reminders from last week","expectedRoute":"DEVICE_DATA","category":"compound"}
+{"text":"count enabled alarms","expectedRoute":"DEVICE_DATA","category":"compound"}
+{"text":"show timers created today","expectedRoute":"DEVICE_DATA","category":"compound"}
+{"text":"list unread alerts containing invoice","expectedRoute":"DEVICE_DATA","category":"compound"}
+{"text":"show notifications by app today","expectedRoute":"DEVICE_DATA","category":"compound"}
+{"text":"count SMS from Alice this week","expectedRoute":"DEVICE_DATA","category":"compound"}
+{"text":"show calls containing no answer yesterday","expectedRoute":"DEVICE_DATA","category":"compound"}
+{"text":"list alarms scheduled for tomorrow","expectedRoute":"DEVICE_DATA","category":"compound"}
+{"text":"show reminders with dentist in the title","expectedRoute":"DEVICE_DATA","category":"compound"}
+{"text":"count notifications from WhatsApp this month","expectedRoute":"DEVICE_DATA","category":"compound"}
+{"text":"show incoming calls from Alice yesterday","expectedRoute":"DEVICE_DATA","category":"compound"}
+{"text":"list unread messages containing urgent","expectedRoute":"DEVICE_DATA","category":"compound"}
+{"text":"show the latest notification from Gmail","expectedRoute":"DEVICE_DATA","category":"compound"}
+{"text":"find SMS mentioning project from Alice","expectedRoute":"DEVICE_DATA","category":"compound"}
+{"text":"show missed calls by contact","expectedRoute":"DEVICE_DATA","category":"compound"}
+{"text":"count calls from Bob last 7 days","expectedRoute":"DEVICE_DATA","category":"compound"}
+{"text":"list reminders due today by status","expectedRoute":"DEVICE_DATA","category":"compound"}
+{"text":"show alarms by type","expectedRoute":"DEVICE_DATA","category":"compound"}
+{"text":"show notifications containing package from Amazon","expectedRoute":"DEVICE_DATA","category":"compound"}
+{"text":"show messages from Alice today","expectedRoute":"DEVICE_DATA","category":"compound"}
+{"text":"count timers this week","expectedRoute":"DEVICE_DATA","category":"compound"}
+{"text":"show outgoing calls by contact","expectedRoute":"DEVICE_DATA","category":"compound"}
+{"text":"show unread notifications from Mail containing invoice today","expectedRoute":"DEVICE_DATA","category":"compound"}
+{"text":"count alerts from WhatsApp yesterday","expectedRoute":"DEVICE_DATA","category":"compound"}
+{"text":"list notifications from Chat this week containing meeting","expectedRoute":"DEVICE_DATA","category":"compound"}
+{"text":"show read notifications from Gmail today","expectedRoute":"DEVICE_DATA","category":"compound"}
+{"text":"find SMS from Alice containing meeting yesterday","expectedRoute":"DEVICE_DATA","category":"compound"}
+{"text":"count outgoing messages from Bob this week","expectedRoute":"DEVICE_DATA","category":"compound"}
+{"text":"show unread SMS from Alice today","expectedRoute":"DEVICE_DATA","category":"compound"}
+{"text":"list texts containing urgent from Bob","expectedRoute":"DEVICE_DATA","category":"compound"}
+{"text":"show incoming SMS by sender","expectedRoute":"DEVICE_DATA","category":"compound"}
+{"text":"count messages containing project this month","expectedRoute":"DEVICE_DATA","category":"compound"}
+{"text":"show missed calls from Alice yesterday","expectedRoute":"DEVICE_DATA","category":"compound"}
+{"text":"count outgoing calls this week","expectedRoute":"DEVICE_DATA","category":"compound"}
+{"text":"list calls from Bob today by contact","expectedRoute":"DEVICE_DATA","category":"compound"}
+{"text":"show incoming calls from Alice last 7 days","expectedRoute":"DEVICE_DATA","category":"compound"}
+{"text":"find missed calls by status","expectedRoute":"DEVICE_DATA","category":"compound"}
+{"text":"show pending reminders containing groceries today","expectedRoute":"DEVICE_DATA","category":"compound"}
+{"text":"count completed reminders this week","expectedRoute":"DEVICE_DATA","category":"compound"}
+{"text":"list reminders by status today","expectedRoute":"DEVICE_DATA","category":"compound"}
+{"text":"find reminders with dentist this month","expectedRoute":"DEVICE_DATA","category":"compound"}
+{"text":"show tasks containing shopping from yesterday","expectedRoute":"DEVICE_DATA","category":"compound"}
+{"text":"show enabled alarms by status","expectedRoute":"DEVICE_DATA","category":"compound"}
+{"text":"count disabled alarms this week","expectedRoute":"DEVICE_DATA","category":"compound"}
+{"text":"list alarms scheduled tomorrow by type","expectedRoute":"DEVICE_DATA","category":"compound"}
+{"text":"show active timers by status","expectedRoute":"DEVICE_DATA","category":"compound"}
+{"text":"find timers containing tea today","expectedRoute":"DEVICE_DATA","category":"compound"}
+{"text":"show notifications from WhatsApp with lunch yesterday","expectedRoute":"DEVICE_DATA","category":"compound"}
+{"text":"list SMS from Alice containing urgent this week","expectedRoute":"DEVICE_DATA","category":"compound"}
+{"text":"count missed calls from Bob last 7 days","expectedRoute":"DEVICE_DATA","category":"compound"}
+{"text":"show reminders due today by status","expectedRoute":"DEVICE_DATA","category":"compound"}
+{"text":"show timers and alarms by type","expectedRoute":"DEVICE_DATA","category":"compound"}
+
+{"text":"what last 4hours notification i have from alive and does it gave any misscall as well","expectedRoute":"DEVICE_DATA"}
+{"text":"show notifications from Gmail and missed calls","expectedRoute":"DEVICE_DATA"}
+{"text":"list SMS from Alice and notifications from WhatsApp","expectedRoute":"DEVICE_DATA"}
+{"text":"show unread notifications from Calendar plus missed calls from John","expectedRoute":"DEVICE_DATA"}
+{"text":"calls from Maya yesterday and texts from Bob","expectedRoute":"DEVICE_DATA"}
+{"text":"notifications on WhatsApp last 2 hours and missed calls as well","expectedRoute":"DEVICE_DATA"}
+{"text":"show SMS by Alice then calls by Bob","expectedRoute":"DEVICE_DATA"}
+{"text":"notifications of Gmail and messages from Sam","expectedRoute":"DEVICE_DATA"}
+{"text":"show calls after lunch and notifications tonight","expectedRoute":"DEVICE_DATA"}
+{"text":"miss call and SMS from Alice","expectedRoute":"DEVICE_DATA"}
+{"text":"show notifications from an unknown app and missed calls","expectedRoute":"DEVICE_DATA"}
+{"text":"how many notifications since noon and any missed calls","expectedRoute":"DEVICE_DATA"}
+{"text":"read my latest SMS and show the latest notifications","expectedRoute":"DEVICE_DATA"}
+{"text":"notifications from Gmail last 4 hours as well as calls from Alice last 2 hours","expectedRoute":"DEVICE_DATA"}

@@ -1,0 +1,60 @@
+{"text":"what about yesterday","expectedRoute":"DEVICE_DATA","category":"followup","contextType":"notification"}
+{"text":"and today","expectedRoute":"DEVICE_DATA","category":"followup","contextType":"sms"}
+{"text":"show those from last week","expectedRoute":"DEVICE_DATA","category":"followup","contextType":"call"}
+{"text":"which ones were unread","expectedRoute":"DEVICE_DATA","category":"followup","contextType":"reminder"}
+{"text":"more details","expectedRoute":"DEVICE_DATA","category":"followup","contextType":"alarm"}
+{"text":"from them today","expectedRoute":"DEVICE_DATA","category":"followup","contextType":"notification"}
+{"text":"what about this week","expectedRoute":"DEVICE_DATA","category":"followup","contextType":"sms"}
+{"text":"and yesterday","expectedRoute":"DEVICE_DATA","category":"followup","contextType":"call"}
+{"text":"show those from WhatsApp","expectedRoute":"DEVICE_DATA","category":"followup","contextType":"reminder"}
+{"text":"which ones were latest","expectedRoute":"DEVICE_DATA","category":"followup","contextType":"alarm"}
+{"text":"what about last 7 days","expectedRoute":"DEVICE_DATA","category":"followup","contextType":"notification"}
+{"text":"and this morning","expectedRoute":"DEVICE_DATA","category":"followup","contextType":"sms"}
+{"text":"more details from them","expectedRoute":"DEVICE_DATA","category":"followup","contextType":"call"}
+{"text":"show those containing invoice","expectedRoute":"DEVICE_DATA","category":"followup","contextType":"reminder"}
+{"text":"which ones were missed","expectedRoute":"DEVICE_DATA","category":"followup","contextType":"alarm"}
+{"text":"what about pending","expectedRoute":"DEVICE_DATA","category":"followup","contextType":"notification"}
+{"text":"and today by app","expectedRoute":"DEVICE_DATA","category":"followup","contextType":"sms"}
+{"text":"show those from Alice","expectedRoute":"DEVICE_DATA","category":"followup","contextType":"call"}
+{"text":"what about outgoing","expectedRoute":"DEVICE_DATA","category":"followup","contextType":"reminder"}
+{"text":"from them yesterday","expectedRoute":"DEVICE_DATA","category":"followup","contextType":"alarm"}
+{"text":"what about this morning","expectedRoute":"DEVICE_DATA","category":"followup","contextType":"notification"}
+{"text":"and this afternoon","expectedRoute":"DEVICE_DATA","category":"followup","contextType":"sms"}
+{"text":"show those from yesterday","expectedRoute":"DEVICE_DATA","category":"followup","contextType":"call"}
+{"text":"which ones arrived today","expectedRoute":"DEVICE_DATA","category":"followup","contextType":"reminder"}
+{"text":"more details about those","expectedRoute":"DEVICE_DATA","category":"followup","contextType":"alarm"}
+{"text":"from them this week","expectedRoute":"DEVICE_DATA","category":"followup","contextType":"notification"}
+{"text":"what about last month","expectedRoute":"DEVICE_DATA","category":"followup","contextType":"sms"}
+{"text":"and last night","expectedRoute":"DEVICE_DATA","category":"followup","contextType":"call"}
+{"text":"show those from Mail","expectedRoute":"DEVICE_DATA","category":"followup","contextType":"reminder"}
+{"text":"which ones contained invoice","expectedRoute":"DEVICE_DATA","category":"followup","contextType":"alarm"}
+{"text":"what about unread ones","expectedRoute":"DEVICE_DATA","category":"followup","contextType":"notification"}
+{"text":"and read ones","expectedRoute":"DEVICE_DATA","category":"followup","contextType":"sms"}
+{"text":"show those by sender","expectedRoute":"DEVICE_DATA","category":"followup","contextType":"call"}
+{"text":"which ones were outgoing","expectedRoute":"DEVICE_DATA","category":"followup","contextType":"reminder"}
+{"text":"more details for Alice","expectedRoute":"DEVICE_DATA","category":"followup","contextType":"alarm"}
+{"text":"from them last 7 days","expectedRoute":"DEVICE_DATA","category":"followup","contextType":"notification"}
+{"text":"what about pending tasks","expectedRoute":"DEVICE_DATA","category":"followup","contextType":"sms"}
+{"text":"and completed ones","expectedRoute":"DEVICE_DATA","category":"followup","contextType":"call"}
+{"text":"show those from WhatsApp yesterday","expectedRoute":"DEVICE_DATA","category":"followup","contextType":"reminder"}
+{"text":"which ones were from Bob","expectedRoute":"DEVICE_DATA","category":"followup","contextType":"alarm"}
+{"text":"what about alarms","expectedRoute":"DEVICE_DATA","category":"followup","contextType":"notification"}
+{"text":"and timers","expectedRoute":"DEVICE_DATA","category":"followup","contextType":"sms"}
+{"text":"show those by app","expectedRoute":"DEVICE_DATA","category":"followup","contextType":"call"}
+{"text":"which ones were missed yesterday","expectedRoute":"DEVICE_DATA","category":"followup","contextType":"reminder"}
+{"text":"more details from yesterday","expectedRoute":"DEVICE_DATA","category":"followup","contextType":"alarm"}
+{"text":"from them this month","expectedRoute":"DEVICE_DATA","category":"followup","contextType":"notification"}
+{"text":"what about the latest one","expectedRoute":"DEVICE_DATA","category":"followup","contextType":"sms"}
+{"text":"and the earliest one","expectedRoute":"DEVICE_DATA","category":"followup","contextType":"call"}
+{"text":"show those containing meeting","expectedRoute":"DEVICE_DATA","category":"followup","contextType":"reminder"}
+{"text":"which ones were received","expectedRoute":"DEVICE_DATA","category":"followup","contextType":"alarm"}
+{"text":"what about reminders","expectedRoute":"DEVICE_DATA","category":"followup","contextType":"notification"}
+{"text":"and calls","expectedRoute":"DEVICE_DATA","category":"followup","contextType":"sms"}
+{"text":"show those from Alice today","expectedRoute":"DEVICE_DATA","category":"followup","contextType":"call"}
+{"text":"which ones were incoming","expectedRoute":"DEVICE_DATA","category":"followup","contextType":"reminder"}
+{"text":"more details by status","expectedRoute":"DEVICE_DATA","category":"followup","contextType":"alarm"}
+{"text":"from them last week","expectedRoute":"DEVICE_DATA","category":"followup","contextType":"notification"}
+{"text":"what about notifications","expectedRoute":"DEVICE_DATA","category":"followup","contextType":"sms"}
+{"text":"and SMS","expectedRoute":"DEVICE_DATA","category":"followup","contextType":"call"}
+{"text":"show those from Gmail","expectedRoute":"DEVICE_DATA","category":"followup","contextType":"reminder"}
+{"text":"which ones were still unread","expectedRoute":"DEVICE_DATA","category":"followup","contextType":"alarm"}

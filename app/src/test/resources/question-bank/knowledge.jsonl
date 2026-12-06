@@ -1,0 +1,40 @@
+{"text":"what is photosynthesis","expectedRoute":"KNOWLEDGE","category":"knowledge"}
+{"text":"who is Ada Lovelace","expectedRoute":"KNOWLEDGE","category":"knowledge"}
+{"text":"explain quantum computing","expectedRoute":"KNOWLEDGE","category":"knowledge"}
+{"text":"why does the moon change shape","expectedRoute":"KNOWLEDGE","category":"knowledge"}
+{"text":"how does a battery work","expectedRoute":"KNOWLEDGE","category":"knowledge"}
+{"text":"define machine learning","expectedRoute":"KNOWLEDGE","category":"knowledge"}
+{"text":"latest news about space","expectedRoute":"KNOWLEDGE","category":"knowledge"}
+{"text":"search the web for Android 11","expectedRoute":"KNOWLEDGE","category":"knowledge"}
+{"text":"what is the capital of Japan","expectedRoute":"KNOWLEDGE","category":"knowledge"}
+{"text":"who is the author of Dune","expectedRoute":"KNOWLEDGE","category":"knowledge"}
+{"text":"explain gravity","expectedRoute":"KNOWLEDGE","category":"knowledge"}
+{"text":"why does rain fall","expectedRoute":"KNOWLEDGE","category":"knowledge"}
+{"text":"how does Wi-Fi work","expectedRoute":"KNOWLEDGE","category":"knowledge"}
+{"text":"define entropy","expectedRoute":"KNOWLEDGE","category":"knowledge"}
+{"text":"what is a black hole","expectedRoute":"KNOWLEDGE","category":"knowledge"}
+{"text":"who is Marie Curie","expectedRoute":"KNOWLEDGE","category":"knowledge"}
+{"text":"latest news about science","expectedRoute":"KNOWLEDGE","category":"knowledge"}
+{"text":"search the web for Kotlin documentation","expectedRoute":"KNOWLEDGE","category":"knowledge"}
+{"text":"how does solar power work","expectedRoute":"KNOWLEDGE","category":"knowledge"}
+{"text":"what is the history of the internet","expectedRoute":"KNOWLEDGE","category":"knowledge"}
+{"text":"what are black holes","expectedRoute":"KNOWLEDGE","category":"knowledge"}
+{"text":"where is the Eiffel Tower","expectedRoute":"KNOWLEDGE","category":"knowledge"}
+{"text":"when was the first iPhone released","expectedRoute":"KNOWLEDGE","category":"knowledge"}
+{"text":"how to make a paper airplane","expectedRoute":"KNOWLEDGE","category":"knowledge"}
+{"text":"what causes thunderstorms","expectedRoute":"KNOWLEDGE","category":"knowledge"}
+{"text":"what is the difference between RAM and storage","expectedRoute":"KNOWLEDGE","category":"knowledge"}
+{"text":"compare Kotlin and Java","expectedRoute":"KNOWLEDGE","category":"knowledge"}
+{"text":"meaning of photosynthesis","expectedRoute":"KNOWLEDGE","category":"knowledge"}
+{"text":"history of the Roman Empire","expectedRoute":"KNOWLEDGE","category":"knowledge"}
+{"text":"can you explain neural networks","expectedRoute":"KNOWLEDGE","category":"knowledge"}
+{"text":"what are the northern lights","expectedRoute":"KNOWLEDGE","category":"knowledge"}
+{"text":"where is Mount Everest","expectedRoute":"KNOWLEDGE","category":"knowledge"}
+{"text":"when was the internet invented","expectedRoute":"KNOWLEDGE","category":"knowledge"}
+{"text":"how to grow basil","expectedRoute":"KNOWLEDGE","category":"knowledge"}
+{"text":"what causes tides","expectedRoute":"KNOWLEDGE","category":"knowledge"}
+{"text":"difference between weather and climate","expectedRoute":"KNOWLEDGE","category":"knowledge"}
+{"text":"compare solar and wind power","expectedRoute":"KNOWLEDGE","category":"knowledge"}
+{"text":"meaning of entropy in physics","expectedRoute":"KNOWLEDGE","category":"knowledge"}
+{"text":"history of Android","expectedRoute":"KNOWLEDGE","category":"knowledge"}
+{"text":"can you explain machine learning","expectedRoute":"KNOWLEDGE","category":"knowledge"}

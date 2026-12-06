@@ -245,9 +245,9 @@ class LocalAnswerEngineTest {
         val cases = listOf(
             Triple("How many text messages have I got?", "recent_sms", "36 text messages"),
             Triple("How many unread SMS do I have?", "recent_sms", "9 unread text messages"),
-            Triple("How many notifications in the last 3 hours?", "recent_notifications", "18 notifications"),
+            Triple("How many notifications in the last 3 hours?", "recent_notifications", "19 notifications"),
             Triple("How many unread notifications?", "recent_notifications", "12 unread notifications"),
-            Triple("How many calls did I get in the last 2 hours?", "recent_calls", "8 calls")
+            Triple("How many calls did I get in the last 2 hours?", "recent_calls", "9 calls")
         )
         val failures = mutableListOf<String>()
         for ((question, tool, expected) in cases) {

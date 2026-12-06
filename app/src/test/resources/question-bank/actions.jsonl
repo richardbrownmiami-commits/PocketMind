@@ -1,0 +1,50 @@
+{"text":"set an alarm for 7 am","expectedRoute":"DEVICE_ACTION","category":"action"}
+{"text":"set a reminder for tomorrow","expectedRoute":"DEVICE_ACTION","category":"action"}
+{"text":"create a reminder to buy milk","expectedRoute":"DEVICE_ACTION","category":"action"}
+{"text":"send a message to Alice","expectedRoute":"DEVICE_ACTION","category":"action"}
+{"text":"send SMS to Bob","expectedRoute":"DEVICE_ACTION","category":"action"}
+{"text":"call Alice","expectedRoute":"DEVICE_ACTION","category":"action"}
+{"text":"phone Bob","expectedRoute":"DEVICE_ACTION","category":"action"}
+{"text":"start a timer for ten minutes","expectedRoute":"DEVICE_ACTION","category":"action"}
+{"text":"set a timer for five minutes","expectedRoute":"DEVICE_ACTION","category":"action"}
+{"text":"delete my reminder","expectedRoute":"DEVICE_ACTION","category":"action"}
+{"text":"add a reminder for dentist","expectedRoute":"DEVICE_ACTION","category":"action"}
+{"text":"schedule a reminder for Friday","expectedRoute":"DEVICE_ACTION","category":"action"}
+{"text":"cancel my alarm","expectedRoute":"DEVICE_ACTION","category":"action"}
+{"text":"stop the timer","expectedRoute":"DEVICE_ACTION","category":"action"}
+{"text":"mark this notification as read","expectedRoute":"DEVICE_ACTION","category":"action"}
+{"text":"send a message saying hello","expectedRoute":"DEVICE_ACTION","category":"action"}
+{"text":"create reminder for the meeting","expectedRoute":"DEVICE_ACTION","category":"action"}
+{"text":"please call John","expectedRoute":"DEVICE_ACTION","category":"action"}
+{"text":"remove the reminder","expectedRoute":"DEVICE_ACTION","category":"action"}
+{"text":"set an alarm for tomorrow morning","expectedRoute":"DEVICE_ACTION","category":"action"}
+{"text":"please set an alarm for six","expectedRoute":"DEVICE_ACTION","category":"action"}
+{"text":"create a reminder to call mom","expectedRoute":"DEVICE_ACTION","category":"action"}
+{"text":"add a reminder for my appointment","expectedRoute":"DEVICE_ACTION","category":"action"}
+{"text":"schedule a reminder for tomorrow morning","expectedRoute":"DEVICE_ACTION","category":"action"}
+{"text":"send a message to Bob saying hello","expectedRoute":"DEVICE_ACTION","category":"action"}
+{"text":"send SMS to Alice about dinner","expectedRoute":"DEVICE_ACTION","category":"action"}
+{"text":"call my contact Alice","expectedRoute":"DEVICE_ACTION","category":"action"}
+{"text":"phone my friend Bob","expectedRoute":"DEVICE_ACTION","category":"action"}
+{"text":"start a timer for twenty minutes","expectedRoute":"DEVICE_ACTION","category":"action"}
+{"text":"set a timer for one hour","expectedRoute":"DEVICE_ACTION","category":"action"}
+{"text":"delete my shopping reminder","expectedRoute":"DEVICE_ACTION","category":"action"}
+{"text":"remove the dentist reminder","expectedRoute":"DEVICE_ACTION","category":"action"}
+{"text":"cancel the seven am alarm","expectedRoute":"DEVICE_ACTION","category":"action"}
+{"text":"stop my kitchen timer","expectedRoute":"DEVICE_ACTION","category":"action"}
+{"text":"mark my latest notification as read","expectedRoute":"DEVICE_ACTION","category":"action"}
+{"text":"send a text to Alice","expectedRoute":"DEVICE_ACTION","category":"action"}
+{"text":"create a reminder for next Monday","expectedRoute":"DEVICE_ACTION","category":"action"}
+{"text":"add an alarm for 8 pm","expectedRoute":"DEVICE_ACTION","category":"action"}
+{"text":"schedule a timer for ten minutes","expectedRoute":"DEVICE_ACTION","category":"action"}
+{"text":"please call Sarah","expectedRoute":"DEVICE_ACTION","category":"action"}
+{"text":"send a message to John about the meeting","expectedRoute":"DEVICE_ACTION","category":"action"}
+{"text":"set a reminder to pay the bill","expectedRoute":"DEVICE_ACTION","category":"action"}
+{"text":"cancel the timer","expectedRoute":"DEVICE_ACTION","category":"action"}
+{"text":"disable my alarm","expectedRoute":"DEVICE_ACTION","category":"action"}
+{"text":"delete the reminder named groceries","expectedRoute":"DEVICE_ACTION","category":"action"}
+{"text":"start a countdown for five minutes","expectedRoute":"DEVICE_ACTION","category":"action"}
+{"text":"send SMS saying I am late","expectedRoute":"DEVICE_ACTION","category":"action"}
+{"text":"call Bob now","expectedRoute":"DEVICE_ACTION","category":"action"}
+{"text":"create an alarm for tomorrow","expectedRoute":"DEVICE_ACTION","category":"action"}
+{"text":"mark this alert as read","expectedRoute":"DEVICE_ACTION","category":"action"}
