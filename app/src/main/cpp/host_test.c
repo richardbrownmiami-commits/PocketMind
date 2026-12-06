@@ -47,9 +47,9 @@ static int isolate_source_blocks(const char *source) {
                 int dump_line = block_start;
                 const char *dump = block;
                 while (*dump) {
-                    const char *end = strchr(dump, '\\n');
+                    const char *end = strchr(dump, '\n');
                     size_t count = end ? (size_t)(end - dump) : strlen(dump);
-                    fprintf(stderr, "%4d | %.*s\\n", dump_line++, (int)count, dump);
+                    fprintf(stderr, "%4d | %.*s\n", dump_line++, (int)count, dump);
                     if (!end) break;
                     dump = end + 1;
                 }
@@ -74,9 +74,9 @@ static int isolate_source_blocks(const char *source) {
             int dump_line = block_start;
             const char *dump = block;
             while (*dump) {
-                const char *end = strchr(dump, '\\n');
+                const char *end = strchr(dump, '\n');
                 size_t count = end ? (size_t)(end - dump) : strlen(dump);
-                fprintf(stderr, "%4d | %.*s\\n", dump_line++, (int)count, dump);
+                fprintf(stderr, "%4d | %.*s\n", dump_line++, (int)count, dump);
                 if (!end) break;
                 dump = end + 1;
             }
