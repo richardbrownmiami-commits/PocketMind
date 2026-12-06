@@ -22,7 +22,6 @@ sed -i '1i #include <stdbool.h>' "$MOD/compilecode.c"
 sed -i '1i #include "py/mpconfig.h"' "$MOD/recursiveloop.c"
 cat > "$MOD/micropython.mk" <<'EOF'
 SRC_USERMOD_C += $(USERMOD_DIR)/modjson.c $(USERMOD_DIR)/modre.c
-SRC_USERMOD_LIB_C += $(USERMOD_DIR)/charclass.c $(USERMOD_DIR)/compilecode.c $(USERMOD_DIR)/dumpcode.c $(USERMOD_DIR)/recursiveloop.c
 EOF
 
 make -C "$MPY/examples/embedding" -f micropython_embed.mk MICROPYTHON_TOP="$MPY" PACKAGE_DIR="$OUT" USER_C_MODULES="$USERMODS"

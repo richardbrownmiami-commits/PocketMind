@@ -278,3 +278,11 @@ The previous shell edit used a `\n` sequence in a `sed` insert command, which GN
 ### Regex source packaging correction
 
 The previous run confirmed the two header insertions were present in the temporary user-module copies, but the final embed package was still copying the original upstream `re1.5` C files instead of those patched copies. The preparation script now packages the patched user-module C files and the pinned upstream header together. The next host run will verify the corrected package.
+
+
+## MicroPython JSON/regex module link correction — 2026-12-06
+
+- The host linker showed that MicroPython `modre.c` already includes the `re1.5` implementation `.c` files directly. Compiling those files a second time caused duplicate symbols; CMake now excludes the included source files from its standalone source list while keeping them available as include inputs.
+- The JSON module also depends on MicroPython IO/StringIO types. Enabled the minimal `MICROPY_PY_IO` feature needed by `modjson.c` without enabling the REPL/input/readline feature set.
+- The user-module hook now registers only `modjson.c` and `modre.c`; the regex implementation remains included exactly once by upstream `modre.c`.
+- Host MicroPython smoke, Kotlin compile and APK packaging remain unverified pending the next run.
