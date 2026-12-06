@@ -82,16 +82,37 @@ def _route(text):
         return ("DEVICE_ACTION", "alarm_create")
     if _contains(text, DEVICE_ACTIONS["timer_create"]):
         return ("DEVICE_ACTION", "timer_create")
-    if _contains(text, EVENT_ALIASES["call"][1:]) and _contains(text, ACTION_WORDS["LIST"] + ACTION_WORDS["COUNT"] + QUERY_MARKERS):
-        return ("DEVICE_DATA", "call")
-    if _contains(text, EVENT_ALIASES["sms"][1:]) and _contains(text, ACTION_WORDS["LIST"] + ACTION_WORDS["COUNT"] + QUERY_MARKERS):
-        return ("DEVICE_DATA", "sms")
-    if _contains(text, EVENT_ALIASES["notification"][1:]) and _contains(text, ACTION_WORDS["LIST"] + ACTION_WORDS["COUNT"] + QUERY_MARKERS):
-        return ("DEVICE_DATA", "notification")
-    if _contains(text, EVENT_ALIASES["reminder"][1:]) and _contains(text, ACTION_WORDS["LIST"] + ACTION_WORDS["COUNT"] + QUERY_MARKERS):
-        return ("DEVICE_DATA", "reminder")
-    if _contains(text, EVENT_ALIASES["alarm"][1:]) and _contains(text, ACTION_WORDS["LIST"] + ACTION_WORDS["COUNT"] + QUERY_MARKERS):
-        return ("DEVICE_DATA", "alarm")
+    retrieval_phrases = ACTION_WORDS["COUNT"] + ACTION_WORDS["LATEST"] + ACTION_WORDS["SEARCH"] + ACTION_WORDS["LIST"]
+    if _contains(text, EVENT_ALIASES["call"][1:]):
+        if _contains(text, CONCEPTUAL_MARKERS):
+            return ("AI_REQUIRED", None)
+        if _contains(text, retrieval_phrases) or _contains(text, QUERY_MARKERS):
+            return ("DEVICE_DATA", "call")
+        return ("AI_REQUIRED", None)
+    if _contains(text, EVENT_ALIASES["sms"][1:]):
+        if _contains(text, CONCEPTUAL_MARKERS):
+            return ("AI_REQUIRED", None)
+        if _contains(text, retrieval_phrases) or _contains(text, QUERY_MARKERS):
+            return ("DEVICE_DATA", "sms")
+        return ("AI_REQUIRED", None)
+    if _contains(text, EVENT_ALIASES["notification"][1:]):
+        if _contains(text, CONCEPTUAL_MARKERS):
+            return ("AI_REQUIRED", None)
+        if _contains(text, retrieval_phrases) or _contains(text, QUERY_MARKERS):
+            return ("DEVICE_DATA", "notification")
+        return ("AI_REQUIRED", None)
+    if _contains(text, EVENT_ALIASES["reminder"][1:]):
+        if _contains(text, CONCEPTUAL_MARKERS):
+            return ("AI_REQUIRED", None)
+        if _contains(text, retrieval_phrases) or _contains(text, QUERY_MARKERS):
+            return ("DEVICE_DATA", "reminder")
+        return ("AI_REQUIRED", None)
+    if _contains(text, EVENT_ALIASES["alarm"][1:]):
+        if _contains(text, CONCEPTUAL_MARKERS):
+            return ("AI_REQUIRED", None)
+        if _contains(text, retrieval_phrases) or _contains(text, QUERY_MARKERS):
+            return ("DEVICE_DATA", "alarm")
+        return ("AI_REQUIRED", None)
     return ("AI_REQUIRED", None)
 
 def _time_filter(text):
