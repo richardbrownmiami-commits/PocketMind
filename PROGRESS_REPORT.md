@@ -273,3 +273,8 @@ The source-generation script now passes `MP_CONFIGFILE` with a single escaped qu
 ### Regex support include patch correction
 
 The previous shell edit used a `\n` sequence in a `sed` insert command, which GNU sed treated as literal text rather than two inserted header lines. The preparation script now uses two explicit single-line insert operations so `compilecode.c` receives `<stdbool.h>` and `py/mpconfig.h` correctly. The runtime build remains unvalidated until the next host smoke run passes.
+
+
+### Regex source packaging correction
+
+The previous run confirmed the two header insertions were present in the temporary user-module copies, but the final embed package was still copying the original upstream `re1.5` C files instead of those patched copies. The preparation script now packages the patched user-module C files and the pinned upstream header together. The next host run will verify the corrected package.
