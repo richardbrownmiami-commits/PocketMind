@@ -364,3 +364,16 @@ The block-isolation harness incorrectly treated an unindented closing `}`, `]`, 
 - The corrected block-isolation harness now identifies the first unsupported construct in `_route`: a nested generator expression used to flatten action phrases, alongside compact one-line conditional returns.
 - Replaced the nested generator with explicit list-building loops and expanded the one-line conditionals. Also changed the Unicode helper to use a list comprehension before `join`, reducing reliance on compact generator syntax in the constrained interpreter.
 - These changes preserve the same routing decisions and phrase set. The next embedded runtime test checks whether the complete engine now parses and executes.
+
+
+## MicroPython parser investigation — 2026-12-06
+
+### Change: conservative iteration syntax in the router
+
+**Why:** The actual embedded MicroPython host smoke test failed while compiling the _route function, although the C runtime itself compiled and linked. The error did not include a useful parser location. The router used tuple-unpacking loop targets over dictionary .items() and dictionary .values(); these have been replaced with explicit key iteration and indexed lookup to reduce parser/runtime assumptions in the constrained embedded port.
+
+**Files changed:** app/src/main/python/pocketmind_engine.py.
+
+**Expected behavior:** Routing decisions and phrase sets remain unchanged; the edit only changes how mapping entries are traversed.
+
+**Validation:** Commit pushed to mei-mei; the embedded MicroPython CI smoke test has been triggered by the source change and is the required confirmation. No successful runtime result or APK integration is claimed until that run completes.
