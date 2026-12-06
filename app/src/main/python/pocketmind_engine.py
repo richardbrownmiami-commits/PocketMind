@@ -112,14 +112,19 @@ def _aggregation(text):
     return "LIST"
 
 def _is_follow_up(text):
-    return next((phrase for phrase in FOLLOW_UP_TIMES if text == phrase), None)
+    for phrase in FOLLOW_UP_TIMES:
+        if text == phrase:
+            return phrase
+    return None
 
 def _plan(text, previous):
     # A bounded follow-up may inherit only the previous canonical event type.
     follow_up = _is_follow_up(text)
     if follow_up and isinstance(previous, dict):
         prior_query = previous.get("query")
-        prior_types = prior_query.get("event_types") if isinstance(prior_query, dict) else None
+        prior_types = None
+        if isinstance(prior_query, dict):
+            prior_types = prior_query.get("event_types")
         if isinstance(prior_types, list) and len(prior_types) == 1 and prior_types[0] in EVENT_ALIASES:
             aggregation = prior_query.get("aggregation")
             if aggregation not in ("LIST", "COUNT", "LATEST", "SEARCH"):
@@ -128,14 +133,25 @@ def _plan(text, previous):
             if not isinstance(limit, int) or limit < 1 or limit > MAX_LIMIT:
                 limit = 20
             actor = prior_query.get("actor")
+            if isinstance(actor, str):
+                actor = actor[:32]
+            else:
+                actor = None
             source = prior_query.get("source")
+            if isinstance(source, str):
+                source = source[:64]
+            else:
+                source = None
+            status = prior_query.get("status")
+            if status not in ("MISSED", "READ", "UNREAD"):
+                status = None
             query = {
                 "event_types": [prior_types[0]], "aggregation": aggregation,
                 "time_hint": follow_up,
-                "actor": actor[:32] if isinstance(actor, str) else None,
-                "source": source[:64] if isinstance(source, str) else None,
+                "actor": actor,
+                "source": source,
                 "text": None,
-                "status": prior_query.get("status") if prior_query.get("status") in ("MISSED", "READ", "UNREAD") else None,
+                "status": status,
                 "limit": limit
             }
             return {
@@ -157,10 +173,13 @@ def _plan(text, previous):
                 "action": {"id": target, "requires_confirmation": True},
                 "requires_ai": False, "reason": "recognised_device_action"}
     if route == "DEVICE_DATA":
+        status = None
+        if _contains(text, ("missed", _u(0x91b, 0x942, 0x91f, 0x940), _u(0xa2e, 0xa3f, 0xa38, 0xa21))):
+            status = "MISSED"
         query = {
             "event_types": [target], "aggregation": _aggregation(text),
             "time_hint": _time_filter(text), "actor": None, "source": None,
-            "text": None, "status": "MISSED" if _contains(text, ("missed", _u(0x91b, 0x942, 0x91f, 0x940), _u(0xa2e, 0xa3f, 0xa38, 0xa21))) else None,
+            "text": None, "status": status,
             "limit": 20
         }
         actor = re.search(r"\b(?:from|by|with) ([\w -]{2,32}?)(?:\s+(?:today|yesterday|last|this)\b|[?.!,]|$)", text)
