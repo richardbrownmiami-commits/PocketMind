@@ -264,6 +264,39 @@ class LocalAnswerEngineTest {
         assertTrue("Human-style populated Room failures:\n" + failures.joinToString("\n"), failures.isEmpty())
     }
 
+    @Test fun expandedQuestionPipelineTimeRangesAreSupported() {
+        val startOfDay = LocalTimeParser.parse("since morning", clock)
+        assertEquals(Instant.parse("2026-12-04T06:00:00Z").toEpochMilli(), startOfDay.startMillis)
+        assertEquals(clock.millis(), startOfDay.endMillis)
+
+        val sinceNoon = LocalTimeParser.parse("since noon", clock)
+        assertEquals(Instant.parse("2026-12-04T12:00:00Z").toEpochMilli(), sinceNoon.startMillis)
+        assertEquals(clock.millis(), sinceNoon.endMillis)
+
+        val thisWeek = LocalTimeParser.parse("this week", clock)
+        assertEquals(Instant.parse("2026-11-30T00:00:00Z").toEpochMilli(), thisWeek.startMillis)
+        assertEquals(clock.millis(), thisWeek.endMillis)
+
+        val twoDaysAgo = LocalTimeParser.parse("day before yesterday", clock)
+        assertEquals(Instant.parse("2026-12-02T00:00:00Z").toEpochMilli(), twoDaysAgo.startMillis)
+    }
+
+    @Test fun notificationCountUsesDatabaseTotalNotOnlyDisplayedRows() = runBlocking {
+        val now = clock.millis()
+        repeat(25) { index ->
+            database.dao().insertNotification(NotificationEntity(
+                packageName = "com.test.mail",
+                appName = "Mail",
+                title = "Fixture $index",
+                body = "Notification body",
+                receivedAt = now - index * 1000L
+            ))
+        }
+        val result = engine.answer("How many notifications?")
+        assertTrue(result.handled)
+        assertTrue("Must report all 25 rows, not the 20-row display cap: ${result.response}", result.response!!.contains("25 notifications"))
+    }
+
     @Test fun ordinarySocialConversationGetsOfflineReplyWithoutDataIntent() {
         val parser = LocalQuestionParser()
         listOf("Hey!", "How are you?", "Thanks", "What can you do?", "Good night").forEach { question ->

@@ -35,7 +35,8 @@ class LocalQuestionParser {
     private val datePhrases = listOf(
         "yesterday evening", "yesterday morning", "this morning", "this afternoon",
         "last night", "last week", "this week", "last month", "this month",
-        "yesterday", "today", "tonight", "last hour", "past hour"
+        "day before yesterday", "yesterday", "today", "tonight", "last hour", "past hour",
+        "this afternoon", "this evening", "this week", "since morning", "since noon", "since evening"
     )
 
     fun parse(text: String, previous: LocalIntent? = null): LocalIntent? {
@@ -234,7 +235,7 @@ class LocalAnswerEngine(
         addDateRange(args, query.datePhrase)
         val data = toolData("recent_notifications", args)
         val rows = data.optJSONArray("items")
-        val count = rows?.length() ?: 0
+        val count = data.optInt("total_count", rows?.length() ?: 0)
         if (count == 0) return emptyLookup(data, "I couldn't find any captured notifications.")
         if (query.action == LocalQueryAction.COUNT) {
             val noun = if (count == 1) "notification" else "notifications"

@@ -222,11 +222,34 @@ object LocalTimeParser {
                 val end = thisMonday.atStartOfDay(zone).toInstant().minusMillis(1)
                 return instantRange(start, end)
             }
+            "this week" -> {
+                val monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+                return instantRange(monday.atStartOfDay(zone).toInstant(), clock.instant())
+            }
+            "day before yesterday" -> return day(today.minusDays(2))
+            "this afternoon" -> return localRange(today, LocalTime.of(13, 0), LocalTime.of(17, 0))
+            "this evening", "since evening" -> {
+                val start = ZonedDateTime.of(today, LocalTime.of(18, 0), zone).toInstant()
+                return instantRange(start, clock.instant())
+            }
+            "since morning" -> {
+                val start = ZonedDateTime.of(today, LocalTime.of(6, 0), zone).toInstant()
+                return instantRange(start, clock.instant())
+            }
+            "since noon" -> {
+                val start = ZonedDateTime.of(today, LocalTime.NOON, zone).toInstant()
+                return instantRange(start, clock.instant())
+            }
         }
 
-        weekdays[phrase]?.let { weekday ->
-            val next = today.with(TemporalAdjusters.next(weekday))
-            return day(next)
+        val weekdayPhrase = phrase.removePrefix("on ").trim()
+        weekdays[weekdayPhrase]?.let { weekday ->
+            val target = if (phrase.startsWith("on ")) {
+                today.with(TemporalAdjusters.previousOrSame(weekday))
+            } else {
+                today.with(TemporalAdjusters.next(weekday))
+            }
+            return day(target)
         }
         durationPattern.matchEntire(phrase)?.let { match ->
             val minutes = match.groupValues[1].toLong()
