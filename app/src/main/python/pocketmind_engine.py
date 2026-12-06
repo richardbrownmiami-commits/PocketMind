@@ -185,8 +185,7 @@ def process_line(line):
         request = json.loads(line)
         return json.dumps({"ok": True, "plan": handle(request)})
     except Exception as exc:
-        return json.dumps({"ok": False, "error": str(exc)[:160]},
-                          ensure_ascii=False, separators=(",", ":"))
+        return json.dumps({"ok": False, "error": str(exc)[:160]})
 
 def main():
     import sys

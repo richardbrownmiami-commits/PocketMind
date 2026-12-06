@@ -224,3 +224,11 @@ The previous APK contained neither a Python runtime nor the Python engine asset.
 - Kotlin compilation, JVM tests, debug/release builds, and APK archive checks are pending the new workflow.
 - No physical ARMv7a Android 11 device is attached; device execution and performance remain a separate validation gate.
 - This commit does not claim a successful integrated APK until CI produces and verifies the expected library and asset.
+
+
+## MicroPython integration CI correction — 2026-12-06
+
+- The first integration workflow reached the existing CPython suite and passed all 15 tests.
+- The workflow then stopped before runtime compilation because the new preparation script had been committed without its executable bit. The script is now stored as mode `100755`.
+- Review also caught escaping errors in the first CMake and shell-script versions before the native build stage. The CMake variable references and the quoted `MP_CONFIGFILE` argument are corrected, and the MicroPython JSON error path no longer passes CPython-only keyword arguments to `json.dumps`.
+- The first run did not compile MicroPython or produce an APK. The next workflow run is the actual runtime/NDK validation gate.
