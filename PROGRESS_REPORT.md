@@ -300,3 +300,11 @@ The previous run confirmed the two header insertions were present in the tempora
 - The host build now compiles and links the MicroPython core plus JSON/regex modules successfully.
 - The first execution attempt fails while loading the PocketMind script. The runtime wrapper previously cleared the captured MicroPython exception text during shutdown, hiding the cause. Initialization failure now preserves the captured output after deinitializing the interpreter so the next CI run can identify the exact incompatible import or syntax feature.
 - Runtime script execution is still not validated; APK compilation has not started because the host smoke gate correctly stops the pipeline.
+
+
+## MicroPython syntax diagnostics — 2026-12-06
+
+- The host executable now links successfully with the minimal MicroPython core, JSON/regex modules, and filesystem-safe open stub.
+- Loading the existing engine source fails with a MicroPython `SyntaxError: invalid syntax`. The runtime wrapper now preserves the exception output, but the current normal error-reporting mode does not show the source line.
+- Enabled MicroPython detailed error reporting for the next host smoke run so the incompatible syntax location can be isolated rather than guessed.
+- No APK build is claimed while the actual MicroPython engine script does not load.
