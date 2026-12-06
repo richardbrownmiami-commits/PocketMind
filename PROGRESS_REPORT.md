@@ -253,3 +253,11 @@ The source-generation script now passes `MP_CONFIGFILE` with a single escaped qu
 - The preparation script now copies the exact PocketMind `mpconfigport.h` into the temporary MicroPython embedding example directory before qstr generation. This makes source generation and C compilation use the same feature configuration.
 - Code review also caught missing Kotlin imports for the new MicroPython routing types in `ChatViewModel`; those imports are added before the next compile.
 - The MicroPython host smoke suite and APK build are still pending.
+
+
+## MicroPython minimal-module build correction — 2026-12-06
+
+- The host compile confirmed the embed source package was otherwise generated, but the extra-feature ROM level enabled `input()` and caused `modbuiltins.c` to require readline sources that the embed port intentionally does not ship.
+- Kept the runtime on MicroPython minimum ROM level and enabled only JSON and regex features required by PocketMind.
+- The embed port intentionally packages core sources only, so the preparation script now adds `modjson.c`, `modre.c`, and the upstream `re1.5` support sources through MicroPython’s supported `USER_C_MODULES` mechanism. It also packages those exact upstream sources for the Android and host CMake targets.
+- The host runtime compile and smoke test must now confirm that module registration and qstr generation are consistent before proceeding to Kotlin/NDK builds.
