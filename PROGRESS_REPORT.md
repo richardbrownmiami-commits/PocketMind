@@ -382,3 +382,8 @@ The block-isolation harness incorrectly treated an unindented closing `}`, `]`, 
 ### Follow-up: remove dynamic mapping iteration from route dispatch
 
 The first conservative-loop edit did not clear the embedded parser failure. The router dispatch is now explicit for each supported action and event category, avoiding dynamic dictionary iteration entirely while preserving the same category-specific decision order. This is a diagnostic narrowing step as well as a portability simplification. The latest MicroPython runtime CI result is still pending; no pass is claimed yet.
+
+
+### Latest router validation — 2026-12-06
+
+The explicit router simplification initially exposed a regression in conceptual questions (for example, “What is SMS?” was being treated as a device-data query). The conceptual-marker check and full action phrase groups were restored. The latest CI run confirms the CPython orchestration suite passes again (15 tests); the embedded MicroPython runtime step is still running and remains the release gate. The native host runtime compilation is not itself sufficient evidence that the Python source executes successfully.
