@@ -43,6 +43,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private var confirmationResult: CompletableDeferred<Boolean>? = null
     private var lastFailedMessage: String? = null
     private var localConversationContext: LocalIntent? = null
+    private var microPythonContext: JSONObject? = null
 
     init { viewModelScope.launch { dao.observeChatMessages().collect { _messages.value = it } } }
 
@@ -55,24 +56,62 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             _status.value = "Preparing request…"
             try {
                 val toolRegistry = createToolRegistry()
-                _status.value = "Checking on-device data…"
-                val localResult = LocalAnswerEngine(toolRegistry).answer(text, localConversationContext)
-                if (localResult.handled) {
-                    localConversationContext = localResult.nextContext
-                    dao.insertChatMessage(ChatMessageEntity(role = "user", content = text))
-                    dao.insertChatMessage(ChatMessageEntity(role = "assistant", content = localResult.response.orEmpty()))
-                    lastFailedMessage = null
-                    _status.value = "Answered on this device"
-                    return@launch
-                }
-                localConversationContext = null
-                val casualReply = LocalConversationResponder.reply(text)
-                if (casualReply != null) {
-                    dao.insertChatMessage(ChatMessageEntity(role = "user", content = text))
-                    dao.insertChatMessage(ChatMessageEntity(role = "assistant", content = casualReply))
-                    lastFailedMessage = null
-                    _status.value = "Answered locally"
-                    return@launch
+                _status.value = "Running on-device MicroPython planner…"
+                val pythonResponse = runCatching { MicroPythonEngine.plan(appContext, text, microPythonContext) }.getOrNull()
+                if (pythonResponse == null) {
+                    microPythonContext = null
+                    _status.value = "MicroPython unavailable; using Kotlin local fallback…"
+                    val localResult = LocalAnswerEngine(toolRegistry).answer(text, localConversationContext)
+                    if (localResult.handled) {
+                        localConversationContext = localResult.nextContext
+                        dao.insertChatMessage(ChatMessageEntity(role = "user", content = text))
+                        dao.insertChatMessage(ChatMessageEntity(role = "assistant", content = localResult.response.orEmpty()))
+                        lastFailedMessage = null
+                        _status.value = "Answered on this device (Kotlin fallback)"
+                        return@launch
+                    }
+                    localConversationContext = null
+                    val casualReply = LocalConversationResponder.reply(text)
+                    if (casualReply != null) {
+                        dao.insertChatMessage(ChatMessageEntity(role = "user", content = text))
+                        dao.insertChatMessage(ChatMessageEntity(role = "assistant", content = casualReply))
+                        lastFailedMessage = null
+                        _status.value = "Answered locally (Kotlin fallback)"
+                        return@launch
+                    }
+                } else {
+                    when (val route = MicroPythonPlanValidator.validate(pythonResponse)) {
+                        is MicroPythonRoute.DeviceData -> {
+                            microPythonContext = route.plan
+                            localConversationContext = route.intent
+                            val localResult = LocalAnswerEngine(toolRegistry).answerPlanned(route.intent)
+                            if (localResult.handled) {
+                                dao.insertChatMessage(ChatMessageEntity(role = "user", content = text))
+                                dao.insertChatMessage(ChatMessageEntity(role = "assistant", content = localResult.response.orEmpty()))
+                                lastFailedMessage = null
+                                _status.value = "Answered on this device (MicroPython plan)"
+                                return@launch
+                            }
+                            microPythonContext = null
+                            localConversationContext = null
+                        }
+                        MicroPythonRoute.Conversation -> {
+                            microPythonContext = null
+                            localConversationContext = null
+                            val casualReply = LocalConversationResponder.reply(text)
+                            if (casualReply != null) {
+                                dao.insertChatMessage(ChatMessageEntity(role = "user", content = text))
+                                dao.insertChatMessage(ChatMessageEntity(role = "assistant", content = casualReply))
+                                lastFailedMessage = null
+                                _status.value = "Answered locally (MicroPython route)"
+                                return@launch
+                            }
+                        }
+                        MicroPythonRoute.AiFallback -> {
+                            microPythonContext = null
+                            localConversationContext = null
+                        }
+                    }
                 }
                 val preferred = runCatching { ProviderKind.valueOf(settings.getString("provider", ProviderKind.OPENROUTER.name)!!) }.getOrDefault(ProviderKind.OPENROUTER)
                 val order = if (settings.getBoolean("fallback_enabled", true)) listOf(preferred, ProviderKind.GEMINI, ProviderKind.GROQ, ProviderKind.OPENROUTER, ProviderKind.OPENAI).distinct() else listOf(preferred)
@@ -146,7 +185,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     fun resolveConfirmation(approved: Boolean) { confirmationResult?.takeIf { it.isActive }?.complete(approved); _confirmation.value = null }
     fun clearConversation() {
         if (_sending.value) return
-        viewModelScope.launch { dao.clearChatMessages(); lastFailedMessage = null; localConversationContext = null; _error.value = false; _status.value = "Conversation cleared" }
+        viewModelScope.launch { dao.clearChatMessages(); lastFailedMessage = null; localConversationContext = null; microPythonContext = null; _error.value = false; _status.value = "Conversation cleared" }
     }
     override fun onCleared() { confirmationResult?.cancel(); super.onCleared() }
 }

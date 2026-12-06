@@ -1,0 +1,10 @@
+def check(v, label):
+    if not v: raise Exception("MicroPython assertion failed: " + label)
+p=handle({"text":"Show my calls this week"});check(p["route"]=="DEVICE_DATA" and p["query"]["event_types"]==["call"],"English")
+p=handle({"text":"मेरे एसएमएस दिखाओ"});check(p["route"]=="DEVICE_DATA","Hindi")
+p=handle({"text":"ਮੇਰੇ ਸੁਨੇਹੇ ਦਿਖਾਓ"});check(p["route"]=="DEVICE_DATA","Punjabi")
+p=handle({"text":"What is SMS?"});check(p["route"]=="AI_REQUIRED","conceptual fallback")
+p=handle({"text":"Set alarm for 7 am"});check(p["route"]=="DEVICE_ACTION" and p["action"]["requires_confirmation"],"confirmation")
+a=handle({"text":"Show my SMS yesterday"});b=handle({"text":"today","context":a});check(b["query"]["event_types"]==["sms"] and b["query"]["time_hint"]=="today","follow-up")
+check('"ok"' in process_line('{"text":"hello"}'),"json line")
+print("MICROPYTHON_SMOKE_OK")

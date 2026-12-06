@@ -62,6 +62,17 @@ class EngineTests(unittest.TestCase):
         self.assertNotIn("injected_sql", p["query"])
         self.assertIsNone(p["query"]["status"])
 
+    def test_conceptual_sms_question_uses_ai_fallback(self):
+        self.assertEqual(self.plan("What is SMS?")["route"], "AI_REQUIRED")
+
+    def test_bare_event_word_does_not_trigger_device_lookup(self):
+        self.assertEqual(self.plan("SMS")["route"], "AI_REQUIRED")
+
+    def test_explicit_sms_retrieval_stays_local(self):
+        p = self.plan("Show my SMS")
+        self.assertEqual(p["route"], "DEVICE_DATA")
+        self.assertEqual(p["query"]["event_types"], ["sms"])
+
     def test_open_ended_uses_ai_fallback(self):
         p = self.plan("Explain quantum entanglement")
         self.assertEqual(p["route"], "AI_REQUIRED")

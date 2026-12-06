@@ -170,6 +170,11 @@ class LocalAnswerEngine(
 ) {
     suspend fun answer(text: String, previous: LocalIntent? = null): LocalEngineResult {
         val query = parser.parse(text, previous) ?: return LocalEngineResult(handled = false)
+        return answerPlanned(query)
+    }
+
+    /** Execute only a validated intent produced by the embedded Python planner. */
+    suspend fun answerPlanned(query: LocalIntent): LocalEngineResult {
         return try {
             val response = when (query.kind) {
                 LocalIntentKind.CALCULATION -> "The answer is ${Calculator.evaluate(query.expression!!)}."

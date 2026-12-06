@@ -17,6 +17,13 @@ jobs:
           python-version: '3.11'
       - name: Test local Python orchestration engine
         run: PYTHONPATH=app/src/main/python python -m unittest discover -s app/src/test/python -p 'test_*.py' -v
+      - name: Prepare pinned MicroPython embed sources
+        run: ./scripts/prepare_micropython.sh
+      - name: Test orchestration engine in the actual MicroPython runtime
+        run: |
+          cmake -S app/src/main/cpp -B build/micropython-host
+          cmake --build build/micropython-host --parallel 2
+          build/micropython-host/pocketmind_micropython_host_test app/src/main/python/pocketmind_engine.py app/src/test/micropython/test_engine_micropython.py
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -39,6 +46,11 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.10.2
+      - uses: android-actions/setup-android@v3
+      - name: Install pinned Android NDK and CMake
+        run: sdkmanager "ndk;27.2.12479018" "cmake;3.22.1"
+      - name: Prepare pinned MicroPython embed sources
+        run: ./scripts/prepare_micropython.sh
       - name: Assemble debug APK and run JVM unit tests
         shell: bash
         run: |
@@ -70,18 +82,20 @@ jobs:
               else:
                   out.write("No failed JVM test cases were found in the available XML reports.\\n")
           PY
-      - name: Reject native libraries in APK
+      - name: Verify ARMv7a MicroPython runtime and Python asset in APKs
         shell: bash
         run: |
           set -euo pipefail
+          expected='lib/armeabi-v7a/libpocketmind_micropython.so'
           : > apk-entries.txt
           while IFS= read -r apk; do
             test -s "$apk"
-            unzip -Z1 "$apk" | tee -a apk-entries.txt
-            if unzip -Z1 "$apk" | grep -E '(^|/)lib/'; then
-              echo "Unexpected native library directory in $apk"
-              exit 1
-            fi
+            entries="$(unzip -Z1 "$apk")"
+            printf '%s\n' "$entries" | tee -a apk-entries.txt
+            grep -Fxq "$expected" <<< "$entries"
+            grep -Fxq 'assets/pocketmind_engine.py' <<< "$entries"
+            unexpected="$(grep -E '^lib/' <<< "$entries" | grep -Fvx "$expected" || true)"
+            if [[ -n "$unexpected" ]]; then echo "Unexpected native library: $unexpected"; exit 1; fi
           done < <(find app/build/outputs/apk/debug app/build/outputs/apk/release -name '*.apk' -type f)
           test -s app/build/outputs/apk/debug/app-debug.apk
           test -n "$(find app/build/outputs/apk/release -name '*.apk' -type f -print -quit)"

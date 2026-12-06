@@ -191,3 +191,36 @@ This is a successful build of the current Android/Kotlin baseline and the Python
 ### Next implementation gate
 
 Before claiming the architecture is complete, pin and build the MicroPython embed port for `armeabi-v7a`, test the script under that runtime, package the native library and script, implement a serialized JNI bridge plus strict Kotlin plan validation, and route chat through Python first with existing Kotlin/Room execution and AI fallback. Rebuild and inspect the APK for the expected ARMv7a native library and Python asset.
+
+
+## Embedded MicroPython integration — implementation commit
+
+### Why
+
+The previous APK contained neither a Python runtime nor the Python engine asset. A `.py` source file cannot execute by itself on Android. Chat also still routed directly through the Kotlin phrase parser, so the selected Python-first architecture was not active.
+
+### What changed
+
+- Pinned the official MicroPython embed port to commit `ecfdd5d6f9be971852003c2049600dc7b3e2a838` (v1.24.1) and added a reproducible source-generation script.
+- Added an embed configuration enabling JSON and regular-expression modules required by the orchestration script.
+- Added a native C runtime wrapper with a bounded 512 KiB GC heap, captured output, bounded JSON-line requests, and a JNI entry point.
+- Added a single-thread Kotlin executor so interpreter calls use one serialized runtime thread.
+- Packaged `pocketmind_engine.py` as an APK asset and configured Gradle for `armeabi-v7a` native code only.
+- Added strict Kotlin plan validation. Only canonical calls/SMS/notification retrieval plans and supported aggregations can reach existing typed Room query APIs.
+- Routed chat through MicroPython first. Kotlin remains responsible for Room/device execution; AI providers remain fallback for open-ended questions and device actions needing parameter extraction. The old Kotlin parser is a resilience fallback if native initialization fails.
+- Added MicroPython host-runtime smoke tests and strengthened intent-routing tests. CI now builds the native library and verifies the exact ABI library and Python asset in both APK variants.
+
+### Expected behavior
+
+- Chat is interpreted by embedded MicroPython first; validated plans are executed through Kotlin and existing Room/ToolRegistry APIs.
+- Follow-up time phrases reuse canonical Python query context.
+- Open-ended questions and incomplete device actions use configured AI fallback; writes remain confirmation-gated.
+- APKs should contain `lib/armeabi-v7a/libpocketmind_micropython.so` and `assets/pocketmind_engine.py` only for the target ABI.
+
+### Validation status at commit time
+
+- CPython tests are extended; CI must pass them.
+- A host-compiled test harness runs the script inside the pinned MicroPython runtime; CI must pass this before integration is considered validated.
+- Kotlin compilation, JVM tests, debug/release builds, and APK archive checks are pending the new workflow.
+- No physical ARMv7a Android 11 device is attached; device execution and performance remain a separate validation gate.
+- This commit does not claim a successful integrated APK until CI produces and verifies the expected library and asset.

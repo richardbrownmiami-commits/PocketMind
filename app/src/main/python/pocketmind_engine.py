@@ -36,6 +36,8 @@ CONVERSATION_MARKERS = (
     "hello", "hi", "hey", "thanks", "thank you", "good morning",
     "नमस्ते", "धन्यवाद", "ਸਤ ਸ੍ਰੀ ਅਕਾਲ", "ਧੰਨਵਾਦ",
 )
+CONCEPTUAL_MARKERS = ("what is", "what's", "what are", "explain", "tell me about", "क्या है", "क्या होता", "ਕੀ ਹੈ", "ਕੀ ਹੁੰਦਾ")
+QUERY_MARKERS = ("how many", "who", "what", "when", "where", "did", "does", "do", "has", "have", "any", "my", "मेरे", "मेरी", "मेरा", "ਮੇਰੇ", "ਮੇਰੀ", "ਮੇਰਾ", "कितने", "कितनी", "ਕਿੰਨੇ", "ਕਿੰਨੀਆਂ")
 FOLLOW_UP_TIMES = (
     "today", "yesterday", "this morning", "this afternoon", "this evening",
     "last night", "last week", "this week", "since morning", "since noon",
@@ -74,9 +76,12 @@ def _route(text):
     for action, phrases in DEVICE_ACTIONS.items():
         if _contains(text, phrases):
             return "DEVICE_ACTION", action
+    retrieval_phrases = tuple(phrase for phrases in ACTION_WORDS.values() for phrase in phrases)
     for event_id, aliases in EVENT_ALIASES.items():
         if _contains(text, aliases[1:]):
-            return "DEVICE_DATA", event_id
+            if _contains(text, CONCEPTUAL_MARKERS): return "AI_REQUIRED", None
+            if _contains(text, retrieval_phrases) or _contains(text, QUERY_MARKERS): return "DEVICE_DATA", event_id
+            return "AI_REQUIRED", None
     return "AI_REQUIRED", None
 
 def _time_filter(text):
@@ -178,8 +183,7 @@ def handle(request):
 def process_line(line):
     try:
         request = json.loads(line)
-        return json.dumps({"ok": True, "plan": handle(request)},
-                          ensure_ascii=False, separators=(",", ":"))
+        return json.dumps({"ok": True, "plan": handle(request)})
     except Exception as exc:
         return json.dumps({"ok": False, "error": str(exc)[:160]},
                           ensure_ascii=False, separators=(",", ":"))
@@ -189,5 +193,3 @@ def main():
     for line in sys.stdin:
         print(process_line(line))
 
-if __name__ == "__main__":
-    main()
