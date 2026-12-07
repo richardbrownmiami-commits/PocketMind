@@ -39,6 +39,7 @@ private class MicroPythonRuntime {
 }
 internal sealed class MicroPythonRoute {
     data class DeviceData(val intent: LocalIntent, val plan: JSONObject) : MicroPythonRoute()
+    data class DeviceAction(val toolName: String, val arguments: JSONObject, val confirmationText: String) : MicroPythonRoute()
     data object Conversation : MicroPythonRoute()
     data object AiFallback : MicroPythonRoute()
 }
@@ -52,15 +53,61 @@ internal object MicroPythonPlanValidator {
         when(p.optString("route")){
             "CONVERSATION" -> MicroPythonRoute.Conversation
             "AI_REQUIRED" -> MicroPythonRoute.AiFallback
-            "DEVICE_ACTION" -> {
-                val a=p.optJSONObject("action") ?: return MicroPythonRoute.AiFallback
-                if(!a.optBoolean("requires_confirmation") || a.optString("id") !in setOf("reminder_create","alarm_create","timer_create")) return MicroPythonRoute.AiFallback
-                MicroPythonRoute.AiFallback
-            }
+            "DEVICE_ACTION" -> action(p)
             "DEVICE_DATA" -> data(p)
             else -> MicroPythonRoute.AiFallback
         }
     }.getOrDefault(MicroPythonRoute.AiFallback)
+    private fun action(plan: JSONObject): MicroPythonRoute {
+        val action = plan.optJSONObject("action") ?: return MicroPythonRoute.AiFallback
+        if (!action.optBoolean("requires_confirmation")) return MicroPythonRoute.AiFallback
+        val parameters = action.optJSONObject("parameters") ?: return MicroPythonRoute.AiFallback
+        fun exactKeys(vararg allowed: String) {
+            val keys = mutableSetOf<String>()
+            val iterator = parameters.keys()
+            while (iterator.hasNext()) keys.add(iterator.next())
+            require(keys.all { it in allowed.toSet() })
+        }
+        fun requiredText(key: String, max: Int): String {
+            val value = parameters.optString(key, "").trim()
+            require(value.isNotEmpty() && value.length <= max && value.none { it == '\\n' || it == '\\r' })
+            return value
+        }
+        return when (action.optString("id")) {
+            "reminder_create" -> {
+                exactKeys("title", "when")
+                val title = requiredText("title", 120)
+                val whenText = requiredText("when", 128)
+                MicroPythonRoute.DeviceAction(
+                    "set_reminder",
+                    JSONObject().put("title", title).put("when", whenText),
+                    "Create reminder ‘$title’ for $whenText?"
+                )
+            }
+            "alarm_create" -> {
+                exactKeys("label", "when")
+                val label = requiredText("label", 120)
+                val whenText = requiredText("when", 128)
+                MicroPythonRoute.DeviceAction(
+                    "set_alarm",
+                    JSONObject().put("label", label).put("when", whenText),
+                    "Set alarm ‘$label’ for $whenText?"
+                )
+            }
+            "timer_create" -> {
+                exactKeys("minutes", "label")
+                val minutes = parameters.optInt("minutes", -1)
+                require(minutes in 1..10080)
+                val label = if (parameters.has("label")) requiredText("label", 120) else "Timer"
+                MicroPythonRoute.DeviceAction(
+                    "set_timer",
+                    JSONObject().put("minutes", minutes).put("label", label),
+                    "Start a $minutes-minute timer?"
+                )
+            }
+            else -> MicroPythonRoute.AiFallback
+        }
+    }
     private fun data(p:JSONObject):MicroPythonRoute{
         val q=p.getJSONObject("query");val types=q.getJSONArray("event_types");require(types.length()==1)
         val kind=when(types.getString(0)){"call"->LocalIntentKind.CALLS;"sms"->LocalIntentKind.SMS;"notification"->LocalIntentKind.NOTIFICATIONS;else->return MicroPythonRoute.AiFallback}
