@@ -207,10 +207,12 @@ def _extract_action(text, action_id):
 
     time_start = -1
     time_words = ("tomorrow", "today", "tonight", "yesterday", "at", "on", "in", "for")
-    for index, word in enumerate(words):
-        if word in time_words:
+    index = 0
+    while index < len(words):
+        if words[index] in time_words:
             time_start = index
             break
+        index += 1
     if time_start < 0:
         return None
     if words[time_start] == "for":
