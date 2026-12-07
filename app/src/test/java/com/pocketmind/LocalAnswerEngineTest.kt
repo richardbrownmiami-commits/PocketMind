@@ -88,6 +88,23 @@ class LocalAnswerEngineTest {
         assertTrue(notifications.response!!.contains("Mail"))
     }
 
+    @Test fun smsContentSearchUsesFtsAndReturnsMatchingMessagesOnly() = runBlocking {
+        val now = clock.millis()
+        database.dao().insertSms(SmsEntity(address = "+15550002", contactName = "Bob",
+            body = "Package delivery arrives tomorrow.", receivedAt = now))
+        database.dao().insertSms(SmsEntity(address = "+15550003", contactName = "Alice",
+            body = "Dinner plans for Friday.", receivedAt = now - 1000L))
+        val result = engine.answer("Search my SMS for package delivery")
+        assertTrue(result.handled)
+        assertTrue(result.response!!.contains("matching ‘package delivery’"))
+        assertTrue(result.response!!.contains("Bob"))
+        assertFalse(result.response!!.contains("Alice"))
+        val log = database.dao().recentToolLog(1).first()
+        assertEquals("recent_sms", log.toolName)
+        assertTrue(log.succeeded)
+        assertTrue(org.json.JSONObject(log.arguments).optString("q").contains("package"))
+    }
+
     @Test fun arithmeticQuestionIsAnsweredLocally() = runBlocking {
         val result = engine.answer("What is 15% of 2400?")
         assertTrue(result.handled)
