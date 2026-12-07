@@ -38,6 +38,29 @@ class EngineTests(unittest.TestCase):
         self.assertEqual(p["route"], "DEVICE_ACTION")
         self.assertTrue(p["action"]["requires_confirmation"])
 
+    def test_reminder_plan_contains_bounded_slots(self):
+        p = self.plan("Remind me to call mom tomorrow at 7 pm")
+        self.assertEqual(p["route"], "DEVICE_ACTION")
+        self.assertEqual(p["action"]["id"], "reminder_create")
+        self.assertTrue(p["action"]["requires_confirmation"])
+        self.assertEqual(p["action"]["parameters"]["title"], "call mom")
+        self.assertEqual(p["action"]["parameters"]["when"], "tomorrow at 7 pm")
+
+    def test_alarm_plan_contains_time(self):
+        p = self.plan("Set alarm for 7 am")
+        self.assertEqual(p["route"], "DEVICE_ACTION")
+        self.assertEqual(p["action"]["parameters"]["label"], "Alarm")
+        self.assertEqual(p["action"]["parameters"]["when"], "7 am")
+
+    def test_timer_plan_converts_hours_to_minutes(self):
+        p = self.plan("Set timer for 2 hours")
+        self.assertEqual(p["route"], "DEVICE_ACTION")
+        self.assertEqual(p["action"]["parameters"]["minutes"], 120)
+
+    def test_incomplete_action_uses_ai_fallback(self):
+        self.assertEqual(self.plan("Remind me to call mom").get("route"), "AI_REQUIRED")
+        self.assertEqual(self.plan("Set timer for 0 minutes").get("route"), "AI_REQUIRED")
+
     def test_contextual_time_follow_up(self):
         first = self.plan("Show my SMS yesterday")
         next_plan = self.plan("today", first)
