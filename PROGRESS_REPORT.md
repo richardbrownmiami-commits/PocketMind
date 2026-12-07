@@ -447,3 +447,20 @@ Enabling source-line diagnostics exposed the actual parser locations instead of 
 
 - The new workflow run must confirm SDK installation, ARMv7a native compilation, APK packaging, and APK contents (including `lib/armeabi-v7a/libpocketmind_micropython.so` and `assets/pocketmind_engine.py`).
 - No new APK is claimed until those checks complete. No physical ARMv7a Android 11 device test has been performed.
+
+
+## Android SDK manager path correction — 2026-12-07
+
+### Finding
+- The Python engine tests and the actual pinned MicroPython 1.24.1 host-runtime smoke test passed in CI run [47666467632](https://github.com/richardbrownmiami-commits/PocketMind/actions/runs/47666467632).
+- Kotlin compilation and Kotlin unit-test compilation also passed.
+- The Android build job failed before native compilation because the runner did not expose `sdkmanager` on PATH. The previous workflow assumed the executable was directly available.
+
+### Change
+- The Android SDK setup now locates `sdkmanager` under `$ANDROID_HOME/cmdline-tools/*/bin/`, prints the resolved path, and invokes that executable directly.
+- The step fails with a diagnostic listing if the SDK manager cannot be found. It then installs the same pinned Android platform, build-tools, NDK, and CMake versions.
+
+### Validation still required
+- A fresh CI run must confirm SDK installation, ARMv7a native compilation, debug/release APK packaging, and APK contents.
+- MicroPython has passed on the host runtime; it is not yet verified inside an APK.
+- No physical ARMv7a Android 11 device test has been performed.
