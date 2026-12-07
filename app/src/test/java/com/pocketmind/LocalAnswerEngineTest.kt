@@ -332,6 +332,16 @@ class LocalAnswerEngineTest {
         val twoDaysAgo = LocalTimeParser.parse("day before yesterday", clock)
         assertEquals(Instant.parse("2026-12-02T00:00:00Z").toEpochMilli(), twoDaysAgo.startMillis)
 
+        val pastThreeDays = LocalTimeParser.parse("past 3 days", clock)
+        assertEquals(Instant.parse("2026-12-01T12:00:00Z").toEpochMilli(), pastThreeDays.startMillis)
+        assertEquals(clock.millis(), pastThreeDays.endMillis)
+
+        val parsedDuration = LocalQuestionParser().parse("Show my messages from the past 3 days")
+        assertEquals("past 3 days", parsedDuration?.datePhrase)
+
+        val previous = LocalIntent(LocalIntentKind.SMS, datePhrase = "yesterday")
+        assertEquals("yesterday morning", LocalQuestionParser().parse("What about yesterday morning?", previous)?.datePhrase)
+
         val yesterdayMorning = LocalTimeParser.parse("yesterday morning", clock)
         assertEquals(Instant.parse("2026-12-03T06:00:00Z").toEpochMilli(), yesterdayMorning.startMillis)
         assertEquals(Instant.parse("2026-12-03T11:59:59.999Z").toEpochMilli(), yesterdayMorning.endMillis)
