@@ -46,7 +46,7 @@ internal sealed class MicroPythonRoute {
     data object AiFallback : MicroPythonRoute()
 }
 internal object MicroPythonPlanValidator {
-    private val timeHints = setOf("today","yesterday","day before yesterday","tonight","last night","this morning","this afternoon","this evening","last hour","past hour","last week","this week","last month","this month","since morning","since noon","since evening")
+    private val timeHints = setOf("today","yesterday","day before yesterday","yesterday evening","yesterday morning","tonight","last night","this morning","this afternoon","this evening","last hour","past hour","last week","this week","last month","this month","since morning","since noon","since evening")
     private val aliases = mapOf("आज" to "today","कल" to "yesterday","परसों" to "day before yesterday","आज सुबह" to "this morning","आज दोपहर" to "this afternoon","कल रात" to "last night","ਅੱਜ" to "today","ਕੱਲ੍ਹ" to "yesterday","ਅੱਜ ਸਵੇਰੇ" to "this morning","ਕੱਲ੍ਹ ਰਾਤ" to "last night")
     fun validate(response: JSONObject): MicroPythonRoute = runCatching {
         if(!response.optBoolean("ok")) return MicroPythonRoute.AiFallback
