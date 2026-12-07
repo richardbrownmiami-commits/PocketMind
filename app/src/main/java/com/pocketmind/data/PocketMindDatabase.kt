@@ -185,7 +185,7 @@ interface PocketMindDao {
           AND (:since IS NULL OR s.receivedAt >= :since)
           AND (:until IS NULL OR s.receivedAt <= :until)
           AND (:unread IS NULL OR (:unread = 1 AND s.isRead = 0) OR (:unread = 0 AND s.isRead = 1))
-          AND (:q IS NULL OR s.id IN (SELECT rowid FROM sms_fts WHERE sms_fts MATCH :q))
+          AND (:q IS NULL OR s.body LIKE '%' || :q || '%' OR s.address LIKE '%' || :q || '%' OR COALESCE(s.contactName, '') LIKE '%' || :q || '%')
         ORDER BY s.receivedAt DESC LIMIT 20
     """)
     suspend fun filterSms(sender: String?, since: Long?, until: Long?, q: String?, unread: Boolean?): List<SmsEntity>
@@ -196,7 +196,7 @@ interface PocketMindDao {
           AND (:since IS NULL OR s.receivedAt >= :since)
           AND (:until IS NULL OR s.receivedAt <= :until)
           AND (:unread IS NULL OR (:unread = 1 AND s.isRead = 0) OR (:unread = 0 AND s.isRead = 1))
-          AND (:q IS NULL OR s.id IN (SELECT rowid FROM sms_fts WHERE sms_fts MATCH :q))
+          AND (:q IS NULL OR s.body LIKE '%' || :q || '%' OR s.address LIKE '%' || :q || '%' OR COALESCE(s.contactName, '') LIKE '%' || :q || '%')
     """)
     suspend fun countFilteredSms(sender: String?, since: Long?, until: Long?, q: String?, unread: Boolean?): Int
 
