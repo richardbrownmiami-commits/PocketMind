@@ -91,7 +91,15 @@ class DataSyncRobolectricTest {
             assertEquals(7, source.callsLimit)
             assertEquals(1, result.smsImported)
             assertEquals(1, result.callsImported)
+            syncSecondLimit(source, context, db.dao())
+            assertEquals("A changed requested limit must not reuse the previous throttled result", 3, source.smsLimit)
+            assertEquals(3, source.callsLimit)
         } finally { db.close() }
+    }
+
+    private suspend fun syncSecondLimit(source: FakeSource, context: Context, dao: com.pocketmind.data.PocketMindDao) {
+        DataSync( context, dao, preferences = context.getSharedPreferences("datasync-limit", Context.MODE_PRIVATE), source = source)
+            .sync("changed-limit", limit = 3)
     }
 
     @Test fun permissionDeniedAndNullCursorBecomeReadableErrors() = runBlocking {
