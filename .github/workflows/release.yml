@@ -7,8 +7,10 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-22.04
-    timeout-minutes: 25
+    timeout-minutes: 35
     env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
       ANDROID_SIGNING_KEYSTORE_BASE64: ${{ secrets.ANDROID_SIGNING_KEYSTORE_BASE64 }}
       ANDROID_SIGNING_KEYSTORE_PATH: ${{ runner.temp }}/pocketmind-release.jks
       ANDROID_SIGNING_STORE_PASSWORD: ${{ secrets.ANDROID_SIGNING_STORE_PASSWORD }}
@@ -23,6 +25,25 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.10.2
+      - name: Install pinned Android SDK, NDK and CMake
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -path '*/bin/sdkmanager' -print -quit)"
+          if [[ -z "$SDKMANAGER" ]]; then
+            echo "sdkmanager not found under $ANDROID_HOME/cmdline-tools"
+            find "$ANDROID_HOME" -maxdepth 4 -type f -name sdkmanager -print || true
+            exit 1
+          fi
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" --install \
+            "platform-tools" \
+            "platforms;android-35" \
+            "build-tools;35.0.0" \
+            "ndk;27.2.12479018" \
+            "cmake;3.22.1"
+      - name: Prepare pinned MicroPython sources
+        run: ./scripts/prepare_micropython.sh
       - name: Check release signing secrets and prepare keystore
         id: signing
         shell: bash
@@ -47,18 +68,29 @@ jobs:
       - name: Build debug APK fallback when signing secrets are missing
         if: steps.signing.outputs.available != 'true'
         run: gradle --stacktrace assembleDebug
-      - name: Reject native libraries in release APK
-        if: steps.signing.outputs.available == 'true'
+      - name: Verify ARMv7a runtime and Python asset
         shell: bash
         run: |
           set -euo pipefail
-          apk=app/build/outputs/apk/release/app-release.apk
-          test -s "$apk"
-          unzip -Z1 "$apk" | tee release-apk-entries.txt
-          if grep -E '(^|/)lib/' release-apk-entries.txt; then
-            echo 'Unexpected native library directory'
-            exit 1
+          expected='lib/armeabi-v7a/libpocketmind_micropython.so'
+          if [[ "${{ steps.signing.outputs.available }}" == "true" ]]; then
+            apks=(app/build/outputs/apk/release/*.apk)
+          else
+            apks=(app/build/outputs/apk/debug/*.apk)
           fi
+          (("${#apks[@]}" > 0))
+          for apk in "${apks[@]}"; do
+            test -s "$apk"
+            entries="$(unzip -Z1 "$apk")"
+            grep -Fxq "$expected" <<< "$entries"
+            grep -Fxq 'assets/pocketmind_engine.py' <<< "$entries"
+            unexpected="$(grep -E '^lib/' <<< "$entries" | grep -Fvx "$expected" || true)"
+            if [[ -n "$unexpected" ]]; then
+              echo "Unexpected native library entries in $apk: $unexpected"
+              exit 1
+            fi
+            printf '%s\n' "$entries" > "${apk##*/}.entries.txt"
+          done
       - name: Verify APK signature
         if: steps.signing.outputs.available == 'true'
         run: apksigner verify --verbose app/build/outputs/apk/release/app-release.apk
@@ -76,12 +108,13 @@ jobs:
           if-no-files-found: warn
           path: |
             app/build/outputs/apk/release/*.apk
-            release-apk-entries.txt
-
+            *.entries.txt
       - name: Upload debug APK fallback
         if: steps.signing.outputs.available != 'true'
         uses: actions/upload-artifact@v4
         with:
           name: pocketmind-v0.1.1-debug-fallback
           if-no-files-found: error
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: |
+            app/build/outputs/apk/debug/app-debug.apk
+            *.entries.txt
