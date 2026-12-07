@@ -13,9 +13,9 @@ PocketMind is an Android assistant with a Compose chat UI, hosted LLM providers,
 | Android Gradle Plugin | 8.7.3 |
 | Gradle used by CI | 8.10.2 |
 | Primary device goal | ARMv7 32-bit, 2–3 GB RAM |
-| Native libraries | None bundled; no NDK dependency |
+| Native libraries | Pinned MicroPython runtime for `armeabi-v7a` |
 
-The app is written in Kotlin/Java and its APK is ABI-neutral. The absence of bundled native libraries avoids an ABI-specific native payload, but **does not replace testing on a physical 32-bit ARMv7 device**.
+The Android execution, UI, storage, permissions, and safety layers are Kotlin. The local intent planner is Python executed by a pinned MicroPython 1.24.1 runtime embedded as `lib/armeabi-v7a/libpocketmind_micropython.so`. APK packaging checks verify that this is the only native library ABI payload and that `pocketmind_engine.py` is present. **Successful packaging does not replace runtime testing on a physical 32-bit ARMv7 device.**
 
 ### Prerequisites
 
@@ -52,7 +52,7 @@ The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
 - The foreground service is a simple user-started service; it is not an autonomous scheduler or guaranteed persistent agent.
 - Chat conversation history is persisted locally in Room; relevant context is sent to the selected hosted provider when you chat.
 - Device capture depends on explicit Android permissions/settings access. The user must separately enable Notification access. SMS and call-log access is restricted by Android and distribution policies; verify real provider behavior on the target handset.
-- No on-device LLM inference is included. A future engine boundary exists, but current chat requests use a configured hosted provider.
+- No on-device LLM inference is included. The embedded Python/MicroPython engine performs bounded deterministic intent planning; it is not a generative LLM. Open-ended chat uses the configured hosted provider.
 - OEM process-kill behavior, real-world ARMv7 performance, and 2–3 GB low-memory behavior still require physical-device validation.
 
 ## Configure and use
@@ -69,11 +69,11 @@ Provider requests send the conversation context needed for the request to the se
 
 ## CI and release APKs
 
-The required `Build and test` workflow runs a dedicated Kotlin compile job, then builds debug and unsigned release APKs and runs JVM/Robolectric tests with `--continue`. It rejects APKs containing a native `lib/` directory and uploads APKs, build logs, test reports, and a `ui-screenshots` artifact. Screenshot PNG capture was removed after three Robolectric failures; that artifact contains a deferral note, not images.
+The required `Build and test` workflow runs CPython tests, the pinned MicroPython 1.24.1 host-runtime smoke test, Kotlin compilation, JVM/Robolectric tests, and debug/unsigned-release APK assembly. It verifies that both APKs contain `lib/armeabi-v7a/libpocketmind_micropython.so` and `assets/pocketmind_engine.py`, with no unexpected native libraries. APKs, build logs, and test reports are uploaded. The `ui-screenshots` artifact contains a deferral note, not images; Robolectric screenshot capture was removed after three failed attempts.
 
 A manually dispatched run also attempts the optional Android 11 API 30 x86_64 emulator instrumentation job. That job is marked continue-on-error and is not a required build gate; it uploads instrumentation reports, a screenshot, and logcat diagnostics.
 
-A tag matching `v*` triggers the release workflow. With signing secrets configured, it builds a minified release APK, rejects native libraries, verifies the signature, and attaches the APK to a GitHub Release. If any signing secret is missing, it lists the missing names and uploads a debug APK artifact instead. Configure these repository Actions secrets to publish a signed release:
+A tag matching `v*` triggers the release workflow. It installs the pinned Android SDK/NDK/CMake toolchain, prepares the pinned MicroPython sources, and verifies the ARMv7a runtime library and Python asset in the resulting APK. With signing secrets configured, it builds a minified release APK, verifies the signature, and attaches the APK to a GitHub Release. If any signing secret is missing, it lists the missing names and uploads a verified debug APK artifact instead. Configure these repository Actions secrets to publish a signed release:
 
 - `ANDROID_SIGNING_KEYSTORE_BASE64`
 - `ANDROID_SIGNING_STORE_PASSWORD`
