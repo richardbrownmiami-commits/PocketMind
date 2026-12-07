@@ -177,6 +177,8 @@ object LocalTimeParser {
     private val durationPattern = Regex("^in (\\d{1,6}) minutes?$")
     private val pastHoursPattern = Regex("^(?:last|past) (\\d{1,4}) hours?$")
     private val pastMinutesPattern = Regex("^(?:last|past) (\\d{1,5}) minutes?$")
+    private val pastDaysPattern = Regex("^(?:last|past) (\\d{1,5}) days?$")
+    private val clockTimePattern = Regex("^(?:(today|tomorrow|tonight|yesterday)\\s+)?(?:at\\s+)?(\\d{1,2})(?::(\\d{2}))?\\s*(am|pm)$")
 
     fun parse(value: String, clock: Clock = Clock.systemDefaultZone()): TimeRange {
         val phrase = value.trim().lowercase().replace(Regex("\\s+"), " ")
@@ -198,6 +200,28 @@ object LocalTimeParser {
             return instantRange(from, to.minusMillis(1))
         }
 
+        clockTimePattern.matchEntire(phrase)?.let { match ->
+            val dateWord = match.groupValues[1]
+            val hourValue = match.groupValues[2].toInt()
+            val minuteValue = match.groupValues[3].ifBlank { "0" }.toInt()
+            val meridiem = match.groupValues[4]
+            require(hourValue in 1..12 && minuteValue in 0..59) { "Invalid clock time" }
+            val hour24 = when {
+                meridiem == "am" && hourValue == 12 -> 0
+                meridiem == "pm" && hourValue != 12 -> hourValue + 12
+                else -> hourValue
+            }
+            val time = LocalTime.of(hour24, minuteValue)
+            val date = when (dateWord) {
+                "tomorrow" -> today.plusDays(1)
+                "yesterday" -> today.minusDays(1)
+                "today", "tonight" -> today
+                else -> if (time.isAfter(now.toLocalTime())) today else today.plusDays(1)
+            }
+            val instant = ZonedDateTime.of(date, time, zone).toInstant()
+            return instantRange(instant)
+        }
+
         when (phrase) {
             "today" -> return day(today)
             "yesterday" -> return day(today.minusDays(1))
@@ -208,6 +232,7 @@ object LocalTimeParser {
                 return instantRange(from, to.minusMillis(1))
             }
             "this morning" -> return localRange(today, LocalTime.of(6, 0), LocalTime.NOON)
+            "yesterday morning" -> return localRange(today.minusDays(1), LocalTime.of(6, 0), LocalTime.NOON)
             "yesterday evening" -> return localRange(today.minusDays(1), LocalTime.of(18, 0), LocalTime.MAX)
             "last night" -> {
                 val from = ZonedDateTime.of(today.minusDays(1), LocalTime.of(18, 0), zone).toInstant()
@@ -222,11 +247,52 @@ object LocalTimeParser {
                 val end = thisMonday.atStartOfDay(zone).toInstant().minusMillis(1)
                 return instantRange(start, end)
             }
+            "this week" -> {
+                val monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+                return instantRange(monday.atStartOfDay(zone).toInstant(), clock.instant())
+            }
+            "last month" -> {
+                val thisMonth = today.withDayOfMonth(1)
+                val previousMonth = thisMonth.minusMonths(1)
+                return instantRange(
+                    previousMonth.atStartOfDay(zone).toInstant(),
+                    thisMonth.atStartOfDay(zone).toInstant().minusMillis(1)
+                )
+            }
+            "this month" -> {
+                val monthStart = today.withDayOfMonth(1).atStartOfDay(zone).toInstant()
+                return instantRange(monthStart, clock.instant())
+            }
+            "day before yesterday" -> return day(today.minusDays(2))
+            "this afternoon" -> return localRange(today, LocalTime.of(13, 0), LocalTime.of(17, 0))
+            "this evening" -> {
+                val start = ZonedDateTime.of(today, LocalTime.of(18, 0), zone).toInstant()
+                val end = today.plusDays(1).atStartOfDay(zone).toInstant().minusMillis(1)
+                return instantRange(start, end)
+            }
+            "since evening" -> {
+                val start = ZonedDateTime.of(today, LocalTime.of(18, 0), zone).toInstant()
+                val now = clock.instant()
+                return instantRange(if (start.isAfter(now)) now else start, now)
+            }
+            "since morning" -> {
+                val start = ZonedDateTime.of(today, LocalTime.of(6, 0), zone).toInstant()
+                return instantRange(start, clock.instant())
+            }
+            "since noon" -> {
+                val start = ZonedDateTime.of(today, LocalTime.NOON, zone).toInstant()
+                return instantRange(start, clock.instant())
+            }
         }
 
-        weekdays[phrase]?.let { weekday ->
-            val next = today.with(TemporalAdjusters.next(weekday))
-            return day(next)
+        val weekdayPhrase = phrase.removePrefix("on ").trim()
+        weekdays[weekdayPhrase]?.let { weekday ->
+            val target = if (phrase.startsWith("on ")) {
+                today.with(TemporalAdjusters.previousOrSame(weekday))
+            } else {
+                today.with(TemporalAdjusters.next(weekday))
+            }
+            return day(target)
         }
         durationPattern.matchEntire(phrase)?.let { match ->
             val minutes = match.groupValues[1].toLong()
@@ -250,6 +316,12 @@ object LocalTimeParser {
             require(minutes in 1..525600) { "Minutes must be between 1 and 525600" }
             val end = clock.instant()
             return instantRange(end.minus(Duration.ofMinutes(minutes)), end)
+        }
+        pastDaysPattern.matchEntire(phrase)?.let { match ->
+            val days = match.groupValues[1].toLong()
+            require(days in 1..3650) { "Days must be between 1 and 3650" }
+            val end = clock.instant()
+            return instantRange(end.minus(Duration.ofDays(days)), end)
         }
         try {
             val local = LocalDateTime.parse(value.trim(), DateTimeFormatter.ISO_LOCAL_DATE_TIME)

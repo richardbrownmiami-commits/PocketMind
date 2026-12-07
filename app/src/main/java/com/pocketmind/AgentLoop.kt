@@ -16,14 +16,36 @@ class AgentRunner(
  init { require(maxRounds in 1..8); require(maxCallsPerRound in 1..8) }
  suspend fun runTurn(previousMessages: JSONArray, userText: String, config: ProviderConfig, fallback: List<ProviderConfig> = emptyList(), onToolStatus: (String) -> Unit = {}, confirmWrite: suspend (ProviderToolCall) -> Boolean = { false }): AgentTurn {
   require(userText.isNotBlank() && userText.length <= 4000) { "Message must be 1 to 4000 characters" }
-  val messages = JSONArray(previousMessages.toString())
+  var messages = JSONArray(previousMessages.toString())
   for (index in 0 until messages.length()) {
    val item = messages.optJSONObject(index) ?: continue
    val role = item.optString("role")
-   if (role == "user" || role == "tool") item.put("content", sanitizeForProvider(item.optString("content")))
+   if (role == "user" || role == "assistant" || role == "tool") {
+    if (item.opt("content") is String) {
+     item.put("content", sanitizeForProvider(item.optString("content")))
+    }
+    // Assistant tool-call arguments are persisted in history too; redact them before replay.
+    val calls = item.optJSONArray("tool_calls")
+    if (calls != null) for (callIndex in 0 until calls.length()) {
+     val function = calls.optJSONObject(callIndex)?.optJSONObject("function") ?: continue
+     if (function.opt("arguments") is String) {
+      function.put("arguments", sanitizeForProvider(function.optString("arguments")))
+     }
+    }
+    val legacyCall = item.optJSONObject("function_call")
+    if (legacyCall?.opt("arguments") is String) {
+     legacyCall.put("arguments", sanitizeForProvider(legacyCall.optString("arguments")))
+    }
+   }
   }
-  if (messages.length() == 0 || messages.getJSONObject(0).optString("role") != "system")
-   messages.put(0, JSONObject().put("role","system").put("content",PocketMindSystemPrompt.build()))
+  if (messages.length() == 0 || messages.optJSONObject(0)?.optString("role") != "system") {
+   // JSONArray.put(index, value) replaces an existing item; rebuild to preserve all history.
+   val withSystemPrompt = JSONArray().put(
+    JSONObject().put("role","system").put("content",PocketMindSystemPrompt.build())
+   )
+   for (index in 0 until messages.length()) withSystemPrompt.put(messages.get(index))
+   messages = withSystemPrompt
+  }
   messages.put(JSONObject().put("role","user").put("content",sanitizeForProvider(userText).take(4000)))
   var untrustedInjectionObserved = false
   repeat(maxRounds) {

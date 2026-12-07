@@ -15,6 +15,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.time.Clock
 import java.time.Instant
+import java.time.LocalDateTime
 import java.time.ZoneId
 
 @RunWith(RobolectricTestRunner::class)
@@ -79,6 +80,28 @@ class ToolRegistryTest {
         assertTrue(timer.succeeded)
         assertEquals(2, database.dao().enabledAlarms().size)
         assertTrue(database.dao().enabledAlarms().any { it.isTimer })
+    }
+
+    @Test fun scheduledActionsAcceptExplicitLocalClockTimes() = runBlocking {
+        val reminder = registry.execute(
+            "set_reminder",
+            JSONObject().put("title", "Call mom").put("when", "tomorrow at 7 pm"),
+            confirmed = true
+        )
+        assertTrue(reminder.json, reminder.succeeded)
+        val expectedReminder = LocalDateTime.of(2026, 12, 3, 19, 0)
+            .atZone(clock.zone).toInstant().toEpochMilli()
+        assertEquals(expectedReminder, database.dao().pendingReminders().single().triggerAt)
+
+        val alarm = registry.execute(
+            "set_alarm",
+            JSONObject().put("label", "Wake up").put("when", "7 am"),
+            confirmed = true
+        )
+        assertTrue(alarm.json, alarm.succeeded)
+        val expectedAlarm = LocalDateTime.of(2026, 12, 3, 7, 0)
+            .atZone(clock.zone).toInstant().toEpochMilli()
+        assertEquals(expectedAlarm, database.dao().enabledAlarms().single().triggerAt)
     }
 
     @Test fun localWritesAreBlockedUntilExplicitlyConfirmed() = runBlocking {

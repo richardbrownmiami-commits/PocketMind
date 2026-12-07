@@ -50,7 +50,6 @@ class PocketMindMigrationRobolectricTest {
             context.deleteDatabase(name)
         }
     }
-}
 
     @Test fun versionThreeToFourAddsSmsReadStateAndPreservesRows() {
         val context = ApplicationProvider.getApplicationContext<Context>()
@@ -78,3 +77,4 @@ class PocketMindMigrationRobolectricTest {
             context.deleteDatabase(name)
         }
     }
+}

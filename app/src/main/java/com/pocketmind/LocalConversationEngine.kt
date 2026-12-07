@@ -15,7 +15,8 @@ data class LocalIntent(
     val expression: String? = null,
     val source: String? = null,
     val unreadOnly: Boolean = false,
-    val action: LocalQueryAction = LocalQueryAction.LIST
+    val action: LocalQueryAction = LocalQueryAction.LIST,
+    val searchText: String? = null
 )
 
 data class LocalEngineResult(
@@ -33,9 +34,10 @@ data class LocalEngineResult(
  */
 class LocalQuestionParser {
     private val datePhrases = listOf(
-        "yesterday evening", "yesterday morning", "this morning", "this afternoon",
-        "last night", "last week", "this week", "last month", "this month",
-        "yesterday", "today", "tonight", "last hour", "past hour"
+        "day before yesterday", "yesterday evening", "yesterday morning", "this morning",
+        "this afternoon", "last night", "last week", "this week", "last month", "this month",
+        "yesterday", "today", "tonight", "last hour", "past hour", "this evening",
+        "since morning", "since noon", "since evening"
     )
 
     fun parse(text: String, previous: LocalIntent? = null): LocalIntent? {
@@ -50,7 +52,7 @@ class LocalQuestionParser {
             return LocalIntent(LocalIntentKind.CALCULATION, expression = it)
         }
 
-        val followUp = Regex("^(?:and |what about |how about |since )?(today|yesterday|this morning|yesterday evening|last night|last week|this week)\\??$")
+        val followUp = Regex("^(?:and |what about |how about |since )?(day before yesterday|yesterday evening|yesterday morning|today|yesterday|this morning|this afternoon|this evening|last night|last week|this week|last month|this month|since morning|since noon|since evening)\\??$")
             .matchEntire(normalized)
         if (previous != null && previous.kind != LocalIntentKind.CALCULATION && followUp != null) {
             return previous.copy(datePhrase = followUp.groupValues[1])
@@ -102,7 +104,7 @@ class LocalQuestionParser {
             Regex("\\b(?:my|me|i|mine)\\b").containsMatchIn(normalized)
         if (!explicitAction && !questionIntent && !latestIntent) return null
 
-        val durationPhrase = Regex("\\b(?:last|past)\\s+\\d{1,5}\\s+(?:hours?|minutes?)\\b").find(normalized)?.value
+        val durationPhrase = Regex("\\b(?:last|past)\\s+\\d{1,5}\\s+(?:hours?|minutes?|days?)\\b").find(normalized)?.value
         val date = durationPhrase ?: datePhrases.firstOrNull {
             Regex("\\b" + Regex.escape(it) + "\\b").containsMatchIn(normalized)
         }
@@ -112,9 +114,15 @@ class LocalQuestionParser {
         val action = when {
             Regex("\\b(?:how many|count|number of)\\b").containsMatchIn(normalized) -> LocalQueryAction.COUNT
             Regex("\\b(?:latest|newest|most recent)\\b").containsMatchIn(normalized) -> LocalQueryAction.LATEST
-            Regex("\\b(?:search|find)\\b").containsMatchIn(normalized) -> LocalQueryAction.SEARCH
+            Regex("\\b(?:search|find|containing)\\b").containsMatchIn(normalized) -> LocalQueryAction.SEARCH
             else -> LocalQueryAction.LIST
         }
+        val searchText = if (action == LocalQueryAction.SEARCH && kind == LocalIntentKind.SMS) {
+            Regex("\\b(?:for|containing|about)\\s+(.+?)(?:\\s+(?:today|yesterday|this morning|last night))?\\??$")
+                .find(normalized)?.groupValues?.get(1)?.trim()?.takeIf { it.length in 1..100 && it.split(Regex("\\s+")).size <= 10 }
+        } else null
+        if (action == LocalQueryAction.SEARCH && searchText == null) return null
+        if (action == LocalQueryAction.SEARCH && kind != LocalIntentKind.SMS) return null
 
         return LocalIntent(
             kind = kind,
@@ -123,7 +131,8 @@ class LocalQuestionParser {
             callType = if (kind == LocalIntentKind.CALLS && missed) android.provider.CallLog.Calls.MISSED_TYPE else null,
             source = source,
             unreadOnly = Regex("\\bunread\\b|\\bnot read\\b|\\bhaven't read\\b|\\bhave not read\\b").containsMatchIn(normalized),
-            action = action
+            action = action,
+            searchText = searchText
         )
     }
 
@@ -169,6 +178,11 @@ class LocalAnswerEngine(
 ) {
     suspend fun answer(text: String, previous: LocalIntent? = null): LocalEngineResult {
         val query = parser.parse(text, previous) ?: return LocalEngineResult(handled = false)
+        return answerPlanned(query)
+    }
+
+    /** Execute only a validated intent produced by the embedded Python planner. */
+    suspend fun answerPlanned(query: LocalIntent): LocalEngineResult {
         return try {
             val response = when (query.kind) {
                 LocalIntentKind.CALCULATION -> "The answer is ${Calculator.evaluate(query.expression!!)}."
@@ -210,6 +224,7 @@ class LocalAnswerEngine(
         val args = JSONObject().put("limit", 20)
         query.contact?.let { args.put("sender", it) }
         if (query.unreadOnly) args.put("unread", true)
+        query.searchText?.let { args.put("q", it) }
         addDateRange(args, query.datePhrase)
         val data = toolData("recent_sms", args)
         val rows = data.optJSONArray("items")
@@ -223,6 +238,10 @@ class LocalAnswerEngine(
         val latest = rows!!.getJSONObject(0)
         val sender = latest.optString("sender", "Unknown sender")
         val body = latest.optString("body").take(240)
+        if (query.action == LocalQueryAction.SEARCH) {
+            return if (count == 1) "I found 1 text matching ‘${query.searchText}’ from $sender: “$body”"
+            else "I found $count texts matching ‘${query.searchText}’. The latest match is from $sender: “$body”"
+        }
         return if (count == 1) "Your latest text is from $sender: “$body”"
         else "I found $count text messages. The latest is from $sender: “$body”"
     }
@@ -234,7 +253,7 @@ class LocalAnswerEngine(
         addDateRange(args, query.datePhrase)
         val data = toolData("recent_notifications", args)
         val rows = data.optJSONArray("items")
-        val count = rows?.length() ?: 0
+        val count = data.optInt("total_count", rows?.length() ?: 0)
         if (count == 0) return emptyLookup(data, "I couldn't find any captured notifications.")
         if (query.action == LocalQueryAction.COUNT) {
             val noun = if (count == 1) "notification" else "notifications"

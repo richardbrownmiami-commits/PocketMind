@@ -88,6 +88,47 @@ class LocalAnswerEngineTest {
         assertTrue(notifications.response!!.contains("Mail"))
     }
 
+    @Test fun notificationLookupFiltersByAppAndUnreadState() = runBlocking {
+        val now = clock.millis()
+        database.dao().insertNotification(NotificationEntity(packageName = "com.google.android.gm",
+            appName = "Gmail", title = "Unread mail", body = "New message.", receivedAt = now, isRead = false))
+        database.dao().insertNotification(NotificationEntity(packageName = "com.google.android.gm",
+            appName = "Gmail", title = "Already read", body = "Old message.", receivedAt = now - 1000L, isRead = true))
+        database.dao().insertNotification(NotificationEntity(packageName = "com.example.chat",
+            appName = "Chat", title = "Other app", body = "New chat.", receivedAt = now, isRead = false))
+        val result = engine.answer("How many unread notifications from Gmail?")
+        assertTrue(result.handled)
+        assertTrue("Unexpected notification answer: ${result.response}", result.response!!.contains("1 unread notification"))
+        assertFalse(result.response!!.contains("Already read"))
+        val log = database.dao().recentToolLog(1).first()
+        assertEquals("recent_notifications", log.toolName)
+        val args = org.json.JSONObject(log.arguments)
+        assertTrue(args.optString("app").equals("Gmail", ignoreCase = true))
+        assertTrue(args.optBoolean("unread"))
+        assertTrue(log.succeeded)
+    }
+
+    @Test fun smsContentSearchUsesLikeFallbackAndReturnsMatchingMessagesOnly() = runBlocking {
+        val now = clock.millis()
+        database.dao().insertSms(SmsEntity(address = "+15550002", contactName = "Bob",
+            body = "Package delivery arrives tomorrow.", receivedAt = now))
+        database.dao().insertSms(SmsEntity(address = "+15550003", contactName = "Alice",
+            body = "Dinner plans for Friday.", receivedAt = now - 1000L))
+        val parsed = LocalQuestionParser().parse("Search my SMS for package delivery")
+        assertEquals(LocalQueryAction.SEARCH, parsed?.action)
+        assertEquals("package delivery", parsed?.searchText)
+        assertEquals(1, database.dao().filterSms(null, null, null, "package delivery", null).size)
+        val result = engine.answer("Search my SMS for package delivery")
+        assertTrue(result.handled)
+        assertTrue("Unexpected SMS search answer: ${result.response}", result.response!!.contains("matching ‘package delivery’"))
+        assertTrue(result.response!!.contains("Bob"))
+        assertFalse(result.response!!.contains("Alice"))
+        val log = database.dao().recentToolLog(1).first()
+        assertEquals("recent_sms", log.toolName)
+        assertTrue(log.succeeded)
+        assertTrue(org.json.JSONObject(log.arguments).optString("q").contains("package"))
+    }
+
     @Test fun arithmeticQuestionIsAnsweredLocally() = runBlocking {
         val result = engine.answer("What is 15% of 2400?")
         assertTrue(result.handled)
@@ -245,9 +286,9 @@ class LocalAnswerEngineTest {
         val cases = listOf(
             Triple("How many text messages have I got?", "recent_sms", "36 text messages"),
             Triple("How many unread SMS do I have?", "recent_sms", "9 unread text messages"),
-            Triple("How many notifications in the last 3 hours?", "recent_notifications", "18 notifications"),
+            Triple("How many notifications in the last 3 hours?", "recent_notifications", "19 notifications"),
             Triple("How many unread notifications?", "recent_notifications", "12 unread notifications"),
-            Triple("How many calls did I get in the last 2 hours?", "recent_calls", "8 calls")
+            Triple("How many calls did I get in the last 2 hours?", "recent_calls", "9 calls")
         )
         val failures = mutableListOf<String>()
         for ((question, tool, expected) in cases) {
@@ -262,6 +303,81 @@ class LocalAnswerEngineTest {
             }
         }
         assertTrue("Human-style populated Room failures:\n" + failures.joinToString("\n"), failures.isEmpty())
+    }
+
+    @Test fun parserKeepsLongestDatePhraseInsteadOfMatchingItsSuffix() {
+        val parsed = LocalQuestionParser().parse("Show my messages from the day before yesterday")
+        assertNotNull(parsed)
+        assertEquals(LocalIntentKind.SMS, parsed!!.kind)
+        assertEquals("day before yesterday", parsed.datePhrase)
+        assertEquals(
+            LocalTimeParser.parse("day before yesterday", clock),
+            LocalTimeParser.parse(parsed.datePhrase!!, clock)
+        )
+    }
+
+    @Test fun expandedQuestionPipelineTimeRangesAreSupported() {
+        val startOfDay = LocalTimeParser.parse("since morning", clock)
+        assertEquals(Instant.parse("2026-12-04T06:00:00Z").toEpochMilli(), startOfDay.startMillis)
+        assertEquals(clock.millis(), startOfDay.endMillis)
+
+        val sinceNoon = LocalTimeParser.parse("since noon", clock)
+        assertEquals(Instant.parse("2026-12-04T12:00:00Z").toEpochMilli(), sinceNoon.startMillis)
+        assertEquals(clock.millis(), sinceNoon.endMillis)
+
+        val thisWeek = LocalTimeParser.parse("this week", clock)
+        assertEquals(Instant.parse("2026-11-30T00:00:00Z").toEpochMilli(), thisWeek.startMillis)
+        assertEquals(clock.millis(), thisWeek.endMillis)
+
+        val twoDaysAgo = LocalTimeParser.parse("day before yesterday", clock)
+        assertEquals(Instant.parse("2026-12-02T00:00:00Z").toEpochMilli(), twoDaysAgo.startMillis)
+
+        val pastThreeDays = LocalTimeParser.parse("past 3 days", clock)
+        assertEquals(Instant.parse("2026-12-01T12:00:00Z").toEpochMilli(), pastThreeDays.startMillis)
+        assertEquals(clock.millis(), pastThreeDays.endMillis)
+
+        val parsedDuration = LocalQuestionParser().parse("Show my messages from the past 3 days")
+        assertEquals("past 3 days", parsedDuration?.datePhrase)
+
+        val previous = LocalIntent(LocalIntentKind.SMS, datePhrase = "yesterday")
+        assertEquals("yesterday morning", LocalQuestionParser().parse("What about yesterday morning?", previous)?.datePhrase)
+
+        val yesterdayMorning = LocalTimeParser.parse("yesterday morning", clock)
+        assertEquals(Instant.parse("2026-12-03T06:00:00Z").toEpochMilli(), yesterdayMorning.startMillis)
+        assertEquals(Instant.parse("2026-12-03T11:59:59.999Z").toEpochMilli(), yesterdayMorning.endMillis)
+
+        val lastMonth = LocalTimeParser.parse("last month", clock)
+        assertEquals(Instant.parse("2026-11-01T00:00:00Z").toEpochMilli(), lastMonth.startMillis)
+        assertEquals(Instant.parse("2026-11-30T23:59:59.999Z").toEpochMilli(), lastMonth.endMillis)
+
+        val thisMonth = LocalTimeParser.parse("this month", clock)
+        assertEquals(Instant.parse("2026-12-01T00:00:00Z").toEpochMilli(), thisMonth.startMillis)
+        assertEquals(clock.millis(), thisMonth.endMillis)
+
+        val thisEvening = LocalTimeParser.parse("this evening", clock)
+        assertEquals(Instant.parse("2026-12-04T18:00:00Z").toEpochMilli(), thisEvening.startMillis)
+        assertEquals(Instant.parse("2026-12-04T23:59:59.999Z").toEpochMilli(), thisEvening.endMillis)
+
+        listOf("yesterday morning", "last month", "this month").forEach { phrase ->
+            val parsed = LocalQuestionParser().parse("Show my messages from $phrase")
+            assertEquals("Date phrase should route: $phrase", phrase, parsed?.datePhrase)
+        }
+    }
+
+    @Test fun notificationCountUsesDatabaseTotalNotOnlyDisplayedRows() = runBlocking {
+        val now = clock.millis()
+        repeat(25) { index ->
+            database.dao().insertNotification(NotificationEntity(
+                packageName = "com.test.mail",
+                appName = "Mail",
+                title = "Fixture $index",
+                body = "Notification body",
+                receivedAt = now - index * 1000L
+            ))
+        }
+        val result = engine.answer("How many notifications?")
+        assertTrue(result.handled)
+        assertTrue("Must report all 25 rows, not the 20-row display cap: ${result.response}", result.response!!.contains("25 notifications"))
     }
 
     @Test fun ordinarySocialConversationGetsOfflineReplyWithoutDataIntent() {

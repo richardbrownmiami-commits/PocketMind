@@ -1,0 +1,539 @@
+# PocketMind — Mei Mei Branch Progress Report
+
+Updated: 2026-12-06
+Working branch: `mei-mei`
+Base: `main` at `a580ad7ca0504bbd812dc5ab156601fac7380572`
+
+## Objective
+
+Make a lightweight, local-first assistant for Android 11 (API 30), targeting ARMv7a 32-bit. Python is intended to become the central language-understanding and orchestration layer. Kotlin remains the Android execution, UI, storage, permission, and safety layer. Configured AI providers are used only when the local engine cannot safely or adequately answer.
+
+## Branch policy
+
+- All work in this phase is isolated on `mei-mei`; `main` is unchanged.
+- No existing branches have been merged, renamed, or deleted.
+- No branch will be deleted without separate explicit approval.
+- Existing code is reviewed before it is modified.
+
+## Repository review completed
+
+- Reviewed the main app's Gradle configuration, manifest, MainActivity, ChatViewModel, local conversation engine, LLM boundary, provider client, tool registry, Room database, and build workflow.
+- Reviewed the question-pipeline branch's pipeline, conversation-state, schema, and ChatViewModel implementation.
+- Reviewed the dev branch's local engine/settings differences and the foundation branch's prototype entry point.
+- `dev` largely tracks the current app implementation; its developer-only activity is not a release feature.
+- `feature/question-pipeline` contains reusable query-planning, time parsing, schema, follow-up, and oracle-test work. It must be reconciled with the current Room schema and current ChatViewModel rather than copied wholesale.
+- `foundation` is an older prototype and is not a safe merge source.
+
+## Architecture decision
+
+1. Python interprets the user's text, language, context, intent, entities, dates, constraints, and follow-up references.
+2. Python returns a typed JSON plan; it never creates SQL, accesses Android APIs, or executes tools.
+3. Kotlin validates the plan against an allowlist and executes permitted Room queries, device actions, and provider calls.
+4. Local deterministic answers and device data stay on-device and should return without network latency.
+5. AI is the fallback for open-ended knowledge, ambiguous requests requiring reasoning, and tasks the local engine cannot answer. AI tool calls still pass through Kotlin's permission and confirmation gates.
+6. Room remains the persistent source of truth for chat history, device data, and saved memory.
+
+## Work status
+
+| Area | Status |
+|---|---|
+| Create isolated `mei-mei` branch | Complete |
+| Inspect source files across existing branches | Initial review complete |
+| Python orchestration protocol and rule engine | In progress |
+| MicroPython runtime embedded for ARMv7a | Not yet integrated |
+| Kotlin JNI/runtime adapter and chat routing | Not yet integrated |
+| Reconcile question-pipeline features and tests | Pending |
+| Preserve Room schema and migrations | Pending |
+| API 30 / ARMv7a build and device validation | Pending |
+
+## Important implementation constraint
+
+A Python source file alone does not execute inside Android. The app needs a real embedded interpreter. The selected direction is MicroPython (not full CPython/Chaquopy) to keep the runtime smaller for 32-bit ARM. The interpreter must be built and packaged as an ARMv7a native library, then called through a serialized JNI boundary. Until that native runtime and Kotlin adapter are built and tested, the Python source is not yet the active chat engine.
+
+## Validation gates
+
+- Python rule-engine unit tests and malformed-input tests.
+- Kotlin plan validation: reject unknown routes, event types, fields, actions, oversized values, and invalid time bounds.
+- Room query execution must remain parameterized and schema-whitelisted.
+- Existing chat, provider fallback, privacy redaction, tool confirmation, reminders, alarms, notifications, SMS/call capture, and migrations must continue to pass.
+- Build debug and release APKs with `armeabi-v7a`; inspect the APK's native libraries.
+- Run API 30 tests, then validate on a real ARMv7 device where available.
+- Report compile, automated-test, migration, emulator, and physical-device results separately. A successful compile is not proof of runtime correctness.
+
+## Next implementation sequence
+
+1. Finish the Python intent/plan contract and test it independently.
+2. Add and build the pinned MicroPython embed runtime for ARMv7a.
+3. Add the Kotlin JNI adapter, plan validator, and local-first chat routing.
+4. Port/reconcile the useful question-pipeline functionality and tests.
+5. Run the full regression and ABI/API 30 validation before considering integration complete.
+
+
+## Progress update — 2026-12-06
+
+### Change: local Python intent engine hardening (v0.2.0)
+
+**Why this change was needed**
+
+- Phrase matching previously used substring checks. This could mistake the letters `hi` inside `this` for a greeting and incorrectly bypass device-data routing.
+- Hindi and Punjabi SMS/data phrases were not represented in the event vocabulary, so common requests fell through to AI.
+- The request context parameter was accepted but not used for short time-only follow-ups.
+- A follow-up must not blindly copy arbitrary fields from caller-provided context into a new plan.
+
+**What changed**
+
+- Replaced substring routing with explicit phrase-boundary checks that avoid regex lookbehind, reducing dependency on regex features that may be absent in MicroPython.
+- Added Hindi and Punjabi aliases for common local data categories, actions, and time phrases.
+- Added bounded time-only follow-up handling that inherits one canonical event type from the previous query.
+- Rebuilt inherited query fields from an allowlist; aggregation, result limit, actor/source lengths, and status are constrained.
+- Kept the engine plan-only: no SQL, Android API, database, or network access. Device writes remain confirmation-gated proposals.
+
+**Expected behavior**
+
+- "Show my calls this week" routes to local device-data retrieval, not smalltalk.
+- Common Hindi and Punjabi SMS requests produce a local SMS query plan.
+- A follow-up such as "today" can refine a prior SMS/call query when a valid prior plan is supplied.
+- Open-ended questions still request AI fallback; local greetings and recognized device queries do not.
+- Malformed or oversized inputs remain rejected.
+
+**Workspace test-first validation**
+
+- Ran the Python unit suite against the edited script in the workspace Python runtime before committing it.
+- Result: **12 tests passed** (including substring-boundary regression, Hindi/Punjabi routing, confirmation gating, follow-up context, context allowlisting, malformed input, and JSON-lines protocol).
+- This is desktop/workspace Python validation only. It is **not** proof that the script has run under MicroPython.
+
+**CI status observed before this update**
+
+- The previous `mei-mei` workflow's Python tests and Kotlin compile/unit-test compilation passed.
+- The full build job failed during `Assemble debug APK and run JVM unit tests`; the failure details still need to be diagnosed from the uploaded build logs/reports.
+- No ARMv7a APK or MicroPython runtime integration is claimed.
+
+### Current implementation status
+
+| Area | Status |
+|---|---|
+| Python routing and basic multilingual vocabulary | Improved prototype; limited phrase coverage, not general language understanding |
+| Python workspace tests | 12/12 passed for v0.2.0 |
+| MicroPython-specific execution test | Not yet run |
+| Embedded MicroPython native runtime | Not integrated |
+| Kotlin JNI bridge and Python chat routing | Not integrated |
+| Room query-plan execution and contextual state handoff | Not integrated |
+| ARMv7a APK build/device validation | Pending |
+| Previous full APK/JVM test workflow | Failed; root cause investigation pending |
+
+### Next work
+
+1. Diagnose the previous full build/JVM test failure before treating the Android baseline as green.
+2. Build and run the same Python tests under the pinned MicroPython runtime, then fix any runtime incompatibilities.
+3. Inspect the current Android DAO, ChatViewModel, Gradle, NDK, and CI code before implementing the JNI bridge and plan validator.
+4. Integrate only after the runtime passes its own tests; then verify local-first routing, AI fallback, Room query allowlists, and confirmation gates on ARMv7a/API 30.
+
+
+## Build investigation and test fixes — 2026-12-06
+
+### Why the previous APK workflow was red
+
+The GitHub Actions artifact contained both debug and unsigned release APKs, but the workflow correctly marked the build failed because JVM tests failed. Inspection of the XML test reports identified two independent test problems:
+
+1. **Human-style Room count expectations were off by one.** The fixture inserts timestamps at offsets 0 through 180 minutes (inclusive) and 0 through 120 minutes (inclusive). The production time parser includes the exact lower time boundary, so the correct totals are 19 notifications and 9 calls, not 18 and 8. The query implementation was consistent with the inclusive-window contract; the test expectations were corrected.
+2. **The version 3-to-4 migration test was outside its test class.** An extra closing brace ended the class before the test method, so JUnit treated the method as an invalid static test. The method was moved inside `PocketMindMigrationRobolectricTest`.
+
+### Changes made
+
+- `app/src/test/java/com/pocketmind/LocalAnswerEngineTest.kt`: corrected the two expected inclusive-window totals.
+- `app/src/test/java/com/pocketmind/PocketMindMigrationRobolectricTest.kt`: moved the v3-to-v4 migration test into the Robolectric test class.
+
+### Expected outcome
+
+- All existing Room-backed query tests should agree with inclusive time-range semantics.
+- Both database migration tests should be discovered as ordinary JUnit instance tests.
+- CI should proceed through debug APK assembly, JVM unit tests, release APK assembly, and APK-entry validation.
+
+### Validation status
+
+- The preceding CI run did compile Kotlin and package debug and release APKs, but its overall build job failed due to the two test issues above.
+- The fixes are committed on `mei-mei`; the new CI run is the validation gate.
+- The produced APK from the earlier run is not considered a passing build and does not contain MicroPython.
+- ARMv7a packaging, MicroPython runtime, JNI, and Python-driven chat routing remain unimplemented. No claim of embedded Python integration is made.
+
+### Next
+
+Wait for the new `mei-mei` CI run. If green, retrieve and inspect the exact APK artifact from that commit. Then proceed with MicroPython port validation and native ARMv7a integration as a separate, test-gated change.
+
+
+## APK build verification — 2026-12-06
+
+### Successful CI build
+
+- Branch: `mei-mei`
+- Source commit built: `25d0ee53cfe90084833a1f7741424aad4d9ee5d6`
+- Workflow: [Build and test run 47650512610](https://github.com/richardbrownmiami-commits/PocketMind/actions/runs/47650512610)
+- Overall workflow: **success**
+- Python orchestration tests: passed
+- Kotlin compile and Kotlin unit-test compilation: passed
+- JVM unit tests: passed
+- Debug APK assembly: passed
+- Release APK assembly: passed
+- APK native-library policy check: passed
+
+### Retrieved APK inspection
+
+- Debug APK extracted from the successful workflow artifact `pocketmind-step1`.
+- File: `app-debug.apk`
+- Size: 24,551,478 bytes
+- SHA-256: `d08091a5b586a9604c40b71812037d75eb218cc61ceecf63f76a053cef6f16d0`
+- APK archive inspection found no `lib/*.so` native libraries and no packaged Python script assets.
+
+### Important limitation
+
+This is a successful build of the current Android/Kotlin baseline and the Python prototype test suite. It is **not yet the requested MicroPython-powered APK**: the Python script is not packaged in the APK, there is no embedded MicroPython runtime/JNI bridge, and chat still follows the existing Kotlin local-engine/provider routing. ARMv7a-specific native packaging and on-device Android 11 validation are still pending.
+
+### Next implementation gate
+
+Before claiming the architecture is complete, pin and build the MicroPython embed port for `armeabi-v7a`, test the script under that runtime, package the native library and script, implement a serialized JNI bridge plus strict Kotlin plan validation, and route chat through Python first with existing Kotlin/Room execution and AI fallback. Rebuild and inspect the APK for the expected ARMv7a native library and Python asset.
+
+
+## Embedded MicroPython integration — implementation commit
+
+### Why
+
+The previous APK contained neither a Python runtime nor the Python engine asset. A `.py` source file cannot execute by itself on Android. Chat also still routed directly through the Kotlin phrase parser, so the selected Python-first architecture was not active.
+
+### What changed
+
+- Pinned the official MicroPython embed port to commit `ecfdd5d6f9be971852003c2049600dc7b3e2a838` (v1.24.1) and added a reproducible source-generation script.
+- Added an embed configuration enabling JSON and regular-expression modules required by the orchestration script.
+- Added a native C runtime wrapper with a bounded 512 KiB GC heap, captured output, bounded JSON-line requests, and a JNI entry point.
+- Added a single-thread Kotlin executor so interpreter calls use one serialized runtime thread.
+- Packaged `pocketmind_engine.py` as an APK asset and configured Gradle for `armeabi-v7a` native code only.
+- Added strict Kotlin plan validation. Only canonical calls/SMS/notification retrieval plans and supported aggregations can reach existing typed Room query APIs.
+- Routed chat through MicroPython first. Kotlin remains responsible for Room/device execution; AI providers remain fallback for open-ended questions and device actions needing parameter extraction. The old Kotlin parser is a resilience fallback if native initialization fails.
+- Added MicroPython host-runtime smoke tests and strengthened intent-routing tests. CI now builds the native library and verifies the exact ABI library and Python asset in both APK variants.
+
+### Expected behavior
+
+- Chat is interpreted by embedded MicroPython first; validated plans are executed through Kotlin and existing Room/ToolRegistry APIs.
+- Follow-up time phrases reuse canonical Python query context.
+- Open-ended questions and incomplete device actions use configured AI fallback; writes remain confirmation-gated.
+- APKs should contain `lib/armeabi-v7a/libpocketmind_micropython.so` and `assets/pocketmind_engine.py` only for the target ABI.
+
+### Validation status at commit time
+
+- CPython tests are extended; CI must pass them.
+- A host-compiled test harness runs the script inside the pinned MicroPython runtime; CI must pass this before integration is considered validated.
+- Kotlin compilation, JVM tests, debug/release builds, and APK archive checks are pending the new workflow.
+- No physical ARMv7a Android 11 device is attached; device execution and performance remain a separate validation gate.
+- This commit does not claim a successful integrated APK until CI produces and verifies the expected library and asset.
+
+
+## MicroPython integration CI correction — 2026-12-06
+
+- The first integration workflow reached the existing CPython suite and passed all 15 tests.
+- The workflow then stopped before runtime compilation because the new preparation script had been committed without its executable bit. The script is now stored as mode `100755`.
+- Review also caught escaping errors in the first CMake and shell-script versions before the native build stage. The CMake variable references and the quoted `MP_CONFIGFILE` argument are corrected, and the MicroPython JSON error path no longer passes CPython-only keyword arguments to `json.dumps`.
+- The first run did not compile MicroPython or produce an APK. The next workflow run is the actual runtime/NDK validation gate.
+
+
+### Embed configuration quoting follow-up
+
+The source-generation script now passes `MP_CONFIGFILE` with a single escaped quote layer to the host source generator. The previous attempt failed before compilation, so no runtime or APK success is claimed.
+
+
+## MicroPython host compile correction — 2026-12-06
+
+- The preparation script now completes and generates the pinned MicroPython embed source package.
+- The host-runtime compile then failed because CMake passed an incorrectly escaped `MP_CONFIGFILE` macro, so `py/mpconfig.h` could not include PocketMind’s port configuration. The compiler consequently reported missing MicroPython integer typedefs; those were secondary errors from the missing config include.
+- Corrected the CMake definition to pass one quoted header path. The CPython suite passed 15/15 in the same run; the MicroPython runtime smoke test has not passed yet.
+
+
+## MicroPython qstr configuration correction — 2026-12-06
+
+- The corrected CMake macro now loads the PocketMind port header, and the host compile proceeds beyond the earlier missing-type errors.
+- The next failure showed that MicroPython generated its qstr header using the upstream minimal example configuration, while C compilation used PocketMind extra features. That mismatch omitted qstr constants for enabled builtins.
+- The preparation script now copies the exact PocketMind `mpconfigport.h` into the temporary MicroPython embedding example directory before qstr generation. This makes source generation and C compilation use the same feature configuration.
+- Code review also caught missing Kotlin imports for the new MicroPython routing types in `ChatViewModel`; those imports are added before the next compile.
+- The MicroPython host smoke suite and APK build are still pending.
+
+
+## MicroPython minimal-module build correction — 2026-12-06
+
+- The host compile confirmed the embed source package was otherwise generated, but the extra-feature ROM level enabled `input()` and caused `modbuiltins.c` to require readline sources that the embed port intentionally does not ship.
+- Kept the runtime on MicroPython minimum ROM level and enabled only JSON and regex features required by PocketMind.
+- The embed port intentionally packages core sources only, so the preparation script now adds `modjson.c`, `modre.c`, and the upstream `re1.5` support sources through MicroPython’s supported `USER_C_MODULES` mechanism. It also packages those exact upstream sources for the Android and host CMake targets.
+- The host runtime compile and smoke test must now confirm that module registration and qstr generation are consistent before proceeding to Kotlin/NDK builds.
+
+
+## MicroPython regex support-source correction — 2026-12-06
+
+- The reduced MicroPython feature configuration removed the readline dependency, and the host compile advanced to the bundled `re1.5` support library.
+- Two upstream `re1.5` C files rely on MicroPython port macros and the C boolean type without including their defining headers directly. The preparation script now adds the required upstream `py/mpconfig.h` and `<stdbool.h>` includes to the temporary copies only; the pinned upstream repository itself remains unchanged.
+- The host-runtime smoke suite remains pending. No Android APK has been built from this integration yet.
+
+
+### Regex support include patch correction
+
+The previous shell edit used a `\n` sequence in a `sed` insert command, which GNU sed treated as literal text rather than two inserted header lines. The preparation script now uses two explicit single-line insert operations so `compilecode.c` receives `<stdbool.h>` and `py/mpconfig.h` correctly. The runtime build remains unvalidated until the next host smoke run passes.
+
+
+### Regex source packaging correction
+
+The previous run confirmed the two header insertions were present in the temporary user-module copies, but the final embed package was still copying the original upstream `re1.5` C files instead of those patched copies. The preparation script now packages the patched user-module C files and the pinned upstream header together. The next host run will verify the corrected package.
+
+
+## MicroPython JSON/regex module link correction — 2026-12-06
+
+- The host linker showed that MicroPython `modre.c` already includes the `re1.5` implementation `.c` files directly. Compiling those files a second time caused duplicate symbols; CMake now excludes the included source files from its standalone source list while keeping them available as include inputs.
+- The JSON module also depends on MicroPython IO/StringIO types. Enabled the minimal `MICROPY_PY_IO` feature needed by `modjson.c` without enabling the REPL/input/readline feature set.
+- The user-module hook now registers only `modjson.c` and `modre.c`; the regex implementation remains included exactly once by upstream `modre.c`.
+- Host MicroPython smoke, Kotlin compile and APK packaging remain unverified pending the next run.
+
+
+## MicroPython filesystem stub correction — 2026-12-06
+
+- The JSON module now compiles and the host link reached MicroPython IO integration, where the embed port correctly had no platform filesystem implementation for `mp_builtin_open_obj`.
+- Added a fail-closed `open()` stub to the custom MicroPython HAL source. PocketMind does not expose a filesystem to the Python engine; attempted file access now raises an explicit `OSError` instead of linking to a missing port function.
+- The embedded runtime remains offline and filesystem-restricted. The next run must pass the host runtime smoke test before Android compilation begins.
+
+
+## MicroPython engine-load diagnostics — 2026-12-06
+
+- The host build now compiles and links the MicroPython core plus JSON/regex modules successfully.
+- The first execution attempt fails while loading the PocketMind script. The runtime wrapper previously cleared the captured MicroPython exception text during shutdown, hiding the cause. Initialization failure now preserves the captured output after deinitializing the interpreter so the next CI run can identify the exact incompatible import or syntax feature.
+- Runtime script execution is still not validated; APK compilation has not started because the host smoke gate correctly stops the pipeline.
+
+
+## MicroPython syntax diagnostics — 2026-12-06
+
+- The host executable now links successfully with the minimal MicroPython core, JSON/regex modules, and filesystem-safe open stub.
+- Loading the existing engine source fails with a MicroPython `SyntaxError: invalid syntax`. The runtime wrapper now preserves the exception output, but the current normal error-reporting mode does not show the source line.
+- Enabled MicroPython detailed error reporting for the next host smoke run so the incompatible syntax location can be isolated rather than guessed.
+- No APK build is claimed while the actual MicroPython engine script does not load.
+
+
+## MicroPython Unicode source support — 2026-12-06
+
+- Detailed MicroPython diagnostics still report a parser-level `SyntaxError` while loading the engine source, without a source line.
+- The selected minimal ROM profile disables Unicode strings by default. PocketMind embeds Hindi, Punjabi and mixed-script literals directly in its source and must enable MicroPython Unicode support for those literals and normalization boundaries.
+- Enabled `MICROPY_PY_BUILTINS_STR_UNICODE` in the shared port configuration so qstr generation and host/Android compilation use the same Unicode-capable profile. The next runtime smoke run will determine whether any further syntax adaptation is needed.
+- The interpreter still has not passed its source-load smoke gate; APK assembly remains blocked pending that result.
+
+
+## MicroPython source parser diagnostic gate — 2026-12-06
+
+The interpreter still rejects the engine script with a generic `SyntaxError` despite enabling Unicode strings and detailed error reporting. Added a pinned v1.24.1 `mpy-cross` compilation of the same script to the preparation step. This separates a source-language incompatibility (which will report a source line) from an embed-runtime import/configuration problem. The `.mpy` output is a build-time diagnostic only; Android continues loading the Python source in the embedded interpreter.
+
+
+### mpy-cross diagnostic executable path
+
+The pinned MicroPython `mpy-cross` target builds to `mpy-cross/build/mpy-cross`, not the repository root. Corrected the preparation script to invoke the generated binary at its actual output path; the prior diagnostic run stopped before parsing the PocketMind source.
+
+
+## MicroPython parser isolation harness — 2026-12-06
+
+- The pinned `mpy-cross` compiler successfully compiles the engine source, proving the file is valid for the v1.24.1 compiler in its default configuration.
+- The embedded interpreter still reports a generic syntax error when loading the full script under PocketMind’s custom minimal configuration. The host harness now initializes a clean interpreter, tries the whole script, then isolates top-level Python blocks and reports the first failing block with its source line range.
+- This is a diagnostic-only host test change; Android runtime behavior is unchanged. The next result should identify the specific configuration-sensitive construct or show whether the issue is only whole-file execution.
+
+
+## ASCII-safe multilingual MicroPython source — 2026-12-06
+
+- The parser isolation harness narrowed the embedded source-load failure to the first top-level phrase dictionary containing raw Devanagari and Gurmukhi source characters (engine line 13). The pinned `mpy-cross` compiler accepted the same file, but the embedded port lexer rejected the raw UTF-8 source block.
+- Converted non-ASCII source characters in the engine and its MicroPython smoke test into `\\uXXXX` string escapes. The interpreter still constructs the original Hindi/Punjabi Unicode strings at runtime; only the source representation is ASCII-safe.
+- Kept Unicode string support enabled in the runtime. The next host smoke run verifies that Hindi/Punjabi matching works after the escaped literals are decoded.
+
+
+## MicroPython Unicode literal compatibility adjustment — 2026-12-06
+
+- The source-block diagnostic continued to fail at the first multilingual dictionary even after converting raw UTF-8 to `\\uXXXX` escapes. This embed profile’s lexer therefore does not accept those Unicode literal forms reliably.
+- Replaced multilingual source literals with an ASCII-only `_u()` code-point constructor. It uses MicroPython `chr()` at runtime to create the same Devanagari and Gurmukhi strings; no language aliases are removed or transliterated away.
+- Updated the MicroPython smoke cases to use the same constructor. The next host run will validate that the engine source loads and that Hindi/Punjabi queries match inside the actual runtime.
+
+
+### Remaining escaped-literal conversion
+
+A second review found a few multilingual time-hint and missed-message literals that the first source transformation left as `\\uXXXX` strings. Those remaining literals are now converted to the same `_u(codepoints...)` form, leaving the complete MicroPython engine and smoke test free of Unicode escape syntax as well as raw UTF-8 characters.
+
+
+### Top-level parser isolation boundary fix
+
+The block-isolation harness incorrectly treated an unindented closing `}`, `]`, or `)` as a new statement boundary, so it reported the first dictionary as a syntax failure even though the block was merely truncated by the diagnostic splitter. Closing delimiters are now retained with their preceding expression. This is a test-harness correction only; no production engine code changed in this commit.
+
+
+## MicroPython route-parser compatibility correction — 2026-12-06
+
+- The corrected block-isolation harness now identifies the first unsupported construct in `_route`: a nested generator expression used to flatten action phrases, alongside compact one-line conditional returns.
+- Replaced the nested generator with explicit list-building loops and expanded the one-line conditionals. Also changed the Unicode helper to use a list comprehension before `join`, reducing reliance on compact generator syntax in the constrained interpreter.
+- These changes preserve the same routing decisions and phrase set. The next embedded runtime test checks whether the complete engine now parses and executes.
+
+
+## MicroPython parser investigation — 2026-12-06
+
+### Change: conservative iteration syntax in the router
+
+**Why:** The actual embedded MicroPython host smoke test failed while compiling the _route function, although the C runtime itself compiled and linked. The error did not include a useful parser location. The router used tuple-unpacking loop targets over dictionary .items() and dictionary .values(); these have been replaced with explicit key iteration and indexed lookup to reduce parser/runtime assumptions in the constrained embedded port.
+
+**Files changed:** app/src/main/python/pocketmind_engine.py.
+
+**Expected behavior:** Routing decisions and phrase sets remain unchanged; the edit only changes how mapping entries are traversed.
+
+**Validation:** Commit pushed to mei-mei; the embedded MicroPython CI smoke test has been triggered by the source change and is the required confirmation. No successful runtime result or APK integration is claimed until that run completes.
+
+
+### Follow-up: remove dynamic mapping iteration from route dispatch
+
+The first conservative-loop edit did not clear the embedded parser failure. The router dispatch is now explicit for each supported action and event category, avoiding dynamic dictionary iteration entirely while preserving the same category-specific decision order. This is a diagnostic narrowing step as well as a portability simplification. The latest MicroPython runtime CI result is still pending; no pass is claimed yet.
+
+
+### Latest router validation — 2026-12-06
+
+The explicit router simplification initially exposed a regression in conceptual questions (for example, “What is SMS?” was being treated as a device-data query). The conceptual-marker check and full action phrase groups were restored. The latest CI run confirms the CPython orchestration suite passes again (15 tests); the embedded MicroPython runtime step is still running and remains the release gate. The native host runtime compilation is not itself sufficient evidence that the Python source executes successfully.
+
+
+### Parser failure remains open — 2026-12-06
+
+A diagnostic experiment temporarily reduced _route to a constant fallback to determine whether the function body caused the parser error. That intentionally broke local routing tests and was immediately reverted; the full routing behavior is restored in the current branch. The earlier embedded test still reports SyntaxError while isolating the _route block, and the exact parser trigger has not yet been established. The current source must not be treated as MicroPython-compatible or APK-integrated. Next debugging action is to improve the host harness so it reports the actual offending token/line rather than repeatedly reporting only the top-level block start.
+
+
+## MicroPython parser compatibility fix — 2026-12-06
+
+### Root cause identified
+
+Enabling source-line diagnostics exposed the actual parser locations instead of the misleading top-level function start. The router failed on an alias slice expression (`aliases[1:]`). After removing that expression, the parser advanced and exposed conditional expressions in `_plan` as the next incompatible construct. The minimum-ROM embed configuration is stricter than the default `mpy-cross` diagnostic compiler, so a successful default `mpy-cross` compile alone was not sufficient.
+
+### Changes
+
+- The router now passes the complete alias tuple to `_contains`; the canonical plural aliases are included rather than sliced away.
+- Replaced conditional expressions in follow-up and device-data plan construction with ordinary `if` blocks.
+- Replaced generator-based follow-up lookup with a simple loop.
+- Enabled MicroPython source-line metadata in the embedded port and corrected the host diagnostic printer so it reports the exact failing source block.
+
+### Validation
+
+- CPython orchestration tests passed in the latest workflow before the embedded-runtime gate.
+- The previous embedded-runtime run confirmed the parser advanced past `_route` and then failed at the first conditional expression in `_plan`.
+- The updated engine with those expressions removed is currently undergoing the actual pinned MicroPython host-runtime smoke test. No successful runtime result or APK integration is claimed until that run completes.
+
+
+## Embedded MicroPython runtime smoke passes — 2026-12-06
+
+### Additional compatibility fixes
+
+- The minimal MicroPython profile rejects or omits several APIs/syntax forms used by the CPython prototype. Removed slice expressions and conditional expressions, replaced generator-based follow-up lookup, and replaced `str.isalnum()` with explicit Unicode-safe codepoint boundary checks.
+- Enabled single-precision float support because the plan schema carries numeric confidence scores; linked `libm` for both host and Android targets.
+- Removed the engine's dependency on regular-expression behavior for normalization, time-hint extraction, and actor extraction. These are now handled by bounded string parsing, avoiding regex dialect incompatibilities in the embedded `re1.5` module.
+- The host diagnostic harness now reports the exact failing source block and source-line locations.
+
+### Validation result
+
+- CPython orchestration tests: passed in the same workflow.
+- Pinned MicroPython 1.24.1 host runtime: engine loaded and all MicroPython smoke assertions passed, including English, Hindi, Punjabi, conceptual AI fallback, confirmation-gated action planning, and contextual time follow-up.
+- Kotlin compile and unit-test compilation are still running in workflow `47665816825`: https://github.com/richardbrownmiami-commits/PocketMind/actions/runs/47665816825
+- This is a host-runtime pass, not yet an ARMv7a APK build or a physical Android 11 device test. Those gates remain open.
+
+
+## Embedded MicroPython gate passed; Android SDK setup corrected — 2026-12-06
+
+### Verified progress
+
+- The pinned MicroPython 1.24.1 host runtime now executes the full PocketMind engine and its MicroPython test script successfully in CI. The compile job also completed Kotlin compilation and JVM unit-test compilation successfully on commit `35098213acb55a1e4a5cc4600a13064c74be471e`.
+- The Android build job then stopped before NDK setup or APK assembly because `android-actions/setup-android@v3` requested the obsolete SDK package `tools`. Google's current SDK repository no longer contains that package; `sdkmanager` reported `Failed to find package 'tools'` and exited with code 1.
+
+### Fix committed
+
+- Replaced the legacy Android setup action with explicit SDK provisioning using the runner's preinstalled command-line tools.
+- CI now accepts licenses and installs `platform-tools`, `platforms;android-35`, `build-tools;35.0.0`, pinned NDK `27.2.12479018`, and CMake `3.22.1`. This removes the deleted `tools` package from the installation request.
+
+### Remaining validation
+
+- The new workflow run must confirm SDK installation, ARMv7a native compilation, APK packaging, and APK contents (including `lib/armeabi-v7a/libpocketmind_micropython.so` and `assets/pocketmind_engine.py`).
+- No new APK is claimed until those checks complete. No physical ARMv7a Android 11 device test has been performed.
+
+
+## Android SDK manager path correction — 2026-12-07
+
+### Finding
+- The Python engine tests and the actual pinned MicroPython 1.24.1 host-runtime smoke test passed in CI run [47666467632](https://github.com/richardbrownmiami-commits/PocketMind/actions/runs/47666467632).
+- Kotlin compilation and Kotlin unit-test compilation also passed.
+- The Android build job failed before native compilation because the runner did not expose `sdkmanager` on PATH. The previous workflow assumed the executable was directly available.
+
+### Change
+- The Android SDK setup now locates `sdkmanager` under `$ANDROID_HOME/cmdline-tools/*/bin/`, prints the resolved path, and invokes that executable directly.
+- The step fails with a diagnostic listing if the SDK manager cannot be found. It then installs the same pinned Android platform, build-tools, NDK, and CMake versions.
+
+### Validation still required
+- A fresh CI run must confirm SDK installation, ARMv7a native compilation, debug/release APK packaging, and APK contents.
+- MicroPython has passed on the host runtime; it is not yet verified inside an APK.
+- No physical ARMv7a Android 11 device test has been performed.
+
+
+## ARMv7a MicroPython APK build verified — 2026-12-07
+
+### CI result
+- Branch: `mei-mei`
+- Commit: `cfd30f5a558f21eabd161485682322b8710b03a4`
+- Workflow: [Build and test run 47845846823](https://github.com/richardbrownmiami-commits/PocketMind/actions/runs/47845846823)
+- Compile job: **success**. CPython tests, pinned MicroPython 1.24.1 host-runtime smoke tests, Kotlin compilation, and Kotlin test compilation all passed.
+- Android build job: **success**. SDK manager discovery, SDK/NDK/CMake installation, debug/release APK assembly, JVM tests, and APK content verification all passed.
+- Emulator job: **skipped** (no emulator validation was run).
+
+### Retrieved artifact inspection
+- Downloaded the exact `pocketmind-step1` artifact from run 47845846823 and inspected both APK archives directly.
+- Debug APK: 24,851,225 bytes; SHA-256 `35895551a0fad6b5afd5f1541a8c0db010b2bb4dd775db3d1ee8fd23c901f653`.
+- Unsigned release APK: SHA-256 `8fba5e5661866a3f84daedb8598611a9532d7884b545e2f2f21dbf43485ca076`.
+- Both APKs contain `lib/armeabi-v7a/libpocketmind_micropython.so` and `assets/pocketmind_engine.py`.
+- The only packaged native library ABI entry is `armeabi-v7a`; the APK contains the expected MicroPython library, not an unrelated native dependency.
+- JVM report: 84 tests discovered, 0 failures, 0 errors, 4 skipped.
+
+### What this proves
+- The pinned MicroPython engine executes in the host-compiled MicroPython 1.24.1 runtime under the CI smoke suite.
+- Android successfully compiles and packages the ARMv7a MicroPython native library and Python intelligence script into both APK variants.
+- Kotlin chat routing calls the embedded runtime first, validates its JSON plans, and uses existing Kotlin/Room execution for supported device-data plans.
+
+### Remaining functional and device gates
+- The Python action plans currently identify reminder/alarm/timer action IDs and require confirmation, but do not yet carry complete validated title/time/minute slots. Kotlin currently routes these action plans to AI fallback rather than executing them locally. Do not describe local Python-driven reminder/alarm/timer execution as complete.
+- No emulator run or physical ARMv7a Android 11 device installation/runtime test has been performed. APK packaging is verified; on-device JNI startup, lifecycle, performance, and Android 11 behavior remain unverified.
+- The release APK is unsigned; it is not a store-installable signed release artifact.
+
+### Next engineering step
+Inspect and extend the Python action slot schema and Kotlin validator/executor together. Keep action parameters typed and bounded, resolve natural-language times through the existing Kotlin time parser, and require explicit user confirmation before calling the existing reminder/alarm/timer ToolRegistry actions. Add CPython, actual MicroPython host-runtime, and Kotlin tests before rebuilding the APK.
+
+
+## Python-planned local actions — implementation added, validation pending — 2026-12-07
+
+### Changes on `mei-mei`
+- Python now extracts bounded parameters for English reminder, alarm, and timer requests:
+  - Reminder: title plus a natural-language `when` expression.
+  - Alarm: label plus a natural-language `when` expression.
+  - Timer: explicit duration converted to minutes, bounded to 1–10,080.
+- Incomplete or out-of-range action requests return AI fallback rather than creating an incomplete action plan.
+- Kotlin's MicroPython plan validator now accepts only the three allowlisted action IDs, requires the confirmation flag, checks JSON value types, enforces parameter allowlists and length limits, and creates typed ToolRegistry arguments.
+- ChatViewModel now presents the existing confirmation prompt. Only after approval does it call the existing `set_reminder`, `set_alarm`, or `set_timer` ToolRegistry operation with `confirmed=true`. Rejection creates no scheduled item.
+- Extended the existing Kotlin `LocalTimeParser` to resolve explicit 12-hour clock expressions such as `7 am`, `7 pm`, and `tomorrow at 7 pm` in the device timezone. A time-only expression chooses the next future occurrence.
+- Added CPython action-slot tests, MicroPython host-smoke assertions, Kotlin validator tests, and a ToolRegistry test for future clock-time scheduling.
+
+### Source review
+- Inspected the existing Python intent engine, Kotlin plan validator, ChatViewModel confirmation flow, ToolRegistry write tools, scheduler callbacks, and existing LocalTimeParser before changing them.
+- Existing Room entities and scheduling callbacks remain the persistence/execution path; no SQL or Android APIs were added to Python.
+
+### Validation status
+- Changes are committed on `mei-mei`; current branch HEAD at report time is `62480a57a06715ef738ce0430a690c206ae70844`.
+- Automated CPython, actual MicroPython host-runtime, Kotlin compile/JVM tests, and rebuilt APK are **pending**. The GitHub connection has not returned a workflow run for these commits yet.
+- No claim is made that the new action flow has passed tests or runs on a physical Android 11 device.
+- The explicit clock parser accepts only its supported date/time phrases; unsupported natural-language forms fail safely through ToolRegistry validation and do not create a schedule.
+
+### Next gate
+Run the full build workflow and resolve any Python, MicroPython, Kotlin, or Robolectric failures. Then inspect the rebuilt APK and test confirmation/decline plus reminder/alarm/timer execution on API 30 ARMv7a.
+
+
+### Follow-up CI finding and correction — 2026-12-07
+- The first push-triggered run for the action implementation (run 47865340773) passed all 19 CPython tests, but the actual MicroPython 1.24.1 host runtime rejected Python list-slice expressions inside `_extract_action`.
+- Replaced those slice expressions with explicit list-building loops to preserve compatibility with the pinned MicroPython runtime. This keeps the planner's slot extraction entirely in Python without adding interpreter features or moving intelligence into Kotlin.
+- Correction commit: `0b5f27bc606ea603114b2c349dfbb86218eb6164`.
+- The correction's push workflow has not yet appeared in GitHub Actions at the time of this report update. MicroPython, Kotlin, and APK validation remain pending for the corrected commit.
+
+
+### Second MicroPython compatibility correction — 2026-12-07
+- The next CI run (47866504053) confirmed the list-slice syntax issue was fixed, but the restricted MicroPython build also omits the `enumerate` builtin. The new action extractor used it in its word scans.
+- Replaced both uses with explicit index-based loops, consistent with the minimal runtime configuration.
+- Correction commit: `e2a68899bfa9c90110feecb8b81268742cfe4aac`.
+- Awaiting the next host-runtime smoke test and subsequent Kotlin/APK stages.
