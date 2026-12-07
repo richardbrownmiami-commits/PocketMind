@@ -99,7 +99,8 @@ class DataSync(
         require(limit in 1..MAX_ROWS) { "Sync limit must be between 1 and $MAX_ROWS" }
         val now = clock.millis()
         val previousAt = preferences.getLong("lastSyncAt", 0L)
-        if (!force && previousAt > 0L && now - previousAt < THROTTLE_MS) {
+        val previousLimit = preferences.getInt("lastSyncLimit", MAX_ROWS)
+        if (!force && previousAt > 0L && previousLimit == limit && now - previousAt < THROTTLE_MS) {
             SyncResult.fromJson(preferences.getString("last_sync", null))?.let { return@withLock it }
         }
         val started = clock.millis()
@@ -212,7 +213,7 @@ class DataSync(
             runCatching { dao.countCalls() }.getOrDefault(0), contacts.values.count { !it.isNullOrBlank() },
             errors.distinct(), started, clock.millis(), permissions)
         preferences.edit().putString("last_sync", result.toJson()).putLong("lastSyncAt", result.finishedAt)
-            .putString("lastSyncReason", reason.take(80)).apply()
+            .putInt("lastSyncLimit", limit).putString("lastSyncReason", reason.take(80)).apply()
         result
     }
 
