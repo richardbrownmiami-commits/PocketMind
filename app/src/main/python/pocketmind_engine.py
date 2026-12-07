@@ -96,7 +96,7 @@ def _extract_calculation(text):
                 index += 1
             value = remainder.strip()
             break
-    replacements = (("percent", "%"), ("percentage", "%"), ("plus", "+"),
+    replacements = (("percentage", "%"), ("percent", "%"), ("plus", "+"),
                     ("minus", "-"), ("multiplied by", "*"), ("times", "*"),
                     ("divided by", "/"))
     for source, target in replacements:
