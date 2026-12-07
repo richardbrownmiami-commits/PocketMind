@@ -88,6 +88,27 @@ class LocalAnswerEngineTest {
         assertTrue(notifications.response!!.contains("Mail"))
     }
 
+    @Test fun notificationLookupFiltersByAppAndUnreadState() = runBlocking {
+        val now = clock.millis()
+        database.dao().insertNotification(NotificationEntity(packageName = "com.google.android.gm",
+            appName = "Gmail", title = "Unread mail", body = "New message.", receivedAt = now, isRead = false))
+        database.dao().insertNotification(NotificationEntity(packageName = "com.google.android.gm",
+            appName = "Gmail", title = "Already read", body = "Old message.", receivedAt = now - 1000L, isRead = true))
+        database.dao().insertNotification(NotificationEntity(packageName = "com.example.chat",
+            appName = "Chat", title = "Other app", body = "New chat.", receivedAt = now, isRead = false))
+        val result = engine.answer("Show my unread notifications from Gmail")
+        assertTrue(result.handled)
+        assertTrue(result.response!!.contains("1 unread notification"))
+        assertTrue(result.response!!.contains("Gmail"))
+        assertFalse(result.response!!.contains("Already read"))
+        val log = database.dao().recentToolLog(1).first()
+        assertEquals("recent_notifications", log.toolName)
+        val args = org.json.JSONObject(log.arguments)
+        assertEquals("Gmail", args.optString("app"))
+        assertTrue(args.optBoolean("unread"))
+        assertTrue(log.succeeded)
+    }
+
     @Test fun smsContentSearchUsesFtsAndReturnsMatchingMessagesOnly() = runBlocking {
         val now = clock.millis()
         database.dao().insertSms(SmsEntity(address = "+15550002", contactName = "Bob",
