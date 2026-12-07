@@ -530,3 +530,10 @@ Run the full build workflow and resolve any Python, MicroPython, Kotlin, or Robo
 - Replaced those slice expressions with explicit list-building loops to preserve compatibility with the pinned MicroPython runtime. This keeps the planner's slot extraction entirely in Python without adding interpreter features or moving intelligence into Kotlin.
 - Correction commit: `0b5f27bc606ea603114b2c349dfbb86218eb6164`.
 - The correction's push workflow has not yet appeared in GitHub Actions at the time of this report update. MicroPython, Kotlin, and APK validation remain pending for the corrected commit.
+
+
+### Second MicroPython compatibility correction — 2026-12-07
+- The next CI run (47866504053) confirmed the list-slice syntax issue was fixed, but the restricted MicroPython build also omits the `enumerate` builtin. The new action extractor used it in its word scans.
+- Replaced both uses with explicit index-based loops, consistent with the minimal runtime configuration.
+- Correction commit: `e2a68899bfa9c90110feecb8b81268742cfe4aac`.
+- Awaiting the next host-runtime smoke test and subsequent Kotlin/APK stages.
