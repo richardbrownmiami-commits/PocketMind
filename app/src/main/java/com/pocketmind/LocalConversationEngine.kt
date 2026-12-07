@@ -52,7 +52,7 @@ class LocalQuestionParser {
             return LocalIntent(LocalIntentKind.CALCULATION, expression = it)
         }
 
-        val followUp = Regex("^(?:and |what about |how about |since )?(today|yesterday|this morning|yesterday evening|last night|last week|this week)\\??$")
+        val followUp = Regex("^(?:and |what about |how about |since )?(day before yesterday|yesterday evening|yesterday morning|today|yesterday|this morning|this afternoon|this evening|last night|last week|this week|last month|this month|since morning|since noon|since evening)\\??$")
             .matchEntire(normalized)
         if (previous != null && previous.kind != LocalIntentKind.CALCULATION && followUp != null) {
             return previous.copy(datePhrase = followUp.groupValues[1])
@@ -104,7 +104,7 @@ class LocalQuestionParser {
             Regex("\\b(?:my|me|i|mine)\\b").containsMatchIn(normalized)
         if (!explicitAction && !questionIntent && !latestIntent) return null
 
-        val durationPhrase = Regex("\\b(?:last|past)\\s+\\d{1,5}\\s+(?:hours?|minutes?)\\b").find(normalized)?.value
+        val durationPhrase = Regex("\\b(?:last|past)\\s+\\d{1,5}\\s+(?:hours?|minutes?|days?)\\b").find(normalized)?.value
         val date = durationPhrase ?: datePhrases.firstOrNull {
             Regex("\\b" + Regex.escape(it) + "\\b").containsMatchIn(normalized)
         }
