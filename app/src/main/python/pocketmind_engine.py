@@ -81,7 +81,38 @@ def _truncate(value, limit):
         index += 1
     return result
 
+def _extract_calculation(text):
+    value = text.strip().rstrip("?").strip()
+    prefixes = ("what is ", "what's ", "whats ", "calculate ", "compute ", "work out ", "how much is ")
+    for prefix in prefixes:
+        if value.startswith(prefix):
+            value = value[len(prefix):].strip()
+            break
+    replacements = (("percent", "%"), ("percentage", "%"), ("plus", "+"),
+                    ("minus", "-"), ("multiplied by", "*"), ("times", "*"),
+                    ("divided by", "/"))
+    for source, target in replacements:
+        value = value.replace(source, target)
+    if not value or len(value) > 256:
+        return None
+    allowed = "0123456789 +-*/×÷%^().of"
+    for char in value:
+        if char not in allowed:
+            return None
+    digits = 0
+    operators = 0
+    for char in value:
+        if char >= "0" and char <= "9":
+            digits += 1
+        if char in "+-*/×÷%^":
+            operators += 1
+    if digits < 2 or operators == 0:
+        return None
+    return value
+
 def _route(text):
+    if _extract_calculation(text) is not None:
+        return "CALCULATION", None
     if _contains(text, CONVERSATION_MARKERS):
         return "CONVERSATION", None
     for action, phrases in DEVICE_ACTIONS.items():
@@ -304,6 +335,12 @@ def _plan(text, previous):
             }
 
     route, target = _route(text)
+    if route == "CALCULATION":
+        return {"route": route, "confidence": 0.94, "intent": "calculate",
+                "entities": {}, "query": None,
+                "calculation": {"expression": _extract_calculation(text)},
+                "action": None, "requires_ai": False,
+                "reason": "deterministic_local_calculation"}
     if route == "CONVERSATION":
         return {"route": route, "confidence": 0.98, "intent": "smalltalk",
                 "entities": {}, "query": None, "action": None,
