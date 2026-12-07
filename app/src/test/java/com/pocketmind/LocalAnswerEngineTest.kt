@@ -344,6 +344,10 @@ class LocalAnswerEngineTest {
         assertEquals(Instant.parse("2026-12-01T00:00:00Z").toEpochMilli(), thisMonth.startMillis)
         assertEquals(clock.millis(), thisMonth.endMillis)
 
+        val thisEvening = LocalTimeParser.parse("this evening", clock)
+        assertEquals(Instant.parse("2026-12-04T18:00:00Z").toEpochMilli(), thisEvening.startMillis)
+        assertEquals(Instant.parse("2026-12-04T23:59:59.999Z").toEpochMilli(), thisEvening.endMillis)
+
         listOf("yesterday morning", "last month", "this month").forEach { phrase ->
             val parsed = LocalQuestionParser().parse("Show my messages from $phrase")
             assertEquals("Date phrase should route: $phrase", phrase, parsed?.datePhrase)
