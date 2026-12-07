@@ -39,6 +39,7 @@ private class MicroPythonRuntime {
 }
 internal sealed class MicroPythonRoute {
     data class DeviceData(val intent: LocalIntent, val plan: JSONObject) : MicroPythonRoute()
+    data class Calculation(val expression: String) : MicroPythonRoute()
     data class DeviceAction(val toolName: String, val arguments: JSONObject, val confirmationText: String) : MicroPythonRoute()
     data object Conversation : MicroPythonRoute()
     data object AiFallback : MicroPythonRoute()
@@ -55,9 +56,21 @@ internal object MicroPythonPlanValidator {
             "AI_REQUIRED" -> MicroPythonRoute.AiFallback
             "DEVICE_ACTION" -> action(p)
             "DEVICE_DATA" -> data(p)
+            "CALCULATION" -> calculation(p)
             else -> MicroPythonRoute.AiFallback
         }
     }.getOrDefault(MicroPythonRoute.AiFallback)
+    private fun calculation(plan: JSONObject): MicroPythonRoute {
+        val calculation = plan.optJSONObject("calculation") ?: return MicroPythonRoute.AiFallback
+        val expression = calculation.optString("expression", "").trim()
+        if (expression.isEmpty() || expression.length > 256) return MicroPythonRoute.AiFallback
+        if (!Regex("^[0-9\\s().+*/×÷%^%-]+(?:of[0-9\\s().+*/×÷%^%-]+)?$", RegexOption.IGNORE_CASE).matches(expression)) {
+            return MicroPythonRoute.AiFallback
+        }
+        if (Regex("\\d").findAll(expression).count() < 2) return MicroPythonRoute.AiFallback
+        if (!Regex("[+*/×÷%^%-]|\\bof\\b").containsMatchIn(expression)) return MicroPythonRoute.AiFallback
+        return MicroPythonRoute.Calculation(expression)
+    }
     private fun action(plan: JSONObject): MicroPythonRoute {
         val action = plan.optJSONObject("action") ?: return MicroPythonRoute.AiFallback
         if (!action.optBoolean("requires_confirmation")) return MicroPythonRoute.AiFallback
