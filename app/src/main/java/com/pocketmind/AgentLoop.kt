@@ -20,7 +20,23 @@ class AgentRunner(
   for (index in 0 until messages.length()) {
    val item = messages.optJSONObject(index) ?: continue
    val role = item.optString("role")
-   if (role == "user" || role == "tool") item.put("content", sanitizeForProvider(item.optString("content")))
+   if (role == "user" || role == "assistant" || role == "tool") {
+    if (item.opt("content") is String) {
+     item.put("content", sanitizeForProvider(item.optString("content")))
+    }
+    // Assistant tool-call arguments are persisted in history too; redact them before replay.
+    val calls = item.optJSONArray("tool_calls")
+    if (calls != null) for (callIndex in 0 until calls.length()) {
+     val function = calls.optJSONObject(callIndex)?.optJSONObject("function") ?: continue
+     if (function.opt("arguments") is String) {
+      function.put("arguments", sanitizeForProvider(function.optString("arguments")))
+     }
+    }
+    val legacyCall = item.optJSONObject("function_call")
+    if (legacyCall?.opt("arguments") is String) {
+     legacyCall.put("arguments", sanitizeForProvider(legacyCall.optString("arguments")))
+    }
+   }
   }
   if (messages.length() == 0 || messages.getJSONObject(0).optString("role") != "system")
    messages.put(0, JSONObject().put("role","system").put("content",PocketMindSystemPrompt.build()))
