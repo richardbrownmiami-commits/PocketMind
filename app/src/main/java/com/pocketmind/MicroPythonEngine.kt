@@ -71,7 +71,7 @@ internal object MicroPythonPlanValidator {
         fun requiredText(key: String, max: Int): String {
             require(parameters.opt(key) is String)
             val value = parameters.optString(key, "").trim()
-            require(value.isNotEmpty() && value.length <= max && value.none { it == '\\n' || it == '\\r' })
+            require(value.isNotEmpty() && value.length <= max && value.none { it == '\n' || it == '\r' })
             return value
         }
         return when (action.optString("id")) {
