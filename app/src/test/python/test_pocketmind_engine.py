@@ -6,6 +6,15 @@ class EngineTests(unittest.TestCase):
     def plan(self, text, context=None):
         return engine.handle({"text": text, "context": context})
 
+    def test_calculation_is_planned_locally(self):
+        p = self.plan("What is 15% of 2400?")
+        self.assertEqual(p["route"], "CALCULATION")
+        self.assertEqual(p["calculation"]["expression"], "15% of 2400")
+        self.assertFalse(p["requires_ai"])
+
+    def test_unsafe_calculation_is_not_planned(self):
+        self.assertEqual(self.plan("What is 15% of salary?")["route"], "AI_REQUIRED")
+
     def test_smalltalk_stays_local(self):
         p = self.plan("Hello PocketMind")
         self.assertEqual(p["route"], "CONVERSATION")
