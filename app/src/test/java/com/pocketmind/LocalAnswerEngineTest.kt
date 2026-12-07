@@ -305,6 +305,17 @@ class LocalAnswerEngineTest {
         assertTrue("Human-style populated Room failures:\n" + failures.joinToString("\n"), failures.isEmpty())
     }
 
+    @Test fun parserKeepsLongestDatePhraseInsteadOfMatchingItsSuffix() {
+        val parsed = LocalQuestionParser().parse("Show my messages from the day before yesterday")
+        assertNotNull(parsed)
+        assertEquals(LocalIntentKind.SMS, parsed!!.kind)
+        assertEquals("day before yesterday", parsed.datePhrase)
+        assertEquals(
+            LocalTimeParser.parse("day before yesterday", clock),
+            LocalTimeParser.parse(parsed.datePhrase!!, clock)
+        )
+    }
+
     @Test fun expandedQuestionPipelineTimeRangesAreSupported() {
         val startOfDay = LocalTimeParser.parse("since morning", clock)
         assertEquals(Instant.parse("2026-12-04T06:00:00Z").toEpochMilli(), startOfDay.startMillis)
