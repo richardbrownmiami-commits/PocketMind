@@ -41,8 +41,10 @@ CONVERSATION_MARKERS = (
 CONCEPTUAL_MARKERS = ("what is", "what's", "what are", "explain", "tell me about", _u(0x915, 0x94d, 0x92f, 0x93e, 0x20, 0x939, 0x948), _u(0x915, 0x94d, 0x92f, 0x93e, 0x20, 0x939, 0x94b, 0x924, 0x93e), _u(0xa15, 0xa40, 0x20, 0xa39, 0xa48), _u(0xa15, 0xa40, 0x20, 0xa39, 0xa41, 0xa70, 0xa26, 0xa3e))
 QUERY_MARKERS = ("how many", "who", "what", "when", "where", "did", "does", "do", "has", "have", "any", "my", _u(0x92e, 0x947, 0x930, 0x947), _u(0x92e, 0x947, 0x930, 0x940), _u(0x92e, 0x947, 0x930, 0x93e), _u(0xa2e, 0xa47, 0xa30, 0xa47), _u(0xa2e, 0xa47, 0xa30, 0xa40), _u(0xa2e, 0xa47, 0xa30, 0xa3e), _u(0x915, 0x93f, 0x924, 0x928, 0x947), _u(0x915, 0x93f, 0x924, 0x928, 0x940), _u(0xa15, 0xa3f, 0xa70, 0xa28, 0xa47), _u(0xa15, 0xa3f, 0xa70, 0xa28, 0xa40, 0xa06, 0xa02))
 FOLLOW_UP_TIMES = (
+    "day before yesterday", "yesterday evening", "yesterday morning",
     "today", "yesterday", "this morning", "this afternoon", "this evening",
-    "last night", "last week", "this week", "since morning", "since noon",
+    "last night", "last week", "this week", "last month", "this month",
+    "since morning", "since noon", "since evening",
 )
 
 def _normalise_preserving_case(value):
@@ -141,9 +143,10 @@ def _route(text):
 
 def _time_filter(text):
     english_phrases = (
+        "day before yesterday", "yesterday evening", "yesterday morning",
         "this afternoon", "this morning", "this evening", "last night",
-        "last week", "last month", "this week", "today", "yesterday",
-        "since morning", "since noon"
+        "last week", "last month", "this week", "this month", "today", "yesterday",
+        "since morning", "since noon", "since evening"
     )
     for phrase in english_phrases:
         if _contains(text, (phrase,)):
@@ -151,7 +154,7 @@ def _time_filter(text):
     words = text.split()
     index = 0
     while index + 2 < len(words):
-        if words[index] == "past":
+        if words[index] in ("past", "last"):
             number = words[index + 1]
             unit = words[index + 2]
             digits = True
