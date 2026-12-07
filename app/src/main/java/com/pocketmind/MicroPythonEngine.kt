@@ -69,6 +69,7 @@ internal object MicroPythonPlanValidator {
             require(keys.all { it in allowed.toSet() })
         }
         fun requiredText(key: String, max: Int): String {
+            require(parameters.opt(key) is String)
             val value = parameters.optString(key, "").trim()
             require(value.isNotEmpty() && value.length <= max && value.none { it == '\\n' || it == '\\r' })
             return value
@@ -96,7 +97,10 @@ internal object MicroPythonPlanValidator {
             }
             "timer_create" -> {
                 exactKeys("minutes", "label")
-                val minutes = parameters.optInt("minutes", -1)
+                require(parameters.opt("minutes") is Number)
+                val numericMinutes = parameters.get("minutes") as Number
+                require(numericMinutes.toDouble() == numericMinutes.toInt().toDouble())
+                val minutes = numericMinutes.toInt()
                 require(minutes in 1..10080)
                 val label = if (parameters.has("label")) requiredText("label", 120) else "Timer"
                 MicroPythonRoute.DeviceAction(
