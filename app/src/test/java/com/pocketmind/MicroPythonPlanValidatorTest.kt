@@ -12,6 +12,21 @@ class MicroPythonPlanValidatorTest {
         assertTrue((route as MicroPythonRoute.DeviceData).intent.kind == LocalIntentKind.SMS)
         assertTrue(route.intent.action == LocalQueryAction.COUNT)
     }
+    @Test fun acceptsBoundedSmsSearchAndRejectsUnsafeSearchPlans() {
+        val valid = JSONObject("""{"ok":true,"plan":{"version":"0.2.0","route":"DEVICE_DATA","query":{"event_types":["sms"],"aggregation":"SEARCH","limit":20,"text":"package delivery","actor":null,"source":null,"status":null,"time_hint":null}}}""")
+        val route = MicroPythonPlanValidator.validate(valid)
+        assertTrue(route is MicroPythonRoute.DeviceData)
+        route as MicroPythonRoute.DeviceData
+        assertTrue(route.intent.action == LocalQueryAction.SEARCH)
+        assertTrue(route.intent.searchText == "package delivery")
+        val calls = JSONObject("""{"ok":true,"plan":{"version":"0.2.0","route":"DEVICE_DATA","query":{"event_types":["call"],"aggregation":"SEARCH","limit":20,"text":"Alice"}}}""")
+        assertTrue(MicroPythonPlanValidator.validate(calls) == MicroPythonRoute.AiFallback)
+        val missingText = JSONObject("""{"ok":true,"plan":{"version":"0.2.0","route":"DEVICE_DATA","query":{"event_types":["sms"],"aggregation":"SEARCH","limit":20,"text":null}}}""")
+        assertTrue(MicroPythonPlanValidator.validate(missingText) == MicroPythonRoute.AiFallback)
+        val extraText = JSONObject("""{"ok":true,"plan":{"version":"0.2.0","route":"DEVICE_DATA","query":{"event_types":["sms"],"aggregation":"LIST","limit":20,"text":"ignored"}}}""")
+        assertTrue(MicroPythonPlanValidator.validate(extraText) == MicroPythonRoute.AiFallback)
+    }
+
     @Test fun acceptsOnlyBoundedSafeCalculationExpressions() {
         val valid = JSONObject("""{"ok":true,"plan":{"version":"0.2.0","route":"CALCULATION","calculation":{"expression":"15% of 2400"}}}""")
         val route = MicroPythonPlanValidator.validate(valid)
