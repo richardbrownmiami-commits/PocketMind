@@ -27,6 +27,20 @@ class MicroPythonPlanValidatorTest {
         assertTrue(MicroPythonPlanValidator.validate(extraText) == MicroPythonRoute.AiFallback)
     }
 
+    @Test fun acceptsNotificationAppAndUnreadFiltersOnlyForNotifications() {
+        val valid = JSONObject("""{"ok":true,"plan":{"version":"0.2.0","route":"DEVICE_DATA","query":{"event_types":["notification"],"aggregation":"LIST","limit":20,"source":"gmail","status":"UNREAD","actor":null,"text":null,"time_hint":null}}}""")
+        val route = MicroPythonPlanValidator.validate(valid)
+        assertTrue(route is MicroPythonRoute.DeviceData)
+        route as MicroPythonRoute.DeviceData
+        assertTrue(route.intent.kind == LocalIntentKind.NOTIFICATIONS)
+        assertTrue(route.intent.source == "gmail")
+        assertTrue(route.intent.unreadOnly)
+        val smsUnread = JSONObject("""{"ok":true,"plan":{"version":"0.2.0","route":"DEVICE_DATA","query":{"event_types":["sms"],"aggregation":"LIST","limit":20,"status":"UNREAD"}}}""")
+        assertTrue(MicroPythonPlanValidator.validate(smsUnread) == MicroPythonRoute.AiFallback)
+        val callSource = JSONObject("""{"ok":true,"plan":{"version":"0.2.0","route":"DEVICE_DATA","query":{"event_types":["call"],"aggregation":"LIST","limit":20,"source":"gmail"}}}""")
+        assertTrue(MicroPythonPlanValidator.validate(callSource) == MicroPythonRoute.AiFallback)
+    }
+
     @Test fun acceptsOnlyBoundedSafeCalculationExpressions() {
         val valid = JSONObject("""{"ok":true,"plan":{"version":"0.2.0","route":"CALCULATION","calculation":{"expression":"15% of 2400"}}}""")
         val route = MicroPythonPlanValidator.validate(valid)
