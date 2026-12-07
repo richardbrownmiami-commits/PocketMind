@@ -68,6 +68,22 @@ class AgentRunnerTest {
   assertTrue("Email placeholder should remain", sent.toString().contains("[REDACTED EMAIL]"))
   assertTrue("Phone placeholder should remain", sent.toString().contains("[REDACTED PHONE]"))
  }
+
+ @Test fun preservesFirstPriorMessageWhenAddingSystemPrompt()=runBlocking {
+  val history = JSONArray()
+   .put(JSONObject().put("role", "user").put("content", "First context marker"))
+   .put(JSONObject().put("role", "assistant").put("content", "Second context marker"))
+  var sent = JSONArray()
+  val gateway = CompletionGateway { _, messages, _, _ ->
+   sent = JSONArray(messages.toString())
+   ProviderReply("Context preserved", emptyList())
+  }
+  AgentRunner(gateway, registry).runTurn(history, "Current question", config()) { false }
+  assertEquals("system", sent.getJSONObject(0).getString("role"))
+  assertEquals("First context marker", sent.getJSONObject(1).getString("content"))
+  assertEquals("Second context marker", sent.getJSONObject(2).getString("content"))
+  assertEquals("Current question", sent.getJSONObject(3).getString("content"))
+ }
  @Test fun completesToolRoundTripAndReturnsAssistantAnswer()=runBlocking {
   var requests=0
   val gateway=CompletionGateway { _,messages,tools,_ ->
