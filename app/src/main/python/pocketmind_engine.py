@@ -229,7 +229,7 @@ def _extract_notification_source(text):
                 for char in word:
                     if char in "?.!,":
                         break
-                    if char.isalnum() or char in "._-":
+                    if char in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-":
                         clean += char
                     else:
                         break
