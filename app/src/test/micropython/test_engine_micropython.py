@@ -17,4 +17,5 @@ p=handle({"text":"Remember that my favorite color is blue"});check(p["route"]=="
 p=handle({"text":"REMEMBER THAT my favorite movie is The Matrix"});check(p["action"]["parameters"]["key"]=="favorite movie" and p["action"]["parameters"]["value"]=="The Matrix","preserve memory value casing")
 p=handle({"text":"What do you remember about my favorite color?"});check(p["route"]=="MEMORY_RECALL" and p["memory"]["key"]=="favorite color","local memory recall plan")
 p=handle({"text":"Search my SMS for package delivery"});check(p["route"]=="DEVICE_DATA" and p["query"]["aggregation"]=="SEARCH" and p["query"]["text"]=="package delivery","bounded SMS content search")
+p=handle({"text":"Show my unread notifications from Gmail"});check(p["route"]=="DEVICE_DATA" and p["query"]["source"]=="gmail" and p["query"]["status"]=="UNREAD","notification app and unread filters")
 print("MICROPYTHON_SMOKE_OK")
