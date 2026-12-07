@@ -108,7 +108,7 @@ class LocalAnswerEngineTest {
         assertTrue(log.succeeded)
     }
 
-    @Test fun smsContentSearchUsesFtsAndReturnsMatchingMessagesOnly() = runBlocking {
+    @Test fun smsContentSearchUsesLikeFallbackAndReturnsMatchingMessagesOnly() = runBlocking {
         val now = clock.millis()
         database.dao().insertSms(SmsEntity(address = "+15550002", contactName = "Bob",
             body = "Package delivery arrives tomorrow.", receivedAt = now))
