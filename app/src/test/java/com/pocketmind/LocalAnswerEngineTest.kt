@@ -331,6 +331,23 @@ class LocalAnswerEngineTest {
 
         val twoDaysAgo = LocalTimeParser.parse("day before yesterday", clock)
         assertEquals(Instant.parse("2026-12-02T00:00:00Z").toEpochMilli(), twoDaysAgo.startMillis)
+
+        val yesterdayMorning = LocalTimeParser.parse("yesterday morning", clock)
+        assertEquals(Instant.parse("2026-12-03T06:00:00Z").toEpochMilli(), yesterdayMorning.startMillis)
+        assertEquals(Instant.parse("2026-12-03T11:59:59.999Z").toEpochMilli(), yesterdayMorning.endMillis)
+
+        val lastMonth = LocalTimeParser.parse("last month", clock)
+        assertEquals(Instant.parse("2026-11-01T00:00:00Z").toEpochMilli(), lastMonth.startMillis)
+        assertEquals(Instant.parse("2026-11-30T23:59:59.999Z").toEpochMilli(), lastMonth.endMillis)
+
+        val thisMonth = LocalTimeParser.parse("this month", clock)
+        assertEquals(Instant.parse("2026-12-01T00:00:00Z").toEpochMilli(), thisMonth.startMillis)
+        assertEquals(clock.millis(), thisMonth.endMillis)
+
+        listOf("yesterday morning", "last month", "this month").forEach { phrase ->
+            val parsed = LocalQuestionParser().parse("Show my messages from $phrase")
+            assertEquals("Date phrase should route: $phrase", phrase, parsed?.datePhrase)
+        }
     }
 
     @Test fun notificationCountUsesDatabaseTotalNotOnlyDisplayedRows() = runBlocking {
