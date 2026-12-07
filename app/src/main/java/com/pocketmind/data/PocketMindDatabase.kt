@@ -190,8 +190,15 @@ interface PocketMindDao {
     """)
     suspend fun filterSms(sender: String?, since: Long?, until: Long?, q: String?, unread: Boolean?): List<SmsEntity>
 
-    @Query("SELECT COUNT(*) FROM sms WHERE (:sender IS NULL OR address LIKE '%' || :sender || '%' OR contactName LIKE '%' || :sender || '%') AND (:since IS NULL OR receivedAt >= :since) AND (:until IS NULL OR receivedAt <= :until) AND (:unread IS NULL OR (:unread = 1 AND isRead = 0) OR (:unread = 0 AND isRead = 1))")
-    suspend fun countFilteredSms(sender: String?, since: Long?, until: Long?, unread: Boolean?): Int
+    @Query("""
+        SELECT COUNT(*) FROM sms s
+        WHERE (:sender IS NULL OR s.address LIKE '%' || :sender || '%' OR s.contactName LIKE '%' || :sender || '%')
+          AND (:since IS NULL OR s.receivedAt >= :since)
+          AND (:until IS NULL OR s.receivedAt <= :until)
+          AND (:unread IS NULL OR (:unread = 1 AND s.isRead = 0) OR (:unread = 0 AND s.isRead = 1))
+          AND (:q IS NULL OR s.id IN (SELECT rowid FROM sms_fts WHERE sms_fts MATCH :q))
+    """)
+    suspend fun countFilteredSms(sender: String?, since: Long?, until: Long?, q: String?, unread: Boolean?): Int
 
     @Query("""
         SELECT c.* FROM calls c
