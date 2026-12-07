@@ -103,7 +103,7 @@ class LocalAnswerEngineTest {
         val log = database.dao().recentToolLog(1).first()
         assertEquals("recent_notifications", log.toolName)
         val args = org.json.JSONObject(log.arguments)
-        assertTrue("Unexpected app filter: ${args.optString(\"app\")}", args.optString("app").equals("Gmail", ignoreCase = true))
+        assertTrue(args.optString("app").equals("Gmail", ignoreCase = true))
         assertTrue(args.optBoolean("unread"))
         assertTrue(log.succeeded)
     }
