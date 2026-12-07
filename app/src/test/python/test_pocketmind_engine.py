@@ -90,7 +90,7 @@ class EngineTests(unittest.TestCase):
 
     def test_expanded_time_follow_ups_reuse_prior_event(self):
         first = self.plan("Show my SMS yesterday")
-        for phrase in FOLLOW_UP_TIMES:
+        for phrase in engine.FOLLOW_UP_TIMES:
             with self.subTest(phrase=phrase):
                 next_plan = self.plan(phrase, first)
                 self.assertEqual(next_plan["route"], "DEVICE_DATA")
