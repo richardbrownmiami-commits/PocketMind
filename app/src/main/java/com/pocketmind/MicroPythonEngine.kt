@@ -151,7 +151,12 @@ internal object MicroPythonPlanValidator {
     private fun data(p:JSONObject):MicroPythonRoute{
         val q=p.getJSONObject("query");val types=q.getJSONArray("event_types");require(types.length()==1)
         val kind=when(types.getString(0)){"call"->LocalIntentKind.CALLS;"sms"->LocalIntentKind.SMS;"notification"->LocalIntentKind.NOTIFICATIONS;else->return MicroPythonRoute.AiFallback}
-        val action=when(q.optString("aggregation","LIST")){"LIST"->LocalQueryAction.LIST;"COUNT"->LocalQueryAction.COUNT;"LATEST"->LocalQueryAction.LATEST;else->return MicroPythonRoute.AiFallback}
+        val aggregation = q.optString("aggregation","LIST")
+        val action=when(aggregation){"LIST"->LocalQueryAction.LIST;"COUNT"->LocalQueryAction.COUNT;"LATEST"->LocalQueryAction.LATEST;"SEARCH"->LocalQueryAction.SEARCH;else->return MicroPythonRoute.AiFallback}
+        require(action != LocalQueryAction.SEARCH || kind == LocalIntentKind.SMS)
+        val searchText = if (q.isNull("text")) null else q.optString("text")
+        require(action != LocalQueryAction.SEARCH || (!searchText.isNullOrBlank() && searchText.length <= 100 && searchText.split(Regex("\\s+")).size <= 10 && searchText.none { it == '\\n' || it == '\\r' }))
+        require(action == LocalQueryAction.SEARCH || searchText == null)
         require(q.optInt("limit",20) in 1..20)
         val status=if(q.isNull("status"))null else q.optString("status")
         require(status==null||status in setOf("MISSED","UNREAD"))
@@ -160,7 +165,7 @@ internal object MicroPythonPlanValidator {
         require(actor==null||actor.length<=32);require(source==null||source.length<=64)
         val raw=if(q.isNull("time_hint"))null else q.optString("time_hint");val time=raw?.let{aliases[it]?:it}
         require(time==null||time in timeHints||Regex("^past [0-9]{1,5} (minutes?|hours?|days?)$").matches(time))
-        val intent=LocalIntent(kind=kind,datePhrase=time,contact=actor?.takeIf{kind==LocalIntentKind.CALLS||kind==LocalIntentKind.SMS},callType=if(status=="MISSED")android.provider.CallLog.Calls.MISSED_TYPE else null,source=source?.takeIf{kind==LocalIntentKind.NOTIFICATIONS},unreadOnly=status=="UNREAD",action=action)
+        val intent=LocalIntent(kind=kind,datePhrase=time,contact=actor?.takeIf{kind==LocalIntentKind.CALLS||kind==LocalIntentKind.SMS},callType=if(status=="MISSED")android.provider.CallLog.Calls.MISSED_TYPE else null,source=source?.takeIf{kind==LocalIntentKind.NOTIFICATIONS},unreadOnly=status=="UNREAD",action=action,searchText=searchText)
         return MicroPythonRoute.DeviceData(intent,JSONObject(p.toString()))
     }
 }
