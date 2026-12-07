@@ -238,6 +238,10 @@ class LocalAnswerEngine(
         val latest = rows!!.getJSONObject(0)
         val sender = latest.optString("sender", "Unknown sender")
         val body = latest.optString("body").take(240)
+        if (query.action == LocalQueryAction.SEARCH) {
+            return if (count == 1) "I found 1 text matching ‘${query.searchText}’ from $sender: “$body”"
+            else "I found $count texts matching ‘${query.searchText}’. The latest match is from $sender: “$body”"
+        }
         return if (count == 1) "Your latest text is from $sender: “$body”"
         else "I found $count text messages. The latest is from $sender: “$body”"
     }
