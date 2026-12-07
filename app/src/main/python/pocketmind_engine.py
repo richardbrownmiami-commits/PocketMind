@@ -183,6 +183,62 @@ def _is_follow_up(text):
             return phrase
     return None
 
+def _extract_action(text, action_id):
+    # Return only bounded, explicit slots. Kotlin performs final validation and time parsing.
+    words = text.split()
+    if action_id == "timer_create":
+        units = {"minute": 1, "minutes": 1, "min": 1, "mins": 1,
+                 "hour": 60, "hours": 60, "hr": 60, "hrs": 60}
+        index = 0
+        while index + 1 < len(words):
+            number = words[index]
+            unit = words[index + 1].strip(".,!?")
+            digits = len(number) > 0 and len(number) <= 5
+            for char in number:
+                if ord(char) < 48 or ord(char) > 57:
+                    digits = False
+            if digits and unit in units:
+                minutes = int(number) * units[unit]
+                if minutes >= 1 and minutes <= 10080:
+                    return {"minutes": minutes, "label": "Timer"}
+                return None
+            index += 1
+        return None
+
+    time_start = -1
+    time_words = ("tomorrow", "today", "tonight", "yesterday", "at", "on", "in")
+    for index, word in enumerate(words):
+        if word in time_words:
+            time_start = index
+            break
+    if time_start < 0:
+        return None
+    when_text = " ".join(words[time_start:])
+    if len(when_text) > 128:
+        return None
+    if action_id == "reminder_create":
+        marker = -1
+        index = 0
+        while index + 2 < time_start:
+            if words[index] == "remind" and words[index + 1] == "me" and words[index + 2] == "to":
+                marker = index + 3
+            index += 1
+        if marker < 0:
+            return None
+        title = " ".join(words[marker:time_start]).strip(" .,!?:;")
+        if not title or len(title) > 120:
+            return None
+        return {"title": title, "when": when_text}
+    label = " ".join(words[:time_start]).strip(" .,!?:;")
+    if label.startswith("set alarm for "):
+        label = label[14:]
+    if not label or label in ("set alarm", "alarm", "wake me"):
+        label = "Alarm"
+    if len(label) > 120:
+        return None
+    return {"label": label, "when": when_text}
+
+
 def _plan(text, previous):
     # A bounded follow-up may inherit only the previous canonical event type.
     follow_up = _is_follow_up(text)
@@ -234,9 +290,16 @@ def _plan(text, previous):
                 "entities": {}, "query": None, "action": None,
                 "requires_ai": False, "reason": "local_conversation"}
     if route == "DEVICE_ACTION":
-        return {"route": route, "confidence": 0.82, "intent": target,
+        parameters = _extract_action(text, target)
+        if parameters is None:
+            return {"route": "AI_REQUIRED", "confidence": 0.35,
+                    "intent": "incomplete_device_action", "entities": {},
+                    "query": None, "action": None, "requires_ai": True,
+                    "reason": "action_parameters_missing"}
+        return {"route": route, "confidence": 0.86, "intent": target,
                 "entities": {}, "query": None,
-                "action": {"id": target, "requires_confirmation": True},
+                "action": {"id": target, "requires_confirmation": True,
+                           "parameters": parameters},
                 "requires_ai": False, "reason": "recognised_device_action"}
     if route == "DEVICE_DATA":
         status = None
