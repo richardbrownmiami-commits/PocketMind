@@ -215,7 +215,12 @@ def _extract_action(text, action_id):
         return None
     if words[time_start] == "for":
         time_start += 1
-    when_text = " ".join(words[time_start:])
+    when_words = []
+    index = time_start
+    while index < len(words):
+        when_words.append(words[index])
+        index += 1
+    when_text = " ".join(when_words)
     if len(when_text) > 128:
         return None
     if action_id == "reminder_create":
@@ -227,11 +232,21 @@ def _extract_action(text, action_id):
             index += 1
         if marker < 0:
             return None
-        title = " ".join(words[marker:time_start]).strip(" .,!?:;")
+        title_words = []
+        index = marker
+        while index < time_start:
+            title_words.append(words[index])
+            index += 1
+        title = " ".join(title_words).strip(" .,!?:;")
         if not title or len(title) > 120:
             return None
         return {"title": title, "when": when_text}
-    label = " ".join(words[:time_start]).strip(" .,!?:;")
+    label_words = []
+    index = 0
+    while index < time_start:
+        label_words.append(words[index])
+        index += 1
+    label = " ".join(label_words).strip(" .,!?:;")
     if label.startswith("set alarm"):
         label = "Alarm"
     if not label or label in ("set alarm", "alarm", "wake me"):
