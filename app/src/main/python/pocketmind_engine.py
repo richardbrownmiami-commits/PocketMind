@@ -232,8 +232,8 @@ def _extract_action(text, action_id):
             return None
         return {"title": title, "when": when_text}
     label = " ".join(words[:time_start]).strip(" .,!?:;")
-    if label.startswith("set alarm for "):
-        label = label[14:]
+    if label.startswith("set alarm"):
+        label = "Alarm"
     if not label or label in ("set alarm", "alarm", "wake me"):
         label = "Alarm"
     if len(label) > 120:
