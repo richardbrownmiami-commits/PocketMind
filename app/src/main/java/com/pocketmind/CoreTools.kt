@@ -177,6 +177,7 @@ object LocalTimeParser {
     private val durationPattern = Regex("^in (\\d{1,6}) minutes?$")
     private val pastHoursPattern = Regex("^(?:last|past) (\\d{1,4}) hours?$")
     private val pastMinutesPattern = Regex("^(?:last|past) (\\d{1,5}) minutes?$")
+    private val clockTimePattern = Regex("^(?:(today|tomorrow|tonight|yesterday)\\s+)?(?:at\\s+)?(\\d{1,2})(?::(\\d{2}))?\\s*(am|pm)$")
 
     fun parse(value: String, clock: Clock = Clock.systemDefaultZone()): TimeRange {
         val phrase = value.trim().lowercase().replace(Regex("\\s+"), " ")
@@ -196,6 +197,28 @@ object LocalTimeParser {
             val from = ZonedDateTime.of(date, start, zone).toInstant()
             val to = ZonedDateTime.of(date, end, zone).toInstant()
             return instantRange(from, to.minusMillis(1))
+        }
+
+        clockTimePattern.matchEntire(phrase)?.let { match ->
+            val dateWord = match.groupValues[1]
+            val hourValue = match.groupValues[2].toInt()
+            val minuteValue = match.groupValues[3].ifBlank { "0" }.toInt()
+            val meridiem = match.groupValues[4]
+            require(hourValue in 1..12 && minuteValue in 0..59) { "Invalid clock time" }
+            val hour24 = when {
+                meridiem == "am" && hourValue == 12 -> 0
+                meridiem == "pm" && hourValue != 12 -> hourValue + 12
+                else -> hourValue
+            }
+            val time = LocalTime.of(hour24, minuteValue)
+            val date = when (dateWord) {
+                "tomorrow" -> today.plusDays(1)
+                "yesterday" -> today.minusDays(1)
+                "today", "tonight" -> today
+                else -> if (time.isAfter(now.toLocalTime())) today else today.plusDays(1)
+            }
+            val instant = ZonedDateTime.of(date, time, zone).toInstant()
+            return instantRange(instant)
         }
 
         when (phrase) {
