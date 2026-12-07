@@ -56,6 +56,24 @@ class LocalAnswerEngineTest {
         assertTrue(database.dao().recentToolLog().any { it.toolName == "recent_calls" && it.succeeded })
     }
 
+    @Test fun indirectReachRequestFindsMissedCallsUsingEarlierTodayAsToday() = runBlocking {
+        seedCalls()
+        val parsed = LocalQuestionParser().parse(
+            "I want to know whether somebody tried reaching me earlier today"
+        )
+        assertEquals(LocalIntentKind.CALLS, parsed?.kind)
+        assertEquals("today", parsed?.datePhrase)
+        assertEquals(android.provider.CallLog.Calls.MISSED_TYPE, parsed?.callType)
+
+        val result = engine.answer("I want to know whether somebody tried reaching me earlier today")
+        assertTrue("Indirect retrieval request should be handled: \${result.response}", result.handled)
+        assertTrue("Expected today's missed caller: \${result.response}", result.response!!.contains("Alice"))
+        assertTrue(result.response!!.contains("missed call today"))
+        assertTrue(database.dao().recentToolLog().any {
+            it.toolName == "recent_calls" && it.succeeded
+        })
+    }
+
     @Test fun callLookupExtractsContactAndDateAndDoesNotIncludeOtherDaysOrCallTypes() = runBlocking {
         seedCalls()
         val result = engine.answer("Did John call me today?")
