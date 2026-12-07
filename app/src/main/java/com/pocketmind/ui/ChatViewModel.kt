@@ -98,6 +98,34 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                             microPythonContext = null
                             localConversationContext = null
                         }
+                        is MicroPythonRoute.DeviceAction -> {
+                            microPythonContext = null
+                            localConversationContext = null
+                            dao.insertChatMessage(ChatMessageEntity(role = "user", content = text))
+                            val deferred = CompletableDeferred<Boolean>()
+                            confirmationResult = deferred
+                            _confirmation.value = "PocketMind wants to make this change:\\n\\n" + route.confirmationText
+                            val approved = try {
+                                deferred.await()
+                            } finally {
+                                if (confirmationResult === deferred) confirmationResult = null
+                                _confirmation.value = null
+                            }
+                            val reply = if (!approved) {
+                                "Cancelled. Nothing was scheduled."
+                            } else {
+                                val result = toolRegistry.execute(route.toolName, route.arguments, confirmed = true)
+                                if (result.succeeded) {
+                                    route.confirmationText.removeSuffix("?") + "."
+                                } else {
+                                    "I couldn't schedule that: " + JSONObject(result.json).optString("error", "invalid time or details")
+                                }
+                            }
+                            dao.insertChatMessage(ChatMessageEntity(role = "assistant", content = reply))
+                            lastFailedMessage = null
+                            _status.value = if (approved) "Scheduled locally after confirmation" else "Action cancelled"
+                            return@launch
+                        }
                         MicroPythonRoute.Conversation -> {
                             microPythonContext = null
                             localConversationContext = null
