@@ -73,6 +73,30 @@ class EngineTests(unittest.TestCase):
         self.assertEqual(self.plan("Remind me to call mom").get("route"), "AI_REQUIRED")
         self.assertEqual(self.plan("Set timer for 0 minutes").get("route"), "AI_REQUIRED")
 
+    def test_advertised_time_phrases_and_day_durations_are_extracted(self):
+        phrases = (
+            "day before yesterday", "yesterday evening", "yesterday morning",
+            "this month", "last month", "since evening"
+        )
+        for phrase in phrases:
+            with self.subTest(phrase=phrase):
+                plan = self.plan("Show my SMS " + phrase)
+                self.assertEqual(plan["route"], "DEVICE_DATA")
+                self.assertEqual(plan["query"]["time_hint"], phrase)
+        for phrase in ("past 3 days", "last 2 days"):
+            with self.subTest(phrase=phrase):
+                plan = self.plan("Show my SMS from " + phrase)
+                self.assertEqual(plan["query"]["time_hint"], "past " + phrase.split()[-2] + " days")
+
+    def test_expanded_time_follow_ups_reuse_prior_event(self):
+        first = self.plan("Show my SMS yesterday")
+        for phrase in FOLLOW_UP_TIMES:
+            with self.subTest(phrase=phrase):
+                next_plan = self.plan(phrase, first)
+                self.assertEqual(next_plan["route"], "DEVICE_DATA")
+                self.assertEqual(next_plan["query"]["event_types"], ["sms"])
+                self.assertEqual(next_plan["query"]["time_hint"], phrase)
+
     def test_contextual_time_follow_up(self):
         first = self.plan("Show my SMS yesterday")
         next_plan = self.plan("today", first)
