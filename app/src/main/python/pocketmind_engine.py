@@ -228,7 +228,7 @@ def _extract_search_text(text):
             marker = candidate
     if start < 0:
         return None
-    value = text[start + len(marker):].strip(" .,!?:;?")
+    value = _copy_range(text, start + len(marker), len(text)).strip(" .,!?:;?")
     if not value or len(value) > 100:
         return None
     words = value.split()
