@@ -464,3 +464,35 @@ Enabling source-line diagnostics exposed the actual parser locations instead of 
 - A fresh CI run must confirm SDK installation, ARMv7a native compilation, debug/release APK packaging, and APK contents.
 - MicroPython has passed on the host runtime; it is not yet verified inside an APK.
 - No physical ARMv7a Android 11 device test has been performed.
+
+
+## ARMv7a MicroPython APK build verified — 2026-12-07
+
+### CI result
+- Branch: `mei-mei`
+- Commit: `cfd30f5a558f21eabd161485682322b8710b03a4`
+- Workflow: [Build and test run 47845846823](https://github.com/richardbrownmiami-commits/PocketMind/actions/runs/47845846823)
+- Compile job: **success**. CPython tests, pinned MicroPython 1.24.1 host-runtime smoke tests, Kotlin compilation, and Kotlin test compilation all passed.
+- Android build job: **success**. SDK manager discovery, SDK/NDK/CMake installation, debug/release APK assembly, JVM tests, and APK content verification all passed.
+- Emulator job: **skipped** (no emulator validation was run).
+
+### Retrieved artifact inspection
+- Downloaded the exact `pocketmind-step1` artifact from run 47845846823 and inspected both APK archives directly.
+- Debug APK: 24,851,225 bytes; SHA-256 `35895551a0fad6b5afd5f1541a8c0db010b2bb4dd775db3d1ee8fd23c901f653`.
+- Unsigned release APK: SHA-256 `8fba5e5661866a3f84daedb8598611a9532d7884b545e2f2f21dbf43485ca076`.
+- Both APKs contain `lib/armeabi-v7a/libpocketmind_micropython.so` and `assets/pocketmind_engine.py`.
+- The only packaged native library ABI entry is `armeabi-v7a`; the APK contains the expected MicroPython library, not an unrelated native dependency.
+- JVM report: 84 tests discovered, 0 failures, 0 errors, 4 skipped.
+
+### What this proves
+- The pinned MicroPython engine executes in the host-compiled MicroPython 1.24.1 runtime under the CI smoke suite.
+- Android successfully compiles and packages the ARMv7a MicroPython native library and Python intelligence script into both APK variants.
+- Kotlin chat routing calls the embedded runtime first, validates its JSON plans, and uses existing Kotlin/Room execution for supported device-data plans.
+
+### Remaining functional and device gates
+- The Python action plans currently identify reminder/alarm/timer action IDs and require confirmation, but do not yet carry complete validated title/time/minute slots. Kotlin currently routes these action plans to AI fallback rather than executing them locally. Do not describe local Python-driven reminder/alarm/timer execution as complete.
+- No emulator run or physical ARMv7a Android 11 device installation/runtime test has been performed. APK packaging is verified; on-device JNI startup, lifecycle, performance, and Android 11 behavior remain unverified.
+- The release APK is unsigned; it is not a store-installable signed release artifact.
+
+### Next engineering step
+Inspect and extend the Python action slot schema and Kotlin validator/executor together. Keep action parameters typed and bounded, resolve natural-language times through the existing Kotlin time parser, and require explicit user confirmation before calling the existing reminder/alarm/timer ToolRegistry actions. Add CPython, actual MicroPython host-runtime, and Kotlin tests before rebuilding the APK.
