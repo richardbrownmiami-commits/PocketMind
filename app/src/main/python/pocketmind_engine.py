@@ -206,13 +206,15 @@ def _extract_action(text, action_id):
         return None
 
     time_start = -1
-    time_words = ("tomorrow", "today", "tonight", "yesterday", "at", "on", "in")
+    time_words = ("tomorrow", "today", "tonight", "yesterday", "at", "on", "in", "for")
     for index, word in enumerate(words):
         if word in time_words:
             time_start = index
             break
     if time_start < 0:
         return None
+    if words[time_start] == "for":
+        time_start += 1
     when_text = " ".join(words[time_start:])
     if len(when_text) > 128:
         return None
