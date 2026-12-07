@@ -240,7 +240,7 @@ def _extract_memory_save(text):
             break
     if remainder is None:
         return None
-    if remainder[:3].lower() == "my ":
+    if _copy_range(remainder, 0, 3).lower() == "my ":
         remainder = _copy_range(remainder, 3, len(remainder))
     separator = None
     lowered_remainder = remainder.lower()
