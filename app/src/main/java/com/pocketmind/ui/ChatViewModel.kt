@@ -155,7 +155,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                             }
                             dao.insertChatMessage(ChatMessageEntity(role = "assistant", content = reply))
                             lastFailedMessage = null
-                            _status.value = if (approved) "Change saved locally after confirmation" else "Action cancelled
+                            _status.value = if (approved) "Change saved locally after confirmation" else "Action cancelled"
                             return@launch
                         }
                         MicroPythonRoute.Conversation -> {
