@@ -46,6 +46,28 @@ class AgentRunnerTest {
   assertTrue(sent.contains("[REDACTED CODE]"))
   assertTrue(sent.contains("person@example.com"))
  }
+
+ @Test fun priorAssistantAndToolCallHistoryIsRedactedBeforeProviderRequest()=runBlocking {
+  val privateText = "person@example.com and +1 212 555 0199"
+  val history = JSONArray().put(JSONObject()
+   .put("role", "assistant")
+   .put("content", "I previously mentioned $privateText")
+   .put("tool_calls", JSONArray().put(JSONObject()
+    .put("id", "old-call").put("type", "function")
+    .put("function", JSONObject().put("name", "memory_save")
+     .put("arguments", JSONObject().put("key", "contact").put("value", privateText).toString())))))
+  var sent = JSONArray()
+  val gateway = CompletionGateway { _, messages, _, _ ->
+   sent = JSONArray(messages.toString())
+   ProviderReply("Continue safely", emptyList())
+  }
+  AgentRunner(gateway, registry, blockPrivateData = true, redactPersonalData = false)
+   .runTurn(history, "Continue", config()) { false }
+  assertFalse("Prior assistant content must be redacted", sent.toString().contains("person@example.com"))
+  assertFalse("Prior assistant content must be redacted", sent.toString().contains("212 555 0199"))
+  assertTrue("Email placeholder should remain", sent.toString().contains("[REDACTED EMAIL]"))
+  assertTrue("Phone placeholder should remain", sent.toString().contains("[REDACTED PHONE]"))
+ }
  @Test fun completesToolRoundTripAndReturnsAssistantAnswer()=runBlocking {
   var requests=0
   val gateway=CompletionGateway { _,messages,tools,_ ->
