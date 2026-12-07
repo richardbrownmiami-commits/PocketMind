@@ -104,7 +104,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                             dao.insertChatMessage(ChatMessageEntity(role = "user", content = text))
                             val deferred = CompletableDeferred<Boolean>()
                             confirmationResult = deferred
-                            _confirmation.value = "PocketMind wants to make this change:\\n\\n" + route.confirmationText
+                            _confirmation.value = "PocketMind wants to make this change:\n\n" + route.confirmationText
                             val approved = try {
                                 deferred.await()
                             } finally {
