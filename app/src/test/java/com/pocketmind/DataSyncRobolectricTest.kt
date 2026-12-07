@@ -30,11 +30,14 @@ class DataSyncRobolectricTest {
     ) : DeviceContentSource {
         var contactLookups = 0
         var queries = 0
+        var smsLimit = 0
+        var callsLimit = 0
         override fun hasPermission(permission: String) = allowed
         override fun lookupContact(number: String): String? { contactLookups++; return "Contact $number" }
         override fun query(uri: Uri, projection: Array<String>, args: Bundle): Cursor? {
             queries++
             if (uri == Telephony.Sms.CONTENT_URI) {
+                smsLimit = args.getInt(android.content.ContentResolver.QUERY_ARG_LIMIT)
                 if (nullSms) return null
                 val cols = if (missingSmsBody) arrayOf(Telephony.Sms.ADDRESS, Telephony.Sms.DATE) else projection
                 return MatrixCursor(cols).apply {
@@ -43,6 +46,7 @@ class DataSyncRobolectricTest {
                 }
             }
             if (uri == CallLog.Calls.CONTENT_URI) {
+                callsLimit = args.getInt(android.content.ContentResolver.QUERY_ARG_LIMIT)
                 if (nullCalls) return null
                 return MatrixCursor(projection).apply {
                     addRow(arrayOf("+15550000002", null, 1_801_000_000_100L, 12L, CallLog.Calls.INCOMING_TYPE))
@@ -70,6 +74,23 @@ class DataSyncRobolectricTest {
             assertEquals("Call duplicate suppressed", 0, second.callsImported)
             assertEquals("Each unique phone is looked up once; existing named rows are reused", 2, source.contactLookups)
             assertEquals("Saved result round-trips", second.smsTotal, sync.lastResult()!!.smsTotal)
+        } finally { db.close() }
+    }
+
+    @Test fun requestedSyncLimitIsAppliedToBothProviders() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = PocketMindDatabase.inMemory(context)
+        try {
+            val source = FakeSource()
+            val result = DataSync(
+                context, db.dao(),
+                preferences = context.getSharedPreferences("datasync-limit", Context.MODE_PRIVATE),
+                source = source
+            ).sync("bounded", force = true, limit = 7)
+            assertEquals(7, source.smsLimit)
+            assertEquals(7, source.callsLimit)
+            assertEquals(1, result.smsImported)
+            assertEquals(1, result.callsImported)
         } finally { db.close() }
     }
 
