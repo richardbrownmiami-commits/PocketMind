@@ -112,6 +112,24 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                                 return@launch
                             }
                         }
+                        is MicroPythonRoute.MemoryRecall -> {
+                            microPythonContext = null
+                            localConversationContext = null
+                            val result = toolRegistry.execute("memory_recall", JSONObject().put("key", route.key))
+                            val data = JSONObject(result.json).optJSONObject("data") ?: JSONObject()
+                            val reply = if (result.succeeded && data.optBoolean("found")) {
+                                "I remember: " + data.optString("value")
+                            } else if (result.succeeded) {
+                                "I don't have a saved memory for ‘" + route.key + "’."
+                            } else {
+                                "I couldn't read that saved memory."
+                            }
+                            dao.insertChatMessage(ChatMessageEntity(role = "user", content = text))
+                            dao.insertChatMessage(ChatMessageEntity(role = "assistant", content = reply))
+                            lastFailedMessage = null
+                            _status.value = "Recalled local memory"
+                            return@launch
+                        }
                         is MicroPythonRoute.DeviceAction -> {
                             microPythonContext = null
                             localConversationContext = null
@@ -126,7 +144,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                                 _confirmation.value = null
                             }
                             val reply = if (!approved) {
-                                "Cancelled. Nothing was scheduled."
+                                "Cancelled. No changes were made."
                             } else {
                                 val result = toolRegistry.execute(route.toolName, route.arguments, confirmed = true)
                                 if (result.succeeded) {
@@ -137,7 +155,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                             }
                             dao.insertChatMessage(ChatMessageEntity(role = "assistant", content = reply))
                             lastFailedMessage = null
-                            _status.value = if (approved) "Scheduled locally after confirmation" else "Action cancelled"
+                            _status.value = if (approved) "Change saved locally after confirmation" else "Action cancelled
                             return@launch
                         }
                         MicroPythonRoute.Conversation -> {

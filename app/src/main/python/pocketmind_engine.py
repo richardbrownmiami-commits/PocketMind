@@ -219,6 +219,56 @@ def _is_follow_up(text):
             return phrase
     return None
 
+def _copy_range(value, start, end):
+    result = ""
+    index = start
+    while index < end and index < len(value):
+        result += value[index]
+        index += 1
+    return result
+
+def _extract_memory_save(text):
+    prefixes = ("remember that ", "remember ", "save that ", "note that ")
+    remainder = None
+    for prefix in prefixes:
+        if text.startswith(prefix):
+            remainder = _copy_range(text, len(prefix), len(text)).strip()
+            break
+    if remainder is None:
+        return None
+    if remainder.startswith("my "):
+        remainder = _copy_range(remainder, 3, len(remainder))
+    separator = None
+    for candidate in (" is ", " = ", ": "):
+        index = remainder.find(candidate)
+        if index > 0:
+            separator = (index, candidate)
+            break
+    if separator is None:
+        return None
+    index, token = separator
+    key = _copy_range(remainder, 0, index).strip(" .,!?:;")
+    value = _copy_range(remainder, index + len(token), len(remainder)).strip(" .,!?:;")
+    if key.startswith("my "):
+        key = _copy_range(key, 3, len(key))
+    if not key or not value or len(key) > 80 or len(value) > 500:
+        return None
+    return {"key": key, "value": value}
+
+def _extract_memory_key(text):
+    prefixes = (
+        "what do you remember about ", "do you remember ",
+        "what is my ", "what's my ", "whats my ", "recall "
+    )
+    for prefix in prefixes:
+        if text.startswith(prefix):
+            key = _copy_range(text, len(prefix), len(text)).strip(" .,!?:;?")
+            if key.startswith("my "):
+                key = _copy_range(key, 3, len(key))
+            if key and len(key) <= 80:
+                return key
+    return None
+
 def _extract_action(text, action_id):
     # Return only bounded, explicit slots. Kotlin performs final validation and time parsing.
     words = text.split()
@@ -338,6 +388,20 @@ def _plan(text, previous):
                 "query": query, "action": None, "requires_ai": False,
                 "reason": "contextual_time_follow_up"
             }
+
+    memory_save = _extract_memory_save(text)
+    if memory_save is not None:
+        return {"route": "DEVICE_ACTION", "confidence": 0.88,
+                "intent": "memory_save", "entities": {}, "query": None,
+                "action": {"id": "memory_save", "requires_confirmation": True,
+                           "parameters": memory_save},
+                "requires_ai": False, "reason": "explicit_local_memory_save"}
+    memory_key = _extract_memory_key(text)
+    if memory_key is not None:
+        return {"route": "MEMORY_RECALL", "confidence": 0.86,
+                "intent": "memory_recall", "entities": {},
+                "memory": {"key": memory_key}, "query": None, "action": None,
+                "requires_ai": False, "reason": "explicit_local_memory_recall"}
 
     route, target = _route(text)
     if route == "CALCULATION":

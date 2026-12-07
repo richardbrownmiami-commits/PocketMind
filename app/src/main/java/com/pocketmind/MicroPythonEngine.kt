@@ -41,6 +41,7 @@ internal sealed class MicroPythonRoute {
     data class DeviceData(val intent: LocalIntent, val plan: JSONObject) : MicroPythonRoute()
     data class Calculation(val expression: String) : MicroPythonRoute()
     data class DeviceAction(val toolName: String, val arguments: JSONObject, val confirmationText: String) : MicroPythonRoute()
+    data class MemoryRecall(val key: String) : MicroPythonRoute()
     data object Conversation : MicroPythonRoute()
     data object AiFallback : MicroPythonRoute()
 }
@@ -55,6 +56,7 @@ internal object MicroPythonPlanValidator {
             "CONVERSATION" -> MicroPythonRoute.Conversation
             "AI_REQUIRED" -> MicroPythonRoute.AiFallback
             "DEVICE_ACTION" -> action(p)
+            "MEMORY_RECALL" -> memoryRecall(p)
             "DEVICE_DATA" -> data(p)
             "CALCULATION" -> calculation(p)
             else -> MicroPythonRoute.AiFallback
@@ -88,6 +90,16 @@ internal object MicroPythonPlanValidator {
             return value
         }
         return when (action.optString("id")) {
+            "memory_save" -> {
+                exactKeys("key", "value")
+                val key = requiredText("key", 80)
+                val value = requiredText("value", 500)
+                MicroPythonRoute.DeviceAction(
+                    "memory_save",
+                    JSONObject().put("key", key).put("value", value),
+                    "Save this memory: $key = $value?"
+                )
+            }
             "reminder_create" -> {
                 exactKeys("title", "when")
                 val title = requiredText("title", 120)
@@ -124,6 +136,16 @@ internal object MicroPythonPlanValidator {
             }
             else -> MicroPythonRoute.AiFallback
         }
+    }
+    private fun memoryRecall(plan: JSONObject): MicroPythonRoute {
+        val memory = plan.optJSONObject("memory") ?: return MicroPythonRoute.AiFallback
+        val keys = mutableSetOf<String>()
+        val iterator = memory.keys()
+        while (iterator.hasNext()) keys.add(iterator.next())
+        if (keys != setOf("key")) return MicroPythonRoute.AiFallback
+        val key = memory.optString("key", "").trim()
+        if (key.isEmpty() || key.length > 80 || key.any { it == '\n' || it == '\r' }) return MicroPythonRoute.AiFallback
+        return MicroPythonRoute.MemoryRecall(key)
     }
     private fun data(p:JSONObject):MicroPythonRoute{
         val q=p.getJSONObject("query");val types=q.getJSONArray("event_types");require(types.length()==1)

@@ -105,6 +105,20 @@ class EngineTests(unittest.TestCase):
         self.assertEqual(p["route"], "DEVICE_DATA")
         self.assertEqual(p["query"]["event_types"], ["sms"])
 
+    def test_memory_save_is_confirmation_gated_and_bounded(self):
+        p = self.plan("Remember that my favorite color is blue")
+        self.assertEqual(p["route"], "DEVICE_ACTION")
+        self.assertEqual(p["action"]["id"], "memory_save")
+        self.assertTrue(p["action"]["requires_confirmation"])
+        self.assertEqual(p["action"]["parameters"], {"key": "favorite color", "value": "blue"})
+        self.assertEqual(self.plan("remember my " + "x" * 81 + " is y")["route"], "AI_REQUIRED")
+
+    def test_memory_recall_is_local(self):
+        p = self.plan("What do you remember about my favorite color?")
+        self.assertEqual(p["route"], "MEMORY_RECALL")
+        self.assertEqual(p["memory"]["key"], "favorite color")
+        self.assertFalse(p["requires_ai"])
+
     def test_open_ended_uses_ai_fallback(self):
         p = self.plan("Explain quantum entanglement")
         self.assertEqual(p["route"], "AI_REQUIRED")

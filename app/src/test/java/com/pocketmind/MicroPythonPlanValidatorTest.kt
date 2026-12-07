@@ -30,6 +30,29 @@ class MicroPythonPlanValidatorTest {
         assertTrue(MicroPythonPlanValidator.validate(response) == MicroPythonRoute.AiFallback)
     }
 
+    @Test fun validatesMemorySaveOnlyWithConfirmationAndExactFields() {
+        val valid = JSONObject("""{"ok":true,"plan":{"version":"0.2.0","route":"DEVICE_ACTION","action":{"id":"memory_save","requires_confirmation":true,"parameters":{"key":"favorite color","value":"blue"}}}}""")
+        val route = MicroPythonPlanValidator.validate(valid)
+        assertTrue(route is MicroPythonRoute.DeviceAction)
+        route as MicroPythonRoute.DeviceAction
+        assertTrue(route.toolName == "memory_save")
+        assertTrue(route.arguments.getString("key") == "favorite color")
+        assertTrue(route.arguments.getString("value") == "blue")
+        val unconfirmed = JSONObject("""{"ok":true,"plan":{"version":"0.2.0","route":"DEVICE_ACTION","action":{"id":"memory_save","requires_confirmation":false,"parameters":{"key":"x","value":"y"}}}}""")
+        assertTrue(MicroPythonPlanValidator.validate(unconfirmed) == MicroPythonRoute.AiFallback)
+        val extra = JSONObject("""{"ok":true,"plan":{"version":"0.2.0","route":"DEVICE_ACTION","action":{"id":"memory_save","requires_confirmation":true,"parameters":{"key":"x","value":"y","sql":"DROP"}}}}""")
+        assertTrue(MicroPythonPlanValidator.validate(extra) == MicroPythonRoute.AiFallback)
+    }
+
+    @Test fun validatesMemoryRecallWithExactKeyOnly() {
+        val valid = JSONObject("""{"ok":true,"plan":{"version":"0.2.0","route":"MEMORY_RECALL","memory":{"key":"favorite color"}}}""")
+        val route = MicroPythonPlanValidator.validate(valid)
+        assertTrue(route is MicroPythonRoute.MemoryRecall)
+        assertTrue((route as MicroPythonRoute.MemoryRecall).key == "favorite color")
+        val invalid = JSONObject("""{"ok":true,"plan":{"version":"0.2.0","route":"MEMORY_RECALL","memory":{"key":"x","sql":"DROP"}}}""")
+        assertTrue(MicroPythonPlanValidator.validate(invalid) == MicroPythonRoute.AiFallback)
+    }
+
     @Test fun acceptsConfirmedReminderPlanWithBoundedSlots() {
         val response = JSONObject("""{"ok":true,"plan":{"version":"0.2.0","route":"DEVICE_ACTION","action":{"id":"reminder_create","requires_confirmation":true,"parameters":{"title":"Call mom","when":"tomorrow at 7 pm"}}}}""")
         val route = MicroPythonPlanValidator.validate(response)

@@ -11,4 +11,7 @@ p=handle({"text":"Set timer for 2 hours"});check(p["route"]=="DEVICE_ACTION" and
 p=handle({"text":"Remind me to call mom"});check(p["route"]=="AI_REQUIRED","incomplete action")
 a=handle({"text":"Show my SMS yesterday"});b=handle({"text":"today","context":a});check(b["query"]["event_types"]==["sms"] and b["query"]["time_hint"]=="today","follow-up")
 check('"ok"' in process_line('{"text":"hello"}'),"json line")
+
+p=handle({"text":"Remember that my favorite color is blue"});check(p["route"]=="DEVICE_ACTION" and p["action"]["id"]=="memory_save" and p["action"]["parameters"]["key"]=="favorite color" and p["action"]["parameters"]["value"]=="blue" and p["action"]["requires_confirmation"],"confirmed memory save plan")
+p=handle({"text":"What do you remember about my favorite color?"});check(p["route"]=="MEMORY_RECALL" and p["memory"]["key"]=="favorite color","local memory recall plan")
 print("MICROPYTHON_SMOKE_OK")
