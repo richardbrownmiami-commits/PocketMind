@@ -86,7 +86,12 @@ def _extract_calculation(text):
     prefixes = ("what is ", "what's ", "whats ", "calculate ", "compute ", "work out ", "how much is ")
     for prefix in prefixes:
         if value.startswith(prefix):
-            value = value[len(prefix):].strip()
+            remainder = ""
+            index = len(prefix)
+            while index < len(value):
+                remainder += value[index]
+                index += 1
+            value = remainder.strip()
             break
     replacements = (("percent", "%"), ("percentage", "%"), ("plus", "+"),
                     ("minus", "-"), ("multiplied by", "*"), ("times", "*"),
