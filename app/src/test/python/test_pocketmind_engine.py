@@ -116,6 +116,17 @@ class EngineTests(unittest.TestCase):
         self.assertEqual(self.plan("Search my calls for Alice")["query"]["aggregation"], "LIST")
         self.assertEqual(self.plan("Search my SMS for " + "x" * 101)["query"]["aggregation"], "LIST")
 
+    def test_notification_app_and_unread_filters_are_extracted(self):
+        p = self.plan("Show my unread notifications from Gmail")
+        self.assertEqual(p["route"], "DEVICE_DATA")
+        self.assertEqual(p["query"]["event_types"], ["notification"])
+        self.assertEqual(p["query"]["source"], "gmail")
+        self.assertEqual(p["query"]["status"], "UNREAD")
+        recent = self.plan("How many notifications from WhatsApp today?")
+        self.assertEqual(recent["query"]["source"], "whatsapp")
+        self.assertIsNone(recent["query"]["status"])
+        self.assertIsNone(self.plan("Show my calls from Alice")["query"]["source"])
+
     def test_memory_save_is_confirmation_gated_and_bounded(self):
         p = self.plan("Remember that my favorite color is blue")
         self.assertEqual(p["route"], "DEVICE_ACTION")
