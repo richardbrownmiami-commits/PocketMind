@@ -349,7 +349,7 @@ def _extract_action(text, action_id):
     return {"label": label, "when": when_text}
 
 
-def _plan(text, previous, memory_text=None)
+def _plan(text, previous, memory_text=None):
     # A bounded follow-up may inherit only the previous canonical event type.
     follow_up = _is_follow_up(text)
     if follow_up and isinstance(previous, dict):
