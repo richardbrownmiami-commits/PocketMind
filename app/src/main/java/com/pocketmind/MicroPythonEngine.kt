@@ -143,6 +143,7 @@ internal object MicroPythonPlanValidator {
         val iterator = memory.keys()
         while (iterator.hasNext()) keys.add(iterator.next())
         if (keys != setOf("key")) return MicroPythonRoute.AiFallback
+        if (memory.opt("key") !is String) return MicroPythonRoute.AiFallback
         val key = memory.optString("key", "").trim()
         if (key.isEmpty() || key.length > 80 || key.any { it == '\n' || it == '\r' }) return MicroPythonRoute.AiFallback
         return MicroPythonRoute.MemoryRecall(key)

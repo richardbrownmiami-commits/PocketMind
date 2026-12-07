@@ -111,6 +111,8 @@ class EngineTests(unittest.TestCase):
         self.assertEqual(p["action"]["id"], "memory_save")
         self.assertTrue(p["action"]["requires_confirmation"])
         self.assertEqual(p["action"]["parameters"], {"key": "favorite color", "value": "blue"})
+        preserved = self.plan("REMEMBER THAT my favorite movie is The Matrix")
+        self.assertEqual(preserved["action"]["parameters"], {"key": "favorite movie", "value": "The Matrix"})
         self.assertEqual(self.plan("remember my " + "x" * 81 + " is y")["route"], "AI_REQUIRED")
 
     def test_memory_recall_is_local(self):

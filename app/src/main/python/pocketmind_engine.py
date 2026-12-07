@@ -45,12 +45,15 @@ FOLLOW_UP_TIMES = (
     "last night", "last week", "this week", "since morning", "since noon",
 )
 
-def _normalise(value):
+def _normalise_preserving_case(value):
     if unicodedata is not None and hasattr(unicodedata, "normalize"):
         value = unicodedata.normalize("NFKC", value)
-    value = value.lower().replace(_u(0x2019), "'")
+    value = value.replace(_u(0x2019), "'")
     value = value.replace("\\t", " ").replace("\\r", " ").replace("\\n", " ")
     return " ".join(value.split())
+
+def _normalise(value):
+    return _normalise_preserving_case(value).lower()
 
 def _word_char(char):
     # Keep word-boundary detection within the minimum MicroPython string API.
@@ -229,25 +232,27 @@ def _copy_range(value, start, end):
 
 def _extract_memory_save(text):
     prefixes = ("remember that ", "remember ", "save that ", "note that ")
+    lowered = text.lower()
     remainder = None
     for prefix in prefixes:
-        if text.startswith(prefix):
+        if lowered.startswith(prefix):
             remainder = _copy_range(text, len(prefix), len(text)).strip()
             break
     if remainder is None:
         return None
-    if remainder.startswith("my "):
+    if remainder[:3].lower() == "my ":
         remainder = _copy_range(remainder, 3, len(remainder))
     separator = None
+    lowered_remainder = remainder.lower()
     for candidate in (" is ", " = ", ": "):
-        index = remainder.find(candidate)
+        index = lowered_remainder.find(candidate)
         if index > 0:
             separator = (index, candidate)
             break
     if separator is None:
         return None
     index, token = separator
-    key = _copy_range(remainder, 0, index).strip(" .,!?:;")
+    key = _copy_range(remainder, 0, index).strip(" .,!?:;").lower()
     value = _copy_range(remainder, index + len(token), len(remainder)).strip(" .,!?:;")
     if key.startswith("my "):
         key = _copy_range(key, 3, len(key))
@@ -344,7 +349,7 @@ def _extract_action(text, action_id):
     return {"label": label, "when": when_text}
 
 
-def _plan(text, previous):
+def _plan(text, previous, memory_text=None)
     # A bounded follow-up may inherit only the previous canonical event type.
     follow_up = _is_follow_up(text)
     if follow_up and isinstance(previous, dict):
@@ -389,7 +394,7 @@ def _plan(text, previous):
                 "reason": "contextual_time_follow_up"
             }
 
-    memory_save = _extract_memory_save(text)
+    memory_save = _extract_memory_save(memory_text if memory_text is not None else text)
     if memory_save is not None:
         return {"route": "DEVICE_ACTION", "confidence": 0.88,
                 "intent": "memory_save", "entities": {}, "query": None,
@@ -456,7 +461,7 @@ def handle(request):
     previous = request.get("context")
     if previous is not None and not isinstance(previous, dict):
         raise ValueError("context must be an object or null")
-    result = _plan(_normalise(text), previous)
+    result = _plan(_normalise(text), previous, _normalise_preserving_case(text))
     result["version"] = VERSION
     result["input_language"] = "unicode"
     return result

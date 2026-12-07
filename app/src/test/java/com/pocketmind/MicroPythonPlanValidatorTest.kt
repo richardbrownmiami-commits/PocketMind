@@ -51,6 +51,8 @@ class MicroPythonPlanValidatorTest {
         assertTrue((route as MicroPythonRoute.MemoryRecall).key == "favorite color")
         val invalid = JSONObject("""{"ok":true,"plan":{"version":"0.2.0","route":"MEMORY_RECALL","memory":{"key":"x","sql":"DROP"}}}""")
         assertTrue(MicroPythonPlanValidator.validate(invalid) == MicroPythonRoute.AiFallback)
+        val wrongType = JSONObject("""{"ok":true,"plan":{"version":"0.2.0","route":"MEMORY_RECALL","memory":{"key":123}}}""")
+        assertTrue(MicroPythonPlanValidator.validate(wrongType) == MicroPythonRoute.AiFallback)
     }
 
     @Test fun acceptsConfirmedReminderPlanWithBoundedSlots() {
