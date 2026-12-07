@@ -256,9 +256,14 @@ private class RecentSmsTool(private val dao: PocketMindDao, private val context:
         val since = arguments.optionalLong("since")
         val until = arguments.optionalLong("until")
         val unread = if (arguments.has("unread") && !arguments.isNull("unread")) arguments.optBoolean("unread") else null
-        val filtered = sender != null || since != null || until != null || unread != null
-        val items = (if (filtered) dao.filterSms(sender, since, until, null, unread) else dao.recentSms(limit)).take(limit)
-        val total = if (filtered) dao.countFilteredSms(sender, since, until, unread) else dao.countSms()
+        val rawQuery = arguments.optString("q").trim()
+        require(rawQuery.length <= 100) { "Search text is too long" }
+        val tokens = rawQuery.split(Regex("\\s+")).filter { it.isNotBlank() }
+        require(tokens.size <= 10 && tokens.all { Regex("[\\p{L}\\p{N}_'-]+").matches(it) }) { "Search text contains unsupported characters" }
+        val ftsQuery = tokens.takeIf { it.isNotEmpty() }?.joinToString(" AND ") { "\\"$it\\"" }
+        val filtered = sender != null || since != null || until != null || unread != null || ftsQuery != null
+        val items = (if (filtered) dao.filterSms(sender, since, until, ftsQuery, unread) else dao.recentSms(limit)).take(limit)
+        val total = if (filtered) dao.countFilteredSms(sender, since, until, ftsQuery, unread) else dao.countSms()
         val rows = org.json.JSONArray()
         items.forEach { item ->
             rows.put(JSONObject()
