@@ -159,9 +159,9 @@ internal object MicroPythonPlanValidator {
         require(action == LocalQueryAction.SEARCH || searchText == null)
         require(q.optInt("limit",20) in 1..20)
         val status=if(q.isNull("status"))null else q.optString("status")
+        val actor=if(q.isNull("actor"))null else q.optString("actor");val source=if(q.isNull("source"))null else q.optString("source")
         require(status==null||status in setOf("MISSED","UNREAD"))
         require(status!="MISSED"||kind==LocalIntentKind.CALLS);require(status!="UNREAD"||kind==LocalIntentKind.NOTIFICATIONS);require(source==null||kind==LocalIntentKind.NOTIFICATIONS)
-        val actor=if(q.isNull("actor"))null else q.optString("actor");val source=if(q.isNull("source"))null else q.optString("source")
         require(actor==null||actor.length<=32);require(source==null||source.length<=64)
         val raw=if(q.isNull("time_hint"))null else q.optString("time_hint");val time=raw?.let{aliases[it]?:it}
         require(time==null||time in timeHints||Regex("^past [0-9]{1,5} (minutes?|hours?|days?)$").matches(time))
