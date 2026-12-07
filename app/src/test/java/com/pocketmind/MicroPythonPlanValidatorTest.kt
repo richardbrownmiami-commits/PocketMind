@@ -20,4 +20,33 @@ class MicroPythonPlanValidatorTest {
         val response = JSONObject("""{"ok":true,"plan":{"version":"0.2.0","route":"DEVICE_DATA","query":{"event_types":["sms"],"aggregation":"DROP TABLE","limit":20}}}""")
         assertTrue(MicroPythonPlanValidator.validate(response) == MicroPythonRoute.AiFallback)
     }
+
+    @Test fun acceptsConfirmedReminderPlanWithBoundedSlots() {
+        val response = JSONObject("""{"ok":true,"plan":{"version":"0.2.0","route":"DEVICE_ACTION","action":{"id":"reminder_create","requires_confirmation":true,"parameters":{"title":"Call mom","when":"tomorrow at 7 pm"}}}}""")
+        val route = MicroPythonPlanValidator.validate(response)
+        assertTrue(route is MicroPythonRoute.DeviceAction)
+        route as MicroPythonRoute.DeviceAction
+        assertTrue(route.toolName == "set_reminder")
+        assertTrue(route.arguments.getString("title") == "Call mom")
+        assertTrue(route.arguments.getString("when") == "tomorrow at 7 pm")
+    }
+
+    @Test fun acceptsTimerOnlyWithinAllowedRange() {
+        val valid = JSONObject("""{"ok":true,"plan":{"version":"0.2.0","route":"DEVICE_ACTION","action":{"id":"timer_create","requires_confirmation":true,"parameters":{"minutes":15,"label":"Tea"}}}}""")
+        assertTrue(MicroPythonPlanValidator.validate(valid) is MicroPythonRoute.DeviceAction)
+        val invalid = JSONObject("""{"ok":true,"plan":{"version":"0.2.0","route":"DEVICE_ACTION","action":{"id":"timer_create","requires_confirmation":true,"parameters":{"minutes":10081}}}}""")
+        assertTrue(MicroPythonPlanValidator.validate(invalid) == MicroPythonRoute.AiFallback)
+    }
+
+    @Test fun rejectsActionWithoutConfirmationOrWithExtraFields() {
+        val unconfirmed = JSONObject("""{"ok":true,"plan":{"version":"0.2.0","route":"DEVICE_ACTION","action":{"id":"alarm_create","requires_confirmation":false,"parameters":{"label":"Wake","when":"7 am"}}}}""")
+        assertTrue(MicroPythonPlanValidator.validate(unconfirmed) == MicroPythonRoute.AiFallback)
+        val extra = JSONObject("""{"ok":true,"plan":{"version":"0.2.0","route":"DEVICE_ACTION","action":{"id":"alarm_create","requires_confirmation":true,"parameters":{"label":"Wake","when":"7 am","sql":"DROP TABLE"}}}}""")
+        assertTrue(MicroPythonPlanValidator.validate(extra) == MicroPythonRoute.AiFallback)
+    }
+
+    @Test fun rejectsStringInsteadOfNumericTimerMinutes() {
+        val response = JSONObject("""{"ok":true,"plan":{"version":"0.2.0","route":"DEVICE_ACTION","action":{"id":"timer_create","requires_confirmation":true,"parameters":{"minutes":"15"}}}}""")
+        assertTrue(MicroPythonPlanValidator.validate(response) == MicroPythonRoute.AiFallback)
+    }
 }
