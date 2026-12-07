@@ -34,10 +34,10 @@ data class LocalEngineResult(
  */
 class LocalQuestionParser {
     private val datePhrases = listOf(
-        "yesterday evening", "yesterday morning", "this morning", "this afternoon",
-        "last night", "last week", "this week", "last month", "this month",
-        "day before yesterday", "yesterday", "today", "tonight", "last hour", "past hour",
-        "this afternoon", "this evening", "this week", "since morning", "since noon", "since evening"
+        "day before yesterday", "yesterday evening", "yesterday morning", "this morning",
+        "this afternoon", "last night", "last week", "this week", "last month", "this month",
+        "yesterday", "today", "tonight", "last hour", "past hour", "this evening",
+        "since morning", "since noon", "since evening"
     )
 
     fun parse(text: String, previous: LocalIntent? = null): LocalIntent? {
