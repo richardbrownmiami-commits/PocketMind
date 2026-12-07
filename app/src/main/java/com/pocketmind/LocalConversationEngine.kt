@@ -15,7 +15,8 @@ data class LocalIntent(
     val expression: String? = null,
     val source: String? = null,
     val unreadOnly: Boolean = false,
-    val action: LocalQueryAction = LocalQueryAction.LIST
+    val action: LocalQueryAction = LocalQueryAction.LIST,
+    val searchText: String? = null
 )
 
 data class LocalEngineResult(
@@ -113,9 +114,15 @@ class LocalQuestionParser {
         val action = when {
             Regex("\\b(?:how many|count|number of)\\b").containsMatchIn(normalized) -> LocalQueryAction.COUNT
             Regex("\\b(?:latest|newest|most recent)\\b").containsMatchIn(normalized) -> LocalQueryAction.LATEST
-            Regex("\\b(?:search|find)\\b").containsMatchIn(normalized) -> LocalQueryAction.SEARCH
+            Regex("\\b(?:search|find|containing)\\b").containsMatchIn(normalized) -> LocalQueryAction.SEARCH
             else -> LocalQueryAction.LIST
         }
+        val searchText = if (action == LocalQueryAction.SEARCH && kind == LocalIntentKind.SMS) {
+            Regex("\\b(?:for|containing|about)\\s+(.+?)(?:\\s+(?:today|yesterday|this morning|last night))?\\??$")
+                .find(normalized)?.groupValues?.get(1)?.trim()?.takeIf { it.length in 1..100 && it.split(Regex("\\s+")).size <= 10 }
+        } else null
+        if (action == LocalQueryAction.SEARCH && searchText == null) return null
+        if (action == LocalQueryAction.SEARCH && kind != LocalIntentKind.SMS) return null
 
         return LocalIntent(
             kind = kind,
@@ -124,7 +131,8 @@ class LocalQuestionParser {
             callType = if (kind == LocalIntentKind.CALLS && missed) android.provider.CallLog.Calls.MISSED_TYPE else null,
             source = source,
             unreadOnly = Regex("\\bunread\\b|\\bnot read\\b|\\bhaven't read\\b|\\bhave not read\\b").containsMatchIn(normalized),
-            action = action
+            action = action,
+            searchText = searchText
         )
     }
 
@@ -216,6 +224,7 @@ class LocalAnswerEngine(
         val args = JSONObject().put("limit", 20)
         query.contact?.let { args.put("sender", it) }
         if (query.unreadOnly) args.put("unread", true)
+        query.searchText?.let { args.put("q", it) }
         addDateRange(args, query.datePhrase)
         val data = toolData("recent_sms", args)
         val rows = data.optJSONArray("items")
