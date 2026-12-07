@@ -150,11 +150,11 @@ object SmsCapture {
 object DeviceDataImporter {
     suspend fun importRecentSms(context: Context, dao: PocketMindDao, limit: Int = 100): Int {
         require(limit in 1..300)
-        return DataSync(context, dao).sync("legacy_sms_import", force = true).smsImported
+        return DataSync(context, dao).sync("legacy_sms_import", force = true, limit = limit).smsImported
     }
     suspend fun importRecentCalls(context: Context, dao: PocketMindDao, limit: Int = 100): Int {
         require(limit in 1..300)
-        return DataSync(context, dao).sync("legacy_calls_import", force = true).callsImported
+        return DataSync(context, dao).sync("legacy_calls_import", force = true, limit = limit).callsImported
     }
 }
 
