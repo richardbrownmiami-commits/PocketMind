@@ -95,7 +95,8 @@ class DataSync(
     private val preferences: SharedPreferences = context.getSharedPreferences("device_sync", Context.MODE_PRIVATE),
     private val source: DeviceContentSource = AndroidDeviceContentSource(context)
 ) {
-    suspend fun sync(reason: String, force: Boolean = false): SyncResult = globalMutex.withLock {
+    suspend fun sync(reason: String, force: Boolean = false, limit: Int = MAX_ROWS): SyncResult = globalMutex.withLock {
+        require(limit in 1..MAX_ROWS) { "Sync limit must be between 1 and $MAX_ROWS" }
         val now = clock.millis()
         val previousAt = preferences.getLong("lastSyncAt", 0L)
         if (!force && previousAt > 0L && now - previousAt < THROTTLE_MS) {
@@ -131,7 +132,7 @@ class DataSync(
                 val args = Bundle().apply {
                     putStringArray(android.content.ContentResolver.QUERY_ARG_SORT_COLUMNS, arrayOf(Telephony.Sms.DATE))
                     putInt(android.content.ContentResolver.QUERY_ARG_SORT_DIRECTION, android.content.ContentResolver.QUERY_SORT_DIRECTION_DESCENDING)
-                    putInt(android.content.ContentResolver.QUERY_ARG_LIMIT, MAX_ROWS)
+                    putInt(android.content.ContentResolver.QUERY_ARG_LIMIT, limit)
                 }
                 val projection = arrayOf(Telephony.Sms._ID, Telephony.Sms.ADDRESS, Telephony.Sms.BODY,
                     Telephony.Sms.DATE, Telephony.Sms.TYPE, Telephony.Sms.READ)
@@ -171,7 +172,7 @@ class DataSync(
                 val args = Bundle().apply {
                     putStringArray(android.content.ContentResolver.QUERY_ARG_SORT_COLUMNS, arrayOf(CallLog.Calls.DATE))
                     putInt(android.content.ContentResolver.QUERY_ARG_SORT_DIRECTION, android.content.ContentResolver.QUERY_SORT_DIRECTION_DESCENDING)
-                    putInt(android.content.ContentResolver.QUERY_ARG_LIMIT, MAX_ROWS)
+                    putInt(android.content.ContentResolver.QUERY_ARG_LIMIT, limit)
                 }
                 val projection = arrayOf(CallLog.Calls.NUMBER, CallLog.Calls.CACHED_NAME, CallLog.Calls.DATE,
                     CallLog.Calls.DURATION, CallLog.Calls.TYPE)
