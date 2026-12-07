@@ -225,8 +225,6 @@ def _extract_notification_source(text):
             word_index = connector_index + 1
             while word_index < len(words):
                 word = words[word_index]
-                if word in ("today", "yesterday", "last", "this", "unread", "read", "with", "and", "for"):
-                    break
                 clean = ""
                 for char in word:
                     if char in "?.!,":
@@ -235,6 +233,8 @@ def _extract_notification_source(text):
                         clean += char
                     else:
                         break
+                if clean.lower() in ("today", "yesterday", "last", "this", "unread", "read", "with", "and", "for"):
+                    break
                 if clean:
                     source_words.append(clean)
                 if len(clean) != len(word):
