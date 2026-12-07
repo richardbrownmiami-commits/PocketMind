@@ -264,9 +264,15 @@ object LocalTimeParser {
             }
             "day before yesterday" -> return day(today.minusDays(2))
             "this afternoon" -> return localRange(today, LocalTime.of(13, 0), LocalTime.of(17, 0))
-            "this evening", "since evening" -> {
+            "this evening" -> {
                 val start = ZonedDateTime.of(today, LocalTime.of(18, 0), zone).toInstant()
-                return instantRange(start, clock.instant())
+                val end = today.plusDays(1).atStartOfDay(zone).toInstant().minusMillis(1)
+                return instantRange(start, end)
+            }
+            "since evening" -> {
+                val start = ZonedDateTime.of(today, LocalTime.of(18, 0), zone).toInstant()
+                val now = clock.instant()
+                return instantRange(if (start.isAfter(now)) now else start, now)
             }
             "since morning" -> {
                 val start = ZonedDateTime.of(today, LocalTime.of(6, 0), zone).toInstant()
