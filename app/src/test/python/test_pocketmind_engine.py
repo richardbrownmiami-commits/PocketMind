@@ -108,6 +108,14 @@ class EngineTests(unittest.TestCase):
         self.assertEqual(p["route"], "DEVICE_DATA")
         self.assertEqual(p["query"]["event_types"], ["sms"])
 
+    def test_sms_content_search_has_bounded_query_text(self):
+        p = self.plan("Search my SMS for package delivery")
+        self.assertEqual(p["route"], "DEVICE_DATA")
+        self.assertEqual(p["query"]["aggregation"], "SEARCH")
+        self.assertEqual(p["query"]["text"], "package delivery")
+        self.assertEqual(self.plan("Search my calls for Alice")["query"]["aggregation"], "LIST")
+        self.assertEqual(self.plan("Search my SMS for " + "x" * 101)["query"]["aggregation"], "LIST")
+
     def test_memory_save_is_confirmation_gated_and_bounded(self):
         p = self.plan("Remember that my favorite color is blue")
         self.assertEqual(p["route"], "DEVICE_ACTION")
