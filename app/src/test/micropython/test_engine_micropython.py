@@ -1,6 +1,7 @@
 def check(v, label):
     if not v: raise Exception("MicroPython assertion failed: " + label)
 p=handle({"text":"What is 15% of 2400?"});check(p["route"]=="CALCULATION" and p["calculation"]["expression"]=="15% of 2400","local calculation")
+p=handle({"text":"What is 25 percentage of 200?"});check(p["route"]=="CALCULATION" and p["calculation"]["expression"]=="25 % of 200","percentage wording")
 p=handle({"text":"Show my calls this week"});check(p["route"]=="DEVICE_DATA" and p["query"]["event_types"]==["call"],"English")
 p=handle({"text":_u(0x92e, 0x947, 0x930, 0x947, 0x20, 0x90f, 0x938, 0x90f, 0x92e, 0x90f, 0x938, 0x20, 0x926, 0x93f, 0x916, 0x93e, 0x913)});check(p["route"]=="DEVICE_DATA","Hindi")
 p=handle({"text":_u(0xa2e, 0xa47, 0xa30, 0xa47, 0x20, 0xa38, 0xa41, 0xa28, 0xa47, 0xa39, 0xa47, 0x20, 0xa26, 0xa3f, 0xa16, 0xa3e, 0xa13)});check(p["route"]=="DEVICE_DATA","Punjabi")
