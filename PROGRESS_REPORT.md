@@ -523,3 +523,10 @@ Inspect and extend the Python action slot schema and Kotlin validator/executor t
 
 ### Next gate
 Run the full build workflow and resolve any Python, MicroPython, Kotlin, or Robolectric failures. Then inspect the rebuilt APK and test confirmation/decline plus reminder/alarm/timer execution on API 30 ARMv7a.
+
+
+### Follow-up CI finding and correction — 2026-12-07
+- The first push-triggered run for the action implementation (run 47865340773) passed all 19 CPython tests, but the actual MicroPython 1.24.1 host runtime rejected Python list-slice expressions inside `_extract_action`.
+- Replaced those slice expressions with explicit list-building loops to preserve compatibility with the pinned MicroPython runtime. This keeps the planner's slot extraction entirely in Python without adding interpreter features or moving intelligence into Kotlin.
+- Correction commit: `0b5f27bc606ea603114b2c349dfbb86218eb6164`.
+- The correction's push workflow has not yet appeared in GitHub Actions at the time of this report update. MicroPython, Kotlin, and APK validation remain pending for the corrected commit.
