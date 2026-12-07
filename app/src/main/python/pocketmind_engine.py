@@ -240,10 +240,11 @@ def _extract_memory_save(text):
             break
     if remainder is None:
         return None
-    if _copy_range(remainder, 0, 3).lower() == "my ":
-        remainder = _copy_range(remainder, 3, len(remainder))
-    separator = None
     lowered_remainder = remainder.lower()
+    if lowered_remainder.startswith("my "):
+        remainder = _copy_range(remainder, 3, len(remainder))
+        lowered_remainder = remainder.lower()
+    separator = None
     for candidate in (" is ", " = ", ": "):
         index = lowered_remainder.find(candidate)
         if index > 0:
