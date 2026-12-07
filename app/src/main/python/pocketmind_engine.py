@@ -216,6 +216,42 @@ def _aggregation(text):
             return name
     return "LIST"
 
+def _extract_notification_source(text):
+    words = text.split()
+    connector_index = 0
+    while connector_index < len(words):
+        if words[connector_index] in ("from", "on", "via"):
+            source_words = []
+            word_index = connector_index + 1
+            while word_index < len(words):
+                word = words[word_index]
+                if word in ("today", "yesterday", "last", "this", "unread", "read", "with", "and", "for"):
+                    break
+                clean = ""
+                for char in word:
+                    if char in "?.!,":
+                        break
+                    if char.isalnum() or char in "._-":
+                        clean += char
+                    else:
+                        break
+                if clean:
+                    source_words.append(clean)
+                if len(clean) != len(word):
+                    break
+                word_index += 1
+            source = " ".join(source_words).strip()
+            if source and source.lower() not in ("my phone", "my device", "my notifications"):
+                return _truncate(source, 64)
+        connector_index += 1
+    return None
+
+def _notification_status(text):
+    if _contains(text, ("unread", "not read", "haven't read", "have not read",
+                        _u(0x928, 0x939, 0x940, 0x926), _u(0xa28, 0xa39, 0xa3e, 0xa5c, 0x20, 0xa2a, 0xa5c))):
+        return "UNREAD"
+    return None
+
 def _extract_search_text(text):
     # Only accept an explicit search delimiter; never treat the whole question as FTS syntax.
     markers = (" for ", " containing ", " with the word ", " about ")
@@ -465,13 +501,16 @@ def _plan(text, previous, memory_text=None):
         search_text = _extract_search_text(text) if aggregation == "SEARCH" else None
         if aggregation == "SEARCH" and (target != "sms" or search_text is None):
             aggregation = "LIST"
+        source = _extract_notification_source(text) if target == "notification" else None
+        if target == "notification":
+            status = _notification_status(text)
         query = {
             "event_types": [target], "aggregation": aggregation,
-            "time_hint": _time_filter(text), "actor": None, "source": None,
+            "time_hint": _time_filter(text), "actor": None, "source": source,
             "text": search_text, "status": status,
             "limit": 20
         }
-        actor = _extract_actor(text)
+        actor = _extract_actor(text) if target != "notification" else None
         if actor:
             query["actor"] = actor
         return {"route": route, "confidence": 0.78, "intent": "retrieve_device_data",
