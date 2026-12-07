@@ -496,3 +496,30 @@ Enabling source-line diagnostics exposed the actual parser locations instead of 
 
 ### Next engineering step
 Inspect and extend the Python action slot schema and Kotlin validator/executor together. Keep action parameters typed and bounded, resolve natural-language times through the existing Kotlin time parser, and require explicit user confirmation before calling the existing reminder/alarm/timer ToolRegistry actions. Add CPython, actual MicroPython host-runtime, and Kotlin tests before rebuilding the APK.
+
+
+## Python-planned local actions — implementation added, validation pending — 2026-12-07
+
+### Changes on `mei-mei`
+- Python now extracts bounded parameters for English reminder, alarm, and timer requests:
+  - Reminder: title plus a natural-language `when` expression.
+  - Alarm: label plus a natural-language `when` expression.
+  - Timer: explicit duration converted to minutes, bounded to 1–10,080.
+- Incomplete or out-of-range action requests return AI fallback rather than creating an incomplete action plan.
+- Kotlin's MicroPython plan validator now accepts only the three allowlisted action IDs, requires the confirmation flag, checks JSON value types, enforces parameter allowlists and length limits, and creates typed ToolRegistry arguments.
+- ChatViewModel now presents the existing confirmation prompt. Only after approval does it call the existing `set_reminder`, `set_alarm`, or `set_timer` ToolRegistry operation with `confirmed=true`. Rejection creates no scheduled item.
+- Extended the existing Kotlin `LocalTimeParser` to resolve explicit 12-hour clock expressions such as `7 am`, `7 pm`, and `tomorrow at 7 pm` in the device timezone. A time-only expression chooses the next future occurrence.
+- Added CPython action-slot tests, MicroPython host-smoke assertions, Kotlin validator tests, and a ToolRegistry test for future clock-time scheduling.
+
+### Source review
+- Inspected the existing Python intent engine, Kotlin plan validator, ChatViewModel confirmation flow, ToolRegistry write tools, scheduler callbacks, and existing LocalTimeParser before changing them.
+- Existing Room entities and scheduling callbacks remain the persistence/execution path; no SQL or Android APIs were added to Python.
+
+### Validation status
+- Changes are committed on `mei-mei`; current branch HEAD at report time is `62480a57a06715ef738ce0430a690c206ae70844`.
+- Automated CPython, actual MicroPython host-runtime, Kotlin compile/JVM tests, and rebuilt APK are **pending**. The GitHub connection has not returned a workflow run for these commits yet.
+- No claim is made that the new action flow has passed tests or runs on a physical Android 11 device.
+- The explicit clock parser accepts only its supported date/time phrases; unsupported natural-language forms fail safely through ToolRegistry validation and do not create a schedule.
+
+### Next gate
+Run the full build workflow and resolve any Python, MicroPython, Kotlin, or Robolectric failures. Then inspect the rebuilt APK and test confirmation/decline plus reminder/alarm/timer execution on API 30 ARMv7a.
