@@ -260,7 +260,7 @@ private class RecentSmsTool(private val dao: PocketMindDao, private val context:
         require(rawQuery.length <= 100) { "Search text is too long" }
         val tokens = rawQuery.split(Regex("\\s+")).filter { it.isNotBlank() }
         require(tokens.size <= 10 && tokens.all { Regex("[\\p{L}\\p{N}_'-]+").matches(it) }) { "Search text contains unsupported characters" }
-        val ftsQuery = tokens.takeIf { it.isNotEmpty() }?.joinToString(" AND ") { "\\"$it\\"" }
+        val ftsQuery = tokens.takeIf { it.isNotEmpty() }?.joinToString(" AND ") { "\"$it\"" }
         val filtered = sender != null || since != null || until != null || unread != null || ftsQuery != null
         val items = (if (filtered) dao.filterSms(sender, since, until, ftsQuery, unread) else dao.recentSms(limit)).take(limit)
         val total = if (filtered) dao.countFilteredSms(sender, since, until, ftsQuery, unread) else dao.countSms()
