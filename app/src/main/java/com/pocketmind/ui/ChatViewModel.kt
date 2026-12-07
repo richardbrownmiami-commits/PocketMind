@@ -98,6 +98,20 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                             microPythonContext = null
                             localConversationContext = null
                         }
+                        is MicroPythonRoute.Calculation -> {
+                            microPythonContext = null
+                            localConversationContext = null
+                            val result = LocalAnswerEngine(toolRegistry).answerPlanned(
+                                LocalIntent(kind = com.pocketmind.LocalIntentKind.CALCULATION, expression = route.expression)
+                            )
+                            if (result.handled) {
+                                dao.insertChatMessage(ChatMessageEntity(role = "user", content = text))
+                                dao.insertChatMessage(ChatMessageEntity(role = "assistant", content = result.response.orEmpty()))
+                                lastFailedMessage = null
+                                _status.value = "Calculated on this device (MicroPython plan)"
+                                return@launch
+                            }
+                        }
                         is MicroPythonRoute.DeviceAction -> {
                             microPythonContext = null
                             localConversationContext = null
