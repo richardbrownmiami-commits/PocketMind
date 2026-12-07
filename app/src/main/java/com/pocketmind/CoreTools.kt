@@ -177,6 +177,7 @@ object LocalTimeParser {
     private val durationPattern = Regex("^in (\\d{1,6}) minutes?$")
     private val pastHoursPattern = Regex("^(?:last|past) (\\d{1,4}) hours?$")
     private val pastMinutesPattern = Regex("^(?:last|past) (\\d{1,5}) minutes?$")
+    private val pastDaysPattern = Regex("^(?:last|past) (\\d{1,5}) days?$")
     private val clockTimePattern = Regex("^(?:(today|tomorrow|tonight|yesterday)\\s+)?(?:at\\s+)?(\\d{1,2})(?::(\\d{2}))?\\s*(am|pm)$")
 
     fun parse(value: String, clock: Clock = Clock.systemDefaultZone()): TimeRange {
@@ -315,6 +316,12 @@ object LocalTimeParser {
             require(minutes in 1..525600) { "Minutes must be between 1 and 525600" }
             val end = clock.instant()
             return instantRange(end.minus(Duration.ofMinutes(minutes)), end)
+        }
+        pastDaysPattern.matchEntire(phrase)?.let { match ->
+            val days = match.groupValues[1].toLong()
+            require(days in 1..3650) { "Days must be between 1 and 3650" }
+            val end = clock.instant()
+            return instantRange(end.minus(Duration.ofDays(days)), end)
         }
         try {
             val local = LocalDateTime.parse(value.trim(), DateTimeFormatter.ISO_LOCAL_DATE_TIME)
