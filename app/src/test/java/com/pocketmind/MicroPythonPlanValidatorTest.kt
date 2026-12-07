@@ -12,6 +12,15 @@ class MicroPythonPlanValidatorTest {
         assertTrue((route as MicroPythonRoute.DeviceData).intent.kind == LocalIntentKind.SMS)
         assertTrue(route.intent.action == LocalQueryAction.COUNT)
     }
+    @Test fun acceptsOnlyBoundedSafeCalculationExpressions() {
+        val valid = JSONObject("""{"ok":true,"plan":{"version":"0.2.0","route":"CALCULATION","calculation":{"expression":"15% of 2400"}}}""")
+        val route = MicroPythonPlanValidator.validate(valid)
+        assertTrue(route is MicroPythonRoute.Calculation)
+        assertTrue((route as MicroPythonRoute.Calculation).expression == "15% of 2400")
+        val invalid = JSONObject("""{"ok":true,"plan":{"version":"0.2.0","route":"CALCULATION","calculation":{"expression":"1 + delete * 2"}}}""")
+        assertTrue(MicroPythonPlanValidator.validate(invalid) == MicroPythonRoute.AiFallback)
+    }
+
     @Test fun rejectsUnknownEventType() {
         val response = JSONObject("""{"ok":true,"plan":{"version":"0.2.0","route":"DEVICE_DATA","query":{"event_types":["raw_sql"],"aggregation":"LIST","limit":20}}}""")
         assertTrue(MicroPythonPlanValidator.validate(response) == MicroPythonRoute.AiFallback)
