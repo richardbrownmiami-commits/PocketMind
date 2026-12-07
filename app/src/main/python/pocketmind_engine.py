@@ -216,6 +216,31 @@ def _aggregation(text):
             return name
     return "LIST"
 
+def _extract_search_text(text):
+    # Only accept an explicit search delimiter; never treat the whole question as FTS syntax.
+    markers = (" for ", " containing ", " with the word ", " about ")
+    start = -1
+    marker = None
+    for candidate in markers:
+        position = text.find(candidate)
+        if position >= 0 and (start < 0 or position < start):
+            start = position
+            marker = candidate
+    if start < 0:
+        return None
+    value = text[start + len(marker):].strip(" .,!?:;?")
+    if not value or len(value) > 100:
+        return None
+    words = value.split()
+    if not words or len(words) > 10:
+        return None
+    for word in words:
+        for char in word:
+            code = ord(char)
+            if not ((48 <= code <= 57) or (65 <= code <= 90) or (97 <= code <= 122) or code > 127 or char in "_'-"):
+                return None
+    return value
+
 def _is_follow_up(text):
     for phrase in FOLLOW_UP_TIMES:
         if text == phrase:
@@ -436,10 +461,14 @@ def _plan(text, previous, memory_text=None):
         status = None
         if _contains(text, ("missed", _u(0x91b, 0x942, 0x91f, 0x940), _u(0xa2e, 0xa3f, 0xa38, 0xa21))):
             status = "MISSED"
+        aggregation = _aggregation(text)
+        search_text = _extract_search_text(text) if aggregation == "SEARCH" else None
+        if aggregation == "SEARCH" and (target != "sms" or search_text is None):
+            aggregation = "LIST"
         query = {
-            "event_types": [target], "aggregation": _aggregation(text),
+            "event_types": [target], "aggregation": aggregation,
             "time_hint": _time_filter(text), "actor": None, "source": None,
-            "text": None, "status": status,
+            "text": search_text, "status": status,
             "limit": 20
         }
         actor = _extract_actor(text)
