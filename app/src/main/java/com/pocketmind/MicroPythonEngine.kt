@@ -155,7 +155,7 @@ internal object MicroPythonPlanValidator {
         val action=when(aggregation){"LIST"->LocalQueryAction.LIST;"COUNT"->LocalQueryAction.COUNT;"LATEST"->LocalQueryAction.LATEST;"SEARCH"->LocalQueryAction.SEARCH;else->return MicroPythonRoute.AiFallback}
         require(action != LocalQueryAction.SEARCH || kind == LocalIntentKind.SMS)
         val searchText = if (q.isNull("text")) null else q.optString("text")
-        require(action != LocalQueryAction.SEARCH || (!searchText.isNullOrBlank() && searchText.length <= 100 && searchText.split(Regex("\\s+")).size <= 10 && searchText.none { it == '\\n' || it == '\\r' }))
+        require(action != LocalQueryAction.SEARCH || (!searchText.isNullOrBlank() && searchText.length <= 100 && searchText.split(Regex("\\s+")).size <= 10 && searchText.none { it == '\n' || it == '\r' }))
         require(action == LocalQueryAction.SEARCH || searchText == null)
         require(q.optInt("limit",20) in 1..20)
         val status=if(q.isNull("status"))null else q.optString("status")
