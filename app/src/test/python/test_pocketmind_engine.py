@@ -11,6 +11,9 @@ class EngineTests(unittest.TestCase):
         self.assertEqual(p["route"], "CALCULATION")
         self.assertEqual(p["calculation"]["expression"], "15% of 2400")
         self.assertFalse(p["requires_ai"])
+        percentage = self.plan("What is 25 percentage of 200?")
+        self.assertEqual(percentage["route"], "CALCULATION")
+        self.assertEqual(percentage["calculation"]["expression"], "25 % of 200")
 
     def test_unsafe_calculation_is_not_planned(self):
         self.assertEqual(self.plan("What is 15% of salary?")["route"], "AI_REQUIRED")
