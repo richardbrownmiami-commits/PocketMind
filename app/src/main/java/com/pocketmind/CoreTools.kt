@@ -231,6 +231,7 @@ object LocalTimeParser {
                 return instantRange(from, to.minusMillis(1))
             }
             "this morning" -> return localRange(today, LocalTime.of(6, 0), LocalTime.NOON)
+            "yesterday morning" -> return localRange(today.minusDays(1), LocalTime.of(6, 0), LocalTime.NOON)
             "yesterday evening" -> return localRange(today.minusDays(1), LocalTime.of(18, 0), LocalTime.MAX)
             "last night" -> {
                 val from = ZonedDateTime.of(today.minusDays(1), LocalTime.of(18, 0), zone).toInstant()
@@ -248,6 +249,18 @@ object LocalTimeParser {
             "this week" -> {
                 val monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
                 return instantRange(monday.atStartOfDay(zone).toInstant(), clock.instant())
+            }
+            "last month" -> {
+                val thisMonth = today.withDayOfMonth(1)
+                val previousMonth = thisMonth.minusMonths(1)
+                return instantRange(
+                    previousMonth.atStartOfDay(zone).toInstant(),
+                    thisMonth.atStartOfDay(zone).toInstant().minusMillis(1)
+                )
+            }
+            "this month" -> {
+                val monthStart = today.withDayOfMonth(1).atStartOfDay(zone).toInstant()
+                return instantRange(monthStart, clock.instant())
             }
             "day before yesterday" -> return day(today.minusDays(2))
             "this afternoon" -> return localRange(today, LocalTime.of(13, 0), LocalTime.of(17, 0))
