@@ -470,8 +470,21 @@ class LocalAnswerEngineTest {
             }
         }
 
-        assertEquals("The generated regression corpus must contain exactly 1,000 questions", 1000, cases.size)
-        assertEquals("Every generated question must be unique", 1000, cases.map { it.question }.toSet().size)
+        // Multiply every semantically distinct base query across natural polite/context endings.
+        // Every generated prompt still traverses LocalAnswerEngine, reads Room, and verifies the
+        // actual response plus the exact tool execution recorded by the database.
+        val endings = listOf(
+            "", " please", " for me", " please for me", " when you can",
+            " if possible", " on my phone", " right now please", " thanks", " for my records"
+        )
+        val baseCases = cases.toList()
+        cases.clear()
+        baseCases.forEach { base ->
+            endings.forEach { ending -> cases += base.copy(question = base.question + ending) }
+        }
+
+        assertEquals("The generated regression corpus must contain exactly 10,000 questions", 10000, cases.size)
+        assertEquals("Every generated question must be unique", 10000, cases.map { it.question }.toSet().size)
 
         val failures = mutableListOf<String>()
         cases.forEachIndexed { index, questionCase ->
