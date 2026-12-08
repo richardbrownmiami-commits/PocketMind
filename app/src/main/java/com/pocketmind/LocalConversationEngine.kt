@@ -92,7 +92,7 @@ class LocalQuestionParser {
         ).containsMatchIn(normalized)
 
         val eventQuestion = Regex(
-            "\\b(?:called|call|rang|texted|messaged|sent|received|got|missed|notifications?|alerts?|calls?|texts?|sms|text messages?|messages?|reach(?:ed|ing)?|phone|contact|wrote|pinged)\\b"
+            "\\b(?:called|calling|call|rang|texted|messaged|sent|received|got|missed|notifications?|alerts?|calls?|texts?|sms|text messages?|messages?|reach(?:ed|ing)?|phone|contact|wrote|pinged)\\b"
         ).containsMatchIn(normalized)
         val questionLead = Regex(
             "^(?:did|does|do|has|have|any|is there|are there|was there any|were there any|how many|who|what|which|when|where)\\b"
