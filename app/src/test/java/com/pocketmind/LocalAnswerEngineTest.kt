@@ -633,6 +633,8 @@ class LocalAnswerEngineTest {
         assertEquals(LocalQueryAction.LIST, parser.parse("Find my SMS")?.action)
         assertEquals(LocalQueryAction.LIST, parser.parse("Find my calls")?.action)
         assertEquals(LocalQueryAction.LIST, parser.parse("Find my notifications")?.action)
+        assertEquals(LocalQueryAction.LATEST, parser.parse("Show my last call")?.action)
+        assertEquals(LocalQueryAction.LATEST, parser.parse("Show my last text")?.action)
         val result = engine.answer("Find my SMS")
         assertTrue(result.handled)
         assertTrue(result.response!!.contains("Alice"))
