@@ -112,7 +112,7 @@ class LocalQuestionParser {
         val date = if (Regex("\\bearlier today\\b").containsMatchIn(normalized)) "today" else durationPhrase ?: datePhrases.firstOrNull {
             Regex("\\b" + Regex.escape(it) + "\\b").containsMatchIn(normalized)
         }
-        val missed = Regex("\\bmissed\\b|\\bdidn't answer\\b|\\bdid not answer\\b|\\btried reaching me\\b|\\btried to reach me\\b|\\btrying to reach me\\b|\\btried to call me\\b|\\btry to call me\\b|\\btrying to call me\\b").containsMatchIn(normalized)
+        val missed = Regex("\\bmissed\\b|\\bdidn't answer\\b|\\bdid not answer\\b|\\btried reaching me\\b|\\btried to reach me\\b|\\btrying to reach me\\b|\\btried to call me\\b|\\btry to call me\\b|\\btry calling me\\b|\\btrying to call me\\b").containsMatchIn(normalized)
         val contact = extractPerson(normalized, kind)
         val source = if (kind == LocalIntentKind.NOTIFICATIONS) extractSource(normalized) else null
         val action = when {
