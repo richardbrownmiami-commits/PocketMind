@@ -246,11 +246,11 @@ class EngineTests(unittest.TestCase):
             "Find recent articles about {}", "Look for official information on {}",
         )
         topics = (
-            "Android 11 security updates", "ARMv7 Android compatibility",
-            "MicroPython embedding", "Kotlin coroutine testing",
-            "Room database migrations", "Android exact alarms",
-            "Android notification permissions", "offline mobile assistants",
-            "Brave search API", "Tavily search API",
+            "Android 11 platform security patches", "ARMv7 native compatibility",
+            "MicroPython embedded runtime", "Kotlin coroutine testing",
+            "SQLite query optimization", "mobile application accessibility",
+            "Brave Search API documentation", "Tavily Search API documentation",
+            "Android foreground service limits", "offline assistant architecture",
         )
         questions = [prompt.format(topic) for prompt in prompts for topic in topics]
         self.assertEqual(100, len(set(questions)))
