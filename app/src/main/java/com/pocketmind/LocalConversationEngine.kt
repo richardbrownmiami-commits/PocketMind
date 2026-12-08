@@ -104,11 +104,11 @@ class LocalQuestionParser {
             "^(?:i want to know|i would like to know|i'd like to know|tell me whether|wondering whether)\\b.*\\b(?:tried reaching me|tried to reach me|trying to reach me|tried to call me|trying to call me|called me|rang me|get hold of me|phone me|contact me|texted me|messaged me|wrote to me|sent me (?:a )?(?:text|message))\\b"
         ).containsMatchIn(normalized)
         val conversationalRetrievalRequest = Regex(
-            "^(?:(?:can|could|would) you (?:please )?(?:tell me|let me know)\\\\b|" +
-                "(?:tell me|let me know)\\\\s+(?:who|what|when|which)\\\\b|" +
-                "(?:i'd like to|i would like to|i want to|i need to)\\\\s+(?:see|know|find out)\\\\b)"
+            "^(?:(?:can|could|would) you (?:please )?(?:tell me|let me know)\\b|" +
+                "(?:tell me|let me know)\\s+(?:who|what|when|which)\\b|" +
+                "(?:i'd like to|i would like to|i want to|i need to)\\s+(?:see|know|find out)\\b)"
         ).containsMatchIn(normalized) && eventQuestion &&
-            !Regex("\\\\bhow\\\\b.*\\\\bworks?\\\\b").containsMatchIn(normalized)
+            !Regex("\\bhow\\b.*\\bworks?\\b").containsMatchIn(normalized)
         val questionIntent = (questionLead && eventQuestion) || inboxQuestion ||
             indirectReachRequest || conversationalRetrievalRequest
         val latestIntent = Regex("\\b(?:latest|recent|last)\\b").containsMatchIn(normalized) &&
