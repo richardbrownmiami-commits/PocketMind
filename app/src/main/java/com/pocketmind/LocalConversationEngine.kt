@@ -62,7 +62,7 @@ class LocalQuestionParser {
         val kind = when {
             Regex("\\b(?:inbox|messages and calls)\\b").containsMatchIn(normalized) -> LocalIntentKind.INBOX_SUMMARY
             Regex("\\b(?:calls?|called|calling|rang|ring|call log|call history|phone calls?)\\b").containsMatchIn(normalized) ||
-                Regex("\\b(?:tried reaching me|tried to reach me|trying to reach me|tried to call me|trying to call me|attempt to reach me|attempted to reach me|attempting to reach me|rang me|get hold of me|phone me|contact me)\\b").containsMatchIn(normalized) -> LocalIntentKind.CALLS
+                Regex("\\b(?:tried reaching me|tried to reach me|trying to reach me|tried to call me|trying to call me|attempt to reach me|attempted to reach me|attempting to reach me|rang me|get hold of me|phone me|contact me|try calling me)\\b").containsMatchIn(normalized) -> LocalIntentKind.CALLS
             Regex("\\b(?:sms|texts?|text messages?|messages?|messaged|texted|texted me|messaged me|sent me (?:a )?(?:text|message)|wrote to me)\\b").containsMatchIn(normalized) -> LocalIntentKind.SMS
             Regex("\\b(?:notifications?|alerts?|push notifications?|phone alerts?|app alerts?)\\b").containsMatchIn(normalized) -> LocalIntentKind.NOTIFICATIONS
             else -> return null
@@ -149,7 +149,7 @@ class LocalQuestionParser {
             Regex("\\b([a-z][a-z'-]{1,25})\\s+(?:tried|tries|is trying|has tried)\\s+(?:to\\s+)?(?:call|reach|contact)\\s+me\\b")
         )
         return patterns.firstNotNullOfOrNull { pattern ->
-            pattern.find(text)?.groupValues?.get(1)?.trim()?.takeIf { it !in setOf("me", "i", "my", "anyone", "someone") }
+            pattern.find(text)?.groupValues?.get(1)?.trim()?.takeIf { it !in setOf("me", "i", "my", "anyone", "someone", "somebody", "anybody") }
         }
     }
 
