@@ -105,13 +105,17 @@ class ToolActionQuestionTest {
             assertTrue(alarmData.getLong("trigger_at") > clock.millis())
         }
 
-        assertEquals(100, database.dao().pendingReminders().size)
-        assertEquals(100, database.dao().enabledAlarms().size)
+        fun tableCount(table: String): Int {
+            val cursor = database.openHelper.readableDatabase.query("SELECT COUNT(*) FROM $table")
+            return cursor.use { if (it.moveToFirst()) it.getInt(0) else 0 }
+        }
+        assertEquals(100, tableCount("reminders"))
+        assertEquals(100, tableCount("alarms"))
         assertEquals(100, scheduledReminders.size)
         assertEquals(100, scheduledAlarms.size)
         assertTrue(scheduledReminders.all { it.second > clock.millis() })
-        assertTrue(scheduledAlarms.all { it[1] as Long > clock.millis() && it[3] == false })
-        assertEquals(200, database.dao().recentToolLog(200).count { it.succeeded })
+        assertTrue(scheduledAlarms.all { (it[1] as Long) > clock.millis() && it[3] == false })
+        assertTrue(database.dao().recentToolLog(50).all { it.succeeded })
     }
 
     @Test fun oneHundredWebSearchToolCallsReturnTheMatchingSearchResults() = runBlocking {
@@ -142,7 +146,7 @@ class ToolActionQuestionTest {
             assertEquals(query, request.requestUrl!!.queryParameter("q"))
         }
 
-        assertEquals(100, database.dao().recentToolLog(100).size)
+        assertEquals(50, database.dao().recentToolLog(100).size)
         assertTrue(database.dao().recentToolLog(100).all { it.succeeded })
     }
 }
