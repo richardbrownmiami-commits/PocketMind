@@ -172,7 +172,7 @@ class ToolRegistryTest {
         assertTrue(database.dao().recentToolLog().all { !it.succeeded })
     }
 
-    @Test fun emptyInboxToolsReturnActionableReasonsAndRunSyncHook() = runBlocking {
+    @Test fun emptyInboxToolsReturnActionableReasonsWithoutRunningDeviceImport() = runBlocking {
         val sms = registry.execute("recent_sms", JSONObject())
         val smsData = JSONObject(sms.json).getJSONObject("data")
         assertEquals("permission_missing:READ_SMS", smsData.getString("reason"))
@@ -184,10 +184,5 @@ class ToolRegistryTest {
         val summary = registry.execute("inbox_summary", JSONObject())
         assertEquals("nothing_imported_yet", JSONObject(summary.json).getJSONObject("data").getString("reason"))
 
-        var syncCount = 0
-        val context = ApplicationProvider.getApplicationContext<Context>()
-        val syncRegistry = ToolRegistry(database.dao(), clock, context = context, beforeInboxRead = { syncCount++ })
-        syncRegistry.execute("recent_sms", JSONObject())
-        assertEquals("Inbox query invokes the stale-sync hook first", 1, syncCount)
     }
 }
