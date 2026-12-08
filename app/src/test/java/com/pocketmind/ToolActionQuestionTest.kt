@@ -168,7 +168,12 @@ class ToolActionQuestionTest {
             } else {
                 val toolMessage = messages.getJSONObject(messages.length() - 1)
                 assertEquals("tool", toolMessage.getString("role"))
-                assertTrue(toolMessage.getString("content").contains("\"is_timer\":false"))
+                // AgentRunner wraps tool output in an untrusted-data envelope and JSON-escapes
+                // the inner result. Parse both layers instead of searching escaped text.
+                val guardedPayload = JSONObject(toolMessage.getString("content"))
+                val toolResult = JSONObject(guardedPayload.getString("content"))
+                assertTrue(toolResult.getBoolean("ok"))
+                assertFalse(toolResult.getJSONObject("data").getBoolean("is_timer"))
                 ProviderReply("Your alarm is scheduled for tomorrow at 6 am.", emptyList())
             }
         }
