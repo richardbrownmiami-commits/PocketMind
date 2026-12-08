@@ -408,6 +408,14 @@ class LocalAnswerEngineTest {
             body = "See you tomorrow.", receivedAt = now - 25 * 60 * 60_000L, isRead = true
         ))
 
+        var clockTick = 0L
+        val orderedClock = object : Clock() {
+            override fun getZone(): java.time.ZoneId = ZoneOffset.UTC
+            override fun withZone(zone: java.time.ZoneId): Clock = this
+            override fun instant(): Instant = Instant.ofEpochMilli(now + clockTick++)
+        }
+        val questionEngine = LocalAnswerEngine(ToolRegistry(database.dao(), orderedClock), orderedClock)
+
         data class QuestionCase(val question: String, val tool: String, val expected: String)
         val commands = listOf(
             "Show my", "List my", "Check my", "Get my", "Fetch my",
@@ -466,7 +474,7 @@ class LocalAnswerEngineTest {
 
         val failures = mutableListOf<String>()
         cases.forEachIndexed { index, questionCase ->
-            val result = runCatching { engine.answer(questionCase.question) }.getOrNull()
+            val result = runCatching { questionEngine.answer(questionCase.question) }.getOrNull()
             if (result == null) {
                 failures += "#${index + 1} EXCEPTION: ${questionCase.question}"
                 return@forEachIndexed
