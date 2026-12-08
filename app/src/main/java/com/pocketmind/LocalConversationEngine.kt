@@ -52,7 +52,7 @@ class LocalQuestionParser {
             return LocalIntent(LocalIntentKind.CALCULATION, expression = it)
         }
 
-        val followUp = Regex("^(?:and |what about |how about |since )?(day before yesterday|yesterday evening|yesterday morning|today|yesterday|this morning|this afternoon|this evening|last night|last week|this week|last month|this month|since morning|since noon|since evening)\\??$")
+        val followUp = Regex("^(?:and |what about |how about |since )?(earlier today|day before yesterday|yesterday evening|yesterday morning|today|yesterday|this morning|this afternoon|this evening|last night|last week|this week|last month|this month|last hour|past hour|since morning|since noon|since evening|(?:last|past)\\s+\\d{1,5}\\s+(?:hours?|minutes?|days?))\\??$")
             .matchEntire(normalized)
         if (previous != null && previous.kind != LocalIntentKind.CALCULATION && followUp != null) {
             return previous.copy(datePhrase = followUp.groupValues[1])
