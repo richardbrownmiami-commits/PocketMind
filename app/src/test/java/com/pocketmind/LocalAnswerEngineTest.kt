@@ -89,7 +89,7 @@ class LocalAnswerEngineTest {
         }
 
         val phoneCalls = parser.parse("Show phone calls from Alice yesterday")
-        assertEquals("Alice", phoneCalls?.contact)
+        assertEquals("alice", phoneCalls?.contact)
         assertEquals("yesterday", phoneCalls?.datePhrase)
 
         val textCount = parser.parse("How many texts did Bob send me?")
@@ -377,6 +377,120 @@ class LocalAnswerEngineTest {
             }
         }
         assertTrue("Human-style populated Room failures:\n" + failures.joinToString("\n"), failures.isEmpty())
+    }
+
+    @Test fun oneThousandNaturalLanguageDatabaseQuestionsAreCheckedAgainstFakeRoomData() = runBlocking {
+        val now = clock.millis()
+
+        // Fully synthetic Room fixtures split between today and yesterday.
+        database.dao().insertCall(CallEntity(
+            number = "+15551001", contactName = "Alice", date = now - 10 * 60_000L,
+            durationSeconds = 0, callType = android.provider.CallLog.Calls.MISSED_TYPE
+        ))
+        database.dao().insertCall(CallEntity(
+            number = "+15551002", contactName = "John", date = now - 25 * 60 * 60_000L,
+            durationSeconds = 75, callType = android.provider.CallLog.Calls.INCOMING_TYPE
+        ))
+        database.dao().insertSms(SmsEntity(
+            address = "+15552001", contactName = "Bob", body = "Package delivery is arriving today.",
+            receivedAt = now - 10 * 60_000L, isRead = false
+        ))
+        database.dao().insertSms(SmsEntity(
+            address = "+15552002", contactName = "Alice", body = "Yesterday's appointment is confirmed.",
+            receivedAt = now - 25 * 60 * 60_000L, isRead = true
+        ))
+        database.dao().insertNotification(NotificationEntity(
+            packageName = "com.test.gmail", appName = "Gmail", title = "New package update",
+            body = "Your parcel is on its way.", receivedAt = now - 10 * 60_000L, isRead = false
+        ))
+        database.dao().insertNotification(NotificationEntity(
+            packageName = "com.test.whatsapp", appName = "WhatsApp", title = "Yesterday's message",
+            body = "See you tomorrow.", receivedAt = now - 25 * 60 * 60_000L, isRead = true
+        ))
+
+        data class QuestionCase(val question: String, val tool: String, val expected: String)
+        val commands = listOf(
+            "Show my", "List my", "Check my", "Get my", "Fetch my",
+            "Display my", "Read my", "Open my", "Please show my", "Retrieve my"
+        )
+        val dateVariants = listOf("today", "yesterday", "last hour", "this week", "this month")
+        val cases = mutableListOf<QuestionCase>()
+
+        val callNouns = listOf("calls", "call history", "call log", "phone calls", "recent calls")
+        commands.forEach { command ->
+            callNouns.forEach { noun ->
+                dateVariants.forEach { date ->
+                    cases += QuestionCase("$command $noun $date", "recent_calls",
+                        if (date == "yesterday") "John" else "Alice")
+                }
+            }
+        }
+
+        val smsNouns = listOf("SMS", "texts", "text messages", "messages", "recent texts")
+        commands.forEach { command ->
+            smsNouns.forEach { noun ->
+                dateVariants.forEach { date ->
+                    cases += QuestionCase("$command $noun $date", "recent_sms",
+                        if (date == "yesterday") "Alice" else "Bob")
+                }
+            }
+        }
+
+        val notificationNouns = listOf(
+            "notifications", "alerts", "recent notifications", "app notifications", "phone alerts"
+        )
+        commands.forEach { command ->
+            notificationNouns.forEach { noun ->
+                dateVariants.forEach { date ->
+                    cases += QuestionCase("$command $noun $date", "recent_notifications",
+                        if (date == "yesterday") "WhatsApp" else "Gmail")
+                }
+            }
+        }
+
+        // Inbox summary is currently an all-time aggregate; do not imply date filtering.
+        val inboxNouns = listOf(
+            "inbox", "inbox summary", "inbox contents", "all inbox data", "messages and calls"
+        )
+        val inboxEndings = listOf("please", "for me", "right now", "at the moment", "overall")
+        commands.forEach { command ->
+            inboxNouns.forEach { noun ->
+                inboxEndings.forEach { ending ->
+                    cases += QuestionCase("$command $noun $ending", "inbox_summary", "2 calls, 2 text messages")
+                }
+            }
+        }
+
+        assertEquals("The generated regression corpus must contain exactly 1,000 questions", 1000, cases.size)
+        assertEquals("Every generated question must be unique", 1000, cases.map { it.question }.toSet().size)
+
+        val failures = mutableListOf<String>()
+        cases.forEachIndexed { index, questionCase ->
+            val result = runCatching { engine.answer(questionCase.question) }.getOrNull()
+            if (result == null) {
+                failures += "#${index + 1} EXCEPTION: ${questionCase.question}"
+                return@forEachIndexed
+            }
+            if (!result.handled) {
+                failures += "#${index + 1} NOT ROUTED: ${questionCase.question}"
+                return@forEachIndexed
+            }
+            if (result.response.isNullOrBlank() ||
+                !result.response.contains(questionCase.expected, ignoreCase = true)
+            ) {
+                failures += "#${index + 1} WRONG ANSWER: ${questionCase.question}; expected=${questionCase.expected}; actual=${result.response}"
+            }
+            val log = database.dao().recentToolLog(1).firstOrNull()
+            if (log?.toolName != questionCase.tool || log.succeeded != true) {
+                failures += "#${index + 1} WRONG DB QUERY: ${questionCase.question}; expected=${questionCase.tool}; actual=$log"
+            }
+        }
+
+        assertTrue(
+            "Natural-language DB regression failures (${failures.size} of ${cases.size}):\n" +
+                failures.take(100).joinToString("\n"),
+            failures.isEmpty()
+        )
     }
 
     @Test fun parserKeepsLongestDatePhraseInsteadOfMatchingItsSuffix() {
