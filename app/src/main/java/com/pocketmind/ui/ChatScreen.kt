@@ -82,10 +82,7 @@ fun ChatScreen(viewModel: ChatViewModel) {
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text("What can I help with?", style = MaterialTheme.typography.headlineSmall)
-                Text("Ask a question or choose a suggestion.", style = MaterialTheme.typography.bodyMedium)
-                listOf("Any missed calls today?", "Read my latest SMS", "What notifications did I get today?", "Remind me in 2 minutes", "What is 15% of 2400?").forEachIndexed { index, suggestion ->
-                    AssistChip(onClick = { draft = suggestion }, label = { Text(suggestion) }, modifier = Modifier.testTag("chat_suggestion_$index"))
-                }
+                Text("Ask a question.", style = MaterialTheme.typography.bodyMedium)
             }
         } else {
             LazyColumn(
