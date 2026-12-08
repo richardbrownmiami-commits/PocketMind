@@ -117,7 +117,7 @@ class LocalQuestionParser {
         val source = if (kind == LocalIntentKind.NOTIFICATIONS) extractSource(normalized) else null
         val action = when {
             Regex("\\b(?:how many|count|number of)\\b").containsMatchIn(normalized) -> LocalQueryAction.COUNT
-            Regex("\\b(?:latest|newest|most recent)\\b").containsMatchIn(normalized) -> LocalQueryAction.LATEST
+            Regex("\\b(?:latest|newest|most recent)\\b|\\b(?:last|latest)\\s+(?:calls?|texts?|messages?|sms|notifications?|alerts?)\\b").containsMatchIn(normalized) -> LocalQueryAction.LATEST
             kind == LocalIntentKind.SMS && (
                 Regex("\\b(?:search|containing)\\b").containsMatchIn(normalized) ||
                 Regex("\\bfind\\b.*\\b(?:for|containing|about)\\b").containsMatchIn(normalized)
