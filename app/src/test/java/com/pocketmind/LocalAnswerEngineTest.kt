@@ -117,7 +117,7 @@ class LocalAnswerEngineTest {
         val cases = listOf(
             "Did Alice try calling me today?" to "alice",
             "I want to know whether Alice has called me" to "alice",
-            "Did Bob attempted to reach me yesterday?" to "bob",
+            "Did Bob attempt to reach me yesterday?" to "bob",
             "Did Maya try to contact me last night?" to "maya"
         )
         cases.forEach { (question, expectedContact) ->
