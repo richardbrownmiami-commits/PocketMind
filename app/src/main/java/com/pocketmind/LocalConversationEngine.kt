@@ -112,7 +112,7 @@ class LocalQuestionParser {
         val date = if (Regex("\\bearlier today\\b").containsMatchIn(normalized)) "today" else durationPhrase ?: datePhrases.firstOrNull {
             Regex("\\b" + Regex.escape(it) + "\\b").containsMatchIn(normalized)
         }
-        val missed = Regex("\\bmissed\\b|\\bdidn't answer\\b|\\bdid not answer\\b|\\btried reaching me\\b|\\btried to reach me\\b|\\btrying to reach me\\b|\\btried to call me\\b|\\btrying to call me\\b").containsMatchIn(normalized)
+        val missed = Regex("\\bmissed\\b|\\bdidn't answer\\b|\\bdid not answer\\b|\\btried reaching me\\b|\\btried to reach me\\b|\\btrying to reach me\\b|\\btried to call me\\b|\\btry to call me\\b|\\btrying to call me\\b").containsMatchIn(normalized)
         val contact = extractPerson(normalized, kind)
         val source = if (kind == LocalIntentKind.NOTIFICATIONS) extractSource(normalized) else null
         val action = when {
@@ -144,7 +144,8 @@ class LocalQuestionParser {
         if (kind == LocalIntentKind.NOTIFICATIONS || kind == LocalIntentKind.INBOX_SUMMARY) return null
         val patterns = listOf(
             Regex("\\b(?:from|by|with)\\s+([a-z][a-z0-9_' -]{1,35}?)(?=\\s+(?:today|yesterday|this|last|on|at|in)\\b|[?.!,]|$)"),
-            Regex("\\b(?:did|does|has|have)\\s+([a-z][a-z'-]{1,25})\\s+(?:try to )?(?:call|ring|text|message|send)\\b")
+            Regex("\\b(?:did|does|has|have)\\s+([a-z][a-z'-]{1,25})\\s+(?:try to )?(?:call|ring|text|message|send)\\b"),
+            Regex("\\b(?:if|whether)\\s+([a-z][a-z'-]{1,25})\\s+(?:called|rang|texted|messaged)\\b")
         )
         return patterns.firstNotNullOfOrNull { pattern ->
             pattern.find(text)?.groupValues?.get(1)?.trim()?.takeIf { it !in setOf("me", "i", "my", "anyone", "someone") }
