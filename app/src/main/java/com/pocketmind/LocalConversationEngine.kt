@@ -61,10 +61,10 @@ class LocalQuestionParser {
         // Prefer the combined Inbox entity before matching its component words.
         val kind = when {
             Regex("\\b(?:inbox|messages and calls)\\b").containsMatchIn(normalized) -> LocalIntentKind.INBOX_SUMMARY
-            Regex("\\b(?:calls?|called|calling|rang|ring|call log|call history)\\b").containsMatchIn(normalized) ||
-                Regex("\\b(?:tried reaching me|tried to reach me|get hold of me|phone me|contact me)\\b").containsMatchIn(normalized) -> LocalIntentKind.CALLS
-            Regex("\\b(?:sms|texts?|text messages?|messages?|messaged|texted)\\b").containsMatchIn(normalized) -> LocalIntentKind.SMS
-            Regex("\\b(?:notifications?|alerts?)\\b").containsMatchIn(normalized) -> LocalIntentKind.NOTIFICATIONS
+            Regex("\\b(?:calls?|called|calling|rang|ring|call log|call history|phone calls?)\\b").containsMatchIn(normalized) ||
+                Regex("\\b(?:tried reaching me|tried to reach me|trying to reach me|tried to call me|trying to call me|rang me|get hold of me|phone me|contact me)\\b").containsMatchIn(normalized) -> LocalIntentKind.CALLS
+            Regex("\\b(?:sms|texts?|text messages?|messages?|messaged|texted|texted me|messaged me|sent me (?:a )?(?:text|message)|wrote to me)\\b").containsMatchIn(normalized) -> LocalIntentKind.SMS
+            Regex("\\b(?:notifications?|alerts?|push notifications?|phone alerts?|app alerts?)\\b").containsMatchIn(normalized) -> LocalIntentKind.NOTIFICATIONS
             else -> return null
         }
 
@@ -92,7 +92,7 @@ class LocalQuestionParser {
         ).containsMatchIn(normalized)
 
         val eventQuestion = Regex(
-            "\\b(?:called|call|rang|texted|messaged|sent|received|got|missed|notifications?|alerts?|calls?|texts?|sms|text messages?|messages?|reach(?:ed|ing)?|phone|contact)\\b"
+            "\\b(?:called|call|rang|texted|messaged|sent|received|got|missed|notifications?|alerts?|calls?|texts?|sms|text messages?|messages?|reach(?:ed|ing)?|phone|contact|wrote|pinged)\\b"
         ).containsMatchIn(normalized)
         val questionLead = Regex(
             "^(?:did|does|do|has|have|any|is there|are there|was there any|were there any|how many|who|what|which|when|where)\\b"
@@ -101,7 +101,7 @@ class LocalQuestionParser {
             "^(?:what(?:'s| is)\\s+(?:in|inside|my)\\b|how many\\b|any\\b|do i have\\b|is there\\b|are there\\b|can you show\\b|could you show\\b)"
         ).containsMatchIn(normalized)
         val indirectReachRequest = Regex(
-            "^(?:i want to know|i would like to know|i'd like to know|tell me whether|wondering whether)\\b.*\\b(?:tried reaching me|tried to reach me|get hold of me|phone me|contact me)\\b"
+            "^(?:i want to know|i would like to know|i'd like to know|tell me whether|wondering whether)\\b.*\\b(?:tried reaching me|tried to reach me|trying to reach me|tried to call me|trying to call me|called me|rang me|get hold of me|phone me|contact me|texted me|messaged me|wrote to me|sent me (?:a )?(?:text|message))\\b"
         ).containsMatchIn(normalized)
         val questionIntent = (questionLead && eventQuestion) || inboxQuestion || indirectReachRequest
         val latestIntent = Regex("\\b(?:latest|recent|last)\\b").containsMatchIn(normalized) &&
@@ -112,7 +112,7 @@ class LocalQuestionParser {
         val date = if (Regex("\\bearlier today\\b").containsMatchIn(normalized)) "today" else durationPhrase ?: datePhrases.firstOrNull {
             Regex("\\b" + Regex.escape(it) + "\\b").containsMatchIn(normalized)
         }
-        val missed = Regex("\\bmissed\\b|\\bdidn't answer\\b|\\bdid not answer\\b|\\btried reaching me\\b|\\btried to reach me\\b").containsMatchIn(normalized)
+        val missed = Regex("\\bmissed\\b|\\bdidn't answer\\b|\\bdid not answer\\b|\\btried reaching me\\b|\\btried to reach me\\b|\\btrying to reach me\\b|\\btried to call me\\b|\\btrying to call me\\b").containsMatchIn(normalized)
         val contact = extractPerson(normalized, kind)
         val source = if (kind == LocalIntentKind.NOTIFICATIONS) extractSource(normalized) else null
         val action = when {
