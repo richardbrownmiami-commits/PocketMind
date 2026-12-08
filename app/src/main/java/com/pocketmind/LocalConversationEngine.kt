@@ -118,7 +118,10 @@ class LocalQuestionParser {
         val action = when {
             Regex("\\b(?:how many|count|number of)\\b").containsMatchIn(normalized) -> LocalQueryAction.COUNT
             Regex("\\b(?:latest|newest|most recent)\\b").containsMatchIn(normalized) -> LocalQueryAction.LATEST
-            Regex("\\b(?:search|find|containing)\\b").containsMatchIn(normalized) -> LocalQueryAction.SEARCH
+            kind == LocalIntentKind.SMS && (
+                Regex("\\b(?:search|containing)\\b").containsMatchIn(normalized) ||
+                Regex("\\bfind\\b.*\\b(?:for|containing|about)\\b").containsMatchIn(normalized)
+            ) -> LocalQueryAction.SEARCH
             else -> LocalQueryAction.LIST
         }
         val searchText = if (action == LocalQueryAction.SEARCH && kind == LocalIntentKind.SMS) {
@@ -126,7 +129,6 @@ class LocalQuestionParser {
                 .find(normalized)?.groupValues?.get(1)?.trim()?.takeIf { it.length in 1..100 && it.split(Regex("\\s+")).size <= 10 }
         } else null
         if (action == LocalQueryAction.SEARCH && searchText == null) return null
-        if (action == LocalQueryAction.SEARCH && kind != LocalIntentKind.SMS) return null
 
         return LocalIntent(
             kind = kind,
@@ -204,7 +206,7 @@ class LocalAnswerEngine(
     }
 
     private suspend fun answerCalls(query: LocalIntent): String {
-        val args = JSONObject().put("limit", 20)
+        val args = JSONObject().put("limit", if (query.action == LocalQueryAction.LATEST) 1 else 20)
         query.callType?.let { args.put("type", it) }
         query.contact?.let { args.put("contact", it) }
         addDateRange(args, query.datePhrase)
@@ -219,6 +221,10 @@ class LocalAnswerEngine(
             val qualifier = if (query.callType == android.provider.CallLog.Calls.MISSED_TYPE) "missed " else ""
             return "You have $count $qualifier$noun$dateLabel."
         }
+        if (query.action == LocalQueryAction.LATEST) {
+            val latest = rows?.optJSONObject(0)
+            return "Your latest $typeLabel$dateLabel is ${latest?.optString("contact", "Unknown caller") ?: "unknown"}."
+        }
         val shown = rows?.length() ?: 0
         val names = (0 until shown).map { rows!!.getJSONObject(it).optString("contact", "Unknown caller") }
         val people = names.joinToString(", ")
@@ -227,7 +233,7 @@ class LocalAnswerEngine(
     }
 
     private suspend fun answerSms(query: LocalIntent): String {
-        val args = JSONObject().put("limit", 20)
+        val args = JSONObject().put("limit", if (query.action == LocalQueryAction.LATEST) 1 else 20)
         query.contact?.let { args.put("sender", it) }
         if (query.unreadOnly) args.put("unread", true)
         query.searchText?.let { args.put("q", it) }
@@ -248,6 +254,9 @@ class LocalAnswerEngine(
             return if (count == 1) "I found 1 text matching ‘${query.searchText}’ from $sender: “$body”"
             else "I found $count texts matching ‘${query.searchText}’. The latest match is from $sender: “$body”"
         }
+        if (query.action == LocalQueryAction.LATEST) {
+            return "Your latest text is from $sender: “$body”"
+        }
         val items = (0 until rows.length()).map { index ->
             val item = rows.getJSONObject(index)
             "${item.optString("sender", "Unknown sender")}: “${item.optString("body").take(240)}”"
@@ -257,7 +266,7 @@ class LocalAnswerEngine(
     }
 
     private suspend fun answerNotifications(query: LocalIntent): String {
-        val args = JSONObject().put("limit", 20)
+        val args = JSONObject().put("limit", if (query.action == LocalQueryAction.LATEST) 1 else 20)
         query.source?.let { args.put("app", it) }
         if (query.unreadOnly) args.put("unread", true)
         addDateRange(args, query.datePhrase)
@@ -269,6 +278,10 @@ class LocalAnswerEngine(
             val noun = if (count == 1) "notification" else "notifications"
             val dateLabel = query.datePhrase?.let { " $it" }.orEmpty()
             return "You received $count" + (if (query.unreadOnly) " unread" else "") + " $noun$dateLabel."
+        }
+        if (query.action == LocalQueryAction.LATEST) {
+            val latest = rows!!.getJSONObject(0)
+            return "Your latest notification is from ${latest.optString("app", "App")}: ${latest.optString("title", "Notification")}."
         }
         val items = (0 until rows!!.length()).map { index ->
             val item = rows.getJSONObject(index)
