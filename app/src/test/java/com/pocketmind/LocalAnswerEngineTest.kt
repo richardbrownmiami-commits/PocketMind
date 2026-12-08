@@ -429,8 +429,9 @@ class LocalAnswerEngineTest {
         commands.forEach { command ->
             callNouns.forEach { noun ->
                 dateVariants.forEach { date ->
-                    cases += QuestionCase("$command $noun $date", "recent_calls",
-                        if (date == "yesterday") "John" else "Alice")
+                    val bothDays = date == "this week" || date == "this month"
+                    val expected = if (bothDays) "2 calls|Alice|John" else if (date == "yesterday") "1 call|John" else "1 call|Alice"
+                    cases += QuestionCase("$command $noun $date", "recent_calls", expected)
                 }
             }
         }
@@ -439,8 +440,11 @@ class LocalAnswerEngineTest {
         commands.forEach { command ->
             smsNouns.forEach { noun ->
                 dateVariants.forEach { date ->
-                    cases += QuestionCase("$command $noun $date", "recent_sms",
-                        if (date == "yesterday") "Alice" else "Bob")
+                    val bothDays = date == "this week" || date == "this month"
+                    val expected = if (bothDays) "2 text messages|Bob|Alice|Package delivery|Yesterday's appointment"
+                        else if (date == "yesterday") "1 text message|Alice|Yesterday's appointment"
+                        else "1 text message|Bob|Package delivery"
+                    cases += QuestionCase("$command $noun $date", "recent_sms", expected)
                 }
             }
         }
@@ -451,8 +455,11 @@ class LocalAnswerEngineTest {
         commands.forEach { command ->
             notificationNouns.forEach { noun ->
                 dateVariants.forEach { date ->
-                    cases += QuestionCase("$command $noun $date", "recent_notifications",
-                        if (date == "yesterday") "WhatsApp" else "Gmail")
+                    val bothDays = date == "this week" || date == "this month"
+                    val expected = if (bothDays) "2 notifications|Gmail|WhatsApp|New package update|Yesterday's message"
+                        else if (date == "yesterday") "1 notification|WhatsApp|Yesterday's message"
+                        else "1 notification|Gmail|New package update"
+                    cases += QuestionCase("$command $noun $date", "recent_notifications", expected)
                 }
             }
         }
@@ -497,10 +504,11 @@ class LocalAnswerEngineTest {
                 failures += "#${index + 1} NOT ROUTED: ${questionCase.question}"
                 return@forEachIndexed
             }
+            val expectedParts = questionCase.expected.split("|")
             if (result.response.isNullOrBlank() ||
-                !result.response.contains(questionCase.expected, ignoreCase = true)
+                expectedParts.any { !result.response.contains(it, ignoreCase = true) }
             ) {
-                failures += "#${index + 1} WRONG ANSWER: ${questionCase.question}; expected=${questionCase.expected}; actual=${result.response}"
+                failures += "#${index + 1} WRONG ANSWER: ${questionCase.question}; expected all of=${expectedParts}; actual=${result.response}"
             }
             val log = database.dao().recentToolLog(1).firstOrNull()
             if (log?.toolName != questionCase.tool || log.succeeded != true) {
@@ -513,6 +521,71 @@ class LocalAnswerEngineTest {
                 failures.take(100).joinToString("\n"),
             failures.isEmpty()
         )
+    }
+
+    @Test fun inboxSummaryAppliesDateRangeToEveryCategoryAndUnreadCount() = runBlocking {
+        val now = clock.millis()
+        database.dao().insertCall(CallEntity(number = "+15553001", contactName = "Today Caller",
+            date = now - 10 * 60_000L, durationSeconds = 0, callType = android.provider.CallLog.Calls.MISSED_TYPE))
+        database.dao().insertCall(CallEntity(number = "+15553002", contactName = "Yesterday Caller",
+            date = now - 25 * 60 * 60_000L, durationSeconds = 30, callType = android.provider.CallLog.Calls.INCOMING_TYPE))
+        database.dao().insertSms(SmsEntity(address = "+15554001", contactName = "Today Sender",
+            body = "Today text", receivedAt = now - 10 * 60_000L, isRead = false))
+        database.dao().insertSms(SmsEntity(address = "+15554002", contactName = "Yesterday Sender",
+            body = "Yesterday text", receivedAt = now - 25 * 60 * 60_000L, isRead = true))
+        database.dao().insertNotification(NotificationEntity(packageName = "com.test.today", appName = "Today App",
+            title = "Today alert", body = "Today body", receivedAt = now - 10 * 60_000L, isRead = false))
+        database.dao().insertNotification(NotificationEntity(packageName = "com.test.yesterday", appName = "Yesterday App",
+            title = "Yesterday alert", body = "Yesterday body", receivedAt = now - 25 * 60 * 60_000L, isRead = true))
+
+        val today = engine.answer("Show my inbox today")
+        assertTrue(today.handled)
+        assertTrue(today.response!!.contains("1 call"))
+        assertTrue(today.response!!.contains("1 text message (1 unread)"))
+        assertTrue(today.response!!.contains("1 notification (1 unread)"))
+
+        val yesterday = engine.answer("Show my inbox yesterday")
+        assertTrue(yesterday.handled)
+        assertTrue(yesterday.response!!.contains("1 call"))
+        assertTrue(yesterday.response!!.contains("1 text message (0 unread)"))
+        assertTrue(yesterday.response!!.contains("1 notification (0 unread)"))
+    }
+
+    @Test fun listAnswersShowEveryReturnedRecordAndDiscloseTheTwentyItemLimit() = runBlocking {
+        val now = clock.millis()
+        repeat(22) { index ->
+            database.dao().insertCall(CallEntity(
+                number = "+15555${index.toString().padStart(4, '0')}", contactName = "Caller$index",
+                date = now - index * 1000L, durationSeconds = 10,
+                callType = android.provider.CallLog.Calls.INCOMING_TYPE
+            ))
+            database.dao().insertSms(SmsEntity(
+                address = "+15556${index.toString().padStart(4, '0')}", contactName = "Sender$index",
+                body = "Message body $index", receivedAt = now - index * 1000L
+            ))
+            database.dao().insertNotification(NotificationEntity(
+                packageName = "com.test.app$index", appName = "App$index", title = "Title $index",
+                body = "Notification body $index", receivedAt = now - index * 1000L
+            ))
+        }
+
+        val calls = engine.answer("Show my calls")
+        assertTrue(calls.response!!.contains("22 calls"))
+        assertTrue(calls.response!!.contains("Caller0"))
+        assertTrue(calls.response!!.contains("Caller19"))
+        assertTrue(calls.response!!.contains("Showing 20 of 22"))
+
+        val sms = engine.answer("Show my messages")
+        assertTrue(sms.response!!.contains("22 text messages"))
+        assertTrue(sms.response!!.contains("Sender0"))
+        assertTrue(sms.response!!.contains("Sender19"))
+        assertTrue(sms.response!!.contains("Showing 20 of 22"))
+
+        val notifications = engine.answer("Show my notifications")
+        assertTrue(notifications.response!!.contains("22 notifications"))
+        assertTrue(notifications.response!!.contains("App0"))
+        assertTrue(notifications.response!!.contains("App19"))
+        assertTrue(notifications.response!!.contains("Showing 20 of 22"))
     }
 
     @Test fun parserKeepsLongestDatePhraseInsteadOfMatchingItsSuffix() {

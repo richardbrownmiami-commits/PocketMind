@@ -195,7 +195,7 @@ class LocalAnswerEngine(
                 LocalIntentKind.CALLS -> answerCalls(query)
                 LocalIntentKind.SMS -> answerSms(query)
                 LocalIntentKind.NOTIFICATIONS -> answerNotifications(query)
-                LocalIntentKind.INBOX_SUMMARY -> answerSummary()
+                LocalIntentKind.INBOX_SUMMARY -> answerSummary(query)
             }
             LocalEngineResult(true, response, query.takeIf { it.kind != LocalIntentKind.CALCULATION })
         } catch (_: Exception) {
@@ -221,9 +221,9 @@ class LocalAnswerEngine(
         }
         val shown = rows?.length() ?: 0
         val names = (0 until shown).map { rows!!.getJSONObject(it).optString("contact", "Unknown caller") }
-        val people = names.take(4).joinToString(", ")
-        val suffix = if (count > 4) " and ${count - 4} more" else ""
-        return "You have ${count} $typeLabel${if (count == 1) "" else "s"}$dateLabel: $people$suffix."
+        val people = names.joinToString(", ")
+        val suffix = if (count > shown) " Showing $shown of $count captured records (maximum 20)." else ""
+        return "You have $count $typeLabel${if (count == 1) "" else "s"}$dateLabel: $people.$suffix"
     }
 
     private suspend fun answerSms(query: LocalIntent): String {
@@ -248,8 +248,12 @@ class LocalAnswerEngine(
             return if (count == 1) "I found 1 text matching ‘${query.searchText}’ from $sender: “$body”"
             else "I found $count texts matching ‘${query.searchText}’. The latest match is from $sender: “$body”"
         }
-        return if (count == 1) "Your latest text is from $sender: “$body”"
-        else "I found $count text messages. The latest is from $sender: “$body”"
+        val items = (0 until rows.length()).map { index ->
+            val item = rows.getJSONObject(index)
+            "${item.optString("sender", "Unknown sender")}: “${item.optString("body").take(240)}”"
+        }.joinToString("; ")
+        val suffix = if (count > rows.length()) " Showing ${rows.length()} of $count captured messages (maximum 20)." else ""
+        return "I found $count text message${if (count == 1) "" else "s"}: $items.$suffix"
     }
 
     private suspend fun answerNotifications(query: LocalIntent): String {
@@ -266,13 +270,27 @@ class LocalAnswerEngine(
             val dateLabel = query.datePhrase?.let { " $it" }.orEmpty()
             return "You received $count" + (if (query.unreadOnly) " unread" else "") + " $noun$dateLabel."
         }
-        val latest = rows!!.getJSONObject(0)
-        return "You received $count notification${if (count == 1) "" else "s"}${query.datePhrase?.let { " $it" }.orEmpty()}. Latest: ${latest.optString("app", "App")} — ${latest.optString("title", "Notification")}."
+        val items = (0 until rows!!.length()).map { index ->
+            val item = rows.getJSONObject(index)
+            "${item.optString("app", "App")} — ${item.optString("title", "Notification")}"
+        }.joinToString("; ")
+        val suffix = if (count > rows.length()) " Showing ${rows.length()} of $count captured notifications (maximum 20)." else ""
+        return "You received $count notification${if (count == 1) "" else "s"}${query.datePhrase?.let { " $it" }.orEmpty()}: $items.$suffix"
     }
 
-    private suspend fun answerSummary(): String {
-        val data = toolData("inbox_summary", JSONObject())
-        return "Your PocketMind Inbox has ${data.optInt("calls")} calls, ${data.optInt("sms")} text messages (${data.optInt("unread_sms")} unread), and ${data.optInt("notifications")} notifications (${data.optInt("unread_notifications")} unread)."
+    private suspend fun answerSummary(query: LocalIntent): String {
+        val args = JSONObject()
+        addDateRange(args, query.datePhrase)
+        val data = toolData("inbox_summary", args)
+        val dateLabel = query.datePhrase?.let { " $it" }.orEmpty()
+        val calls = data.optInt("calls")
+        val sms = data.optInt("sms")
+        val unreadSms = data.optInt("unread_sms")
+        val notifications = data.optInt("notifications")
+        val unreadNotifications = data.optInt("unread_notifications")
+        return "Your PocketMind Inbox$dateLabel has $calls ${if (calls == 1) "call" else "calls"}, " +
+            "$sms ${if (sms == 1) "text message" else "text messages"} ($unreadSms unread), and " +
+            "$notifications ${if (notifications == 1) "notification" else "notifications"} ($unreadNotifications unread)."
     }
 
     private suspend fun toolData(name: String, args: JSONObject): JSONObject {

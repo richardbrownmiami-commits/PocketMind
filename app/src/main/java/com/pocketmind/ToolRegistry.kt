@@ -308,15 +308,29 @@ private class InboxSummaryTool(private val dao: PocketMindDao, private val conte
     override val name = "inbox_summary"
     override val description = "Return bounded counts and newest-item timestamps for captured notifications, SMS, and calls."
     override val permission = ToolPermission.LOCAL_READ
-    override suspend fun execute(arguments: JSONObject): JSONObject = JSONObject()
-        .put("notifications", dao.countNotifications())
-        .put("unread_notifications", dao.countUnreadNotifications())
-        .put("sms", dao.countSms())
-        .put("unread_sms", dao.countUnreadSms())
-        .put("calls", dao.countCalls())
-        .put("latest_notification_at", dao.recentNotifications(1).firstOrNull()?.receivedAt ?: JSONObject.NULL)
-        .put("latest_sms_at", dao.recentSms(1).firstOrNull()?.receivedAt ?: JSONObject.NULL)
-        .put("latest_call_at", dao.recentCalls(1).firstOrNull()?.date ?: JSONObject.NULL).also { result -> if (dao.countNotifications() == 0 && dao.countSms() == 0 && dao.countCalls() == 0) addEmptyReason(result, context, "all") }
+    override suspend fun execute(arguments: JSONObject): JSONObject {
+        val since = arguments.optionalLong("since")
+        val until = arguments.optionalLong("until")
+        val filtered = since != null || until != null
+        val notifications = if (filtered) dao.countFilteredNotifications(null, since, until, null) else dao.countNotifications()
+        val unreadNotifications = if (filtered) dao.countFilteredNotifications(null, since, until, true) else dao.countUnreadNotifications()
+        val sms = if (filtered) dao.countFilteredSms(null, since, until, null, null) else dao.countSms()
+        val unreadSms = if (filtered) dao.countFilteredSms(null, since, until, null, true) else dao.countUnreadSms()
+        val calls = if (filtered) dao.countFilteredCalls(null, null, since, until) else dao.countCalls()
+        val latestNotification = (if (filtered) dao.filterNotifications(null, since, until, null) else dao.recentNotifications(1)).firstOrNull()?.receivedAt
+        val latestSms = (if (filtered) dao.filterSms(null, since, until, null, null) else dao.recentSms(1)).firstOrNull()?.receivedAt
+        val latestCall = (if (filtered) dao.filterCalls(null, null, since, until) else dao.recentCalls(1)).firstOrNull()?.date
+        return JSONObject()
+            .put("notifications", notifications)
+            .put("unread_notifications", unreadNotifications)
+            .put("sms", sms)
+            .put("unread_sms", unreadSms)
+            .put("calls", calls)
+            .put("latest_notification_at", latestNotification ?: JSONObject.NULL)
+            .put("latest_sms_at", latestSms ?: JSONObject.NULL)
+            .put("latest_call_at", latestCall ?: JSONObject.NULL)
+            .also { result -> if (notifications == 0 && sms == 0 && calls == 0) addEmptyReason(result, context, "all") }
+    }
 }
 
 private class ToolLogReadTool(private val dao: PocketMindDao) : PocketTool {
