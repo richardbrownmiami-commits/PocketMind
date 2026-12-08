@@ -379,6 +379,7 @@ class LocalAnswerEngineTest {
         assertTrue("Human-style populated Room failures:\n" + failures.joinToString("\n"), failures.isEmpty())
     }
 
+    // Executed by the existing Build and test workflow through :app:testDebugUnitTest.
     @Test fun oneThousandNaturalLanguageDatabaseQuestionsAreCheckedAgainstFakeRoomData() = runBlocking {
         val now = clock.millis()
 
