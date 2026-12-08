@@ -182,5 +182,85 @@ class EngineTests(unittest.TestCase):
         self.assertTrue(response["ok"])
         self.assertEqual(response["plan"]["route"], "CONVERSATION")
 
+
+    def test_one_hundred_alarm_questions_extract_the_expected_action_and_time(self):
+        commands = (
+            "Set alarm for {}", "Please set alarm for {}", "Wake me at {}",
+            "Wake me up at {}", "Alarm for {}", "Create alarm for {}",
+            "Please create alarm for {}", "Set an alarm for {}",
+            "Please set an alarm for {}", "I need an alarm for {}",
+        )
+        times = (
+            "7 am", "8:15 am", "tomorrow at 6 am", "tonight at 10 pm",
+            "7:30 am", "in 20 minutes", "on Friday at 7 am",
+            "tomorrow", "today at 9 pm", "in 2 hours",
+        )
+        questions = [command.format(when) for command in commands for when in times]
+        self.assertEqual(100, len(set(questions)))
+        for question in questions:
+            with self.subTest(question=question):
+                plan = self.plan(question)
+                self.assertEqual("DEVICE_ACTION", plan["route"])
+                self.assertEqual("alarm_create", plan["action"]["id"])
+                self.assertTrue(plan["action"]["requires_confirmation"])
+                self.assertTrue(plan["action"]["parameters"]["when"])
+
+    def test_one_hundred_reminder_questions_extract_title_and_time(self):
+        commands = (
+            "Remind me to", "Please remind me to", "Can you remind me to",
+            "Could you remind me to", "Hey, remind me to",
+            "Please, remind me to", "Would you remind me to",
+            "I need you to remind me to", "Remind me to please",
+            "Could you please remind me to",
+        )
+        tasks = (
+            "call mom", "buy groceries", "take medicine", "check email",
+            "feed the cat", "pay the bill", "charge my phone",
+            "water the plants", "send the report", "lock the door",
+        )
+        times = (
+            "tomorrow at 7 pm", "at 8 am", "in 20 minutes",
+            "on Friday at 9 am", "tonight at 8 pm", "tomorrow",
+            "today at 6 pm", "in 2 hours", "on Monday at 8:30 am",
+            "at 11:15 am",
+        )
+        questions = [command + " " + task + " " + when
+                     for command in commands for task, when in zip(tasks, times)]
+        self.assertEqual(100, len(set(questions)))
+        for question in questions:
+            with self.subTest(question=question):
+                plan = self.plan(question)
+                self.assertEqual("DEVICE_ACTION", plan["route"])
+                self.assertEqual("reminder_create", plan["action"]["id"])
+                self.assertTrue(plan["action"]["requires_confirmation"])
+                self.assertTrue(plan["action"]["parameters"]["title"])
+                self.assertTrue(plan["action"]["parameters"]["when"])
+
+    def test_one_hundred_web_search_questions_are_routed_to_provider_tool_loop(self):
+        prompts = (
+            "Search the web for {}", "Look up {} online",
+            "Find current information about {}", "What are the latest updates on {}",
+            "Search online for {}", "Find reliable sources about {}",
+            "Can you research {} on the internet",
+            "Check the web for information about {}",
+            "Find recent articles about {}", "Look for official information on {}",
+        )
+        topics = (
+            "Android 11 security updates", "ARMv7 Android compatibility",
+            "MicroPython embedding", "Kotlin coroutine testing",
+            "Room database migrations", "Android exact alarms",
+            "Android notification permissions", "offline mobile assistants",
+            "Brave search API", "Tavily search API",
+        )
+        questions = [prompt.format(topic) for prompt in prompts for topic in topics]
+        self.assertEqual(100, len(set(questions)))
+        for question in questions:
+            with self.subTest(question=question):
+                plan = self.plan(question)
+                # Web search is an online provider tool, not a local Python/Room action.
+                self.assertEqual("AI_REQUIRED", plan["route"])
+                self.assertTrue(plan["requires_ai"])
+
+
 if __name__ == "__main__":
     unittest.main()
