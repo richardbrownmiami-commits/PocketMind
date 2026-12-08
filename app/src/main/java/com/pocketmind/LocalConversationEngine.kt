@@ -126,7 +126,7 @@ class LocalQuestionParser {
         }
         val searchText = if (action == LocalQueryAction.SEARCH && kind == LocalIntentKind.SMS) {
             Regex("\\b(?:for|containing|about)\\s+(.+?)(?:\\s+(?:today|yesterday|this morning|last night))?\\??$")
-                .find(normalized)?.groupValues?.get(1)?.trim()?.takeIf { it.length in 1..100 && it.split(Regex("\\s+")).size <= 10 }
+                .find(normalized)?.groupValues?.get(1)?.trim()?.trimEnd('.', ',', '!', '?', ';', ':')?.trim()?.takeIf { it.length in 1..100 && it.split(Regex("\\s+")).size <= 10 }
         } else null
         if (action == LocalQueryAction.SEARCH && searchText == null) return null
 
