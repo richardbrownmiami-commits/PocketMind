@@ -74,6 +74,44 @@ class LocalAnswerEngineTest {
         })
     }
 
+    @Test fun expandedEverydayWordingMapsToTypedLocalIntents() = runBlocking {
+        val parser = LocalQuestionParser()
+        val cases = listOf(
+            "Was there any push notification today?" to LocalIntentKind.NOTIFICATIONS,
+            "Show phone calls from Alice yesterday" to LocalIntentKind.CALLS,
+            "How many texts did Bob send me?" to LocalIntentKind.SMS,
+            "Show app alerts from Gmail today" to LocalIntentKind.NOTIFICATIONS,
+            "I would like to know whether Alice texted me" to LocalIntentKind.SMS
+        )
+        cases.forEach { (question, expectedKind) ->
+            val parsed = parser.parse(question)
+            assertEquals("Wrong intent for: $question", expectedKind, parsed?.kind)
+        }
+
+        val phoneCalls = parser.parse("Show phone calls from Alice yesterday")
+        assertEquals("Alice", phoneCalls?.contact)
+        assertEquals("yesterday", phoneCalls?.datePhrase)
+
+        val textCount = parser.parse("How many texts did Bob send me?")
+        assertEquals(LocalQueryAction.COUNT, textCount?.action)
+        assertEquals("bob", textCount?.contact)
+
+        val appAlerts = parser.parse("Show app alerts from Gmail today")
+        assertEquals("gmail", appAlerts?.source)
+        assertEquals("today", appAlerts?.datePhrase)
+
+        val indirectSms = parser.parse("I would like to know whether Alice texted me")
+        assertEquals("alice", indirectSms?.contact)
+
+        seedCalls()
+        val missed = parser.parse("Did Alice try to call me today?")
+        assertEquals(android.provider.CallLog.Calls.MISSED_TYPE, missed?.callType)
+        assertEquals("alice", missed?.contact)
+        val result = engine.answer("Did Alice try to call me today?")
+        assertTrue("Indirect missed-call wording should query local history: \${result.response}", result.handled)
+        assertTrue(result.response!!.contains("Alice"))
+    }
+
     @Test fun callLookupExtractsContactAndDateAndDoesNotIncludeOtherDaysOrCallTypes() = runBlocking {
         seedCalls()
         val result = engine.answer("Did John call me today?")
