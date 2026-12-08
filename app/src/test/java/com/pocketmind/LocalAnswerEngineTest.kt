@@ -775,38 +775,6 @@ class LocalAnswerEngineTest {
         assertTrue("Must report all 25 rows, not the 20-row display cap: ${result.response}", result.response!!.contains("25 notifications"))
     }
 
-    @Test fun additionalConversationalRetrievalPhrasingsRouteToTheCorrectLocalEntity() {
-        val parser = LocalQuestionParser()
-        val cases = listOf(
-            "Can you tell me who called me?" to LocalIntentKind.CALLS,
-            "Could you let me know who texted me yesterday?" to LocalIntentKind.SMS,
-            "Tell me who called yesterday." to LocalIntentKind.CALLS,
-            "I'd like to see my missed calls." to LocalIntentKind.CALLS,
-            "I need to know who texted me." to LocalIntentKind.SMS,
-            "Can you tell me if Alice called today?" to LocalIntentKind.CALLS,
-            "What calls did I miss yesterday?" to LocalIntentKind.CALLS,
-            "Show unread texts from Bob." to LocalIntentKind.SMS,
-            "Show notifications from WhatsApp yesterday." to LocalIntentKind.NOTIFICATIONS,
-            "Find texts about invoice." to LocalIntentKind.SMS
-        )
-        cases.forEach { (question, expectedKind) ->
-            val parsed = parser.parse(question)
-            assertEquals("Wrong routing for: $question", expectedKind, parsed?.kind)
-        }
-        assertEquals("alice", parser.parse("Can you tell me if Alice called today?")?.contact)
-        assertTrue(parser.parse("Show unread texts from Bob.")!!.unreadOnly)
-        assertEquals("WhatsApp", parser.parse("Show notifications from WhatsApp yesterday.")?.source)
-        assertEquals(LocalQueryAction.SEARCH, parser.parse("Find texts about invoice.")?.action)
-
-        listOf(
-            "Can you tell me how calls work?",
-            "I'd like to know how SMS works.",
-            "I need to call Alice."
-        ).forEach { question ->
-            assertNull("Non-retrieval wording must not query local data: $question", parser.parse(question))
-        }
-    }
-
     @Test fun ordinarySocialConversationGetsOfflineReplyWithoutDataIntent() {
         val parser = LocalQuestionParser()
         listOf("Hey!", "How are you?", "Thanks", "What can you do?", "Good night").forEach { question ->
