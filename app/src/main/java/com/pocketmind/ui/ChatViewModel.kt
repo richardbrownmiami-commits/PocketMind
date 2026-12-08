@@ -3,7 +3,6 @@ package com.pocketmind.ui
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.pocketmind.DataSync
 import com.pocketmind.EncryptedProviderKeyStore
 import com.pocketmind.LocalAnswerEngine
 import com.pocketmind.LocalConversationResponder
@@ -252,7 +251,6 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private fun createToolRegistry(): ToolRegistry = ToolRegistry(
         dao,
         context = appContext,
-        beforeInboxRead = { DataSync(appContext, dao).sync("before_inbox_tool") },
         webTools = WebToolService(
             apiKeyProvider = { runCatching { keyStore.read("web_search") }.getOrNull() },
             providerProvider = { settings.getString("web_search_provider", "DUCKDUCKGO") ?: "DUCKDUCKGO" },
