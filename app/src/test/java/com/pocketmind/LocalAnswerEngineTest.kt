@@ -56,6 +56,48 @@ class LocalAnswerEngineTest {
         assertTrue(database.dao().recentToolLog().any { it.toolName == "recent_calls" && it.succeeded })
     }
 
+    @Test fun fiveRepresentativeNaturalLanguageRequestsReturnCorrectCapturedData() = runBlocking {
+        seedCalls()
+        val now = clock.millis()
+        database.dao().insertSms(SmsEntity(address = "+15559001", contactName = "Bob",
+            body = "Package delivery update.", receivedAt = now - 25 * 60 * 60 * 1000L))
+        database.dao().insertSms(SmsEntity(address = "+15559002", contactName = "Maya",
+            body = "The meeting starts at 3 PM.", receivedAt = now))
+        database.dao().insertNotification(NotificationEntity(packageName = "com.test.gmail",
+            appName = "Gmail", title = "Newest alert", body = "Latest update.", receivedAt = now))
+        database.dao().insertNotification(NotificationEntity(packageName = "com.test.calendar",
+            appName = "Calendar", title = "Older alert", body = "Earlier update.", receivedAt = now - 60_000L))
+
+        val missed = engine.answer("Show my missed calls today.")
+        assertTrue(missed.handled)
+        assertTrue(missed.response!!.contains("Alice"))
+        assertFalse(missed.response!!.contains("John"))
+
+        val sender = engine.answer("Who texted me yesterday?")
+        assertTrue(sender.handled)
+        assertTrue(sender.response!!.contains("Bob"))
+        assertFalse(sender.response!!.contains("Maya"))
+
+        val search = engine.answer("Find SMS containing meeting.")
+        assertTrue(search.handled)
+        assertTrue(search.response!!.contains("meeting", ignoreCase = true))
+        assertTrue(search.response!!.contains("Maya"))
+        assertFalse(search.response!!.contains("Bob"))
+
+        val latest = engine.answer("Show my latest notifications.")
+        assertTrue(latest.handled)
+        assertTrue(latest.response!!.contains("Newest alert"))
+        assertFalse(latest.response!!.contains("Older alert"))
+
+        val received = LocalQuestionParser().parse("How many calls did I receive this week?")
+        assertEquals(LocalIntentKind.CALLS, received?.kind)
+        assertEquals(LocalQueryAction.COUNT, received?.action)
+        assertEquals("this week", received?.datePhrase)
+        assertEquals(android.provider.CallLog.Calls.INCOMING_TYPE, received?.callType)
+        val receivedAnswer = engine.answer("How many calls did I receive this week?")
+        assertTrue("Expected incoming-call count, got: ${receivedAnswer.response}", receivedAnswer.handled)
+        assertEquals("You have 1 call this week.", receivedAnswer.response)
+    }
     @Test fun indirectReachRequestFindsMissedCallsUsingEarlierTodayAsToday() = runBlocking {
         seedCalls()
         val parsed = LocalQuestionParser().parse(
