@@ -70,7 +70,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     val reply = if (!result.succeeded) {
                         "I couldn't complete that web request: " + JSONObject(result.json).optString("error", "web service unavailable")
                     } else if (fetchUrl != null) {
-                        "Fetched " + data.optString("url", fetchUrl) + ".\n" + data.optString("text", "No readable page text was returned.").take(5000)
+                        "Fetched " + data.optString("url", fetchUrl) + ".\n" + data.optString("content", "No readable page text was returned.").take(5000)
                     } else {
                         val rows = data.optJSONArray("results") ?: JSONArray()
                         if (rows.length() == 0) "The web search returned no results."
