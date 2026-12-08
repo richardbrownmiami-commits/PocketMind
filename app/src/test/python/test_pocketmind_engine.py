@@ -208,7 +208,7 @@ class EngineTests(unittest.TestCase):
     def test_one_hundred_reminder_questions_extract_title_and_time(self):
         commands = (
             "Remind me to", "Please remind me to", "Can you remind me to",
-            "Could you remind me to", "Hey, remind me to",
+            "Could you remind me to", "Kindly remind me to",
             "Please, remind me to", "Would you remind me to",
             "I need you to remind me to", "Remind me to please",
             "Could you please remind me to",
