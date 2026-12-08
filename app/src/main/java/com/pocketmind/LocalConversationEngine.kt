@@ -62,7 +62,7 @@ class LocalQuestionParser {
         val kind = when {
             Regex("\\b(?:inbox|messages and calls)\\b").containsMatchIn(normalized) -> LocalIntentKind.INBOX_SUMMARY
             Regex("\\b(?:calls?|called|calling|rang|ring|call log|call history|phone calls?)\\b").containsMatchIn(normalized) ||
-                Regex("\\b(?:tried reaching me|tried to reach me|trying to reach me|tried to call me|trying to call me|rang me|get hold of me|phone me|contact me)\\b").containsMatchIn(normalized) -> LocalIntentKind.CALLS
+                Regex("\\b(?:tried reaching me|tried to reach me|trying to reach me|tried to call me|trying to call me|attempted to reach me|attempting to reach me|rang me|get hold of me|phone me|contact me)\\b").containsMatchIn(normalized) -> LocalIntentKind.CALLS
             Regex("\\b(?:sms|texts?|text messages?|messages?|messaged|texted|texted me|messaged me|sent me (?:a )?(?:text|message)|wrote to me)\\b").containsMatchIn(normalized) -> LocalIntentKind.SMS
             Regex("\\b(?:notifications?|alerts?|push notifications?|phone alerts?|app alerts?)\\b").containsMatchIn(normalized) -> LocalIntentKind.NOTIFICATIONS
             else -> return null
