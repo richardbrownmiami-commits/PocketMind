@@ -588,6 +588,56 @@ class LocalAnswerEngineTest {
         assertTrue(notifications.response!!.contains("Showing 20 of 22"))
     }
 
+
+    @Test fun latestRequestsReturnOnlyTheNewestMatchingRecord() = runBlocking {
+        val now = clock.millis()
+        database.dao().insertCall(CallEntity(number = "+15557001", contactName = "Older Caller",
+            date = now - 60_000L, durationSeconds = 20,
+            callType = android.provider.CallLog.Calls.INCOMING_TYPE))
+        database.dao().insertCall(CallEntity(number = "+15557002", contactName = "Newest Caller",
+            date = now, durationSeconds = 10,
+            callType = android.provider.CallLog.Calls.INCOMING_TYPE))
+        database.dao().insertSms(SmsEntity(address = "+15557003", contactName = "Older Sender",
+            body = "Older message", receivedAt = now - 60_000L))
+        database.dao().insertSms(SmsEntity(address = "+15557004", contactName = "Newest Sender",
+            body = "Newest message", receivedAt = now))
+        database.dao().insertNotification(NotificationEntity(packageName = "com.test.old",
+            appName = "Old App", title = "Older alert", body = "Old", receivedAt = now - 60_000L))
+        database.dao().insertNotification(NotificationEntity(packageName = "com.test.new",
+            appName = "New App", title = "Newest alert", body = "New", receivedAt = now))
+
+        val calls = engine.answer("Show my latest calls")
+        assertTrue(calls.handled)
+        assertTrue(calls.response!!.contains("Newest Caller"))
+        assertFalse(calls.response!!.contains("Older Caller"))
+        assertEquals(1, org.json.JSONObject(database.dao().recentToolLog(1).first().arguments).getInt("limit"))
+
+        val sms = engine.answer("Read my latest messages")
+        assertTrue(sms.handled)
+        assertTrue(sms.response!!.contains("Newest Sender"))
+        assertFalse(sms.response!!.contains("Older Sender"))
+        assertEquals(1, org.json.JSONObject(database.dao().recentToolLog(1).first().arguments).getInt("limit"))
+
+        val notifications = engine.answer("Show my latest notifications")
+        assertTrue(notifications.handled)
+        assertTrue(notifications.response!!.contains("Newest alert"))
+        assertFalse(notifications.response!!.contains("Older alert"))
+        assertEquals(1, org.json.JSONObject(database.dao().recentToolLog(1).first().arguments).getInt("limit"))
+    }
+
+    @Test fun findWithoutSearchTermsMeansListRatherThanAnInvalidContentSearch() = runBlocking {
+        val now = clock.millis()
+        database.dao().insertSms(SmsEntity(address = "+15558001", contactName = "Alice",
+            body = "A normal message", receivedAt = now))
+        val parser = LocalQuestionParser()
+        assertEquals(LocalQueryAction.LIST, parser.parse("Find my SMS")?.action)
+        assertEquals(LocalQueryAction.LIST, parser.parse("Find my calls")?.action)
+        assertEquals(LocalQueryAction.LIST, parser.parse("Find my notifications")?.action)
+        val result = engine.answer("Find my SMS")
+        assertTrue(result.handled)
+        assertTrue(result.response!!.contains("Alice"))
+    }
+
     @Test fun parserKeepsLongestDatePhraseInsteadOfMatchingItsSuffix() {
         val parsed = LocalQuestionParser().parse("Show my messages from the day before yesterday")
         assertNotNull(parsed)
