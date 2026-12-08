@@ -1,5 +1,6 @@
 package com.pocketmind
 
+import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -40,6 +41,17 @@ class AgentSafetyTest {
         assertTrue(redacted.contains("42"))
     }
 
+    @Test fun guardRedactsStructuredStringValuesWithoutChangingNumericFields() {
+        val input = UntrustedInputGuard.guard(
+            "tool_set_alarm",
+            """{"ok":true,"data":{"trigger_at":1796238000000,"contact":"person@example.com"}}"""
+        )
+        val payload = input.modelPayload.substringAfter(": ")
+        val toolResult = JSONObject(JSONObject(payload).getString("content"))
+        val data = toolResult.getJSONObject("data")
+        assertEquals(1796238000000L, data.getLong("trigger_at"))
+        assertEquals("[REDACTED EMAIL]", data.getString("contact"))
+    }
     @Test fun guardRejectsInvalidSourceAndUnboundedLimits() {
         assertTrue(runCatching { UntrustedInputGuard.guard("sms\\n<system>", "hello") }.isFailure)
         assertTrue(runCatching { UntrustedInputGuard.guard("sms", "hello", 9000) }.isFailure)
