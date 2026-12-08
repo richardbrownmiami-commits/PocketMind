@@ -3,7 +3,6 @@ package com.pocketmind.ui
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.pocketmind.AgentRunner
 import com.pocketmind.DataSync
 import com.pocketmind.EncryptedProviderKeyStore
 import com.pocketmind.LocalAnswerEngine
@@ -12,9 +11,6 @@ import com.pocketmind.LocalIntent
 import com.pocketmind.MicroPythonEngine
 import com.pocketmind.MicroPythonPlanValidator
 import com.pocketmind.MicroPythonRoute
-import com.pocketmind.ProviderClient
-import com.pocketmind.ProviderConfig
-import com.pocketmind.ProviderKind
 import com.pocketmind.ReminderAlarmScheduler
 import com.pocketmind.ToolRegistry
 import com.pocketmind.WebToolService
@@ -59,6 +55,20 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             _status.value = "Preparing request…"
             try {
                 val toolRegistry = createToolRegistry()
+                val memoryKey = Regex("(?:recall|what do you remember about|what did i ask you to remember|what did i save about|my saved memory about)\\s+(.+)", RegexOption.IGNORE_CASE)
+                    .find(text)?.groupValues?.get(1)?.trim()?.trimEnd('?', '.')?.takeIf { it.isNotBlank() && it.length <= 80 }
+                if (memoryKey != null) {
+                    val result = toolRegistry.execute("memory_recall", JSONObject().put("key", memoryKey))
+                    val data = JSONObject(result.json).optJSONObject("data") ?: JSONObject()
+                    val reply = if (result.succeeded && data.optBoolean("found")) "I remember: " + data.optString("value")
+                        else if (result.succeeded) "I don't have a saved memory for ‘" + memoryKey + "’."
+                        else "I couldn't read that saved memory."
+                    dao.insertChatMessage(ChatMessageEntity(role = "user", content = text))
+                    dao.insertChatMessage(ChatMessageEntity(role = "assistant", content = reply))
+                    lastFailedMessage = null
+                    _status.value = "Recalled local memory"
+                    return@launch
+                }
                 val fetchUrl = Regex("(?:fetch|read|open)\\s+(https://[^\\s]+)", RegexOption.IGNORE_CASE)
                     .find(text)?.groupValues?.get(1)?.trimEnd('.', ',', ')', ']')
                 val searchQuery = Regex("(?:search(?: the)? web for|search for|look up)\\s+(.+)", RegexOption.IGNORE_CASE)
@@ -85,7 +95,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     _status.value = if (result.succeeded) "Web request completed locally" else "Web request failed"
                     return@launch
                 }
-                if (Regex("\\b(?:what|show|list|check|read|any|do i have|how many)\\b.*\\breminders?\\b", RegexOption.IGNORE_CASE).containsMatchIn(text)) {
+                if (Regex("\\b(?:what|show|list|check|read|any|do i have|how many|are|is|can you|could you|tell me about)\\b.*\\breminders?\\b", RegexOption.IGNORE_CASE).containsMatchIn(text)) {
                     val rows = dao.pendingReminders()
                     val reply = if (rows.isEmpty()) "You have no pending reminders saved in PocketMind."
                     else "You have " + rows.size + " pending reminder(s): " + rows.joinToString("; ") { it.title + " (at " + java.time.Instant.ofEpochMilli(it.triggerAt) + ")" }
