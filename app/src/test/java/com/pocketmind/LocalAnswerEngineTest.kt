@@ -112,6 +112,24 @@ class LocalAnswerEngineTest {
         assertTrue(result.response!!.contains("Alice"))
     }
 
+    @Test fun variedContactVerbFormsExtractThePersonWithoutBroadeningTheLookup() {
+        val parser = LocalQuestionParser()
+        val cases = listOf(
+            "Did Alice try calling me today?" to "alice",
+            "I want to know whether Alice has called me" to "alice",
+            "Did Bob attempt to reach me yesterday?" to "bob",
+            "Maya tried to contact me last night" to "maya"
+        )
+        cases.forEach { (question, expectedContact) ->
+            val parsed = parser.parse(question)
+            assertNotNull("Expected a local retrieval intent: $question", parsed)
+            assertEquals("Wrong entity for: $question", LocalIntentKind.CALLS, parsed?.kind)
+            assertEquals("Wrong contact for: $question", expectedContact, parsed?.contact)
+        }
+        assertNull("A personal statement must not trigger a lookup",
+            parser.parse("Alice tried to call me yesterday."))
+    }
+
     @Test fun callLookupExtractsContactAndDateAndDoesNotIncludeOtherDaysOrCallTypes() = runBlocking {
         seedCalls()
         val result = engine.answer("Did John call me today?")
