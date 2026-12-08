@@ -1,0 +1,37 @@
+name: Export pinned MicroPython source
+on:
+  push:
+    branches: [mei-mei]
+    paths:
+      - '.github/workflows/export-micropython-source.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  export:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout PocketMind
+        uses: actions/checkout@v4
+      - name: Fetch exact MicroPython revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          ref='ecfdd5d6f9be971852003c2049600dc7b3e2a838'
+          git clone --filter=blob:none --recurse-submodules https://github.com/micropython/micropython.git /tmp/micropython
+          git -C /tmp/micropython fetch --depth 1 origin "$ref"
+          git -C /tmp/micropython checkout --detach "$ref"
+          git -C /tmp/micropython submodule update --init --recursive
+          test "$(git -C /tmp/micropython rev-parse HEAD)" = "$ref"
+          tar -C /tmp -czf micropython-source.tar.gz --exclude='.git' micropython
+          sha256sum micropython-source.tar.gz | tee micropython-source.sha256
+      - name: Upload pinned source archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: micropython-source-ecfdd5d
+          path: |
+            micropython-source.tar.gz
+            micropython-source.sha256
+          if-no-files-found: error
+          retention-days: 3
