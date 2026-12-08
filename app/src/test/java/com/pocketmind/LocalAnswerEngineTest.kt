@@ -390,6 +390,24 @@ class LocalAnswerEngineTest {
         )
     }
 
+    @Test fun relativeDurationAndEarlierTodayFollowUpsReuseThePreviousIntent() {
+        val parser = LocalQuestionParser()
+        val previous = LocalIntent(LocalIntentKind.CALLS, datePhrase = "yesterday")
+        val cases = listOf(
+            "What about last hour?" to "last hour",
+            "And past hour?" to "past hour",
+            "What about past 3 days?" to "past 3 days",
+            "Since last 30 minutes?" to "last 30 minutes",
+            "What about earlier today?" to "earlier today"
+        )
+        cases.forEach { (question, expectedDate) ->
+            val parsed = parser.parse(question, previous)
+            assertEquals("Follow-up should retain the previous entity: $question",
+                LocalIntentKind.CALLS, parsed?.kind)
+            assertEquals("Wrong follow-up date for: $question", expectedDate, parsed?.datePhrase)
+        }
+    }
+
     @Test fun expandedQuestionPipelineTimeRangesAreSupported() {
         val startOfDay = LocalTimeParser.parse("since morning", clock)
         assertEquals(Instant.parse("2026-12-04T06:00:00Z").toEpochMilli(), startOfDay.startMillis)
