@@ -59,6 +59,52 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             _status.value = "Preparing request…"
             try {
                 val toolRegistry = createToolRegistry()
+                val fetchUrl = Regex("(?:fetch|read|open)\\s+(https://[^\\s]+)", RegexOption.IGNORE_CASE)
+                    .find(text)?.groupValues?.get(1)?.trimEnd('.', ',', ')', ']')
+                val searchQuery = Regex("(?:search(?: the)? web for|search for|look up)\\s+(.+)", RegexOption.IGNORE_CASE)
+                    .find(text)?.groupValues?.get(1)?.trim()?.takeIf { it.isNotBlank() && it.length <= 200 }
+                if (fetchUrl != null || searchQuery != null) {
+                    val result = if (fetchUrl != null) toolRegistry.execute("web_fetch", JSONObject().put("url", fetchUrl))
+                        else toolRegistry.execute("web_search", JSONObject().put("query", searchQuery))
+                    val data = JSONObject(result.json).optJSONObject("data") ?: JSONObject()
+                    val reply = if (!result.succeeded) {
+                        "I couldn't complete that web request: " + JSONObject(result.json).optString("error", "web service unavailable")
+                    } else if (fetchUrl != null) {
+                        "Fetched " + data.optString("url", fetchUrl) + ".\n" + data.optString("text", "No readable page text was returned.").take(5000)
+                    } else {
+                        val rows = data.optJSONArray("results") ?: JSONArray()
+                        if (rows.length() == 0) "The web search returned no results."
+                        else (0 until rows.length()).joinToString("\n\n") { index ->
+                            val row = rows.getJSONObject(index)
+                            (index + 1).toString() + ". " + row.optString("title") + "\n" + row.optString("url") + "\n" + row.optString("snippet", row.optString("description"))
+                        }
+                    }
+                    dao.insertChatMessage(ChatMessageEntity(role = "user", content = text))
+                    dao.insertChatMessage(ChatMessageEntity(role = "assistant", content = reply))
+                    lastFailedMessage = null
+                    _status.value = if (result.succeeded) "Web request completed locally" else "Web request failed"
+                    return@launch
+                }
+                if (Regex("\\b(?:what|show|list|check|read|any|do i have|how many)\\b.*\\breminders?\\b", RegexOption.IGNORE_CASE).containsMatchIn(text)) {
+                    val rows = dao.pendingReminders()
+                    val reply = if (rows.isEmpty()) "You have no pending reminders saved in PocketMind."
+                    else "You have " + rows.size + " pending reminder(s): " + rows.joinToString("; ") { it.title + " (at " + java.time.Instant.ofEpochMilli(it.triggerAt) + ")" }
+                    dao.insertChatMessage(ChatMessageEntity(role = "user", content = text))
+                    dao.insertChatMessage(ChatMessageEntity(role = "assistant", content = reply))
+                    lastFailedMessage = null
+                    _status.value = "Read saved reminders"
+                    return@launch
+                }
+                if (Regex("\\b(?:what|show|list|check|read|any|do i have|how many)\\b.*\\b(?:alarms?|timers?)\\b", RegexOption.IGNORE_CASE).containsMatchIn(text)) {
+                    val rows = dao.enabledAlarms()
+                    val reply = if (rows.isEmpty()) "You have no enabled alarms or timers saved in PocketMind."
+                    else "You have " + rows.size + " enabled alarm(s) or timer(s): " + rows.joinToString("; ") { it.label + " (at " + java.time.Instant.ofEpochMilli(it.triggerAt) + ")" }
+                    dao.insertChatMessage(ChatMessageEntity(role = "user", content = text))
+                    dao.insertChatMessage(ChatMessageEntity(role = "assistant", content = reply))
+                    lastFailedMessage = null
+                    _status.value = "Read saved alarms and timers"
+                    return@launch
+                }
                 _status.value = "Running on-device MicroPython planner…"
                 val pythonResponse = runCatching { MicroPythonEngine.plan(appContext, text, microPythonContext) }.getOrNull()
                 if (pythonResponse == null) {
@@ -176,47 +222,14 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                         }
                     }
                 }
-                val preferred = runCatching { ProviderKind.valueOf(settings.getString("provider", ProviderKind.OPENROUTER.name)!!) }.getOrDefault(ProviderKind.OPENROUTER)
-                val order = if (settings.getBoolean("fallback_enabled", true)) listOf(preferred, ProviderKind.GEMINI, ProviderKind.GROQ, ProviderKind.OPENROUTER, ProviderKind.OPENAI).distinct() else listOf(preferred)
-                fun defaultModel(kind: ProviderKind) = when (kind) {
-                    ProviderKind.GEMINI -> "gemini-2.0-flash"
-                    ProviderKind.GROQ -> "llama-3.3-70b-versatile"
-                    ProviderKind.OPENROUTER -> "meta-llama/llama-3.3-70b-instruct:free"
-                    ProviderKind.OPENAI -> "gpt-4o-mini"
-                    ProviderKind.CUSTOM -> settings.getString("model", "").orEmpty()
-                }
-                val configured = order.mapNotNull { kind ->
-                    val key = if (kind == ProviderKind.CUSTOM) keyStore.read("primary").orEmpty() else keyStore.read(kind.name.lowercase()).orEmpty()
-                    if (key.isBlank()) null else {
-                        val model = if (kind == preferred) settings.getString("model", "").orEmpty().ifBlank { defaultModel(kind) } else defaultModel(kind)
-                        val base = if (kind == preferred) settings.getString("base_url", kind.endpoint).orEmpty().ifBlank { kind.endpoint } else kind.endpoint
-                        ProviderConfig(kind, base, model, key)
-                    }
-                }
-                val config = configured.firstOrNull()?.validated()
-                    ?: throw IllegalStateException("Add at least one Gemini, Groq, OpenRouter or OpenAI API key in Settings.")
-                val fallback = configured.drop(1).map { it.validated() }
-                val prior = JSONArray()
-                dao.recentChatMessages(40).asReversed().forEach { item -> prior.put(JSONObject().put("role", item.role).put("content", item.content)) }
+                microPythonContext = null
+                localConversationContext = null
+                val localReply = LocalConversationResponder.reply(text)
+                    ?: "I can work offline with PocketMind's saved SMS, calls, notifications, reminders, alarms, timers and memories. I can also search the web or fetch a public HTTPS page. I don't have an AI model enabled, so this request isn't supported by the local command handlers yet."
                 dao.insertChatMessage(ChatMessageEntity(role = "user", content = text))
-                _status.value = "Thinking…"
-                val runner = AgentRunner(
-                    ProviderClient(), toolRegistry,
-                    blockPrivateData = settings.getBoolean("block_private_data", true),
-                    redactPersonalData = settings.getBoolean("redact_personal_data", true)
-                )
-                val result = runner.runTurn(prior, text, config, confirmWrite = { call ->
-                    val deferred = CompletableDeferred<Boolean>()
-                    confirmationResult = deferred
-                    _confirmation.value = "PocketMind wants to run ‘" + call.name + "’ and change local data.\n\n" + call.arguments.toString().take(700)
-                    try { deferred.await() } finally {
-                        if (confirmationResult === deferred) confirmationResult = null
-                        _confirmation.value = null
-                    }
-                }, fallback = fallback, onToolStatus = { toolStatus -> _status.value = toolStatus })
-                dao.insertChatMessage(ChatMessageEntity(role = "assistant", content = result.response))
+                dao.insertChatMessage(ChatMessageEntity(role = "assistant", content = localReply))
                 lastFailedMessage = null
-                _status.value = "Ready"
+                _status.value = "Answered locally; no AI provider used"
             } catch (e: Exception) {
                 lastFailedMessage = text
                 _error.value = true
