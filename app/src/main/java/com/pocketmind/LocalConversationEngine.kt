@@ -112,7 +112,7 @@ class LocalQuestionParser {
         val date = if (Regex("\\bearlier today\\b").containsMatchIn(normalized)) "today" else durationPhrase ?: datePhrases.firstOrNull {
             Regex("\\b" + Regex.escape(it) + "\\b").containsMatchIn(normalized)
         }
-        val missed = Regex("\\bmissed\\b|\\bdidn't answer\\b|\\bdid not answer\\b|\\btried reaching me\\b|\\btried to reach me\\b|\\btrying to reach me\\b|\\btried to call me\\b|\\btry to call me\\b|\\btry calling me\\b|\\btrying to call me\\b").containsMatchIn(normalized)
+        val missed = Regex("\\bmissed\\b|\\bdidn't answer\\b|\\bdid not answer\\b|\\btried reaching me\\b|\\btried to reach me\\b|\\btrying to reach me\\b|\\btried to call me\\b|\\btry to call me\\b|\\btry calling me\\b|\\btrying to call me\\b|\\battempt(?:s|ed|ing)? to (?:call|reach|contact) me\\b").containsMatchIn(normalized)
         val contact = extractPerson(normalized, kind)
         val source = if (kind == LocalIntentKind.NOTIFICATIONS) extractSource(normalized) else null
         val action = when {
@@ -146,7 +146,7 @@ class LocalQuestionParser {
             Regex("\\b(?:from|by|with)\\s+([a-z][a-z0-9_' -]{1,35}?)(?=\\s+(?:today|yesterday|this|last|on|at|in)\\b|[?.!,]|$)"),
             Regex("\\b(?:did|does|has|have|was|were)\\s+([a-z][a-z'-]{1,25})\\s+(?:(?:try|tries|tried|trying)\\s+(?:to\\s+)?|attempt(?:ed|ing)?\\s+to\\s+)?(?:call(?:ed|ing)?|ring|rang|text(?:ed|ing)?|messag(?:e|ed|ing)|send|sent)\\b"),
             Regex("\\b(?:if|whether)\\s+([a-z][a-z'-]{1,25})\\s+(?:(?:has|had)\\s+)?(?:called|rang|texted|messaged|tried|attempted)\\b"),
-            Regex("\\b([a-z][a-z'-]{1,25})\\s+(?:(?:tried|tries|is trying|has tried)\\s+(?:to\\s+)?(?:call|reach|contact)|(?:attempted|attempting|attempts?)\\s+to\\s+(?:call|reach|contact))\\s+me\\b")
+            Regex("\\b([a-z][a-z'-]{1,25})\\s+(?:(?:tried|tries|is trying|has tried)\\s+(?:to\\s+)?(?:call|reach|contact)|(?:attempt|attempts|attempted|attempting)\\s+to\\s+(?:call|reach|contact))\\s+me\\b")
         )
         return patterns.firstNotNullOfOrNull { pattern ->
             pattern.find(text)?.groupValues?.get(1)?.trim()?.takeIf { it !in setOf("me", "i", "my", "anyone", "someone", "somebody", "anybody") }
