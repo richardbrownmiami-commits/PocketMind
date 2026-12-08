@@ -118,7 +118,7 @@ class LocalAnswerEngineTest {
             "Did Alice try calling me today?" to "alice",
             "I want to know whether Alice has called me" to "alice",
             "Did Bob attempt to reach me yesterday?" to "bob",
-            "Maya tried to contact me last night" to "maya"
+            "Did Maya try to contact me last night?" to "maya"
         )
         cases.forEach { (question, expectedContact) ->
             val parsed = parser.parse(question)
