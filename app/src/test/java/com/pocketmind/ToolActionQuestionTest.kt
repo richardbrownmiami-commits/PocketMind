@@ -149,4 +149,107 @@ class ToolActionQuestionTest {
         assertEquals(50, database.dao().recentToolLog(100).size)
         assertTrue(database.dao().recentToolLog(100).all { it.succeeded })
     }
+
+    @Test fun naturalLanguageAlarmQuestionCompletesTheAgentToolRoundTrip() = runBlocking {
+        val question = "Please wake me tomorrow at 6 am"
+        var providerCalls = 0
+        val gateway = CompletionGateway { _, messages, tools, _ ->
+            assertNotNull("The provider must receive the registered tool schemas", tools)
+            if (providerCalls++ == 0) {
+                assertEquals(question, messages.getJSONObject(messages.length() - 1).getString("content"))
+                assertTrue((0 until tools!!.length()).any {
+                    tools.getJSONObject(it).getJSONObject("function").getString("name") == "set_alarm"
+                })
+                ProviderReply("", listOf(ProviderToolCall(
+                    "alarm-question-1", "set_alarm",
+                    JSONObject().put("label", "Wake up").put("when", "tomorrow at 6 am")
+                )))
+            } else {
+                val toolMessage = messages.getJSONObject(messages.length() - 1)
+                assertEquals("tool", toolMessage.getString("role"))
+                assertTrue(toolMessage.getString("content").contains("\"is_timer\":false"))
+                ProviderReply("Your alarm is scheduled for tomorrow at 6 am.", emptyList())
+            }
+        }
+
+        val turn = AgentRunner(gateway, registry).runTurn(
+            JSONArray(), question, ProviderConfig(ProviderKind.CUSTOM, "https://example.com/v1", "mock-model", "mock-key"),
+            confirmWrite = { true }
+        )
+
+        assertEquals(2, providerCalls)
+        assertEquals("Your alarm is scheduled for tomorrow at 6 am.", turn.response)
+        assertEquals(1, scheduledAlarms.size)
+        assertEquals(1, database.dao().enabledAlarms().size)
+    }
+
+    @Test fun naturalLanguageReminderQuestionCompletesTheAgentToolRoundTrip() = runBlocking {
+        val question = "Remind me to buy groceries tomorrow at 7 pm"
+        var providerCalls = 0
+        val gateway = CompletionGateway { _, messages, tools, _ ->
+            assertNotNull(tools)
+            if (providerCalls++ == 0) {
+                assertEquals(question, messages.getJSONObject(messages.length() - 1).getString("content"))
+                assertTrue((0 until tools!!.length()).any {
+                    tools.getJSONObject(it).getJSONObject("function").getString("name") == "set_reminder"
+                })
+                ProviderReply("", listOf(ProviderToolCall(
+                    "reminder-question-1", "set_reminder",
+                    JSONObject().put("title", "Buy groceries").put("when", "tomorrow at 7 pm")
+                )))
+            } else {
+                val toolMessage = messages.getJSONObject(messages.length() - 1)
+                assertEquals("tool", toolMessage.getString("role"))
+                assertTrue(toolMessage.getString("content").contains("trigger_at"))
+                ProviderReply("I'll remind you to buy groceries tomorrow at 7 pm.", emptyList())
+            }
+        }
+
+        val turn = AgentRunner(gateway, registry).runTurn(
+            JSONArray(), question, ProviderConfig(ProviderKind.CUSTOM, "https://example.com/v1", "mock-model", "mock-key"),
+            confirmWrite = { true }
+        )
+
+        assertEquals(2, providerCalls)
+        assertEquals("I'll remind you to buy groceries tomorrow at 7 pm.", turn.response)
+        assertEquals(1, scheduledReminders.size)
+        assertEquals(1, database.dao().pendingReminders().size)
+    }
+
+    @Test fun naturalLanguageWebSearchQuestionCompletesTheAgentToolRoundTrip() = runBlocking {
+        val question = "Search the web for Android 11 ARMv7 compatibility"
+        server.enqueue(
+            MockResponse().addHeader("Content-Type", "application/json")
+                .setBody("""{"web":{"results":[{"title":"ARMv7 compatibility guide","url":"https://example.com/armv7","description":"Compatibility reference"}]}}""")
+        )
+        var providerCalls = 0
+        val gateway = CompletionGateway { _, messages, tools, _ ->
+            assertNotNull(tools)
+            if (providerCalls++ == 0) {
+                assertEquals(question, messages.getJSONObject(messages.length() - 1).getString("content"))
+                assertTrue((0 until tools!!.length()).any {
+                    tools.getJSONObject(it).getJSONObject("function").getString("name") == "web_search"
+                })
+                ProviderReply("", listOf(ProviderToolCall(
+                    "web-question-1", "web_search",
+                    JSONObject().put("query", "Android 11 ARMv7 compatibility")
+                )))
+            } else {
+                val toolMessage = messages.getJSONObject(messages.length() - 1)
+                assertEquals("tool", toolMessage.getString("role"))
+                assertTrue(toolMessage.getString("content").contains("ARMv7 compatibility guide"))
+                ProviderReply("I found an ARMv7 compatibility guide.", emptyList())
+            }
+        }
+
+        val turn = AgentRunner(gateway, registry).runTurn(
+            JSONArray(), question, ProviderConfig(ProviderKind.CUSTOM, "https://example.com/v1", "mock-model", "mock-key")
+        )
+
+        assertEquals(2, providerCalls)
+        assertEquals("I found an ARMv7 compatibility guide.", turn.response)
+        val request = server.takeRequest()
+        assertEquals("test-web-key", request.getHeader("X-Subscription-Token"))
+        assertEquals("Android 11 ARMv7 compatibility", request.requestUrl!!.queryParameter("q"))
+    }
 }
