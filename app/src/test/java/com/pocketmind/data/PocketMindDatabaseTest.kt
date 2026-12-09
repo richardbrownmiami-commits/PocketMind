@@ -108,7 +108,7 @@ class PocketMindDatabaseTest {
         )
         val task = catalog.task("calls_duration")!!
         val result = CatalogQueryResult(
-            rows = listOf(mapOf("calls" to 2L, "seconds" to 95L, "longest" to 60L)),
+            rows = listOf(mapOf("calls" to 2L, "duration_s" to 95L, "longest" to 60L)),
             total = 1L, sql = task.sql.orEmpty(), argCount = 0
         )
         val answer = AnswerRenderer(Clock.fixed(Instant.parse("2026-12-09T10:00:00Z"), ZoneOffset.UTC))
