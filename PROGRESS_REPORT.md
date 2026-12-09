@@ -6,7 +6,7 @@ Base: `main` at `a580ad7ca0504bbd812dc5ab156601fac7380572`
 
 ## Objective
 
-Make a lightweight, local-first assistant for Android 11 (API 30), targeting ARMv7a 32-bit. Python is intended to become the central language-understanding and orchestration layer. Kotlin remains the Android execution, UI, storage, permission, and safety layer. Configured AI providers are used only when the local engine cannot safely or adequately answer.
+Make a lightweight, local-first assistant for Android 11 (API 30), targeting ARMv7a 32-bit. The Kotlin task catalog is the first route for known local tasks; the embedded MicroPython planner remains the language-understanding fallback, followed by Kotlin local parsing and a configured AI provider when needed. Kotlin owns Android execution, UI, storage, permissions, SQL validation, and safety.
 
 ## Branch policy
 
@@ -26,12 +26,12 @@ Make a lightweight, local-first assistant for Android 11 (API 30), targeting ARM
 
 ## Architecture decision
 
-1. Python interprets the user's text, language, context, intent, entities, dates, constraints, and follow-up references.
-2. Python returns a typed JSON plan; it never creates SQL, accesses Android APIs, or executes tools.
-3. Kotlin validates the plan against an allowlist and executes permitted Room queries, device actions, and provider calls.
-4. Local deterministic answers and device data stay on-device and should return without network latency.
-5. AI is the fallback for open-ended knowledge, ambiguous requests requiring reasoning, and tasks the local engine cannot answer. AI tool calls still pass through Kotlin's permission and confirmation gates.
-6. Room remains the persistent source of truth for chat history, device data, and saved memory.
+1. Kotlin's deterministic task catalog handles recognized local SQL queries, tools, web tasks, compound requests, and follow-ups first.
+2. When the catalog cannot confidently handle a request, the embedded MicroPython planner returns a typed JSON plan; it never creates SQL, accesses Android APIs, or executes tools.
+3. Kotlin validates the MicroPython plan against an allowlist and executes permitted Room queries and device actions.
+4. Local deterministic answers and captured device data stay on-device and do not enter AI-provider history.
+5. A configured AI provider is used for open-ended knowledge or unresolved requests; provider tool calls still pass through Kotlin permission and confirmation gates.
+6. Room remains the persistent source of truth for chat history, captured data, decision logs, and saved examples.
 
 ## Work status
 
