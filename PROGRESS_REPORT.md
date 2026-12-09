@@ -598,12 +598,17 @@ Run the full build workflow and resolve any Python, MicroPython, Kotlin, or Robo
 - Skipped by explicit `@Ignore`: `ReminderAlarmRobolectricTest.reminderReceiverCompletesRoomRowAndPostsNotification`, `MainActivityComposeRobolectricTest.emptyChatShowsPromptAndSuggestions`, and `MainActivityComposeRobolectricTest.setupNavigationSelectsSaveableDestinationFour`. The fourth skip is the credential-gated `LiveProviderSmokeTest.eachConfiguredProviderCompletesChatAndReturnsAFunctionCall` (provider secrets are absent in ordinary push CI).
 - This is a debug APK build and automated host/JVM validation only. No physical Android 11 ARMv7a phone install has been performed.
 
-### Remaining known gaps — not yet implemented
+### Catalog implementation status — updated 2026-12-09
 
-- The 32-task `task_catalog.json` asset is not present in the branch tree; the `scripts/catalog/` generator/checker/SQL inputs and Kotlin catalog runtime/router/UI are also absent.
-- The Library currently exposes `fresh_test.py`, but not the other catalog source inputs. The existing database foundation must be reconciled against the original canonical event view and catalog reference data before enabling catalog routing.
-- No catalog matcher/reference metrics or `catalog-report.md` exist yet. The current successful CI run therefore validates the existing MicroPython app plus the Room v5 foundation, not completion of the task catalog layer.
-- The fixed debug keystore is not configured; CI uses the default debug signing key. CI run-based versionCode is active, but install-over-existing-app continuity across different hosted runners remains unverified.
+The preceding "not yet implemented" list is historical and is superseded by the catalog implementation section below. The 32-task catalog, generator/checker/SQL inputs, Android asset, Kotlin runtime/router, Room v5 tables/migration/events view, ChatViewModel routing, feedback, settings, activity export, reference corpus, and CI catalog validation are now present on `mei-mei`.
+
+Outstanding items are now limited to:
+- Compound multi-task routing and persistent catalog follow-up state are not implemented.
+- Catalog task follow-up buttons and the unknown-task "Search web / Ask AI / Teach me" choices are not yet wired as actionable controls.
+- Empty-result explanations do not yet distinguish capture permission/import failures from a genuine no-match result.
+- The Room schema is now configured to export under `app/schemas` and CI archives it; the generated v5 JSON still needs to be retrieved from a successful CI artifact and committed to the branch.
+- The debug keystore is still the runner-generated default, not a fixed committed debug key. CI run-based versionCode is active; upgrade continuity between different runners is not verified.
+- No physical Android 11 ARMv7a phone installation/runtime check has been performed.
 
 ## Catalog runtime integration and matcher CI repair — 2026-12-09
 
@@ -649,3 +654,13 @@ Run the full build workflow and resolve any Python, MicroPython, Kotlin, or Robo
 - Catalog report: 32 tasks (24 SQL, 6 tool, 2 web); 24/24 SQL templates and count queries execute; 96/96 built-in examples; 6/6 held-out; 29/30 fresh data/tool; 0/40 chat/advice false auto-runs; committed reference current. The one fresh phrase remains an ask/suggestion at 0.614286 and is within the required 85% threshold.
 - Debug APK artifact: `pocketmind-step1`; APK path inside artifact: `app/build/outputs/apk/debug/app-debug.apk`. Artifact: https://github.com/richardbrownmiami-commits/PocketMind/actions/runs/48283975219/artifacts/16271929563
 - No emulator run and no physical Android 11 ARMv7a phone installation have been performed.
+
+
+### Continued code audit and fixes — 2026-12-09
+
+- Re-read the current branch code for `ChatViewModel.kt`, `ChatScreen.kt`, `CatalogCore.kt`, `CoreTools.kt`, `PocketMindDatabase.kt`, catalog tests, Room migration tests, Settings screens/view model, Activity export, Gradle, CI workflow, the runtime catalog asset, and the canonical event-view SQL. No unrelated branch was changed.
+- Extended `LocalTimeParser` to resolve `last year` to the previous calendar-year interval and added a fixed-clock regression test.
+- Added tappable app/contact candidates when a catalog query cannot resolve an ACTOR or SOURCE slot. Selecting a candidate reruns the same catalog task with the corrected entity.
+- Configured Room KSP schema output to `app/schemas`; CI now archives the generated schema and includes it with the debug APK/report artifact so the exact generated v5 schema can be checked in rather than hand-authored.
+- Commits: `1b76db2476121fb55ccbf9b4307ca868ec04d49d`, `20196c898a49678a6d594248219029aeb997ffea`, `a64dab9f3d9558f0a4ec06df73014b31e6421e8d`, `ff01d317d53165289822f5647da368b8872aa93f`, `39a3448540c3a358021674c89ce069120e3aa871`, `aceb084f2f65b3869d886d525604b2907b18bc1e`.
+- CI for the time parsing, selectable entity candidates, and schema-export changes has been triggered. Do not treat those latest commits as verified until their runs finish.
