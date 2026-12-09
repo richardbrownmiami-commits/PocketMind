@@ -170,6 +170,18 @@ class CatalogCoreTest {
         assertEquals("notif_count", today.taskId)
         assertTrue(today.question.contains("today"))
         assertTrue(!today.question.contains("yesterday"))
+
+        val missingActor = CatalogFollowUpResolver.expand(
+            "show messages", "sms_by_person", "ACTOR", "Only unread"
+        )!!
+        assertEquals("sms_unread", missingActor.taskId)
+        assertTrue(!missingActor.question.contains("from Only unread"))
+
+        val missedWithoutActor = CatalogFollowUpResolver.expand(
+            "show calls", "calls_by_person", "ACTOR", "Only missed"
+        )!!
+        assertEquals("calls_missed_list", missedWithoutActor.taskId)
+        assertTrue(!missedWithoutActor.question.contains("from Only missed"))
     }
 
     @Test fun compoundSplitterInheritsSharedTimeWindow() {
