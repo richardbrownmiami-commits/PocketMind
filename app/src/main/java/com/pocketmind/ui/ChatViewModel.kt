@@ -483,64 +483,29 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     _status.value = if (result.succeeded) "Web request completed locally" else "Web request failed"
                     return@launch
                 }
-                if (Regex("\\b(?:what|show|list|check|read|any|do i have|how many|are|is|can you|could you|tell me about)\\b.*\\breminders?\\b", RegexOption.IGNORE_CASE).containsMatchIn(text)) {
-                    val rows = dao.pendingReminders()
-                    val reply = if (rows.isEmpty()) "You have no pending reminders saved in PocketMind."
-                    else "You have " + rows.size + " pending reminder(s): " + rows.joinToString("; ") { it.title + " (at " + java.time.Instant.ofEpochMilli(it.triggerAt) + ")" }
-                    dao.insertChatMessage(ChatMessageEntity(role = "user", source = "user", content = text))
-                    dao.insertChatMessage(ChatMessageEntity(role = "assistant", source = "local", content = reply))
-                    lastFailedMessage = null
-                    _status.value = "Read saved reminders"
-                    return@launch
-                }
-                if (Regex("\\b(?:what|show|list|check|read|any|do i have|how many)\\b.*\\b(?:alarms?|timers?)\\b", RegexOption.IGNORE_CASE).containsMatchIn(text)) {
-                    val rows = dao.enabledAlarms()
-                    val reply = if (rows.isEmpty()) "You have no enabled alarms or timers saved in PocketMind."
-                    else "You have " + rows.size + " enabled alarm(s) or timer(s): " + rows.joinToString("; ") { it.label + " (at " + java.time.Instant.ofEpochMilli(it.triggerAt) + ")" }
-                    dao.insertChatMessage(ChatMessageEntity(role = "user", source = "user", content = text))
-                    dao.insertChatMessage(ChatMessageEntity(role = "assistant", source = "local", content = reply))
-                    lastFailedMessage = null
-                    _status.value = "Read saved alarms and timers"
-                    return@launch
-                }
                 _status.value = "Running on-device MicroPython planner…"
                 val pythonResponse = runCatching { MicroPythonEngine.plan(appContext, text, microPythonContext) }.getOrNull()
                 if (pythonResponse == null) {
                     microPythonContext = null
-                    _status.value = "MicroPython unavailable; using Kotlin local fallback…"
-                    val localResult = LocalAnswerEngine(toolRegistry).answer(text, localConversationContext)
-                    if (localResult.handled) {
-                        localConversationContext = localResult.nextContext
-                        dao.insertChatMessage(ChatMessageEntity(role = "user", source = "user", content = text))
-                        dao.insertChatMessage(ChatMessageEntity(role = "assistant", source = "local", content = localResult.response.orEmpty()))
-                        lastFailedMessage = null
-                        _status.value = "Answered on this device (Kotlin fallback)"
-                        return@launch
-                    }
                     localConversationContext = null
                     val casualReply = LocalConversationResponder.reply(text)
-                    if (casualReply != null) {
-                        dao.insertChatMessage(ChatMessageEntity(role = "user", source = "user", content = text))
-                        dao.insertChatMessage(ChatMessageEntity(role = "assistant", source = "local", content = casualReply))
-                        lastFailedMessage = null
-                        _status.value = "Answered locally (Kotlin fallback)"
-                        return@launch
-                    }
+                    val reply = casualReply ?: "MicroPython is unavailable, so PocketMind cannot safely query its local event database right now."
+                    dao.insertChatMessage(ChatMessageEntity(role = "user", source = "user", content = text))
+                    dao.insertChatMessage(ChatMessageEntity(role = "assistant", source = "local", content = reply))
+                    lastFailedMessage = null
+                    _status.value = if (casualReply != null) "Answered locally (conversation fallback)" else "Local SQL unavailable: MicroPython did not start"
+                    return@launch
                 } else {
                     when (val route = MicroPythonPlanValidator.validate(pythonResponse)) {
                         is MicroPythonRoute.DeviceData -> {
-                            microPythonContext = route.plan
-                            localConversationContext = route.intent
-                            val localResult = LocalAnswerEngine(toolRegistry).answerPlanned(route.intent)
-                            if (localResult.handled) {
-                                dao.insertChatMessage(ChatMessageEntity(role = "user", source = "user", content = text))
-                                dao.insertChatMessage(ChatMessageEntity(role = "assistant", source = "local", content = localResult.response.orEmpty()))
-                                lastFailedMessage = null
-                                _status.value = "Answered on this device (MicroPython plan)"
-                                return@launch
-                            }
                             microPythonContext = null
                             localConversationContext = null
+                            val reply = "I recognized a PocketMind data question, but the Python SQL catalogue does not have a safe template for that request yet. Please clarify which records or time range you mean."
+                            dao.insertChatMessage(ChatMessageEntity(role = "user", source = "user", content = text))
+                            dao.insertChatMessage(ChatMessageEntity(role = "assistant", source = "local", content = reply))
+                            lastFailedMessage = null
+                            _status.value = "Python SQL catalogue needs a query template"
+                            return@launch
                         }
                         is MicroPythonRoute.Calculation -> {
                             microPythonContext = null
