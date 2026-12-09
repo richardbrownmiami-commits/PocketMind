@@ -46,9 +46,12 @@ fun ChatScreen(viewModel: ChatViewModel) {
     val status by viewModel.status.collectAsState()
     val error by viewModel.error.collectAsState()
     val confirmation by viewModel.confirmation.collectAsState()
+    val catalogSuggestions by viewModel.catalogSuggestions.collectAsState()
+    val catalogMessages by viewModel.catalogMessages.collectAsState()
     val clipboard = LocalClipboardManager.current
     var draft by remember { mutableStateOf("") }
     var menuExpanded by remember { mutableStateOf(false) }
+    var selectedHow by remember { mutableStateOf<CatalogMessageInfo?>(null) }
     val listState = rememberLazyListState()
 
     LaunchedEffect(messages.size, sending) {
@@ -101,6 +104,13 @@ fun ChatScreen(viewModel: ChatViewModel) {
                             Column(Modifier.padding(12.dp)) {
                                 Text(if (isUser) "You" else "PocketMind", style = MaterialTheme.typography.labelMedium)
                                 SelectionContainer { Text(message.content, style = MaterialTheme.typography.bodyLarge) }
+                                catalogMessages[message.id]?.let { info ->
+                                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        TextButton(onClick = { viewModel.submitCatalogFeedback(message.id, true) }) { Text("✓") }
+                                        TextButton(onClick = { viewModel.submitCatalogFeedback(message.id, false) }) { Text("✗") }
+                                        TextButton(onClick = { selectedHow = info }) { Text("How?") }
+                                    }
+                                }
                             }
                         }
                     }
@@ -113,6 +123,22 @@ fun ChatScreen(viewModel: ChatViewModel) {
             Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(status, modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onErrorContainer)
                 TextButton(onClick = viewModel::retry, modifier = Modifier.testTag("chat_retry")) { Text("Retry") }
+            }
+        }
+        if (catalogSuggestions.isNotEmpty()) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)) {
+                Text("Did you mean?", style = MaterialTheme.typography.labelLarge)
+                catalogSuggestions.forEach { candidate ->
+                    TextButton(
+                        onClick = { viewModel.chooseCatalogSuggestion(candidate.task.id) },
+                        modifier = Modifier.fillMaxWidth().testTag("catalog_suggestion_" + candidate.task.id)
+                    ) {
+                        Text(candidate.task.title + "  ·  " + (candidate.score * 100).toInt() + "%")
+                    }
+                }
+                TextButton(onClick = viewModel::dismissCatalogSuggestions, modifier = Modifier.testTag("catalog_suggestion_none")) {
+                    Text("None")
+                }
             }
         }
         Surface(tonalElevation = 2.dp) {
@@ -139,7 +165,29 @@ fun ChatScreen(viewModel: ChatViewModel) {
         }
     }
 
-    confirmation?.let { prompt ->
+    selectedHow?.let { info ->
+        AlertDialog(
+            onDismissRequest = { selectedHow = null },
+            title = { Text("How PocketMind answered") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Task: " + info.taskTitle)
+                    Text("ID: " + info.taskId)
+                    Text("Score: " + String.format("%.3f", info.score) + " · " + info.band)
+                    Text("Slots: " + info.slotsJson)
+                    Text("SQL arguments: " + info.argCount)
+                    Text("Result count: " + info.rowCount)
+                    Text("Elapsed: " + info.elapsedMs + " ms")
+                    if (info.sqlText.isNotBlank()) {
+                        Text("Fixed SQL:")
+                        SelectionContainer { Text(info.sqlText, style = MaterialTheme.typography.bodySmall) }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { selectedHow = null }) { Text("Close") } }
+        )
+    }
+\n    confirmation?.let { prompt ->
         AlertDialog(
             onDismissRequest = { viewModel.resolveConfirmation(false) },
             title = { Text("Confirm local action") },
