@@ -675,7 +675,10 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             text
         }
         val forcedTask = selectedTaskId ?: if (looksLikeSlotAnswer) pythonCatalogPendingTaskId else null
-        val request = microPythonSqlGateway.buildPlannerRequest(routedText, forcedTask)
+        val disabledTaskIds = catalog.tasks.filterNot {
+            settings.getBoolean("catalog_enabled_" + it.id, true)
+        }.map { it.id }.toSet()
+        val request = microPythonSqlGateway.buildPlannerRequest(routedText, forcedTask, disabledTaskIds)
         val response = MicroPythonEngine.catalogPlan(appContext, request)
         val route = response.optString("route")
         if (route == "NO_MATCH" || route == "SCHEMA_UNAVAILABLE") {
