@@ -604,3 +604,27 @@ Run the full build workflow and resolve any Python, MicroPython, Kotlin, or Robo
 - The Library currently exposes `fresh_test.py`, but not the other catalog source inputs. The existing database foundation must be reconciled against the original canonical event view and catalog reference data before enabling catalog routing.
 - No catalog matcher/reference metrics or `catalog-report.md` exist yet. The current successful CI run therefore validates the existing MicroPython app plus the Room v5 foundation, not completion of the task catalog layer.
 - The fixed debug keystore is not configured; CI uses the default debug signing key. CI run-based versionCode is active, but install-over-existing-app continuity across different hosted runners remains unverified.
+
+## Catalog runtime integration and matcher CI repair — 2026-12-09
+
+### Branch source review and implementation
+
+- Continued from the current `mei-mei` branch, not from pasted snippets. Re-read the current catalog runtime, Room v5 DAO/migration, ChatViewModel, ChatScreen, SettingsViewModel/Screen, ActivityScreen, catalog JSON, Python builder/checker, fresh test corpus, event-view SQL, CI workflow, and the existing Room integration/migration tests.
+- The branch now contains the 32-task catalog in `scripts/catalog/task_catalog.json` and the Android asset, a Kotlin matcher/slot extractor/fixed-query runner/answer renderer/router, ChatViewModel routing, local answer source tagging, decision logging, feedback UI, task enable/disable and example import/export settings, and redacted Activity log export.
+- Added Room DAO methods for example feedback and bounded audit-log retention, plus a Room test that executes all 24 SQL catalog tasks against the in-memory events view and checks the seeded call/SMS/notification counts.
+- CI now validates that the generated Android asset is committed and synchronized, uploads `catalog-report.md`, and carries that report into the debug APK artifact.
+
+### CI failures investigated and corrected
+
+- Run [48280873761](https://github.com/richardbrownmiami-commits/PocketMind/actions/runs/48280873761) failed in the catalog check because importing `fresh_test.py` executed its standalone diagnostic code and attempted to read a non-existent `slots` result field. Converted it to a side-effect-free test-data module.
+- The next check exposed that the committed matcher reference corpus did not contain the exact same test sets as the checker. Rebuilt it to include 96 catalog examples, 6 held-out phrases, 30 fresh phrases, and both 20-item chat/advice sets.
+- A subsequent check exposed JSON numeric serialization mismatches for clamped scores. Corrected the committed reference representation to match Python's generated JSON values and added stale-reference line diagnostics.
+- The checker reports: 32 tasks (24 SQL, 6 tool, 2 web); all 24 SQL templates and their count queries execute; built-in examples 96/96; held-out 6/6; fresh phrases 29/30; chat/advice false auto-runs 0/40. The one fresh miss is intentionally retained as a non-auto suggestion (score 0.614286), within the required 85% fresh threshold. No input phrase was edited to improve the score.
+- The latest correction is commit `759978bb2fecd35933e3e1cb7e435d683b29f8d0`. Workflow [48282907389](https://github.com/richardbrownmiami-commits/PocketMind/actions/runs/48282907389) is the current validation gate; its result is not yet recorded here.
+
+### Remaining verification and known gaps
+
+- Do not claim catalog completion until the current CI run passes the Python checker, actual MicroPython host smoke, Kotlin/KSP compilation, JVM/Room tests, and ARMv7a debug APK archive check.
+- Follow-up/compound catalog requests, persistent catalog conversation state, clickable task follow-up buttons, actionable unknown-task choices, and fully contextual empty-result explanations still need implementation/review.
+- The exported Room schema JSON is not yet checked into the repository tree.
+- No physical Android 11 ARMv7a phone installation or runtime test has been performed. No APK is claimed from the current catalog commits.
