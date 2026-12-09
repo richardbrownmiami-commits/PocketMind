@@ -78,12 +78,12 @@ jobs:
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add app/schemas
+          git add app/schemas app/src/test/resources/catalog_reference.jsonl
           if git diff --cached --quiet; then
-            echo "Room schema is already current."
+            echo "Room schema and catalog reference are already current."
             exit 0
           fi
-          git commit -m "room: commit generated Room schema"
+          git commit -m "test: commit generated catalog reference and Room schema"
           git push origin HEAD:mei-mei
 
   build:
