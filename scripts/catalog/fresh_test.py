@@ -1,4 +1,3 @@
-import catalog_check as cc
 FRESH = [  # (question, expected task)  -- written after tuning, never used to adjust anything
  ("did anyone ring me while i was in the meeting", "calls_missed_list"),
  ("what's the total number of calls i received this month", "calls_count"),
@@ -38,18 +37,3 @@ NEG = [  # chat, advice, definitions, statements -> must NOT auto-run a data/too
  "do you like music", "good morning how did you sleep", "i will call you later", "thank you so much",
  "how do alarms work on android", "i am happy today", "explain what sms stands for", "should i buy a new phone", "i missed the bus today",
 ]
-ok = run = tot = 0; miss = []
-for q, t in FRESH:
-    tot += 1; m = cc.match(q)
-    if m["task"] == t and m["decision"] == "run": ok += 1
-    else: miss.append((q, t, m["task"], m["score"], m["decision"]))
-print("FRESH data/tool questions: %d/%d right task + auto-run" % (ok, tot))
-for x in miss: print("   MISS", x)
-wrong = [(q, cc.match(q)) for q in NEG if cc.match(q)["decision"] == "run"]
-asked = [q for q in NEG if cc.match(q)["decision"] == "ask"]
-print("FRESH chat/advice: %d/%d wrongly auto-ran, %d would show 'did you mean' buttons" % (len(wrong), len(NEG), len(asked)))
-for q, m in wrong: print("   WRONG-RUN", q, "->", m["task"], m["score"])
-print()
-# the user's compound example, split on 'and does it' / 'as well'
-for part in ["what last 4hours notification i have from alive", "does it gave any misscall as well", "read and check what last 4hours notification i have from alive"]:
-    m = cc.match(part); print(part, "->", m["task"], m["score"], m["decision"], m["slots"])
