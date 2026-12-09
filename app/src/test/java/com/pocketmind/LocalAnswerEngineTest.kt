@@ -749,6 +749,10 @@ class LocalAnswerEngineTest {
         assertEquals(Instant.parse("2026-12-01T00:00:00Z").toEpochMilli(), thisMonth.startMillis)
         assertEquals(clock.millis(), thisMonth.endMillis)
 
+        val lastYear = LocalTimeParser.parse("last year", clock)
+        assertEquals(Instant.parse("2025-01-01T00:00:00Z").toEpochMilli(), lastYear.startMillis)
+        assertEquals(Instant.parse("2025-12-31T23:59:59.999Z").toEpochMilli(), lastYear.endMillis)
+
         val thisEvening = LocalTimeParser.parse("this evening", clock)
         assertEquals(Instant.parse("2026-12-04T18:00:00Z").toEpochMilli(), thisEvening.startMillis)
         assertEquals(Instant.parse("2026-12-04T23:59:59.999Z").toEpochMilli(), thisEvening.endMillis)
