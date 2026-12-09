@@ -169,6 +169,9 @@ interface PocketMindDao {
     @Query("SELECT * FROM app_log ORDER BY timestamp DESC LIMIT MIN(:limit, 5000)")
     suspend fun recentAppLogs(limit: Int = 5000): List<AppLogEntity>
 
+    @Query("SELECT COUNT(*) FROM app_log WHERE reasons LIKE '%' || :taskMarker || '%'")
+    suspend fun countCatalogTaskUsage(taskMarker: String): Int
+
     @Insert
     suspend fun insertAppLog(item: AppLogEntity): Long
 
