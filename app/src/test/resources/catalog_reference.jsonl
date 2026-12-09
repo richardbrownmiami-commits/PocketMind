@@ -96,20 +96,20 @@
 {"band":"auto","expected":"wikipedia","question":"tell me about photosynthesis","score":1,"task":"wikipedia"}
 {"band":"auto","expected":"calls_count","question":"did i get any phone calls","score":0.875,"task":"calls_count"}
 {"band":"auto","expected":"notif_count","question":"how many alerts came in today","score":0.9,"task":"notif_count"}
-{"band":"auto","expected":"sms_by_person","question":"show messages from sam","score":0.925,"task":"sms_by_person"}
+{"band":"auto","expected":"sms_by_person","question":"show messages from sam","score":1,"task":"sms_by_person"}
 {"band":"auto","expected":"calls_missed_list","question":"show missed calls","score":0.95,"task":"calls_missed_list"}
-{"band":"auto","expected":"sms_search","question":"texts with the word otp","score":0.94,"task":"sms_search"}
+{"band":"auto","expected":"sms_search","question":"texts with the word otp","score":1,"task":"sms_search"}
 {"band":"auto","expected":"notif_group_by_app","question":"which app sent the most alerts","score":0.914286,"task":"notif_group_by_app"}
 {"band":"auto","expected":"calls_missed_list","question":"did anyone ring me while i was in the meeting","score":0.85,"task":"calls_missed_list"}
-{"band":"auto","expected":"calls_count","question":"what's the total number of calls i received this month","score":0.925,"task":"calls_count"}
+{"band":"auto","expected":"calls_count","question":"what's the total number of calls i received this month","score":0.95,"task":"calls_count"}
 {"band":"auto","expected":"sms_by_person","question":"how many messages came from mom yesterday","score":0.914286,"task":"sms_by_person"}
 {"band":"auto","expected":"sms_last","question":"tell me my latest sms please","score":0.88,"task":"sms_last"}
 {"band":"auto","expected":"notif_unread","question":"are there any alerts i haven't seen","score":0.875,"task":"notif_unread"}
 {"band":"auto","expected":"notif_by_app","question":"notifications from whatsapp in the past 3 hours","score":0.9625,"task":"notif_by_app"}
 {"band":"auto","expected":"notif_group_by_app","question":"which app is sending me the most alerts","score":0.914286,"task":"notif_group_by_app"}
-{"band":"auto","expected":"calls_duration","question":"how long was my longest call this week","score":0.916667,"task":"calls_duration"}
-{"band":"auto","expected":"calls_outgoing","question":"who did i phone yesterday","score":0.88,"task":"calls_outgoing"}
-{"band":"auto","expected":"activity_from_person","question":"show everything from priya","score":0.91,"task":"activity_from_person"}
+{"band":"auto","expected":"calls_duration","question":"how long was my longest call this week","score":0.925,"task":"calls_duration"}
+{"band":"auto","expected":"calls_outgoing","question":"who did i phone yesterday","score":0.925,"task":"calls_outgoing"}
+{"band":"auto","expected":"activity_from_person","question":"show everything from priya","score":0.9625,"task":"activity_from_person"}
 {"band":"auto","expected":"reminders_pending","question":"what do i have pending in reminders","score":0.925,"task":"reminders_pending"}
 {"band":"auto","expected":"alarms_enabled","question":"is any alarm active","score":0.925,"task":"alarms_enabled"}
 {"band":"auto","expected":"reminder_create","question":"remind me to take medicine at 9 pm","score":0.86875,"task":"reminder_create"}
@@ -117,21 +117,21 @@
 {"band":"auto","expected":"web_search","question":"search the web for iphone 17 price","score":0.8875,"task":"web_search"}
 {"band":"auto","expected":"wikipedia","question":"who invented the telephone","score":0.875,"task":"wikipedia"}
 {"band":"auto","expected":"inbox_summary","question":"catch me up on what i missed","score":0.85,"task":"inbox_summary"}
-{"band":"auto","expected":"sms_search","question":"texts containing otp","score":0.88,"task":"sms_search"}
+{"band":"auto","expected":"sms_search","question":"texts containing otp","score":0.925,"task":"sms_search"}
 {"band":"auto","expected":"sms_by_person","question":"did raj message me today","score":0.925,"task":"sms_by_person"}
 {"band":"auto","expected":"sms_unread","question":"count of unread texts","score":0.8875,"task":"sms_unread"}
 {"band":"auto","expected":"calls_missed_count","question":"missed calls count for today","score":0.94,"task":"calls_missed_count"}
-{"band":"auto","expected":"notif_by_app","question":"what was the last notification from alive","score":0.871429,"task":"notif_by_app"}
-{"band":"auto","expected":"activity_from_person","question":"anything from mom in the last 2 hours","score":0.9,"task":"activity_from_person"}
-{"band":"auto","expected":"timer_create","question":"set a timer for 12 minutes","score":0.9625,"task":"timer_create"}
+{"band":"auto","expected":"notif_by_app","question":"what was the last notification from alive","score":0.9,"task":"notif_by_app"}
+{"band":"auto","expected":"activity_from_person","question":"anything from mom in the last 2 hours","score":1,"task":"activity_from_person"}
+{"band":"auto","expected":"timer_create","question":"set a timer for 12 minutes","score":1,"task":"timer_create"}
 {"band":"auto","expected":"alarm_create","question":"wake me up at 6:15","score":0.91,"task":"alarm_create"}
 {"band":"auto","expected":"app_log_recent","question":"what did you do today","score":1,"task":"app_log_recent"}
-{"band":"auto","expected":"calls_by_person","question":"show me calls from bob","score":0.925,"task":"calls_by_person"}
+{"band":"auto","expected":"calls_by_person","question":"show me calls from bob","score":1,"task":"calls_by_person"}
 {"band":"auto","expected":"sms_last","question":"when did i last get a message","score":0.875,"task":"sms_last"}
-{"band":"auto","expected":"notif_search","question":"find notifications about delivery","score":0.91,"task":"notif_search"}
-{"band":"auto","expected":"activity_timeline","question":"what all happened since morning","score":0.88,"task":"activity_timeline"}
+{"band":"auto","expected":"notif_search","question":"find notifications about delivery","score":0.9625,"task":"notif_search"}
+{"band":"auto","expected":"activity_timeline","question":"what all happened since morning","score":0.95,"task":"activity_timeline"}
 {"band":"unknown","expected":"CHAT","question":"i hate it when people don't reply to my messages","score":0.441667,"task":"sms_count"}
-{"band":"unknown","expected":"CHAT","question":"how can i reduce notifications on my phone","score":0.471429,"task":"notif_by_app"}
+{"band":"ask","expected":"CHAT","question":"how can i reduce notifications on my phone","score":0.5,"task":"notif_by_app"}
 {"band":"unknown","expected":"CHAT","question":"what does missed call mean","score":0.48,"task":"calls_missed_list"}
 {"band":"unknown","expected":"CHAT","question":"my mom called me a genius","score":0.055,"task":"calls_last"}
 {"band":"unknown","expected":"CHAT","question":"write me a poem about calls","score":0.055,"task":"calls_outgoing"}
@@ -151,7 +151,7 @@
 {"band":"unknown","expected":"CHAT","question":"should i buy a new phone","score":0.0,"task":null}
 {"band":"unknown","expected":"CHAT","question":"i missed the bus today","score":0.0,"task":null}
 {"band":"unknown","expected":"CHAT","question":"i hate it when people don't reply to my messages","score":0.441667,"task":"sms_count"}
-{"band":"unknown","expected":"CHAT","question":"how can i reduce notifications on my phone","score":0.471429,"task":"notif_by_app"}
+{"band":"ask","expected":"CHAT","question":"how can i reduce notifications on my phone","score":0.5,"task":"notif_by_app"}
 {"band":"unknown","expected":"CHAT","question":"what does missed call mean","score":0.48,"task":"calls_missed_list"}
 {"band":"unknown","expected":"CHAT","question":"my mom called me a genius","score":0.055,"task":"calls_last"}
 {"band":"unknown","expected":"CHAT","question":"write me a poem about calls","score":0.055,"task":"calls_outgoing"}
