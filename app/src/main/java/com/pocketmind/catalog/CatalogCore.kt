@@ -90,7 +90,6 @@ class TaskCatalog private constructor(
         }
 
         private fun JSONObject.strings(key: String): List<String> = optJSONArray(key).strings()
-        private fun JSONObject.strings(key: String, unused: Unit = Unit): List<String> = strings(key)
         private fun JSONArray?.strings(): List<String> =
             if (this == null) emptyList() else (0 until length()).mapNotNull { optString(it).takeIf(String::isNotBlank) }
 
