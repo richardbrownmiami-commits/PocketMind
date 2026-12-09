@@ -49,7 +49,9 @@ data class CatalogMessageInfo(
     val sqlText: String,
     val argCount: Int,
     val rowCount: Long,
-    val elapsedMs: Long
+    val elapsedMs: Long,
+    val missingSlot: String? = null,
+    val slotSuggestions: List<String> = emptyList()
 )
 
 class ChatViewModel(application: Application) : AndroidViewModel(application) {
@@ -110,6 +112,20 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         processText(question, selectedTaskId = null, bypassCatalog = true)
     }
 
+    fun chooseCatalogSlotSuggestion(messageId: Long, candidate: String) {
+        val info = _catalogMessages.value[messageId] ?: return
+        val safeCandidate = candidate.trim().take(60)
+        if (safeCandidate.isBlank()) return
+        val prefix = if (info.missingSlot == "SOURCE") "from" else "from"
+        val replacement = Regex("(?i)\\b(from|by|with|via|on)\\s+[^?.!,]+?(?=\\s+(?:last|past|today|yesterday|tonight|this|between)\\b|[?.!,]|$)")
+        val question = if (replacement.containsMatchIn(info.question)) {
+            replacement.replaceFirst(info.question) { match -> match.groupValues[1] + " " + safeCandidate }
+        } else {
+            info.question.trimEnd('?', '.', '!', ',') + " " + prefix + " " + safeCandidate
+        }
+        processText(question, selectedTaskId = info.taskId, bypassCatalog = false)
+    }
+
     private fun processText(rawText: String, selectedTaskId: String?, bypassCatalog: Boolean) {
         val text = rawText.trim()
         if (text.isBlank() || text.length > 4000 || _sending.value) return
@@ -155,7 +171,9 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                                     }
                                 }.toString(),
                                 sqlText = route.query?.sql.orEmpty(), argCount = route.query?.argCount ?: 0,
-                                rowCount = route.query?.total ?: 0L, elapsedMs = elapsed
+                                rowCount = route.query?.total ?: 0L, elapsedMs = elapsed,
+                                missingSlot = route.slots?.missing,
+                                slotSuggestions = route.slots?.suggestions.orEmpty()
                             )
                         }
                         if (info != null) _catalogMessages.value = _catalogMessages.value + (assistantId to info)
