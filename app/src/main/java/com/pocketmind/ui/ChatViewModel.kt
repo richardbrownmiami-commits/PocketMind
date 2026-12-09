@@ -140,15 +140,28 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                         catalog.tasks.filterNot { settings.getBoolean("catalog_enabled_" + it.id, true) }
                             .map { it.id }.toSet()
                     )
+                    val followUp = if (selectedTaskId == null) CatalogFollowUpResolver.expand(
+                        settings.getString("catalog_last_question", null),
+                        settings.getString("catalog_last_task", null),
+                        settings.getString("catalog_last_missing_slot", null),
+                        text
+                    ) else null
+                    val routedText = followUp?.question ?: text
+                    val routedTaskId = selectedTaskId ?: followUp?.taskId
                     val startedAt = System.nanoTime()
-                    val route = catalogRouter.route(text, selectedTaskId)
+                    val compoundParts = if (selectedTaskId == null && followUp == null) CatalogCompoundSplitter.split(text) else emptyList()
+                    val compoundRoutes = if (compoundParts.size >= 2) compoundParts.map { catalogRouter.route(it) } else emptyList()
+                    val route = if (compoundRoutes.size >= 2 && compoundRoutes.all { it.handled && it.match?.task?.kind == "sql" }) {
+                        val first = compoundRoutes.first()
+                        first.copy(reply = compoundRoutes.mapNotNull { it.reply }.joinToString("\\n\\n"))
+                    } else catalogRouter.route(routedText, routedTaskId)
                     val match = route.match ?: route.suggestions.firstOrNull()
                         ?: taskMatcher.match(text, 1).firstOrNull()
                     val elapsed = ((System.nanoTime() - startedAt) / 1_000_000L).coerceAtLeast(0)
                     if (route.suggestions.isNotEmpty() && selectedTaskId == null) {
-                        pendingCatalogQuestion = text
+                        pendingCatalogQuestion = routedText
                         _catalogSuggestions.value = route.suggestions.take(3)
-                        logCatalogDecision(text, match, route, elapsed, "catalog_suggestion")
+                        logCatalogDecision(routedText, match, route, elapsed, "catalog_suggestion")
                         _status.value = "Choose a matching local task, or select None"
                         return@launch
                     }
@@ -157,7 +170,13 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                         val assistantId = dao.insertChatMessage(
                             ChatMessageEntity(role = "assistant", source = "local", content = route.reply.orEmpty())
                         )
-                        logCatalogDecision(text, route.match, route, elapsed, "catalog")
+                        logCatalogDecision(routedText, route.match, route, elapsed, "catalog")
+                        route.match?.let { best ->
+                            settings.edit().putString("catalog_last_question", routedText)
+                                .putString("catalog_last_task", best.task.id)
+                                .putString("catalog_last_missing_slot", route.slots?.missing)
+                                .apply()
+                        }
                         val info = route.match?.let { best ->
                             CatalogMessageInfo(
                                 taskId = best.task.id, taskTitle = best.task.title, question = text,
@@ -181,7 +200,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                         _status.value = "Answered from local task catalog"
                         return@launch
                     }
-                    logCatalogDecision(text, match, route, elapsed,
+                    logCatalogDecision(routedText, match, route, elapsed,
                         if (route.unknown) "catalog_unknown" else "catalog_fallback")
                     if (match?.task?.kind == "tool" && match.score >= catalog.autoRunThreshold) {
                         val (arguments, missing) = com.pocketmind.catalog.CatalogToolArguments.build(match.task.id, text)
