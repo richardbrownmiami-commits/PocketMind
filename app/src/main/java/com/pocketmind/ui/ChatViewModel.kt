@@ -220,7 +220,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                                 score = best.score, band = best.band,
                                 slotsJson = JSONObject().apply {
                                     route.slots?.let { slots ->
-                                        put("since", slots.since); put("until", slots.until)
+                                        put("since", slots.since); put("until", slots.until); put("timeText", slots.timeText)
                                         put("actor", slots.actor); put("source", slots.source); put("text", slots.text)
                                         put("durationMinutes", slots.durationMinutes); put("missing", slots.missing)
                                         put("suggestions", JSONArray(slots.suggestions))
@@ -622,7 +622,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     fun submitCatalogFeedback(messageId: Long, positive: Boolean) {
         val info = _catalogMessages.value[messageId] ?: return
         viewModelScope.launch {
-            val normalized = taskMatcher.normalize(info.question)
+            val normalized = taskMatcher.normalizeForLearning(info.taskId, info.question, info.slotsJson)
             val existing = dao.findTaskExample(normalized)
             if (positive) {
                 if (existing == null) {
