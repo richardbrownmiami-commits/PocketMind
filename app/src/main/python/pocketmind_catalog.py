@@ -91,6 +91,14 @@ def _task_schema_supported(task):
             return False
     return True
 
+def _clip(value, limit):
+    result = ""
+    for character in str(value):
+        if len(result) >= limit:
+            break
+        result += character
+    return result
+
 def _norm(value):
     value = str(value or "").lower().replace(_u(0x2019), "'").replace("'", "")
     out = ""
@@ -239,17 +247,19 @@ def _extract_after(raw, markers, known):
             start = pos
             marker_used = marker
     if start >= 0:
-        candidate = raw[start:len(raw)]
-        if marker_used:
-            candidate = candidate[len(marker_used):len(candidate)]
+        cursor = start + len(marker_used)
+        candidate = ""
+        while cursor < len(raw):
+            candidate += raw[cursor]
+            cursor += 1
         candidate = candidate.strip(" ?.!,")
         for stop in (" today", " yesterday", " tonight", " last ", " past ", " this ", " since ", " between "):
             pos = candidate.lower().find(stop)
             if pos >= 0:
-                candidate = candidate[0:pos].strip()
+                candidate = _clip(candidate, pos).strip()
     if not candidate:
         return None
-    candidate = candidate[0:64]
+    candidate = _clip(candidate, 64)
     if candidate.lower() in ("person", "someone", "somebody", "anyone", "anybody", "contact", "app", "application"):
         return None
     for name in known or []:
@@ -352,7 +362,11 @@ def _build_query(sql, slots):
             j = i + 1
             while j < len(sql) and (sql[j].isalnum() or sql[j] == "_"):
                 j += 1
-            name = sql[i + 1:j]
+            name = ""
+            name_index = i + 1
+            while name_index < j:
+                name += sql[name_index]
+                name_index += 1
             if name:
                 if name not in values:
                     raise ValueError("unsupported SQL parameter")
@@ -543,11 +557,12 @@ def catalog_answer(request):
         if minutes < 1440: return str(minutes // 60) + " hr ago"
         return str(minutes // 1440) + " days ago"
     formatted = []
-    for row in rows[0:5]:
+    for row_index in range(min(5, len(rows))):
+        row = rows[row_index]
         who = row.get("actor") or row.get("source") or "Unknown"
         parts = [str(who)]
-        if row.get("title"): parts.append(str(row.get("title"))[0:100])
-        if row.get("body"): parts.append(str(row.get("body"))[0:140])
+        if row.get("title"): parts.append(_clip(row.get("title"), 100))
+        if row.get("body"): parts.append(_clip(row.get("body"), 140))
         rel = relative(row.get("ts"))
         if rel: parts.append(rel)
         formatted.append(_u(0x20, 0x2014, 0x20).join(parts))
@@ -555,7 +570,7 @@ def catalog_answer(request):
         "total": str(total), "rows": "; ".join(formatted) if formatted else "No rows",
         "time_text": slots.get("time_text", ""), "actor": slots.get("actor") or "that person",
         "source": slots.get("source") or "that app", "time_rel": relative(first.get("ts")),
-        "status": str(first.get("status") or ""), "body": str(first.get("body") or "")[0:240],
+        "status": str(first.get("status") or ""), "body": _clip(first.get("body") or "", 240),
         "seconds": str(first.get("seconds") or first.get("duration_s") or "0"),
         "calls": str(first.get("calls") or total),
         "longest": str(first.get("longest") or first.get("duration_s") or "0"),
