@@ -223,8 +223,6 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                         _status.value = "Answered from local task catalog"
                         return@launch
                     }
-                    logCatalogDecision(routedText, match, route, elapsed,
-                        if (route.unknown) "catalog_unknown" else "catalog_fallback")
                     if (match?.task?.kind == "tool" && match.score >= catalog.autoRunThreshold) {
                         val (arguments, missing) = com.pocketmind.catalog.CatalogToolArguments.build(match.task.id, routedText)
                         if (missing != null) {
@@ -288,11 +286,16 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                         }
                         dao.insertChatMessage(ChatMessageEntity(role = "user", source = "user", content = text))
                         dao.insertChatMessage(ChatMessageEntity(role = "assistant", source = "local", content = reply))
+                        logCatalogDecision(routedText, match, route, elapsed, "catalog_web", answerSource = "web")
                         lastFailedMessage = null
                         _status.value = "Completed catalog-routed web lookup"
                         return@launch
                     }
                 }
+                logCatalogDecision(
+                    routedText, match, route, elapsed,
+                    if (route.unknown) "catalog_unknown" else "catalog_fallback"
+                )
                 val memoryKey = Regex("(?:recall|what do you remember about|what did i ask you to remember|what did i save about|my saved memory about)\\s+(.+)", RegexOption.IGNORE_CASE)
                     .find(text)?.groupValues?.get(1)?.trim()?.trimEnd('?', '.')?.takeIf { it.isNotBlank() && it.length <= 80 }
                 if (memoryKey != null) {
@@ -563,7 +566,9 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         match: CatalogMatch?,
         route: com.pocketmind.catalog.CatalogRouteResult,
         elapsedMs: Long,
-        routeName: String
+        routeName: String,
+        answerSource: String = "local",
+        error: String? = null
     ) {
         val slots = route.slots
         val redactPrivate = settings.getBoolean("block_private_data", true) ||
@@ -593,7 +598,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 querySpecsJson = querySpecs.toString(), sqlText = route.query?.sql.orEmpty().take(4000),
                 argCount = route.query?.argCount ?: 0,
                 resultCount = (route.query?.total ?: 0L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
-                answerSource = "local", elapsedMs = elapsedMs, error = null
+                answerSource = answerSource, elapsedMs = elapsedMs, error = error?.take(5000)
             )
         )
         dao.trimAppLog()
