@@ -722,3 +722,12 @@ Outstanding items are now limited to:
 
 - Workflow [48291587825](https://github.com/richardbrownmiami-commits/PocketMind/actions/runs/48291587825) caught that the pinned Robolectric version does not expose `Shadows.shadowOf(application).denyPermissions`. Replaced that test-only call with a small `ContextWrapper` that deterministically returns `PERMISSION_DENIED` for the permission checks. No production permission behavior was changed.
 - Fix commit: `93f7fec8dc6128fe54f8ec465cf92836d3c8387c`. The current validation run is [48292186748](https://github.com/richardbrownmiami-commits/PocketMind/actions/runs/48292186748); result pending.
+
+### ARMv7 MicroPython JSON transport hardening — 2026-12-09
+
+- Rechecked the MicroPython JNI boundary and found that Kotlin was passing raw Unicode JSON into `GetStringUTFChars`, despite the branch requirement that the native request be ASCII-safe.
+- Kotlin now escapes every non-ASCII UTF-16 code unit as a JSON `\\uXXXX` escape before `nativePlan`; supplementary characters become a valid surrogate-pair escape sequence.
+- The embedded Python line protocol now guarantees ASCII-only JSON output, including error responses, before JNI returns through `NewStringUTF`.
+- Added JVM coverage for Devanagari and supplementary Unicode escaping and Python coverage for ASCII-only output from a Unicode request.
+- Commits: `d40661be92ec2183ec3da906b18d2818d7572841`, `f33006b407c2214dac9497c41590c36fb9dda2c5`, `ef779db2d319cf092111e2359d99a91be0012759`, `4877241ab46fc855c21d2f9e0cd67cab9b7ac474`, `d71a8c6605713786337048598ff9f246b063d45d`.
+- These transport changes are pending CI validation. The Android database is now schema version 6 with explicit `@DatabaseView` and v5→v6 migration; keep the v4→v5 migration intact.
