@@ -291,9 +291,12 @@ def _match_catalog(raw, learned, disabled):
     if not candidates:
         return None, 0.0
     best = candidates[0]
-    for candidate in candidates[1:len(candidates)]:
+    candidate_index = 1
+    while candidate_index < len(candidates):
+        candidate = candidates[candidate_index]
         if candidate[0] > best[0] or (candidate[0] == best[0] and candidate[1].get("id", "") < best[1].get("id", "")):
             best = candidate
+        candidate_index += 1
     return best[1], best[0]
 
 def _extract_after(raw, markers, known):
