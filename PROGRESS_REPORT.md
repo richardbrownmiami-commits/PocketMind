@@ -740,3 +740,11 @@ Outstanding items are now limited to:
 - The exact generated Room v6 schema is now committed at `app/schemas/com.pocketmind.data.PocketMindDatabase/6.json` (identity hash `c9bfb299f5f1fe18306d2f85f460201f`). CI commits regenerated schema only when the current `mei-mei` SHA is still the workflow SHA.
 - APK artifact from the green baseline: `pocketmind-step1`, run [48293061047](https://github.com/richardbrownmiami-commits/PocketMind/actions/runs/48293061047), artifact ID `16279748263`. This baseline predates the later coroutine-cancellation propagation fixes.
 - Later cancellation fixes are under validation in [48293833054](https://github.com/richardbrownmiami-commits/PocketMind/actions/runs/48293833054); do not use the baseline APK as the final artifact until a green run includes those commits.
+
+### Cancellation propagation and catalog source/asset parity — 2026-12-09
+
+- Propagated coroutine cancellation through `ToolRegistry.execute`, web provider fallback, SMS/call import, and Inbox manual import instead of converting cancellation into an ordinary failure.
+- CI found a duplicated closing brace in the new DataSync cancellation catch chain; corrected it in `1986a963b67c5b9eb543aa99c5dd1c16299ec0cb`.
+- Catalog validation then caught a stale Android runtime asset after source catalog count-query updates. Synced `app/src/main/assets/task_catalog.json` to the canonical source, added an explicit builder check that every SQL task has `count_sql`, and made the checker report/execute all 24 count queries.
+- Commits: `246b19af97a329345d56ece29d450acedf9e16af`, `9c1fee10d3da2f14bf84c43c1131fd4d6ac49e5b`, `b8e307e717148048a9af82fb925aff27363669ee`, `1e5d19445e3bafb3e13f0ed88d544b4be4ca7934`, `9de5b1cabc2894966f42c66bca8654f701e84669`, `95c6856c4645deda0be366013af20580d874414f`, `ccda90046adf161da76d86b4a6169e6eb78ce599`.
+- Current validation is [48294505149](https://github.com/richardbrownmiami-commits/PocketMind/actions/runs/48294505149); status pending.
