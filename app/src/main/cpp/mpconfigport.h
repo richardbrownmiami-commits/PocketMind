@@ -2,6 +2,8 @@
 #define MICROPY_CONFIG_ROM_LEVEL (MICROPY_CONFIG_ROM_LEVEL_MINIMUM)
 #define MICROPY_ENABLE_COMPILER (1)
 #define MICROPY_ENABLE_GC (1)
+// Android ARMv7a uses 32-bit mp_int_t; MPZ enables Python integers beyond 32 bits.
+#define MICROPY_LONGINT_IMPL (MICROPY_LONGINT_IMPL_MPZ)
 #define MICROPY_PY_GC (1)
 #define MICROPY_PY_JSON (1)
 #define MICROPY_PY_RE (1)
