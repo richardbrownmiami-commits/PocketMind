@@ -116,6 +116,21 @@ class CatalogCoreTest {
         assertEquals("wifi password is on the fridge", memory.first.getString("value"))
     }
 
+    @Test fun catalogLoaderRejectsMissingCountSqlAndToolNames() {
+        val original = javaClass.getResourceAsStream("/task_catalog.json")!!.bufferedReader().use { it.readText() }
+        val noCount = JSONObject(original)
+        noCount.getJSONArray("tasks").getJSONObject(0).remove("count_sql")
+        var countRejected = false
+        try { TaskCatalog.fromJson(noCount.toString()) } catch (_: IllegalArgumentException) { countRejected = true }
+        assertTrue("SQL task without count_sql must be rejected", countRejected)
+
+        val noTool = JSONObject(original)
+        noTool.getJSONArray("tasks").getJSONObject(24).remove("tool")
+        var toolRejected = false
+        try { TaskCatalog.fromJson(noTool.toString()) } catch (_: IllegalArgumentException) { toolRejected = true }
+        assertTrue("Tool task without tool name must be rejected", toolRejected)
+    }
+
     @Test fun unsafeOrIncompleteToolRequestsAskForMissingDetails() {
         assertTrue(CatalogToolArguments.build("alarm_create", "wake me at 7:30").second!!.contains("AM or PM"))
         assertTrue(CatalogToolArguments.build("timer_create", "start a timer").second!!.contains("minutes"))
