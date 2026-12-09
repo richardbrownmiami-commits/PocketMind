@@ -49,6 +49,7 @@ class TaskCatalog private constructor(
 
         fun fromJson(json: String): TaskCatalog {
             val root = JSONObject(json)
+            require(root.optInt("version", -1) == 1) { "Unsupported task catalog JSON version" }
             val array = root.getJSONArray("tasks")
             val tasks = ArrayList<CatalogTask>(array.length())
             for (i in 0 until array.length()) {
@@ -78,7 +79,20 @@ class TaskCatalog private constructor(
                 )
                 require(task.id.matches(Regex("[a-z][a-z0-9_]{1,63}")))
                 require(task.kind in setOf("sql", "tool", "web"))
-                require(task.examples.size == 3) { task.id + " must have exactly 3 examples" }
+                require(task.title.isNotBlank()) { task.id + " must define a title" }
+                require(task.examples.size == 3 && task.examples.all { it.isNotBlank() }) {
+                    task.id + " must have exactly 3 non-empty examples"
+                }
+                require(task.groups.isNotEmpty()) { task.id + " must define intent groups" }
+                require(task.groups.all { group ->
+                    group.words.isNotEmpty() && group.words.all(String::isNotBlank) &&
+                        group.weight.isFinite() && group.weight > 0.0
+                }) { task.id + " contains an invalid intent group" }
+                require(task.slots.all { it in setOf("TIME", "ACTOR", "SOURCE", "TEXT", "DURATION") }) {
+                    task.id + " contains an unsupported slot"
+                }
+                require(task.needs.all { it in task.slots }) { task.id + " requires a slot it does not declare" }
+                require(task.answer.isNotBlank()) { task.id + " must define an answer template" }
                 if (task.kind == "sql") {
                     require(!task.sql.isNullOrBlank())
                     require(!task.countSql.isNullOrBlank()) { task.id + " must define count_sql" }
@@ -92,10 +106,16 @@ class TaskCatalog private constructor(
             require(tasks.map { it.id }.distinct().size == tasks.size) { "Duplicate catalog task id" }
             require(tasks.count { it.kind == "sql" } == 24 && tasks.count { it.kind == "tool" } == 6 &&
                 tasks.count { it.kind == "web" } == 2) { "Unexpected catalog task-kind counts" }
-            val thresholds = root.optJSONObject("thresholds") ?: JSONObject()
-            val auto = thresholds.optDouble("auto_run", 0.8)
-            val ask = thresholds.optDouble("ask", 0.5)
+            val thresholds = root.optJSONObject("thresholds") ?: error("Catalog thresholds are missing")
+            val auto = thresholds.optDouble("auto_run", Double.NaN)
+            val ask = thresholds.optDouble("ask", Double.NaN)
             require(auto == 0.8 && ask == 0.5) { "Catalog thresholds must be 0.80/0.50" }
+            require(thresholds.optBoolean("pick_highest_when_two_pass", false)) {
+                "Catalog must explicitly enable highest-score selection when multiple tasks pass"
+            }
+            require(root.optJSONArray("global_not")?.length()?.let { it > 0 } == true) {
+                "Catalog global_not list must not be empty"
+            }
             return TaskCatalog(tasks, root.strings("global_not"), root.optDouble("global_not_penalty", 0.4), auto, ask)
         }
 
@@ -350,6 +370,26 @@ class SlotExtractor(private val dao: PocketMindDao, private val clock: Clock = C
 }
 
 class TaskSqlRunner(private val dao: PocketMindDao) {
+    /**
+     * Executes every shipped SQL template against the real on-device events view using
+     * null, bound parameters. This is a read-only settings diagnostic; it does not use
+     * CI fixtures and never executes catalog-provided writes.
+     */
+    suspend fun validateCatalog(catalog: TaskCatalog): List<String> = withContext(Dispatchers.IO) {
+        buildList {
+            catalog.tasks.filter { it.kind == "sql" }.forEach { task ->
+                listOf("sql" to task.sql, "count_sql" to task.countSql).forEach { (label, statement) ->
+                    if (statement.isNullOrBlank()) {
+                        add("${task.id}.$label is missing")
+                    } else {
+                        runCatching { execute(statement, CatalogSlots()) }
+                            .onFailure { add("${task.id}.$label: ${it.message ?: it.javaClass.simpleName}") }
+                    }
+                }
+            }
+        }
+    }
+
     suspend fun run(task: CatalogTask, slots: CatalogSlots): CatalogQueryResult = withContext(Dispatchers.IO) {
         require(task.kind == "sql" && task.sql != null)
         val main = execute(task.sql, slots)
