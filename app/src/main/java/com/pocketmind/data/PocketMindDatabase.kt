@@ -137,12 +137,12 @@ data class MemoryFtsEntity(
 @Dao
 interface PocketMindDao {
     @RawQuery
-    suspend fun executeCatalogQuery(query: SupportSQLiteQuery): Cursor
+    fun executeCatalogQuery(query: SupportSQLiteQuery): Cursor
 
-    @Query("SELECT DISTINCT source FROM events WHERE source IS NOT NULL AND source != '' ORDER BY source LIMIT 200")
+    @Query("SELECT DISTINCT appName FROM notifications WHERE appName != '' ORDER BY appName LIMIT 200")
     suspend fun distinctEventSources(): List<String>
 
-    @Query("SELECT DISTINCT actor FROM events WHERE actor IS NOT NULL AND actor != '' ORDER BY actor LIMIT 500")
+    @Query("SELECT actor FROM (SELECT contactName AS actor FROM sms UNION SELECT address AS actor FROM sms UNION SELECT contactName AS actor FROM calls UNION SELECT number AS actor FROM calls) WHERE actor IS NOT NULL AND actor != '' ORDER BY actor LIMIT 500")
     suspend fun distinctEventActors(): List<String>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
