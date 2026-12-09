@@ -28,6 +28,7 @@ import com.pocketmind.catalog.TaskMatcher
 import com.pocketmind.catalog.SlotExtractor
 import com.pocketmind.catalog.TaskSqlRunner
 import com.pocketmind.catalog.AnswerRenderer
+import com.pocketmind.catalog.CatalogEmptyResultDiagnoser
 import com.pocketmind.data.AppLogEntity
 import com.pocketmind.data.ChatMessageEntity
 import com.pocketmind.data.TaskExampleEntity
@@ -65,7 +66,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private val catalog by lazy { TaskCatalog.fromAssets(appContext) }
     private val taskMatcher by lazy { TaskMatcher(catalog) }
     private val catalogRouter by lazy {
-        CatalogRouter(catalog, taskMatcher, SlotExtractor(dao), TaskSqlRunner(dao), AnswerRenderer())
+        CatalogRouter(catalog, taskMatcher, SlotExtractor(dao), TaskSqlRunner(dao), AnswerRenderer(), CatalogEmptyResultDiagnoser(appContext, dao))
     }
     private val _messages = MutableStateFlow<List<ChatMessageEntity>>(emptyList())
     val messages: StateFlow<List<ChatMessageEntity>> = _messages.asStateFlow()
