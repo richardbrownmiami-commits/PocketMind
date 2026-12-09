@@ -228,9 +228,14 @@ class DataSync(
             }
         } else errors += "Calls: permission READ_CALL_LOG not granted"
 
-        val result = SyncResult(smsImported, callsImported, runCatching { dao.countSms() }.getOrDefault(0),
-            runCatching { dao.countCalls() }.getOrDefault(0), contacts.values.count { !it.isNullOrBlank() },
-            errors.distinct(), started, clock.millis(), permissions)
+        val smsTotal = try { dao.countSms() }
+            catch (error: kotlinx.coroutines.CancellationException) { throw error }
+            catch (_: Exception) { 0 }
+        val callsTotal = try { dao.countCalls() }
+            catch (error: kotlinx.coroutines.CancellationException) { throw error }
+            catch (_: Exception) { 0 }
+        val result = SyncResult(smsImported, callsImported, smsTotal, callsTotal,
+            contacts.values.count { !it.isNullOrBlank() }, errors.distinct(), started, clock.millis(), permissions)
         preferences.edit().putString("last_sync", result.toJson()).putLong("lastSyncAt", result.finishedAt)
             .putInt("lastSyncLimit", limit).putString("lastSyncReason", reason.take(80)).apply()
         result
