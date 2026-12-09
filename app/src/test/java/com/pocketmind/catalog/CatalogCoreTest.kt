@@ -141,6 +141,12 @@ class CatalogCoreTest {
         assertEquals("wifi password is on the fridge", memory.first.getString("value"))
     }
 
+    @Test fun exactAppNamesAreNeverFuzzyMatchedAsContacts() {
+        assertTrue(isExactCatalogSource("Alive", listOf("Alive")))
+        assertTrue(!isExactCatalogSource("Alice", listOf("Alive")))
+        assertTrue(!isExactCatalogSource(null, listOf("Alive")))
+    }
+
     @Test fun slotGroupsRequireTheEntitySlotTheyDescribe() {
         val noActor = matcher.match("show calls last 4 hours", 32)
             .first { it.task.id == "calls_by_person" }
