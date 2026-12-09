@@ -8,6 +8,9 @@ import com.pocketmind.catalog.TaskSqlRunner
 import com.pocketmind.catalog.SlotExtractor
 import com.pocketmind.catalog.AnswerRenderer
 import com.pocketmind.catalog.CatalogQueryResult
+import com.pocketmind.MicroPythonSqlGateway
+import org.json.JSONArray
+import org.json.JSONObject
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
@@ -177,6 +180,44 @@ class PocketMindDatabaseTest {
         val stored = dao.findTaskExample(normalized)
         assertEquals("The third incorrect verdict disables but does not delete the example", 3, stored?.failCount)
         assertTrue("Disabled example remains exportable", dao.allTaskExamples().any { it.id == id })
+    }
+
+    @Test fun pythonSqlGatewayDiscoversRoomSchemaAndExecutesBoundSql() = runBlocking {
+        dao.insertCall(CallEntity(number = "5550001", contactName = "Alice", date = 1000, durationSeconds = 30, callType = 1))
+        val gateway = MicroPythonSqlGateway(db)
+        val request = gateway.buildPlannerRequest("show calls")
+        assertTrue(request.getJSONObject("schema").has("events"))
+        assertTrue(request.getJSONObject("schema").has("calls"))
+        assertTrue(request.getJSONArray("actors").length() > 0)
+
+        val result = gateway.execute(
+            JSONObject()
+                .put("sql", "SELECT event_type, actor FROM events WHERE event_type = ?1")
+                .put("args", JSONArray().put("call"))
+                .put("count_sql", "SELECT COUNT(*) AS total FROM events WHERE event_type = ?1")
+                .put("count_args", JSONArray().put("call"))
+        )
+        assertEquals(1L, result.getLong("total"))
+        assertEquals("Alice", result.getJSONArray("rows").getJSONObject(0).getString("actor"))
+    }
+
+    @Test fun pythonLearnedSqlTemplatePersistsInRoom() = runBlocking {
+        val gateway = MicroPythonSqlGateway(db)
+        val plan = JSONObject().put(
+            "learn_template",
+            JSONObject()
+                .put("task_id", "calls_by_person")
+                .put("normalized_question", "show calls from <actor> <time>")
+                .put("sql", "SELECT ts, actor FROM events WHERE event_type='call' AND (:actor IS NULL OR actor LIKE '%' || :actor || '%')")
+                .put("count_sql", "SELECT COUNT(*) AS total FROM events WHERE event_type='call' AND (:actor IS NULL OR actor LIKE '%' || :actor || '%')")
+                .put("answer_template", "{total} calls from {actor}: {rows}")
+                .put("slot_schema", "[\\"ACTOR\\",\\"TIME\\"]")
+        )
+        gateway.saveLearnedTemplate(plan)
+        val stored = dao.pythonQueryTemplates().single()
+        assertEquals("calls_by_person", stored.taskId)
+        assertEquals("show calls from <actor> <time>", stored.normalizedQuestion)
+        assertTrue(stored.sql.contains("FROM events"))
     }
 
     @Test fun storesAndReadsEveryRequiredDomain() = runBlocking {
