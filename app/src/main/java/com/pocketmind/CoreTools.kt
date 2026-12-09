@@ -267,6 +267,14 @@ object LocalTimeParser {
                     thisMonth.atStartOfDay(zone).toInstant().minusMillis(1)
                 )
             }
+            "last year" -> {
+                val thisYear = today.withDayOfYear(1)
+                val previousYear = thisYear.minusYears(1)
+                return instantRange(
+                    previousYear.atStartOfDay(zone).toInstant(),
+                    thisYear.atStartOfDay(zone).toInstant().minusMillis(1)
+                )
+            }
             "this month" -> {
                 val monthStart = today.withDayOfMonth(1).atStartOfDay(zone).toInstant()
                 return instantRange(monthStart, clock.instant())
