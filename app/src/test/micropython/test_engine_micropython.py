@@ -33,5 +33,7 @@ p=catalog_plan({"text":_u(0xa2e, 0xa47, 0xa30, 0xa47, 0x20, 0xa38, 0xa41, 0xa28,
 check(p["route"]=="SQL_QUERY" and p["task_id"]=="sms_last","Punjabi query uses Python SQL catalogue")
 p=catalog_plan({"text":"what data can you see","schema":schema,"event_types":["call","sms","notification"],"actors":[],"sources":[],"now_ms":1735689600000,"timezone_offset_minutes":0})
 check(p["route"]=="CATALOG_INFO" and "call" in p["answer"],"Python builds catalogue from live Room schema")
+check(_ascii_json({"value": _u(0x915, 0x932)}) == '{"value": "\\u0915\\u0932"}', "MicroPython-safe BMP JSON escaping")
+check(_ascii_json({"value": _u(0x1f600)}) == '{"value": "\\ud83d\\ude00"}', "MicroPython-safe supplementary Unicode JSON escaping")
 print("MICROPYTHON_SQL_CATALOG_SMOKE_OK")
 print("MICROPYTHON_SMOKE_OK")
