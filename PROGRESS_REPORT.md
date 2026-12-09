@@ -628,3 +628,9 @@ Run the full build workflow and resolve any Python, MicroPython, Kotlin, or Robo
 - Follow-up/compound catalog requests, persistent catalog conversation state, clickable task follow-up buttons, actionable unknown-task choices, and fully contextual empty-result explanations still need implementation/review.
 - The exported Room schema JSON is not yet checked into the repository tree.
 - No physical Android 11 ARMv7a phone installation or runtime test has been performed. No APK is claimed from the current catalog commits.
+
+### Kotlin compiler correction — 2026-12-09
+
+- Workflow [48282907389](https://github.com/richardbrownmiami-commits/PocketMind/actions/runs/48282907389) passed the Python catalog checker (24/24 SQL templates, 96/96 built-in examples, 6/6 held-out, 29/30 fresh, 0/40 chat false auto-runs) and the pinned MicroPython 1.24.1 host smoke test.
+- Kotlin compilation then found one type error in the new matcher: the group-weight total indexed a CatalogGroup as though it were an integer. Corrected the aggregation to sum each group's weight directly.
+- Fix commit: 976f9e98faa013a7c2c11fb8f239c4453aeb1c14. A new CI run is required before claiming Kotlin compile, Room/KSP, JVM tests, or APK success.
