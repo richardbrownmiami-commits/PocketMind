@@ -7,6 +7,7 @@ import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.core.app.ApplicationProvider
 import com.pocketmind.data.PocketMindDatabase
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -77,4 +78,57 @@ class PocketMindMigrationRobolectricTest {
             context.deleteDatabase(name)
         }
     }
+
+    @Test fun versionFourToFiveAddsCatalogTablesSourceAndEventsView() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val name = "pocketmind-migration-v5-test.db"
+        context.deleteDatabase(name)
+        val configuration = SupportSQLiteOpenHelper.Configuration.builder(context).name(name)
+            .callback(object : SupportSQLiteOpenHelper.Callback(4) {
+                override fun onCreate(db: SupportSQLiteDatabase) {
+                    db.execSQL("CREATE TABLE chat_messages (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, role TEXT NOT NULL, content TEXT NOT NULL, createdAt INTEGER NOT NULL)")
+                    db.execSQL("INSERT INTO chat_messages(role, content, createdAt) VALUES('assistant', 'old row', 1)")
+                    db.execSQL("CREATE TABLE notifications (id INTEGER PRIMARY KEY, packageName TEXT NOT NULL, appName TEXT NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL, receivedAt INTEGER NOT NULL, isRead INTEGER NOT NULL)")
+                    db.execSQL("CREATE TABLE sms (id INTEGER PRIMARY KEY, address TEXT NOT NULL, contactName TEXT, body TEXT NOT NULL, receivedAt INTEGER NOT NULL, messageType INTEGER NOT NULL, isRead INTEGER NOT NULL)")
+                    db.execSQL("CREATE TABLE calls (id INTEGER PRIMARY KEY, number TEXT NOT NULL, contactName TEXT, date INTEGER NOT NULL, durationSeconds INTEGER NOT NULL, callType INTEGER NOT NULL)")
+                    db.execSQL("CREATE TABLE reminders (id INTEGER PRIMARY KEY, title TEXT NOT NULL, notes TEXT NOT NULL, triggerAt INTEGER NOT NULL, createdAt INTEGER NOT NULL, completed INTEGER NOT NULL)")
+                    db.execSQL("CREATE TABLE alarms (id INTEGER PRIMARY KEY, label TEXT NOT NULL, triggerAt INTEGER NOT NULL, isTimer INTEGER NOT NULL, enabled INTEGER NOT NULL)")
+                }
+                override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+            }).build()
+        val helper = FrameworkSQLiteOpenHelperFactory().create(configuration)
+        try {
+            val db = helper.writableDatabase
+            PocketMindDatabase.MIGRATION_4_5.migrate(db)
+            val source = db.query("SELECT source FROM chat_messages WHERE content = 'old row'").use { cursor ->
+                cursor.moveToFirst()
+                cursor.getString(0)
+            }
+            assertEquals("provider", source)
+            val tables = db.query("SELECT name FROM sqlite_master WHERE type='table'").use { cursor ->
+                buildSet { while (cursor.moveToNext()) add(cursor.getString(0)) }
+            }
+            assertTrue("app_log created", tables.contains("app_log"))
+            assertTrue("task_examples created", tables.contains("task_examples"))
+            val viewExists = db.query("SELECT name FROM sqlite_master WHERE type='view' AND name='events'").use { cursor -> cursor.moveToFirst() }
+            assertTrue("events view created", viewExists)
+        } finally {
+            helper.close()
+            context.deleteDatabase(name)
+        }
+    }
+
+    @Test fun freshDatabaseCreatesEventsView() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val database = PocketMindDatabase.inMemory(context)
+        try {
+            val exists = database.openHelper.writableDatabase.query(
+                "SELECT name FROM sqlite_master WHERE type='view' AND name='events'"
+            ).use { cursor -> cursor.moveToFirst() }
+            assertTrue("fresh install events view exists", exists)
+        } finally {
+            database.close()
+        }
+    }
+
 }
