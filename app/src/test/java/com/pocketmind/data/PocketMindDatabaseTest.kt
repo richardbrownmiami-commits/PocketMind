@@ -1,6 +1,8 @@
 package com.pocketmind.data
 
-import androidx.room.Room
+import com.pocketmind.catalog.CatalogSlots
+import com.pocketmind.catalog.TaskCatalog
+import com.pocketmind.catalog.TaskSqlRunner
 import androidx.test.core.app.ApplicationProvider
 import android.content.Context
 import kotlinx.coroutines.runBlocking
@@ -19,12 +21,48 @@ class PocketMindDatabaseTest {
     private lateinit var dao: PocketMindDao
 
     @Before fun setUp() {
-        db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext<Context>(), PocketMindDatabase::class.java)
-            .allowMainThreadQueries().build()
+        db = PocketMindDatabase.inMemory(ApplicationProvider.getApplicationContext<Context>())
         dao = db.dao()
     }
 
     @After fun tearDown() { db.close() }
+
+
+    @Test fun everySqlCatalogTaskExecutesAgainstTheRoomEventsView() = runBlocking {
+        dao.insertCall(CallEntity(number = "5550001", contactName = "Sam", date = 1_000, durationSeconds = 0, callType = 3))
+        dao.insertCall(CallEntity(number = "5550002", contactName = "Lee", date = 2_000, durationSeconds = 0, callType = 3))
+        dao.insertCall(CallEntity(number = "5550001", contactName = "Sam", date = 3_000, durationSeconds = 60, callType = 1))
+        dao.insertSms(SmsEntity(address = "5550001", contactName = "Sam", body = "hello", receivedAt = 1_100, messageType = 1))
+        dao.insertSms(SmsEntity(address = "5550002", contactName = "Lee", body = "OTP code", receivedAt = 2_100, messageType = 1))
+        dao.insertSms(SmsEntity(address = "5550001", contactName = "Sam", body = "delivery", receivedAt = 3_100, messageType = 1, isRead = true))
+        dao.insertNotification(NotificationEntity(packageName = "alive", appName = "Alive", title = "Payment", body = "paid", receivedAt = 1_200))
+        dao.insertNotification(NotificationEntity(packageName = "whatsapp", appName = "WhatsApp", title = "Message", body = "hello", receivedAt = 2_200, isRead = true))
+        dao.insertNotification(NotificationEntity(packageName = "alive", appName = "Alive", title = "Delivery", body = "arriving", receivedAt = 3_200))
+        dao.insertNotification(NotificationEntity(packageName = "gmail", appName = "Gmail", title = "Invoice", body = "ready", receivedAt = 3_900, isRead = true))
+        dao.insertReminder(ReminderEntity(title = "Dentist", notes = "Checkup", triggerAt = 4_000))
+        dao.insertAlarm(AlarmEntity(label = "Wake", triggerAt = 5_000))
+        dao.insertAlarm(AlarmEntity(label = "Tea", triggerAt = 6_000, isTimer = true))
+        dao.insertAppLog(AppLogEntity(
+            timestamp = 7_000, questionHash = "hash", redactedText = "last question", route = "catalog",
+            confidence = 0.9, reasons = "task=app_log_recent;", querySpecsJson = "{}", sqlText = "SELECT 1",
+            argCount = 0, resultCount = 1, answerSource = "local", elapsedMs = 12, error = null
+        ))
+
+        val json = javaClass.getResourceAsStream("/task_catalog.json")!!.bufferedReader().use { it.readText() }
+        val catalog = TaskCatalog.fromJson(json)
+        val runner = TaskSqlRunner(dao)
+        val slots = CatalogSlots(since = 0L, until = 10_000L)
+        val failures = mutableListOf<String>()
+        catalog.tasks.filter { it.kind == "sql" }.forEach { task ->
+            runCatching { runner.run(task, slots) }
+                .onFailure { failures += "${task.id}: ${it.message}" }
+        }
+        assertTrue("SQL catalog failures: $failures", failures.isEmpty())
+        assertEquals(3L, runner.run(catalog.task("calls_count")!!, slots).total)
+        assertEquals(2L, runner.run(catalog.task("calls_missed_count")!!, slots).total)
+        assertEquals(3L, runner.run(catalog.task("sms_count")!!, slots).total)
+        assertEquals(4L, runner.run(catalog.task("notif_count")!!, slots).total)
+    }
 
     @Test fun storesAndReadsEveryRequiredDomain() = runBlocking {
         dao.insertNotification(NotificationEntity(packageName = "mail", appName = "Mail", title = "Hello", body = "World", receivedAt = 1))
