@@ -116,8 +116,15 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun submitCatalogFollowUp(messageId: Long, buttonText: String) {
-        if (_catalogMessages.value[messageId] == null) return
-        processText(buttonText, selectedTaskId = null, bypassCatalog = false)
+        val info = _catalogMessages.value[messageId] ?: return
+        val followUp = CatalogFollowUpResolver.expand(
+            info.question, info.taskId, info.missingSlot, buttonText
+        )
+        processText(
+            followUp?.question ?: (info.question + " " + buttonText),
+            selectedTaskId = followUp?.taskId ?: info.taskId,
+            bypassCatalog = false
+        )
     }
 
     fun chooseCatalogSlotSuggestion(messageId: Long, candidate: String) {
