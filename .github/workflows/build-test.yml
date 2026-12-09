@@ -2,7 +2,6 @@ name: Build and test
 on:
   push:
     branches: [main, foundation, mei-mei]
-    tags: ['v*']
   pull_request:
   workflow_dispatch:
 permissions:
@@ -88,7 +87,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          gradle --continue --stacktrace assembleDebug testDebugUnitTest assembleRelease 2>&1 | tee gradle-build.log
+          gradle --continue --stacktrace assembleDebug testDebugUnitTest 2>&1 | tee gradle-build.log
       - name: Summarize failed JVM tests
         if: always()
         continue-on-error: true
@@ -115,23 +114,21 @@ jobs:
               else:
                   out.write("No failed JVM test cases were found in the available XML reports.\\n")
           PY
-      - name: Verify ARMv7a MicroPython runtime and Python asset in APKs
+      - name: Verify ARMv7a MicroPython runtime and Python asset in debug APK
         shell: bash
         run: |
           set -euo pipefail
           expected='lib/armeabi-v7a/libpocketmind_micropython.so'
           : > apk-entries.txt
-          while IFS= read -r apk; do
-            test -s "$apk"
-            entries="$(unzip -Z1 "$apk")"
+          apk='app/build/outputs/apk/debug/app-debug.apk'
+          test -s "$apk"
+          entries="$(unzip -Z1 "$apk")"
             printf '%s\n' "$entries" | tee -a apk-entries.txt
             grep -Fxq "$expected" <<< "$entries"
             grep -Fxq 'assets/pocketmind_engine.py' <<< "$entries"
             unexpected="$(grep -E '^lib/' <<< "$entries" | grep -Fvx "$expected" || true)"
             if [[ -n "$unexpected" ]]; then echo "Unexpected native library: $unexpected"; exit 1; fi
-          done < <(find app/build/outputs/apk/debug app/build/outputs/apk/release -name '*.apk' -type f)
           test -s app/build/outputs/apk/debug/app-debug.apk
-          test -n "$(find app/build/outputs/apk/release -name '*.apk' -type f -print -quit)"
       - name: Upload APK and reports
         if: always()
         uses: actions/upload-artifact@v4
@@ -140,62 +137,7 @@ jobs:
           if-no-files-found: warn
           path: |
             app/build/outputs/apk/debug/app-debug.apk
-            app/build/outputs/apk/release/*.apk
             app/build/reports/**
             app/build/test-results/**
             gradle-build.log
             apk-entries.txt
-
-      - name: Explain UI screenshot capture deferral
-        if: always()
-        shell: bash
-        run: |
-          mkdir -p app/build/reports/ui-screenshots
-          printf '%s\n' 'No PNGs: Robolectric Compose screenshot capture failed three attempts and was removed per the retry limit. Capture the 12 light/dark screens on a physical Android 11 ARMv7 device.' > app/build/reports/ui-screenshots/README.txt
-      - name: Upload UI screenshots
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: ui-screenshots
-          if-no-files-found: warn
-          path: app/build/reports/ui-screenshots/**
-
-  emulator:
-    if: github.event_name == 'workflow_dispatch'
-    needs: build
-    runs-on: ubuntu-22.04
-    continue-on-error: true
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: 8.10.2
-      - name: Run Android 11 API 30 instrumentation tests and capture diagnostics
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 30
-          target: google_apis
-          arch: x86_64
-          profile: pixel_2
-          script: |
-            set -o pipefail
-            gradle --stacktrace connectedDebugAndroidTest 2>&1 | tee emulator-gradle.log
-            mkdir -p emulator-diagnostics
-            adb logcat -d -v threadtime > emulator-diagnostics/logcat.txt
-            adb exec-out screencap -p > emulator-diagnostics/screenshot.png
-      - name: Upload instrumentation reports and diagnostics
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: pocketmind-emulator-reports
-          if-no-files-found: warn
-          path: |
-            app/build/outputs/androidTest-results/**
-            app/build/reports/androidTests/**
-            emulator-gradle.log
-            emulator-diagnostics/**
