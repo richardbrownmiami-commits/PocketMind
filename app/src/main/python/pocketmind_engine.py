@@ -557,6 +557,11 @@ def _ascii_json(value):
 def process_line(line):
     try:
         request = json.loads(line)
+        operation = request.get("op") if isinstance(request, dict) else None
+        if operation == "catalog_plan":
+            return _ascii_json({"ok": True, "plan": catalog_plan(request)})
+        if operation == "catalog_answer":
+            return _ascii_json({"ok": True, "answer": catalog_answer(request)})
         return _ascii_json({"ok": True, "plan": handle(request)})
     except Exception as exc:
         return _ascii_json({"ok": False, "error": _truncate(str(exc), 160)})
