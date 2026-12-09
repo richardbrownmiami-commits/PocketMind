@@ -133,40 +133,40 @@
 {"band":"unknown","expected":"CHAT","question":"i hate it when people don't reply to my messages","score":0.441667,"task":"sms_count"}
 {"band":"unknown","expected":"CHAT","question":"how can i reduce notifications on my phone","score":0.471429,"task":"notif_by_app"}
 {"band":"unknown","expected":"CHAT","question":"what does missed call mean","score":0.48,"task":"calls_missed_list"}
-{"band":"unknown","expected":"CHAT","question":"my mom called me a genius","score":055,"task":"calls_last"}
-{"band":"unknown","expected":"CHAT","question":"write me a poem about calls","score":055,"task":"calls_outgoing"}
+{"band":"unknown","expected":"CHAT","question":"my mom called me a genius","score":0.055,"task":"calls_last"}
+{"band":"unknown","expected":"CHAT","question":"write me a poem about calls","score":0.055,"task":"calls_outgoing"}
 {"band":"unknown","expected":"CHAT","question":"is it rude to ignore a text","score":0.45,"task":"sms_last"}
-{"band":"unknown","expected":"CHAT","question":"tell me something funny","score":0,"task":null}
-{"band":"unknown","expected":"CHAT","question":"i got a new phone yesterday","score":0,"task":null}
-{"band":"unknown","expected":"CHAT","question":"can you help me plan my day","score":0,"task":null}
-{"band":"unknown","expected":"CHAT","question":"why is my battery draining so fast","score":0,"task":null}
+{"band":"unknown","expected":"CHAT","question":"tell me something funny","score":0.0,"task":null}
+{"band":"unknown","expected":"CHAT","question":"i got a new phone yesterday","score":0.0,"task":null}
+{"band":"unknown","expected":"CHAT","question":"can you help me plan my day","score":0.0,"task":null}
+{"band":"unknown","expected":"CHAT","question":"why is my battery draining so fast","score":0.0,"task":null}
 {"band":"unknown","expected":"CHAT","question":"what is a reminder app","score":0.45,"task":"reminders_pending"}
-{"band":"unknown","expected":"CHAT","question":"do you like music","score":0,"task":null}
-{"band":"unknown","expected":"CHAT","question":"good morning how did you sleep","score":0,"task":null}
-{"band":"unknown","expected":"CHAT","question":"i will call you later","score":055,"task":"calls_duration"}
-{"band":"unknown","expected":"CHAT","question":"thank you so much","score":0,"task":null}
-{"band":"unknown","expected":"CHAT","question":"how do alarms work on android","score":0625,"task":"alarms_enabled"}
-{"band":"unknown","expected":"CHAT","question":"i am happy today","score":0,"task":null}
-{"band":"unknown","expected":"CHAT","question":"explain what sms stands for","score":055,"task":"sms_count"}
-{"band":"unknown","expected":"CHAT","question":"should i buy a new phone","score":0,"task":null}
-{"band":"unknown","expected":"CHAT","question":"i missed the bus today","score":0,"task":null}
+{"band":"unknown","expected":"CHAT","question":"do you like music","score":0.0,"task":null}
+{"band":"unknown","expected":"CHAT","question":"good morning how did you sleep","score":0.0,"task":null}
+{"band":"unknown","expected":"CHAT","question":"i will call you later","score":0.055,"task":"calls_duration"}
+{"band":"unknown","expected":"CHAT","question":"thank you so much","score":0.0,"task":null}
+{"band":"unknown","expected":"CHAT","question":"how do alarms work on android","score":0.0625,"task":"alarms_enabled"}
+{"band":"unknown","expected":"CHAT","question":"i am happy today","score":0.0,"task":null}
+{"band":"unknown","expected":"CHAT","question":"explain what sms stands for","score":0.055,"task":"sms_count"}
+{"band":"unknown","expected":"CHAT","question":"should i buy a new phone","score":0.0,"task":null}
+{"band":"unknown","expected":"CHAT","question":"i missed the bus today","score":0.0,"task":null}
 {"band":"unknown","expected":"CHAT","question":"i hate it when people don't reply to my messages","score":0.441667,"task":"sms_count"}
 {"band":"unknown","expected":"CHAT","question":"how can i reduce notifications on my phone","score":0.471429,"task":"notif_by_app"}
 {"band":"unknown","expected":"CHAT","question":"what does missed call mean","score":0.48,"task":"calls_missed_list"}
-{"band":"unknown","expected":"CHAT","question":"my mom called me a genius","score":055,"task":"calls_last"}
-{"band":"unknown","expected":"CHAT","question":"write me a poem about calls","score":055,"task":"calls_outgoing"}
+{"band":"unknown","expected":"CHAT","question":"my mom called me a genius","score":0.055,"task":"calls_last"}
+{"band":"unknown","expected":"CHAT","question":"write me a poem about calls","score":0.055,"task":"calls_outgoing"}
 {"band":"unknown","expected":"CHAT","question":"is it rude to ignore a text","score":0.45,"task":"sms_last"}
-{"band":"unknown","expected":"CHAT","question":"tell me something funny","score":0,"task":null}
-{"band":"unknown","expected":"CHAT","question":"i got a new phone yesterday","score":0,"task":null}
-{"band":"unknown","expected":"CHAT","question":"can you help me plan my day","score":0,"task":null}
-{"band":"unknown","expected":"CHAT","question":"why is my battery draining so fast","score":0,"task":null}
+{"band":"unknown","expected":"CHAT","question":"tell me something funny","score":0.0,"task":null}
+{"band":"unknown","expected":"CHAT","question":"i got a new phone yesterday","score":0.0,"task":null}
+{"band":"unknown","expected":"CHAT","question":"can you help me plan my day","score":0.0,"task":null}
+{"band":"unknown","expected":"CHAT","question":"why is my battery draining so fast","score":0.0,"task":null}
 {"band":"unknown","expected":"CHAT","question":"what is a reminder app","score":0.45,"task":"reminders_pending"}
-{"band":"unknown","expected":"CHAT","question":"do you like music","score":0,"task":null}
-{"band":"unknown","expected":"CHAT","question":"good morning how did you sleep","score":0,"task":null}
-{"band":"unknown","expected":"CHAT","question":"i will call you later","score":055,"task":"calls_duration"}
-{"band":"unknown","expected":"CHAT","question":"thank you so much","score":0,"task":null}
-{"band":"unknown","expected":"CHAT","question":"how do alarms work on android","score":0625,"task":"alarms_enabled"}
-{"band":"unknown","expected":"CHAT","question":"i am happy today","score":0,"task":null}
-{"band":"unknown","expected":"CHAT","question":"explain what sms stands for","score":055,"task":"sms_count"}
-{"band":"unknown","expected":"CHAT","question":"should i buy a new phone","score":0,"task":null}
-{"band":"unknown","expected":"CHAT","question":"i missed the bus today","score":0,"task":null}
+{"band":"unknown","expected":"CHAT","question":"do you like music","score":0.0,"task":null}
+{"band":"unknown","expected":"CHAT","question":"good morning how did you sleep","score":0.0,"task":null}
+{"band":"unknown","expected":"CHAT","question":"i will call you later","score":0.055,"task":"calls_duration"}
+{"band":"unknown","expected":"CHAT","question":"thank you so much","score":0.0,"task":null}
+{"band":"unknown","expected":"CHAT","question":"how do alarms work on android","score":0.0625,"task":"alarms_enabled"}
+{"band":"unknown","expected":"CHAT","question":"i am happy today","score":0.0,"task":null}
+{"band":"unknown","expected":"CHAT","question":"explain what sms stands for","score":0.055,"task":"sms_count"}
+{"band":"unknown","expected":"CHAT","question":"should i buy a new phone","score":0.0,"task":null}
+{"band":"unknown","expected":"CHAT","question":"i missed the bus today","score":0.0,"task":null}
