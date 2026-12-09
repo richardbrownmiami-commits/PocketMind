@@ -801,3 +801,10 @@ Outstanding items are now limited to:
 - Runtime catalog validation now rejects missing SQL count queries or missing tool names; all 24 SQL tasks are required to have a count query.
 - Additional commits: `fa707e348dbd8b5300d2d94d49abd5bb35ce0f4f`, `bc926deb6a17d9edd026d9bfea51898b5285a52a`, `2e855212b91559752370ae96117e2565a0e7782b`, `fef8c62dde47cb6276176d23386f9fa0de2b0e51`.
 - Latest CI after the slot-scoring and tool-log changes is pending; no green claim is made for the latest head yet.
+
+### Runtime/test catalog parity and private-log test updates — 2026-12-09
+
+- A debug test run exposed that `app/src/test/resources/task_catalog.json` was an older 32-task fixture without strict count-query metadata. Synced it from the canonical `scripts/catalog/task_catalog.json`; `build_catalog.py` now regenerates both the runtime asset and test fixture, and CI fails if either generated file is stale.
+- Updated LocalAnswerEngine tests to assert that audit metadata contains only argument key names (`limit`, `app`, `unread`, `q`) rather than expecting raw values. The actual tool result still receives the full arguments and returns its normal answer.
+- Relevant commits: `69850876f9b20bb828c6c14533432c3e795f6aac`, `23480e29b30873c8b9767352321269ce0811b449`, `43feafb5e94f1b082a7d5d63f31551607c9e9bb0`, `09effbf9017651ff48b662fe11d87355c22a2945`.
+- Latest validation run [48296752408](https://github.com/richardbrownmiami-commits/PocketMind/actions/runs/48296752408) is pending; await the JVM test/APK job before declaring the current head complete.
