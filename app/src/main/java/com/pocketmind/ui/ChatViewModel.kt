@@ -168,7 +168,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     if (match?.task?.kind == "tool" && match.score >= catalog.autoRunThreshold) {
                         val (arguments, missing) = catalogToolArguments(match.task.id, text)
                         if (missing != null) {
-                            val promptId = dao.insertChatMessage(ChatMessageEntity(role = "user", source = "local", content = text))
+                            dao.insertChatMessage(ChatMessageEntity(role = "user", source = "local", content = text))
                             dao.insertChatMessage(ChatMessageEntity(role = "assistant", source = "local", content = missing))
                             _status.value = "More information needed for " + match.task.title.lowercase()
                             logCatalogDecision(text, match, route, elapsed, "catalog_tool_needs_input")
@@ -482,7 +482,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 val value = capture("\\b(?:remember that|save this note|note that|keep in mind|make a note)\\s+(.+)")
                 if (value.isNullOrBlank()) JSONObject() to "What should I remember?"
                 else {
-                    val key = value.substringBefore(Regex("\\s+(?:is|=|:|means)\\s+")).trim().take(80).ifBlank { value.take(80) }
+                    val key = value.split(Regex("\\s+(?:is|=|:|means)\\s+"), limit = 2).first().trim().take(80).ifBlank { value.take(80) }
                     JSONObject().put("key", key).put("value", value.take(500)) to null
                 }
             }
