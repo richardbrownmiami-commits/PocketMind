@@ -118,6 +118,21 @@ class PocketMindDatabaseTest {
         assertTrue(answer.contains("longest 60 seconds"))
     }
 
+    @Test fun emptyInboxCatalogResultsExplainMissingCaptureAccess() = runBlocking {
+        val catalog = TaskCatalog.fromJson(
+            javaClass.getResourceAsStream("/task_catalog.json")!!.bufferedReader().use { it.readText() }
+        )
+        val diagnoser = com.pocketmind.catalog.CatalogEmptyResultDiagnoser(
+            ApplicationProvider.getApplicationContext<Context>(), dao
+        )
+        val sms = diagnoser.explain(catalog.task("sms_count")!!, CatalogSlots())
+        val calls = diagnoser.explain(catalog.task("calls_count")!!, CatalogSlots())
+        val notifications = diagnoser.explain(catalog.task("notif_count")!!, CatalogSlots())
+        assertTrue(sms.orEmpty().contains("allow SMS"))
+        assertTrue(calls.orEmpty().contains("allow Call history"))
+        assertTrue(notifications.orEmpty().contains("Notification access is off"))
+    }
+
     @Test fun storesAndReadsEveryRequiredDomain() = runBlocking {
         dao.insertNotification(NotificationEntity(packageName = "mail", appName = "Mail", title = "Hello", body = "World", receivedAt = 1))
         dao.insertSms(SmsEntity(address = "123", contactName = "A", body = "Meeting", receivedAt = 2))
