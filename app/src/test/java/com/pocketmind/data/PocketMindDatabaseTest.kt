@@ -122,9 +122,12 @@ class PocketMindDatabaseTest {
         val catalog = TaskCatalog.fromJson(
             javaClass.getResourceAsStream("/task_catalog.json")!!.bufferedReader().use { it.readText() }
         )
-        val diagnoser = com.pocketmind.catalog.CatalogEmptyResultDiagnoser(
-            ApplicationProvider.getApplicationContext<Context>(), dao
+        val appContext = ApplicationProvider.getApplicationContext<Context>()
+        org.robolectric.Shadows.shadowOf(appContext).denyPermissions(
+            android.Manifest.permission.READ_SMS,
+            android.Manifest.permission.READ_CALL_LOG
         )
+        val diagnoser = com.pocketmind.catalog.CatalogEmptyResultDiagnoser(appContext, dao)
         val sms = diagnoser.explain(catalog.task("sms_count")!!, CatalogSlots())
         val calls = diagnoser.explain(catalog.task("calls_count")!!, CatalogSlots())
         val notifications = diagnoser.explain(catalog.task("notif_count")!!, CatalogSlots())
