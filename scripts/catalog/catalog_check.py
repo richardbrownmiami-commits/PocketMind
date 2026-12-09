@@ -33,6 +33,23 @@ def normalize(raw: str) -> str:
     value = re.sub(r"\b(?:last|past)\s+\d+\s+(?:hours?|minutes?|days?)\b", "timewindow", value)
     return re.sub(r"\b(?:last night|last week|last month|last year)\b", "timewindow", value)
 
+def normalize_for_learning(task: dict, raw: str) -> str:
+    value=raw
+    slots=set(task.get("slots",[]))
+    if "ACTOR" in slots:
+        value=re.sub(r"(?i)\\b(?:from|by|with|via|on)\\s+([a-z][a-z0-9_' -]{0,35}?)(?=\\s+(?:today|yesterday|tonight|last|past|this|between|and|as well|plus|then)\\b|[?.!,]|$)",r"\\g<0>".replace("", ""),value) if False else value
+        value=re.sub(r"(?i)(\\b(?:from|by|with|via|on)\\s+)[a-z][a-z0-9_' -]{0,35}?(?=\\s+(?:today|yesterday|tonight|last|past|this|between|and|as well|plus|then)\\b|[?.!,]|$)",r"\\1<actor>",value)
+    if "SOURCE" in slots:
+        value=re.sub(r"(?i)(\\b(?:from|by|with|via|on)\\s+)[a-z][a-z0-9_' -]{0,35}?(?=\\s+(?:today|yesterday|tonight|last|past|this|between|and|as well|plus|then)\\b|[?.!,]|$)",r"\\1<source>",value)
+    if "TEXT" in slots:
+        value=re.sub(r"(?i)(\\b(?:containing|about|with the word|regarding|mention|search\\s+(?:my\\s+)?(?:sms|messages?)\\s+for|search\\s+for|find\\s+for)\\s+)[a-z0-9][a-z0-9 _'-]{0,79}?(?=\\s+(?:today|yesterday|tonight|last|past|this|between|and|as well|plus|then)\\b|[?.!,]|$)",r"\\1<text>",value)
+    if "TIME" in slots:
+        value=re.sub(r"(?i)\\bbetween\\s+.+?\\s+and\\s+.+?(?=\\s+(?:and|also|plus|then|&)\\s+|[?.!,]|$)","<time>",value)
+        value=re.sub(r"(?i)\\b(?:last|past)\\s*\\d+\\s*(?:hours?|hrs?|minutes?|mins?|days?)\\b|\\b(?:today|yesterday|tonight|last night|last week|last month|last year|this week|this month|since morning|since noon|since evening|this morning|this afternoon|this evening|yesterday morning|yesterday evening)\\b","<time>",value)
+    if "DURATION" in slots:
+        value=re.sub(r"(?i)\\b\\d+\\s*(?:seconds?|secs?|minutes?|mins?|hours?|hrs?)\\b","<duration>",value)
+    return normalize(value)
+
 def edit_one(a: str, b: str) -> bool:
     if abs(len(a)-len(b)) > 1: return False
     i=j=edits=0
@@ -85,7 +102,8 @@ def match(raw: str) -> dict:
         weights=[float(g.get("weight",1)) for g in task.get("groups",[])]
         matched=sum(weights[i] for i,h in enumerate(hits) if h)
         total=max(sum(weights),0.0001)
-        score=.85*matched/total + .15*max((similarity(text,normalize(e)) for e in task["examples"]),default=0)
+        learning_text=normalize_for_learning(task,raw)
+        score=.85*matched/total + .15*max((similarity(learning_text,normalize_for_learning(task,e)) for e in task["examples"]),default=0)
         for group in task.get("not",[]):
             words=group if isinstance(group,list) else [group]
             if any(phrase_match(text,tokens,w) for w in words): score-=.3
