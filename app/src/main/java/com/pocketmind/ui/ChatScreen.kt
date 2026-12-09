@@ -110,6 +110,20 @@ fun ChatScreen(viewModel: ChatViewModel) {
                                         TextButton(onClick = { viewModel.submitCatalogFeedback(message.id, false) }) { Text("✗") }
                                         TextButton(onClick = { selectedHow = info }) { Text("How?") }
                                     }
+                                    if (info.slotSuggestions.isNotEmpty()) {
+                                        Text(
+                                            if (info.missingSlot == "SOURCE") "Choose an app:" else "Choose a contact:",
+                                            style = MaterialTheme.typography.labelMedium
+                                        )
+                                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            info.slotSuggestions.forEach { candidate ->
+                                                AssistChip(
+                                                    onClick = { viewModel.chooseCatalogSlotSuggestion(message.id, candidate) },
+                                                    label = { Text(candidate) }
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
