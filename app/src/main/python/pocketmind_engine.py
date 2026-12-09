@@ -538,12 +538,28 @@ def handle(request):
     result["input_language"] = "unicode"
     return result
 
+def _ascii_json(value):
+    encoded = json.dumps(value)
+    result = ""
+    for char in encoded:
+        code = ord(char)
+        if code <= 127:
+            result += char
+        elif code <= 0xffff:
+            result += "\\u%04x" % code
+        else:
+            code -= 0x10000
+            high = 0xd800 + (code >> 10)
+            low = 0xdc00 + (code & 0x3ff)
+            result += "\\u%04x\\u%04x" % (high, low)
+    return result
+
 def process_line(line):
     try:
         request = json.loads(line)
-        return json.dumps({"ok": True, "plan": handle(request)})
+        return _ascii_json({"ok": True, "plan": handle(request)})
     except Exception as exc:
-        return json.dumps({"ok": False, "error": _truncate(str(exc), 160)})
+        return _ascii_json({"ok": False, "error": _truncate(str(exc), 160)})
 
 def main():
     import sys
