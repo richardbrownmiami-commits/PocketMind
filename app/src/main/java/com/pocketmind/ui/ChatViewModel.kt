@@ -163,11 +163,25 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     val routedTaskId = selectedTaskId ?: followUp?.taskId
                     val startedAt = System.nanoTime()
                     val compoundParts = if (selectedTaskId == null && followUp == null) CatalogCompoundSplitter.split(text) else emptyList()
-                    val compoundRoutes = if (compoundParts.size >= 2) compoundParts.map { catalogRouter.route(it) } else emptyList()
-                    val route = if (compoundRoutes.size >= 2 && compoundRoutes.all { it.handled && it.match?.task?.kind == "sql" }) {
-                        val first = compoundRoutes.first()
-                        first.copy(reply = compoundRoutes.mapNotNull { it.reply }.joinToString("\n\n"))
-                    } else catalogRouter.route(routedText, routedTaskId)
+                    val resolution = try {
+                        val compoundRoutes = if (compoundParts.size >= 2) compoundParts.map { catalogRouter.route(it) } else emptyList()
+                        val resolvedRoute = if (compoundRoutes.size >= 2 && compoundRoutes.all { it.handled && it.match?.task?.kind == "sql" }) {
+                            val first = compoundRoutes.first()
+                            first.copy(reply = compoundRoutes.mapNotNull { it.reply }.joinToString("\\n\\n"))
+                        } else catalogRouter.route(routedText, routedTaskId)
+                        resolvedRoute to compoundRoutes
+                    } catch (failure: Exception) {
+                        if (failure is kotlinx.coroutines.CancellationException) throw failure
+                        val elapsed = ((System.nanoTime() - startedAt) / 1_000_000L).coerceAtLeast(0)
+                        logCatalogDecision(
+                            routedText, taskMatcher.match(routedText, 1).firstOrNull(),
+                            com.pocketmind.catalog.CatalogRouteResult(false, unknown = true),
+                            elapsed, "catalog_error", error = failure.message ?: failure.javaClass.simpleName
+                        )
+                        throw failure
+                    }
+                    val route = resolution.first
+                    val compoundRoutes = resolution.second
                     val match = route.match ?: route.suggestions.firstOrNull()
                         ?: taskMatcher.match(routedText, 1).firstOrNull()
                     val elapsed = ((System.nanoTime() - startedAt) / 1_000_000L).coerceAtLeast(0)
