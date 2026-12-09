@@ -1,6 +1,6 @@
 # PocketMind — Mei Mei Branch Progress Report
 
-Updated: 2026-12-06
+Updated: 2026-12-09
 Working branch: `mei-mei`
 Base: `main` at `a580ad7ca0504bbd812dc5ab156601fac7380572`
 
@@ -39,16 +39,16 @@ Make a lightweight, local-first assistant for Android 11 (API 30), targeting ARM
 |---|---|
 | Create isolated `mei-mei` branch | Complete |
 | Inspect source files across existing branches | Initial review complete |
-| Python orchestration protocol and rule engine | In progress |
-| MicroPython runtime embedded for ARMv7a | Not yet integrated |
-| Kotlin JNI/runtime adapter and chat routing | Not yet integrated |
-| Reconcile question-pipeline features and tests | Pending |
-| Preserve Room schema and migrations | Pending |
-| API 30 / ARMv7a build and device validation | Pending |
+| Python orchestration protocol and rule engine | Integrated; CPython and embedded MicroPython CI checks pass |
+| MicroPython runtime embedded for ARMv7a | Integrated; pinned native runtime verified in debug APK |
+| Kotlin JNI/runtime adapter and chat routing | Integrated; Kotlin catalog first, MicroPython fallback |
+| Reconcile question-pipeline features and tests | Catalog matcher, slots, compound/follow-up routing and tests integrated |
+| Preserve Room schema and migrations | Room schema v6; 3→4→5 chain, 4→5, 5→6 and fresh-install tests |
+| API 30 / ARMv7a build and device validation | CI debug APK passes; physical Android 11 phone verification remains |
 
 ## Important implementation constraint
 
-A Python source file alone does not execute inside Android. The app needs a real embedded interpreter. The selected direction is MicroPython (not full CPython/Chaquopy) to keep the runtime smaller for 32-bit ARM. The interpreter must be built and packaged as an ARMv7a native library, then called through a serialized JNI boundary. Until that native runtime and Kotlin adapter are built and tested, the Python source is not yet the active chat engine.
+MicroPython is embedded as the ARMv7a native library and called through the Kotlin JNI boundary. The deterministic Kotlin task catalog runs first for supported local requests; the existing MicroPython planner remains the fallback before Kotlin local parsing and the configured AI provider. CI verifies the embedded runtime and APK packaging. A successful CI build does not replace physical Android 11 device verification.
 
 ## Validation gates
 
@@ -56,17 +56,17 @@ A Python source file alone does not execute inside Android. The app needs a real
 - Kotlin plan validation: reject unknown routes, event types, fields, actions, oversized values, and invalid time bounds.
 - Room query execution must remain parameterized and schema-whitelisted.
 - Existing chat, provider fallback, privacy redaction, tool confirmation, reminders, alarms, notifications, SMS/call capture, and migrations must continue to pass.
-- Build debug and release APKs with `armeabi-v7a`; inspect the APK's native libraries.
-- Run API 30 tests, then validate on a real ARMv7 device where available.
-- Report compile, automated-test, migration, emulator, and physical-device results separately. A successful compile is not proof of runtime correctness.
+- Build the debug APK only with `armeabi-v7a`; verify the fixed debug signing certificate and native library contents.
+- Run API 30 JVM/Robolectric tests and verify the catalog SQL suite in CI.
+- Validate on the real Android 11 ARMv7a phone; CI does not perform physical-device verification.
+- Report compile, automated-test, migration, and physical-device results separately. A successful compile is not proof of runtime correctness.
 
 ## Next implementation sequence
 
-1. Finish the Python intent/plan contract and test it independently.
-2. Add and build the pinned MicroPython embed runtime for ARMv7a.
-3. Add the Kotlin JNI adapter, plan validator, and local-first chat routing.
-4. Port/reconcile the useful question-pipeline functionality and tests.
-5. Run the full regression and ABI/API 30 validation before considering integration complete.
+1. Install the latest debug APK on the Android 11 ARMv7a phone and verify the fixed signing/update flow.
+2. Grant capture permissions, import SMS/call/notification data, and exercise local catalog queries and tool confirmations.
+3. Verify reminders, alarms/timers, follow-ups, Teach me, feedback, and provider fallback on-device.
+4. Record device-only failures in this report; do not infer phone verification from CI.
 
 
 ## Progress update — 2026-12-06
@@ -841,3 +841,19 @@ Outstanding items are now limited to:
   - `MainActivityComposeRobolectricTest.setupNavigationSelectsSaveableDestinationFour`
   - `ReminderAlarmRobolectricTest.reminderReceiverCompletesRoomRowAndPostsNotification`
 - Phone verification on the single Android 11 ARMv7a device: uninstall the old PocketMind once because the debug signer changed; install `app-debug.apk` from `pocketmind-step1`; launch PocketMind and grant SMS, call-log, contacts, and notification-listener access in Setup; open Inbox and tap **Import now**; verify a local calls/SMS/notification query, unknown-request actions, and a reminder/timer write confirmation. Later APKs use the same fixed debug signer and increasing `versionCode`, so install them as normal updates.
+
+## Current branch-head status — 2026-12-09
+
+- Branch: `mei-mei`; validated code commit: `aabf7837b589044a4a614d357a8cd6c7c3273479`.
+- Current-head GitHub Actions run [48303194452](https://github.com/richardbrownmiami-commits/PocketMind/actions/runs/48303194452) completed successfully. Both compile and build jobs passed, including Kotlin/KSP, JVM unit tests, pinned MicroPython runtime, ARMv7a APK verification, fixed debug certificate verification, and artifact upload.
+- Catalog report: 32 tasks (24 SQL, 6 tools, 2 web); count SQL 24/24; main and count SQL 48/48 executed without errors; built-in examples 96/96; held-out 6/6; fresh data/tool cases 30/30; chat/advice false auto-runs 0/40; reference file current with no differences or per-task/SQL failures.
+- APK artifact: `pocketmind-step1`, containing `app/build/outputs/apk/debug/app-debug.apk`. Download from the run's Artifacts section: https://github.com/richardbrownmiami-commits/PocketMind/actions/runs/48303194452/artifacts/16283663601
+- The unknown-task UI now exposes Search web, Ask AI only when a provider key/model exists, and Teach me. Explicit Teach me selection can route below the matcher threshold but cannot override disabled tasks. Catalog SQL, tool, and web answers expose feedback and How details; incorrect feedback supports an optional redacted note, and three incorrect verdicts disable (but retain/export) the example.
+- Tool/web audit entries now include argument and result counts; provider fallback updates the decision's answer source to `provider`. Catalog web prompts/answers are tagged local and excluded from provider history.
+- Room now includes the tested 3→4→5 migration chain in addition to 4→5 and 5→6; the fresh in-memory Room database test exercises the events view and all SQL tasks.
+- Three Robolectric tests remain explicitly ignored for phone verification:
+  - `MainActivityComposeRobolectricTest.emptyChatShowsPromptAndSuggestions` — setup Continue action.
+  - `MainActivityComposeRobolectricTest.setupNavigationSelectsSaveableDestinationFour` — Settings-to-Setup navigation.
+  - `ReminderAlarmRobolectricTest.reminderReceiverCompletesRoomRowAndPostsNotification` — reminder delivery.
+- CI does not test on a physical phone. First install: uninstall the old PocketMind build once because the fixed debug signing key differs from the prior runner-generated key. Then install `app-debug.apk`, grant the requested SMS/call/contacts/notification permissions, open Inbox and tap **Import now**, and test recent calls/SMS/notifications, app/contact/time filters, compound queries, follow-ups, reminder/alarm/timer confirmations, Teach me, and provider fallback. Later APK updates signed with the fixed key should install over the existing app.
+- CI is debug-only: no release workflow, release assembly, emulator job, screenshot placeholder, or tag-triggered release remains. Physical-device validation is the remaining verification step.
