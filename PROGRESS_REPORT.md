@@ -584,3 +584,23 @@ Run the full build workflow and resolve any Python, MicroPython, Kotlin, or Robo
 - Latest branch head: `ed5cec361bf2511d7644087d4f2cd80709d4c353`.
 - CI run [48272213743](https://github.com/richardbrownmiami-commits/PocketMind/actions/runs/48272213743) is running. No passing APK is claimed yet.
 - A fixed checked-in debug keystore has not been added; CI still uses Gradle's default debug signing until a stable key can be safely installed. Therefore update-install continuity across separate hosted runners is not yet guaranteed.
+
+
+### Debug APK CI verification — 2026-12-09
+
+- Source commit built: `8d35ab3172d3d0643b53773f13887916749c2d4f`.
+- Workflow [48272299475](https://github.com/richardbrownmiami-commits/PocketMind/actions/runs/48272299475): **success** (compile and build jobs).
+- CPython orchestration tests: **30 passed**; pinned MicroPython 1.24.1 host smoke tests: **passed**.
+- JVM tests: **118 discovered, 0 failures, 0 errors, 4 skipped**.
+- The new v4-to-v5 migration test, fresh-database events-view test, v2-to-v3 migration test, and v3-to-v4 migration test all passed.
+- Artifact: `pocketmind-step1`; APK entry: `app/build/outputs/apk/debug/app-debug.apk`; size **24,854,097 bytes**; SHA-256 `b4527f515b13072c76b233798d47ee0c2216a95e86a2029c52df069488cf61c0`.
+- APK archive check confirms `lib/armeabi-v7a/libpocketmind_micropython.so` and `assets/pocketmind_engine.py`, with only the intended ARMv7a native library.
+- Skipped by explicit `@Ignore`: `ReminderAlarmRobolectricTest.reminderReceiverCompletesRoomRowAndPostsNotification`, `MainActivityComposeRobolectricTest.emptyChatShowsPromptAndSuggestions`, and `MainActivityComposeRobolectricTest.setupNavigationSelectsSaveableDestinationFour`. The fourth skip is the credential-gated `LiveProviderSmokeTest.eachConfiguredProviderCompletesChatAndReturnsAFunctionCall` (provider secrets are absent in ordinary push CI).
+- This is a debug APK build and automated host/JVM validation only. No physical Android 11 ARMv7a phone install has been performed.
+
+### Remaining known gaps — not yet implemented
+
+- The 32-task `task_catalog.json` asset is not present in the branch tree; the `scripts/catalog/` generator/checker/SQL inputs and Kotlin catalog runtime/router/UI are also absent.
+- The Library currently exposes `fresh_test.py`, but not the other catalog source inputs. The existing database foundation must be reconciled against the original canonical event view and catalog reference data before enabling catalog routing.
+- No catalog matcher/reference metrics or `catalog-report.md` exist yet. The current successful CI run therefore validates the existing MicroPython app plus the Room v5 foundation, not completion of the task catalog layer.
+- The fixed debug keystore is not configured; CI uses the default debug signing key. CI run-based versionCode is active, but install-over-existing-app continuity across different hosted runners remains unverified.
