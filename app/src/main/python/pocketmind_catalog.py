@@ -192,9 +192,10 @@ def _extract_after(raw, markers, known):
             start = pos
             marker_used = marker
     if start >= 0:
-        candidate = raw[start:].strip(" ?.!,")
+        candidate = raw[start:]
         if marker_used:
-            candidate = candidate[len(marker_used):].strip(" ?.!,")
+            candidate = candidate[len(marker_used):]
+        candidate = candidate.strip(" ?.!,")
         for stop in (" today", " yesterday", " tonight", " last ", " past ", " this ", " since ", " between "):
             pos = candidate.lower().find(stop)
             if pos >= 0:
