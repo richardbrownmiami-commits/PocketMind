@@ -116,6 +116,46 @@ class CatalogCoreTest {
         assertTrue(CatalogToolArguments.build("memory_recall", "what do you remember").second!!.contains("Which saved note"))
     }
 
+    @Test fun followUpsReuseTaskAndReplaceTimeOrFilter() {
+        val time = CatalogFollowUpResolver.expand(
+            "show notifications from Alive last 4 hours", "notif_by_app", null, "and yesterday?"
+        )!!
+        assertEquals("notif_by_app", time.taskId)
+        assertTrue(time.question.contains("yesterday"))
+        assertTrue(!time.question.contains("last 4 hours"))
+
+        val actor = CatalogFollowUpResolver.expand(
+            "show messages from Sam last 4 hours", "sms_by_person", null, "only from Raj"
+        )!!
+        assertEquals("sms_by_person", actor.taskId)
+        assertTrue(actor.question.contains("from Raj"))
+        assertTrue(!actor.question.contains("from Sam"))
+
+        val missed = CatalogFollowUpResolver.expand(
+            "show calls from Sam last 4 hours", "calls_by_person", null, "just missed ones"
+        )!!
+        assertEquals("calls_missed_list", missed.taskId)
+        assertTrue(missed.question.contains("last 4 hours"))
+
+        val count = CatalogFollowUpResolver.expand(
+            "show notifications from Alive yesterday", "notif_by_app", null, "how many?"
+        )!!
+        assertEquals("notif_count", count.taskId)
+        assertTrue(count.question.contains("from Alive"))
+        assertTrue(count.question.contains("yesterday"))
+    }
+
+    @Test fun compoundSplitterInheritsSharedTimeWindow() {
+        val parts = CatalogCompoundSplitter.split(
+            "read and check what last 4hours notification i have from alive and does it gave any misscall as well"
+        )
+        assertEquals(2, parts.size)
+        assertTrue(parts[0].contains("last 4hours"))
+        assertTrue(parts[1].contains("last 4hours"))
+        assertTrue(parts[0].contains("notification"))
+        assertTrue(parts[1].contains("misscall"))
+    }
+
     @Test fun timeWindowNormalizationDoesNotBecomeLatestIntent() {
         val normalized = matcher.normalize("show notifications in last 4hours")
         assertTrue(normalized.contains("timewindow"))
