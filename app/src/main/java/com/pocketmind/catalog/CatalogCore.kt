@@ -1,8 +1,11 @@
 package com.pocketmind.catalog
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
 import android.database.Cursor
 import androidx.sqlite.db.SimpleSQLiteQuery
+import androidx.core.app.NotificationManagerCompat
 import com.pocketmind.LocalTimeParser
 import com.pocketmind.data.PocketMindDao
 import kotlinx.coroutines.Dispatchers
@@ -330,8 +333,9 @@ class TaskSqlRunner(private val dao: PocketMindDao) {
 }
 
 class AnswerRenderer(private val clock: Clock = Clock.systemDefaultZone()) {
-    fun render(task: CatalogTask, slots: CatalogSlots, result: CatalogQueryResult): String {
+    fun render(task: CatalogTask, slots: CatalogSlots, result: CatalogQueryResult, emptyExplanation: String? = null): String {
         if (result.total == 0L && result.rows.isEmpty()) {
+            if (!emptyExplanation.isNullOrBlank()) return emptyExplanation
             val target = slots.actor ?: slots.source ?: slots.text
             return if (target != null) "I found no captured records matching " + target + slots.timeText + "."
             else "I found no captured " + task.title.lowercase(Locale.ROOT) + " records" + slots.timeText + "."
@@ -538,10 +542,47 @@ object CatalogCompoundSplitter {
     }
 }
 
+class CatalogEmptyResultDiagnoser(private val context: Context, private val dao: PocketMindDao) {
+    suspend fun explain(task: CatalogTask, slots: CatalogSlots): String? {
+        val domain = when {
+            task.id.startsWith("notif_") -> "notifications"
+            task.id.startsWith("sms_") -> "sms"
+            task.id.startsWith("calls_") -> "calls"
+            else -> return null
+        }
+        val count = when (domain) {
+            "notifications" -> dao.countNotifications()
+            "sms" -> dao.countSms()
+            else -> dao.countCalls()
+        }
+        if (count > 0) {
+            val filter = slots.actor ?: slots.source ?: slots.text
+            return if (filter != null) "No captured " + domain + " match " + filter + slots.timeText + ". The device has other " + domain + " records."
+                else "No captured " + domain + " match" + slots.timeText + "."
+        }
+        return when (domain) {
+            "notifications" -> {
+                val enabled = runCatching {
+                    NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)
+                }.getOrDefault(false)
+                if (!enabled) "Notification access is off. Open PocketMind → Setup → Notification access and enable PocketMind."
+                else "No notifications have been captured yet. Keep PocketMind notification access enabled and wait for a new notification."
+            }
+            "sms" -> if (context.checkSelfPermission(Manifest.permission.READ_SMS) != PackageManager.PERMISSION_GRANTED)
+                "SMS access is not granted. Open PocketMind → Inbox → Fix permissions and allow SMS."
+            else "No SMS has been imported yet. Open PocketMind → Inbox and tap Import now."
+            else -> if (context.checkSelfPermission(Manifest.permission.READ_CALL_LOG) != PackageManager.PERMISSION_GRANTED)
+                "Call-history access is not granted. Open PocketMind → Inbox → Fix permissions and allow Call history."
+            else "No calls have been imported yet. Open PocketMind → Inbox and tap Import now."
+        }
+    }
+}
+
 class CatalogRouter(
     private val catalog: TaskCatalog, private val matcher: TaskMatcher,
     private val slots: SlotExtractor, private val runner: TaskSqlRunner,
-    private val renderer: AnswerRenderer
+    private val renderer: AnswerRenderer,
+    private val emptyDiagnoser: CatalogEmptyResultDiagnoser? = null
 ) {
     suspend fun route(text: String, selectedTaskId: String? = null): CatalogRouteResult {
         val candidates = matcher.match(text, if (selectedTaskId == null) 3 else catalog.tasks.size)
@@ -563,6 +604,8 @@ class CatalogRouter(
             return CatalogRouteResult(true, prompt, best, slots = extracted)
         }
         val result = runner.run(best.task, extracted)
-        return CatalogRouteResult(true, renderer.render(best.task, extracted, result), best, slots = extracted, query = result)
+        val emptyExplanation = if (result.total == 0L && result.rows.isEmpty())
+            emptyDiagnoser?.explain(best.task, extracted) else null
+        return CatalogRouteResult(true, renderer.render(best.task, extracted, result, emptyExplanation), best, slots = extracted, query = result)
     }
 }
