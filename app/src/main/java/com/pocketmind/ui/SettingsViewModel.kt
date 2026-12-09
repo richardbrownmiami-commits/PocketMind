@@ -7,6 +7,10 @@ import com.pocketmind.EncryptedProviderKeyStore
 import com.pocketmind.ProviderClient
 import com.pocketmind.ProviderConfig
 import com.pocketmind.ProviderKind
+import com.pocketmind.catalog.TaskCatalog
+import com.pocketmind.catalog.TaskMatcher
+import com.pocketmind.data.PocketMindDatabase
+import com.pocketmind.data.TaskExampleEntity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -16,6 +20,11 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
+
+data class CatalogTaskSetting(
+    val id: String, val title: String, val kind: String, val examples: List<String>,
+    val usageCount: Int, val enabled: Boolean
+)
 
 data class SettingsUiState(
     val provider: ProviderKind = ProviderKind.OPENROUTER, val apiKey: String = "", val model: String = "",
@@ -34,8 +43,84 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     private val prefs = application.getSharedPreferences("agent_settings", Application.MODE_PRIVATE)
     private val keyStore = EncryptedProviderKeyStore(application.applicationContext)
     private val http = OkHttpClient()
+    private val dao = PocketMindDatabase.get(application).dao()
+    private val _catalogTasks = MutableStateFlow<List<CatalogTaskSetting>>(emptyList())
+    val catalogTasks = _catalogTasks.asStateFlow()
+    private val _catalogExamplesJson = MutableStateFlow("")
+    val catalogExamplesJson = _catalogExamplesJson.asStateFlow()
+    private val _catalogStatus = MutableStateFlow("Task catalog is stored locally.")
+    val catalogStatus = _catalogStatus.asStateFlow()
     private val _state = MutableStateFlow(load())
     val state = _state.asStateFlow()
+
+    init { viewModelScope.launch { refreshCatalogTasks() } }
+
+    private suspend fun refreshCatalogTasks() {
+        runCatching {
+            val catalog = TaskCatalog.fromAssets(getApplication())
+            val learned = dao.allTaskExamples().filter { it.source == "user" && it.failCount < 3 && it.successCount > it.failCount }
+                .groupBy { it.taskId }
+            catalog.tasks.map { task ->
+                CatalogTaskSetting(
+                    id = task.id, title = task.title, kind = task.kind,
+                    examples = task.examples + learned[task.id].orEmpty().map { it.normalizedText },
+                    usageCount = dao.countCatalogTaskUsage("task=" + task.id + ";"),
+                    enabled = prefs.getBoolean("catalog_enabled_" + task.id, true)
+                )
+            }
+        }.onSuccess { _catalogTasks.value = it }
+            .onFailure { _catalogStatus.value = "Could not load task catalog: " + (it.message ?: "invalid catalog") }
+    }
+
+    fun setCatalogTaskEnabled(taskId: String, enabled: Boolean) {
+        prefs.edit().putBoolean("catalog_enabled_" + taskId, enabled).apply()
+        viewModelScope.launch { refreshCatalogTasks() }
+    }
+
+    fun exportCatalogExamples() {
+        viewModelScope.launch {
+            runCatching {
+                val rows = dao.allTaskExamples().filter { it.source == "user" }
+                JSONArray().apply {
+                    rows.forEach { row ->
+                        put(JSONObject().put("taskId", row.taskId).put("normalizedText", row.normalizedText)
+                            .put("successCount", row.successCount).put("failCount", row.failCount))
+                    }
+                }.toString(2)
+            }.onSuccess {
+                _catalogExamplesJson.value = it
+                _catalogStatus.value = "Exported " + dao.allTaskExamples().count { row -> row.source == "user" } + " learned examples."
+            }.onFailure { _catalogStatus.value = "Export failed: " + (it.message ?: "invalid data") }
+        }
+    }
+
+    fun importCatalogExamples(json: String) {
+        viewModelScope.launch {
+            runCatching {
+                val catalog = TaskCatalog.fromAssets(getApplication())
+                val known = catalog.tasks.map { it.id }.toSet()
+                val matcher = TaskMatcher(catalog)
+                val rows = JSONArray(json)
+                require(rows.length() <= 1000) { "Import is limited to 1000 examples" }
+                for (i in 0 until rows.length()) {
+                    val row = rows.getJSONObject(i)
+                    val taskId = row.getString("taskId")
+                    require(taskId in known) { "Unknown task id: " + taskId }
+                    val text = matcher.normalize(row.getString("normalizedText"))
+                    require(text.isNotBlank() && text.length <= 500) { "Invalid example text" }
+                    val success = row.optInt("successCount", 0).coerceIn(0, 100000)
+                    val failure = row.optInt("failCount", 0).coerceIn(0, 100000)
+                    dao.insertTaskExample(TaskExampleEntity(
+                        taskId = taskId, normalizedText = text, source = "user",
+                        createdAt = System.currentTimeMillis(), successCount = success, failCount = failure
+                    ))
+                }
+                refreshCatalogTasks()
+                "Imported " + rows.length() + " learned examples."
+            }.onSuccess { _catalogStatus.value = it }
+                .onFailure { _catalogStatus.value = "Import rejected: " + (it.message ?: "invalid JSON") }
+        }
+    }
 
     private fun load(): SettingsUiState {
         val provider = runCatching { ProviderKind.valueOf(prefs.getString("provider", "OPENROUTER")!!) }.getOrDefault(ProviderKind.OPENROUTER)
