@@ -83,7 +83,28 @@ def _cue(raw, slot):
         return any(ch.isdigit() for ch in text) and any(x in text for x in ("second", "minute", "hour", "min", "sec"))
     return False
 
-def _match_catalog(raw, learned):
+def _match_catalog(raw, learned, disabled):
+    if _PM_CATALOG is None:
+        raise ValueError("catalogue is not loaded")
+    text = _norm(raw)
+    tokens = text.split()
+    candidates = []
+    for task in _PM_CATALOG.get("tasks", []):
+        if task.get("id") in disabled:
+            continue
+        for item in learned or []:
+            if not isinstance(item, dict) or item.get("task_id") != task.get("id"):
+                continue
+            rough_slots = {
+                "actor": _extract_after(raw, (" from ", " by ", " with ", " of "), []),
+                "source": _extract_after(raw, (" from ", " on ", " via "), []),
+                "text": _extract_after(raw, (" containing ", " with the word ", " about ", " regarding ", " mention ", " search for ", " find "), [])
+            }
+            rough_since, rough_until = _time_bounds(raw, 0, 0)
+            rough_slots["since"], rough_slots["until"] = rough_since, rough_until
+            if item.get("normalized_question") == _learning_pattern(raw, rough_slots):
+                return task, 1.0
+
     if _PM_CATALOG is None:
         raise ValueError("catalogue is not loaded")
     text = _norm(raw)
@@ -135,13 +156,7 @@ def _match_catalog(raw, learned):
                 score *= 0.6
         score = max(0.0, min(1.0, score))
         candidates.append((score, task))
-    # A saved template is an exact learned route, not an unverified SQL statement.
-    for item in learned or []:
-        if not isinstance(item, dict):
-            continue
-        task = _PM_TASKS.get(item.get("task_id"))
-        if task and task.get("kind") == "sql" and item.get("normalized_question") == text:
-            return task, 1.0
+    # Learned templates are matched above using their abstracted slot pattern.
     candidates.sort(key=lambda item: (-item[0], item[1].get("id", "")))
     if not candidates:
         return None, 0.0
@@ -247,12 +262,15 @@ def catalog_plan(request):
     if "events" not in schema:
         return {"route": "SCHEMA_UNAVAILABLE", "message": "PocketMind's events view is not available."}
     learned = request.get("learned_templates", [])
+    disabled = request.get("disabled_task_ids", [])
+    if not isinstance(disabled, list):
+        disabled = []
     selected = request.get("selected_task_id")
-    if selected and selected in _PM_TASKS:
+    if selected and selected in _PM_TASKS and selected not in disabled:
         task = _PM_TASKS[selected]
         score = 1.0
     else:
-        task, score = _match_catalog(raw, learned)
+        task, score = _match_catalog(raw, learned, disabled)
     thresholds = _PM_CATALOG.get("thresholds", {})
     if task is None or task.get("kind") != "sql" or score < float(thresholds.get("ask", 0.5)):
         return {"route": "NO_MATCH", "confidence": score}
