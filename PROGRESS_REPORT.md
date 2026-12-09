@@ -698,3 +698,13 @@ Outstanding items are now limited to:
 - Added Robolectric coverage for missing SMS, call-log, and notification access. Audit-log exception text is now redacted through the same privacy path as the question and slot values.
 - CI now restores/caches `~/.android/debug.keystore` under the fixed key `pocketmind-debug-signing-v1`; this is intended to preserve debug APK update compatibility between runners without committing a keystore. Verify the first successful save and a subsequent cache hit before relying on it.
 - The validation workflow for these changes is still in progress. Do not treat compilation/tests/APK as green until the latest head run completes.
+
+
+### Device-aware empty-result diagnostics and signing continuity — 2026-12-09
+
+- Added `CatalogEmptyResultDiagnoser` for the SMS, call-history, and notification domains. If other rows exist, the answer explains that the requested filter had no matches; if the domain is empty, it checks the relevant runtime permission/import state and gives the matching Setup/Inbox fix.
+- Wired the diagnoser into `CatalogRouter` and added Robolectric coverage for missing SMS, call-log, and notification access.
+- Redacted catalog exception details before storing them in `app_log.error`.
+- CI now restores/caches `~/.android/debug.keystore` with stable key `pocketmind-debug-signing-v1`, so later hosted builds can retain the same debug signing identity. It is not a committed keystore file; the cache must first be populated successfully.
+- Commits: `760d9a5a4538dc3a546701fe0dfebe384af3dd6d`, `ba6d7557a6cb97d75fb5afd63b556a0e5c948072`, `2e708e6b0d02a64127c363dc42224bbaf31a39a5`, `669a5a89fac51ab6986aa98b297a4f3d60c570b5`, `bc18b6a73071b975a3bfc4d7dc60888e476fb804`.
+- Workflow [48289846817](https://github.com/richardbrownmiami-commits/PocketMind/actions/runs/48289846817) is the current validation run; it has not yet completed.
