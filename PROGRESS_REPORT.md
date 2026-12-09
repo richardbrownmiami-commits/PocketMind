@@ -793,3 +793,11 @@ Outstanding items are now limited to:
 - Refreshed the 172-row reference corpus for the new scoring behavior. The first validation of the refreshed matcher reported 30/30 fresh cases and 0 SQL failures; its reference check only failed on Python's `0.0` serialization for unknown cases, which has now been corrected in the committed JSONL.
 - Matcher/checker/test commits: `fa707e348dbd8b5300d2d94d49abd5bb35ce0f4f`, `bc926deb6a17d9edd026d9bfea51898b5285a52a`, `2e855212b91559752370ae96117e2565a0e7782b`, `5705b919f19267be2239d70201fd0193cbc31f71`, `c6f2ab17b6b02e4d8d743db42786dbc40504a3ec`.
 - Current-head validation: [48295900197](https://github.com/richardbrownmiami-commits/PocketMind/actions/runs/48295900197), pending.
+
+### Entity-specific slot-group scoring — 2026-12-09
+
+- Found a matcher correctness gap during the final code audit: any resolved slot (for example TIME) could previously satisfy a slot keyword group intended for ACTOR or SOURCE. Kotlin and Python now associate each slot group with the task's required ACTOR/SOURCE/TEXT slot and only count that group when the corresponding entity cue resolves.
+- Added tests for calls/notifications with a time filter but no actor/app, and with the corresponding actor/app. The 172-line reference corpus was regenerated; existing reference decisions and score bands remained unchanged, while the new targeted assertions cover the formerly untested case.
+- Runtime catalog validation now rejects missing SQL count queries or missing tool names; all 24 SQL tasks are required to have a count query.
+- Additional commits: `fa707e348dbd8b5300d2d94d49abd5bb35ce0f4f`, `bc926deb6a17d9edd026d9bfea51898b5285a52a`, `2e855212b91559752370ae96117e2565a0e7782b`, `fef8c62dde47cb6276176d23386f9fa0de2b0e51`.
+- Latest CI after the slot-scoring and tool-log changes is pending; no green claim is made for the latest head yet.
