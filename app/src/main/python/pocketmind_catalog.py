@@ -1,9 +1,5 @@
-"""PocketMind's MicroPython-owned catalogue, SQL planner and answer renderer.
-
-The catalogue is loaded from task_catalog.json at runtime. Python selects the task,
-extracts bounded slots, builds parameterized SQL and renders the returned rows.
-The Android Room adapter only executes validated SQL and returns data.
-"""
+# PocketMind's MicroPython-owned catalogue, SQL planner and answer renderer.
+# Python selects tasks, extracts slots, builds bound SQL and interprets Room results.
 import json
 
 def _u(*codepoints):
@@ -196,7 +192,9 @@ def _extract_after(raw, markers, known):
             start = pos
             marker_used = marker
     if start >= 0:
-        candidate = raw[start + len(marker_used):].strip(" ?.!,")
+        candidate = raw[start:].strip(" ?.!,")
+        if marker_used:
+            candidate = candidate[len(marker_used):].strip(" ?.!,")
         for stop in (" today", " yesterday", " tonight", " last ", " past ", " this ", " since ", " between "):
             pos = candidate.lower().find(stop)
             if pos >= 0:
