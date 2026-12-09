@@ -99,6 +99,19 @@ data class TaskExampleEntity(
     val source: String, val createdAt: Long, val successCount: Int = 0, val failCount: Int = 0
 )
 
+@Entity(tableName = "python_query_templates", indices = [Index("taskId"), Index(value = ["normalizedQuestion"], unique = true)])
+data class PythonQueryTemplateEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val taskId: String,
+    val normalizedQuestion: String,
+    val sql: String,
+    val countSql: String,
+    val answerTemplate: String,
+    val slotSchema: String,
+    val createdAt: Long,
+    val successfulRuns: Int = 1
+)
+
 @Fts4(contentEntity = NotificationEntity::class)
 @Entity(tableName = "notification_fts")
 data class NotificationFtsEntity(
@@ -217,6 +230,15 @@ interface PocketMindDao {
 
     @Query("DELETE FROM task_examples WHERE id = :id")
     suspend fun deleteTaskExample(id: Long)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertPythonQueryTemplate(item: PythonQueryTemplateEntity): Long
+
+    @Query("SELECT * FROM python_query_templates ORDER BY createdAt DESC LIMIT 200")
+    suspend fun pythonQueryTemplates(): List<PythonQueryTemplateEntity>
+
+    @Query("UPDATE python_query_templates SET successfulRuns = successfulRuns + 1 WHERE normalizedQuestion = :normalizedQuestion")
+    suspend fun incrementPythonQueryTemplateSuccess(normalizedQuestion: String)
 
     @Query("SELECT * FROM app_log ORDER BY timestamp DESC LIMIT MIN(:limit, 5000)")
     suspend fun recentAppLogs(limit: Int = 5000): List<AppLogEntity>
@@ -355,10 +377,11 @@ interface PocketMindDao {
         ReminderEntity::class, AlarmEntity::class, CalcHistoryEntity::class,
         MemoryEntity::class, ToolLogEntity::class, ChatMessageEntity::class,
         NotificationFtsEntity::class, SmsFtsEntity::class,
-        CallFtsEntity::class, MemoryFtsEntity::class, AppLogEntity::class, TaskExampleEntity::class
+        CallFtsEntity::class, MemoryFtsEntity::class, AppLogEntity::class, TaskExampleEntity::class,
+        PythonQueryTemplateEntity::class
     ],
     views = [EventView::class],
-    version = 6,
+    version = 7,
     exportSchema = true
 )
 abstract class PocketMindDatabase : RoomDatabase() {
@@ -399,6 +422,13 @@ abstract class PocketMindDatabase : RoomDatabase() {
                 createEventsView(db)
             }
         }
+        internal val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS python_query_templates (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, taskId TEXT NOT NULL, normalizedQuestion TEXT NOT NULL, sql TEXT NOT NULL, countSql TEXT NOT NULL, answerTemplate TEXT NOT NULL, slotSchema TEXT NOT NULL, createdAt INTEGER NOT NULL, successfulRuns INTEGER NOT NULL)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_python_query_templates_taskId ON python_query_templates(taskId)")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_python_query_templates_normalizedQuestion ON python_query_templates(normalizedQuestion)")
+            }
+        }
         private fun createEventsView(db: SupportSQLiteDatabase) {
             db.execSQL("DROP VIEW IF EXISTS events")
             db.execSQL("CREATE VIEW events AS SELECT id AS event_id, 'notification' AS event_type, receivedAt AS ts, appName AS source, NULL AS actor, title, body, CASE WHEN isRead=1 THEN 'read' ELSE 'unread' END AS status, NULL AS direction, NULL AS duration_s, 'notifications' AS ref_table, id AS ref_id FROM notifications UNION ALL SELECT id, 'sms', receivedAt, NULL, COALESCE(contactName,address), NULL, body, CASE WHEN isRead=1 THEN 'read' ELSE 'unread' END, CASE WHEN messageType=2 THEN 'outgoing' ELSE 'incoming' END, NULL, 'sms', id FROM sms UNION ALL SELECT id, 'call', date, NULL, COALESCE(contactName,number), NULL, NULL, CASE WHEN callType=3 THEN 'missed' WHEN callType=2 THEN 'outgoing' ELSE 'answered' END, CASE WHEN callType=2 THEN 'outgoing' ELSE 'incoming' END, durationSeconds, 'calls', id FROM calls UNION ALL SELECT id, 'reminder', triggerAt, NULL, NULL, title, notes, CASE WHEN completed=1 THEN 'completed' ELSE 'pending' END, NULL, NULL, 'reminders', id FROM reminders UNION ALL SELECT id, CASE WHEN isTimer=1 THEN 'timer' ELSE 'alarm' END, triggerAt, NULL, NULL, label, NULL, CASE WHEN enabled=1 THEN 'enabled' ELSE 'disabled' END, NULL, NULL, 'alarms', id FROM alarms UNION ALL SELECT id, 'app_log', timestamp, NULL, NULL, redactedText, error, route, NULL, elapsedMs, 'app_log', id FROM app_log")
@@ -408,7 +438,7 @@ abstract class PocketMindDatabase : RoomDatabase() {
             INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
                     context.applicationContext, PocketMindDatabase::class.java, "pocketmind.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
                 .addCallback(object : RoomDatabase.Callback() {
                     override fun onCreate(db: SupportSQLiteDatabase) { createEventsView(db) }
                     override fun onOpen(db: SupportSQLiteDatabase) { createEventsView(db) }
