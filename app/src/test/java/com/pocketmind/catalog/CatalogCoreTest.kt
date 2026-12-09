@@ -182,6 +182,29 @@ class CatalogCoreTest {
         )!!
         assertEquals("calls_missed_list", missedWithoutActor.taskId)
         assertTrue(!missedWithoutActor.question.contains("from Only missed"))
+
+        val callList = CatalogFollowUpResolver.expand(
+            "how many calls from Sam last 4 hours", "calls_count", null, "Show the list"
+        )!!
+        assertEquals("calls_last", callList.taskId)
+        assertTrue(callList.question.contains("from Sam"))
+        assertTrue(callList.question.contains("last 4 hours"))
+
+        val unreadInbox = CatalogFollowUpResolver.expand(
+            "inbox summary yesterday", "inbox_summary", null, "Unread messages"
+        )!!
+        assertEquals("sms_unread", unreadInbox.taskId)
+        assertTrue(unreadInbox.question.contains("yesterday"))
+
+        val reminder = CatalogFollowUpResolver.expand(
+            "show pending reminders", "reminders_pending", null, "Add a reminder"
+        )!!
+        assertEquals("reminder_create", reminder.taskId)
+
+        val alarm = CatalogFollowUpResolver.expand(
+            "show enabled alarms", "alarms_enabled", null, "Set a new alarm"
+        )!!
+        assertEquals("alarm_create", alarm.taskId)
     }
 
     @Test fun compoundSplitterInheritsSharedTimeWindow() {
