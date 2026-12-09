@@ -634,3 +634,8 @@ Run the full build workflow and resolve any Python, MicroPython, Kotlin, or Robo
 - Workflow [48282907389](https://github.com/richardbrownmiami-commits/PocketMind/actions/runs/48282907389) passed the Python catalog checker (24/24 SQL templates, 96/96 built-in examples, 6/6 held-out, 29/30 fresh, 0/40 chat false auto-runs) and the pinned MicroPython 1.24.1 host smoke test.
 - Kotlin compilation then found one type error in the new matcher: the group-weight total indexed a CatalogGroup as though it were an integer. Corrected the aggregation to sum each group's weight directly.
 - Fix commit: 976f9e98faa013a7c2c11fb8f239c4453aeb1c14. A new CI run is required before claiming Kotlin compile, Room/KSP, JVM tests, or APK success.
+
+### Matcher sequence return correction — 2026-12-09
+
+- Follow-up workflow [48283503773](https://github.com/richardbrownmiami-commits/PocketMind/actions/runs/48283503773) confirmed the group-weight type correction, then found a second compile error: TaskMatcher returned a Kotlin Sequence where its declared API requires List. Materialized the sorted, bounded sequence with toList(); this preserves ordering and the requested result limit.
+- Fix commit: 41e16227144dad0ddb6a9fce9327fca0e291e0a6. Kotlin/KSP, JVM tests and APK validation remain pending the new run.
