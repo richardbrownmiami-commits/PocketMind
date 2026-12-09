@@ -446,7 +446,7 @@ def catalog_plan(request):
             break
     if missing:
         prompts = {"ACTOR": "Which person should I look for?", "SOURCE": "Which app should I check?", "TEXT": "What word or phrase should I search for?", "TIME": "What time period should I use?"}
-        return {"route": "ASK", "task_id": task.get("id"), "title": task.get("title"), "confidence": score, "missing_slot": missing, "answer": prompts.get(missing, "Please clarify the question."), "slots": slots, "buttons": task.get("buttons", [])}
+        return {"route": "ASK", "task_id": task.get("id"), "title": task.get("title"), "confidence": score, "missing_slot": missing, "answer": prompts.get(missing, "Please clarify the question."), "slots": slots, "slot_schema": task.get("slots", []), "buttons": task.get("buttons", [])}
     sql, args = _build_query(task.get("sql", ""), slots)
     count_sql, count_args = _build_query(task.get("count_sql", ""), slots)
     if len(sql) > 4096 or len(count_sql) > 4096 or len(args) > 16 or len(count_args) > 16:
@@ -456,7 +456,7 @@ def catalog_plan(request):
         "confidence": score, "sql": sql, "args": args,
         "count_sql": count_sql, "count_args": count_args,
         "answer_template": task.get("answer", ""), "slots": slots,
-        "buttons": task.get("buttons", []),
+        "slot_schema": task.get("slots", []), "buttons": task.get("buttons", []),
         "learn_template": {
             "task_id": task.get("id"), "normalized_question": _learning_pattern(raw, slots),
             "sql": task.get("sql", ""), "count_sql": task.get("count_sql", ""),
