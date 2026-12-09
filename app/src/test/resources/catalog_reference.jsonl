@@ -150,3 +150,23 @@
 {"question":"explain what sms stands for","expected":"CHAT","task":"sms_count","score":0.055,"band":"unknown"}
 {"question":"should i buy a new phone","expected":"CHAT","task":null,"score":0,"band":"unknown"}
 {"question":"i missed the bus today","expected":"CHAT","task":null,"score":0,"band":"unknown"}
+{"question":"i hate it when people don't reply to my messages","expected":"CHAT","task":"sms_count","score":0.441667,"band":"unknown"}
+{"question":"how can i reduce notifications on my phone","expected":"CHAT","task":"notif_by_app","score":0.471429,"band":"unknown"}
+{"question":"what does missed call mean","expected":"CHAT","task":"calls_missed_list","score":0.48,"band":"unknown"}
+{"question":"my mom called me a genius","expected":"CHAT","task":"calls_last","score":0.055,"band":"unknown"}
+{"question":"write me a poem about calls","expected":"CHAT","task":"calls_outgoing","score":0.055,"band":"unknown"}
+{"question":"is it rude to ignore a text","expected":"CHAT","task":"sms_last","score":0.45,"band":"unknown"}
+{"question":"tell me something funny","expected":"CHAT","task":null,"score":0,"band":"unknown"}
+{"question":"i got a new phone yesterday","expected":"CHAT","task":null,"score":0,"band":"unknown"}
+{"question":"can you help me plan my day","expected":"CHAT","task":null,"score":0,"band":"unknown"}
+{"question":"why is my battery draining so fast","expected":"CHAT","task":null,"score":0,"band":"unknown"}
+{"question":"what is a reminder app","expected":"CHAT","task":"reminders_pending","score":0.45,"band":"unknown"}
+{"question":"do you like music","expected":"CHAT","task":null,"score":0,"band":"unknown"}
+{"question":"good morning how did you sleep","expected":"CHAT","task":null,"score":0,"band":"unknown"}
+{"question":"i will call you later","expected":"CHAT","task":"calls_duration","score":0.055,"band":"unknown"}
+{"question":"thank you so much","expected":"CHAT","task":null,"score":0,"band":"unknown"}
+{"question":"how do alarms work on android","expected":"CHAT","task":"alarms_enabled","score":0.0625,"band":"unknown"}
+{"question":"i am happy today","expected":"CHAT","task":null,"score":0,"band":"unknown"}
+{"question":"explain what sms stands for","expected":"CHAT","task":"sms_count","score":0.055,"band":"unknown"}
+{"question":"should i buy a new phone","expected":"CHAT","task":null,"score":0,"band":"unknown"}
+{"question":"i missed the bus today","expected":"CHAT","task":null,"score":0,"band":"unknown"}
