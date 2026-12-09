@@ -3,7 +3,12 @@ package com.pocketmind.ui
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.pocketmind.AgentRunner
 import com.pocketmind.EncryptedProviderKeyStore
+import com.pocketmind.ProviderClient
+import com.pocketmind.ProviderConfig
+import com.pocketmind.ProviderKind
+import com.pocketmind.ProviderToolCall
 import com.pocketmind.LocalAnswerEngine
 import com.pocketmind.LocalConversationResponder
 import com.pocketmind.LocalIntent
@@ -361,18 +366,89 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 microPythonContext = null
                 localConversationContext = null
+                val providerAnswer = runProviderFallback(text, toolRegistry)
+                if (providerAnswer != null) {
+                    dao.insertChatMessage(ChatMessageEntity(role = "user", source = "user", content = text))
+                    dao.insertChatMessage(ChatMessageEntity(role = "assistant", source = "provider", content = providerAnswer))
+                    lastFailedMessage = null
+                    _status.value = "Answered by configured AI provider"
+                    return@launch
+                }
                 val localReply = LocalConversationResponder.reply(text)
-                    ?: "I can work offline with PocketMind's saved SMS, calls, notifications, reminders, alarms, timers and memories. I can also search the web or fetch a public HTTPS page. I don't have an AI model enabled, so this request isn't supported by the local command handlers yet."
+                    ?: "I can work offline with PocketMind's saved SMS, calls, notifications, reminders, alarms, timers and memories. Add an AI provider key in Settings for open-ended chat."
                 dao.insertChatMessage(ChatMessageEntity(role = "user", source = "user", content = text))
                 dao.insertChatMessage(ChatMessageEntity(role = "assistant", source = "local", content = localReply))
                 lastFailedMessage = null
-                _status.value = "Answered locally; no AI provider used"
+                _status.value = "Answered locally; no AI provider configured"
             } catch (e: Exception) {
                 lastFailedMessage = text
                 _error.value = true
                 _status.value = "Request failed: " + (e.message ?: "unknown error").take(180)
                 settings.edit().putString("last_provider_error", _status.value).apply()
             } finally { _sending.value = false }
+        }
+    }
+
+    private suspend fun runProviderFallback(text: String, toolRegistry: ToolRegistry): String? {
+        val primaryKind = runCatching {
+            ProviderKind.valueOf(settings.getString("provider", "OPENROUTER") ?: "OPENROUTER")
+        }.getOrNull() ?: return null
+        val primaryKey = runCatching {
+            keyStore.read(primaryKind.name.lowercase()) ?: keyStore.read("primary")
+        }.getOrNull().orEmpty()
+        val primaryModel = settings.getString("model", "").orEmpty()
+        if (primaryKey.isBlank() || primaryModel.isBlank()) return null
+        val primary = runCatching {
+            ProviderConfig(
+                primaryKind, settings.getString("base_url", primaryKind.endpoint).orEmpty(),
+                primaryModel, primaryKey
+            ).validated()
+        }.getOrNull() ?: return null
+
+        val fallback = if (settings.getBoolean("fallback_enabled", true)) {
+            val kind = runCatching {
+                ProviderKind.valueOf(settings.getString("fallback_provider", "GROQ") ?: "GROQ")
+            }.getOrNull()
+            val key = runCatching {
+                keyStore.read("fallback") ?: kind?.let { keyStore.read(it.name.lowercase()) }
+            }.getOrNull().orEmpty()
+            val model = settings.getString("fallback_model", "").orEmpty()
+            if (kind != null && key.isNotBlank() && model.isNotBlank()) {
+                runCatching {
+                    ProviderConfig(kind, settings.getString("fallback_base_url", kind.endpoint).orEmpty(), model, key).validated()
+                }.getOrNull()
+            } else null
+        } else null
+
+        val history = JSONArray()
+        dao.recentChatMessages(18).asReversed().forEach { message ->
+            if (message.role == "user" || message.role == "assistant") {
+                history.put(JSONObject().put("role", message.role).put("content", message.content))
+            }
+        }
+        val runner = AgentRunner(
+            provider = ProviderClient(), registry = toolRegistry,
+            blockPrivateData = settings.getBoolean("block_private_data", true),
+            redactPersonalData = settings.getBoolean("redact_personal_data", true)
+        )
+        val turn = runner.runTurn(
+            previousMessages = history, userText = text, config = primary,
+            fallback = listOfNotNull(fallback),
+            onToolStatus = { label -> _status.value = label },
+            confirmWrite = { call -> confirmProviderTool(call) }
+        )
+        return turn.response.take(8000)
+    }
+
+    private suspend fun confirmProviderTool(call: ProviderToolCall): Boolean {
+        val deferred = CompletableDeferred<Boolean>()
+        confirmationResult = deferred
+        _confirmation.value = "Allow this local action?\\n\\n" + call.name + "\\n" + call.arguments.toString(2)
+        return try {
+            deferred.await()
+        } finally {
+            if (confirmationResult === deferred) confirmationResult = null
+            _confirmation.value = null
         }
     }
 
