@@ -446,7 +446,7 @@ object CatalogFollowUpResolver {
         if (previous.isBlank() || task.isBlank() || input.isBlank()) return null
 
         val timeOnly = Regex(
-            "(?i)^(?:and\\s+|what\\s+about\\s+|for\\s+)?(today|yesterday|tonight|last\\s+night|last\\s+week|last\\s+month|last\\s+year|this\\s+week|this\\s+month|since\\s+morning|since\\s+noon|since\\s+evening|this\\s+morning|this\\s+afternoon|this\\s+evening|yesterday\\s+morning|yesterday\\s+evening|(?:last|past)\\s*\\d+\\s*(?:hours?|hrs?|minutes?|mins?|days?)|\\d+\\s*(?:hours?|hrs?|minutes?|mins?|days?)\\s+ago)$"
+            "(?i)^(?:(?:and|only)\\s+|what\\s+about\\s+|for\\s+)?(today|yesterday|tonight|last\\s+night|last\\s+week|last\\s+month|last\\s+year|this\\s+week|this\\s+month|since\\s+morning|since\\s+noon|since\\s+evening|this\\s+morning|this\\s+afternoon|this\\s+evening|yesterday\\s+morning|yesterday\\s+evening|(?:last|past)\\s*\\d+\\s*(?:hours?|hrs?|minutes?|mins?|days?)|\\d+\\s*(?:hours?|hrs?|minutes?|mins?|days?)\\s+ago)$"
         ).matchEntire(input)
         if (timeOnly != null) {
             val base = timePattern.replace(previous, " ").replace(Regex("\\s+"), " ").trim().trimEnd('?', '.', ',')
@@ -469,9 +469,28 @@ object CatalogFollowUpResolver {
             return CatalogFollowUp((previous + " containing " + input).trim(), task)
         }
 
-        if (Regex("(?i)^(?:just\\s+)?missed\\s+ones$").matches(input) && task.startsWith("calls_")) {
+        if (Regex("(?i)^(?:(?:just|only)\\s+)?(?:missed\\s+ones|missed\\s+calls?)$").matches(input) && task.startsWith("calls_")) {
+            val filter = filterPattern.find(previous)?.value?.trim().orEmpty()
             val time = timePattern.find(previous)?.value.orEmpty()
-            return CatalogFollowUp(("show missed calls " + time).trim(), "calls_missed_list")
+            val target = if (task == "calls_count") "calls_missed_count" else "calls_missed_list"
+            return CatalogFollowUp(listOf("show missed calls", filter, time).filter { it.isNotBlank() }.joinToString(" "), target)
+        }
+
+        val inheritedFilter = filterPattern.find(previous)?.value?.trim().orEmpty()
+        val inheritedTime = timePattern.find(previous)?.value.orEmpty()
+        when {
+            input.equals("only unread", true) && task.startsWith("sms_") ->
+                return CatalogFollowUp(listOf("show unread messages", inheritedFilter, inheritedTime).filter { it.isNotBlank() }.joinToString(" "), "sms_unread")
+            input.equals("only unread", true) && task.startsWith("notif_") ->
+                return CatalogFollowUp(listOf("show unread notifications", inheritedFilter, inheritedTime).filter { it.isNotBlank() }.joinToString(" "), "notif_unread")
+            input.equals("per app", true) && task.startsWith("notif_") ->
+                return CatalogFollowUp(listOf("notifications per app", inheritedTime).filter { it.isNotBlank() }.joinToString(" "), "notif_group_by_app")
+            input.equals("total talk time", true) && task.startsWith("calls_") ->
+                return CatalogFollowUp(listOf("total talk time calls", inheritedFilter, inheritedTime).filter { it.isNotBlank() }.joinToString(" "), "calls_duration")
+            input.equals("count only", true) && task == "calls_missed_list" ->
+                return CatalogFollowUp(listOf("how many missed calls", inheritedFilter, inheritedTime).filter { it.isNotBlank() }.joinToString(" "), "calls_missed_count")
+            input.equals("show them", true) && task == "calls_missed_count" ->
+                return CatalogFollowUp(listOf("show missed calls", inheritedFilter, inheritedTime).filter { it.isNotBlank() }.joinToString(" "), "calls_missed_list")
         }
 
         if (Regex("(?i)^(?:and\\s+)?how\\s+many(?:\\s+more)?$").matches(input)) {
