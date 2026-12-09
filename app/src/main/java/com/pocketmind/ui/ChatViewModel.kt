@@ -727,7 +727,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             taskMatcher.setLearnedExamples(learned)
             _status.value = when {
                 positive -> "Thanks — saved as a local example"
-                updated?.failCount ?: 0 >= 3 -> "Thanks — this learned example is disabled after three incorrect matches"
+                (updated?.failCount ?: 0) >= 3 -> "Thanks — this learned example is disabled after three incorrect matches"
                 else -> "Thanks — feedback applied to this local example"
             }
         }
