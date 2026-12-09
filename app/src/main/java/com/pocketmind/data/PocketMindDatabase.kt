@@ -151,6 +151,24 @@ interface PocketMindDao {
     @Query("SELECT * FROM task_examples WHERE taskId = :taskId ORDER BY createdAt DESC LIMIT 100")
     suspend fun taskExamples(taskId: String): List<TaskExampleEntity>
 
+    @Query("SELECT * FROM task_examples ORDER BY createdAt DESC LIMIT 1000")
+    suspend fun allTaskExamples(): List<TaskExampleEntity>
+
+    @Query("SELECT * FROM task_examples WHERE normalizedText = :normalizedText LIMIT 1")
+    suspend fun findTaskExample(normalizedText: String): TaskExampleEntity?
+
+    @Query("UPDATE task_examples SET successCount = successCount + 1 WHERE id = :id")
+    suspend fun incrementTaskExampleSuccess(id: Long)
+
+    @Query("UPDATE task_examples SET failCount = failCount + 1 WHERE id = :id")
+    suspend fun incrementTaskExampleFailure(id: Long)
+
+    @Query("DELETE FROM task_examples WHERE id = :id")
+    suspend fun deleteTaskExample(id: Long)
+
+    @Query("SELECT * FROM app_log ORDER BY timestamp DESC LIMIT MIN(:limit, 5000)")
+    suspend fun recentAppLogs(limit: Int = 5000): List<AppLogEntity>
+
     @Insert
     suspend fun insertAppLog(item: AppLogEntity): Long
 
