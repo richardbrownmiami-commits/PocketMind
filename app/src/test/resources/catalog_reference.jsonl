@@ -8,7 +8,7 @@
 {"question":"who called me and i missed it","expected":"calls_missed_list","task":"calls_missed_list","score":1,"band":"auto"}
 {"question":"show missed calls in the last 4 hours","expected":"calls_missed_list","task":"calls_missed_list","score":1,"band":"auto"}
 {"question":"calls from raj","expected":"calls_by_person","task":"calls_by_person","score":1,"band":"auto"}
-{"question":"did mom call me today","expected":"calls_by_person","task":"calls_by_person","score":0.6,"band":"ask"}
+{"question":"did mom call me today","expected":"calls_by_person","task":"calls_by_person","score":1,"band":"auto"}
 {"question":"show calls with priya this week","expected":"calls_by_person","task":"calls_by_person","score":1,"band":"auto"}
 {"question":"who called me last","expected":"calls_last","task":"calls_last","score":1,"band":"auto"}
 {"question":"what was my last call","expected":"calls_last","task":"calls_last","score":1,"band":"auto"}
@@ -26,7 +26,7 @@
 {"question":"how many unread sms do i have","expected":"sms_unread","task":"sms_unread","score":1,"band":"auto"}
 {"question":"show my new texts","expected":"sms_unread","task":"sms_unread","score":1,"band":"auto"}
 {"question":"messages from mom","expected":"sms_by_person","task":"sms_by_person","score":1,"band":"auto"}
-{"question":"what did raj text me today","expected":"sms_by_person","task":"sms_by_person","score":0.6,"band":"ask"}
+{"question":"what did raj text me today","expected":"sms_by_person","task":"sms_by_person","score":1,"band":"auto"}
 {"question":"show sms from priya","expected":"sms_by_person","task":"sms_by_person","score":1,"band":"auto"}
 {"question":"read my latest message","expected":"sms_last","task":"sms_last","score":1,"band":"auto"}
 {"question":"what was my last sms","expected":"sms_last","task":"sms_last","score":1,"band":"auto"}
@@ -41,8 +41,8 @@
 {"question":"show my new alerts","expected":"notif_unread","task":"notif_unread","score":1,"band":"auto"}
 {"question":"how many unseen notifications","expected":"notif_unread","task":"notif_unread","score":1,"band":"auto"}
 {"question":"notifications from whatsapp","expected":"notif_by_app","task":"notif_by_app","score":1,"band":"auto"}
-{"question":"what did alive notify me in the last 4 hours","expected":"notif_by_app","task":"notif_by_app","score":0.6,"band":"ask"}
-{"question":"show gmail alerts today","expected":"notif_by_app","task":"notif_unread","score":0.4625,"band":"unknown"}
+{"question":"what did alive notify me in the last 4 hours","expected":"notif_by_app","task":"notif_by_app","score":1,"band":"auto"}
+{"question":"show gmail alerts today","expected":"notif_by_app","task":"notif_by_app","score":1,"band":"auto"}
 {"question":"what is my last notification","expected":"notif_last","task":"notif_last","score":1,"band":"auto"}
 {"question":"show the latest alert","expected":"notif_last","task":"notif_last","score":1,"band":"auto"}
 {"question":"most recent notification","expected":"notif_last","task":"notif_last","score":1,"band":"auto"}
@@ -100,7 +100,7 @@
 {"question":"show missed calls","expected":"calls_missed_list","task":"calls_missed_list","score":0.95,"band":"auto"}
 {"question":"texts with the word otp","expected":"sms_search","task":"sms_search","score":0.94,"band":"auto"}
 {"question":"which app sent the most alerts","expected":"notif_group_by_app","task":"notif_group_by_app","score":0.914286,"band":"auto"}
-{"question":"did anyone ring me while i was in the meeting","expected":"calls_missed_list","task":"calls_by_person","score":0.51,"band":"ask"}
+{"question":"did anyone ring me while i was in the meeting","expected":"calls_missed_list","task":"calls_by_person","score":0.85,"band":"auto"}
 {"question":"what's the total number of calls i received this month","expected":"calls_count","task":"calls_count","score":0.925,"band":"auto"}
 {"question":"how many messages came from mom yesterday","expected":"sms_by_person","task":"sms_count","score":0.914286,"band":"auto"}
 {"question":"tell me my latest sms please","expected":"sms_last","task":"sms_last","score":0.88,"band":"auto"}
@@ -118,7 +118,7 @@
 {"question":"who invented the telephone","expected":"wikipedia","task":"wikipedia","score":0.875,"band":"auto"}
 {"question":"catch me up on what i missed","expected":"inbox_summary","task":"inbox_summary","score":0.85,"band":"auto"}
 {"question":"texts containing otp","expected":"sms_search","task":"sms_search","score":0.88,"band":"auto"}
-{"question":"did raj message me today","expected":"sms_by_person","task":"sms_by_person","score":0.555,"band":"ask"}
+{"question":"did raj message me today","expected":"sms_by_person","task":"sms_by_person","score":0.925,"band":"auto"}
 {"question":"count of unread texts","expected":"sms_unread","task":"sms_unread","score":0.8875,"band":"auto"}
 {"question":"missed calls count for today","expected":"calls_missed_count","task":"calls_missed_count","score":0.94,"band":"auto"}
 {"question":"what was the last notification from alive","expected":"notif_by_app","task":"notif_last","score":0.91,"band":"auto"}
