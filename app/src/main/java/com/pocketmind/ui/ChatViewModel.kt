@@ -202,6 +202,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     if (providerAnswer != null) {
                         dao.insertChatMessage(ChatMessageEntity(role = "user", source = "user", content = text))
                         dao.insertChatMessage(ChatMessageEntity(role = "assistant", source = "provider", content = providerAnswer))
+                        dao.updateLatestAppLogAnswerSource(hashQuestion(text), "provider")
                         lastFailedMessage = null
                         _status.value = "Answered by configured AI provider"
                     } else {
@@ -352,7 +353,12 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                             sqlText = "", argCount = arguments.length(), rowCount = if (result.succeeded) 1L else 0L,
                             elapsedMs = elapsed, followUpButtons = match.task.buttons
                         ))
-                        logCatalogDecision(routedText, match, route, elapsed, if (result.succeeded) "catalog_tool" else "catalog_tool_error")
+                        logCatalogDecision(
+                            routedText, match, route, elapsed,
+                            if (result.succeeded) "catalog_tool" else "catalog_tool_error",
+                            argCountOverride = arguments.length(),
+                            resultCountOverride = if (result.succeeded) 1 else 0
+                        )
                         lastFailedMessage = null
                         _status.value = if (result.succeeded) "Catalog tool completed locally" else "Catalog tool failed"
                         return@launch
@@ -382,7 +388,10 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                             sqlText = "", argCount = 1, rowCount = rows.length().toLong(),
                             elapsedMs = elapsed, followUpButtons = match.task.buttons
                         ))
-                        logCatalogDecision(routedText, match, route, elapsed, "catalog_web", answerSource = "web")
+                        logCatalogDecision(
+                            routedText, match, route, elapsed, "catalog_web", answerSource = "web",
+                            argCountOverride = 1, resultCountOverride = rows.length()
+                        )
                         lastFailedMessage = null
                         _status.value = "Completed catalog-routed web lookup"
                         return@launch
@@ -675,7 +684,9 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         elapsedMs: Long,
         routeName: String,
         answerSource: String = "local",
-        error: String? = null
+        error: String? = null,
+        argCountOverride: Int? = null,
+        resultCountOverride: Int? = null
     ) {
         val slots = route.slots
         val redactPrivate = settings.getBoolean("block_private_data", true) ||
@@ -694,8 +705,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             put("text", redact(slots?.text) ?: JSONObject.NULL)
             put("missing", slots?.missing ?: JSONObject.NULL)
         }
-        val digest = MessageDigest.getInstance("SHA-256").digest(question.toByteArray(Charsets.UTF_8))
-            .joinToString("") { "%02x".format(it) }
+        val digest = hashQuestion(question)
         val redacted = redact(question).orEmpty().take(500)
         dao.insertAppLog(
             AppLogEntity(
@@ -703,13 +713,17 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 route = routeName, confidence = match?.score ?: 0.0,
                 reasons = "task=${match?.task?.id ?: "none"}; band=${match?.band ?: "unknown"}",
                 querySpecsJson = querySpecs.toString(), sqlText = route.query?.sql.orEmpty().take(4000),
-                argCount = route.query?.argCount ?: 0,
-                resultCount = (route.query?.total ?: 0L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
+                argCount = argCountOverride ?: route.query?.argCount ?: 0,
+                resultCount = resultCountOverride ?: (route.query?.total ?: 0L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
                 answerSource = answerSource, elapsedMs = elapsedMs, error = redact(error)?.take(5000)
             )
         )
         dao.trimAppLog()
     }
+
+    private fun hashQuestion(question: String): String =
+        MessageDigest.getInstance("SHA-256").digest(question.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
 
     fun submitCatalogFeedback(messageId: Long, positive: Boolean, note: String? = null) {
         val info = _catalogMessages.value[messageId] ?: return
@@ -744,9 +758,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     if (settings.getBoolean("block_private_data", true) || settings.getBoolean("redact_personal_data", true))
                         PrivacyRedactor.redactPrivateData(it) else it
                 }
-                val questionHash = MessageDigest.getInstance("SHA-256")
-                    .digest(info.question.toByteArray(Charsets.UTF_8))
-                    .joinToString("") { "%02x".format(it) }
+                val questionHash = hashQuestion(info.question)
                 dao.insertAppLog(AppLogEntity(
                     timestamp = System.currentTimeMillis(), questionHash = questionHash,
                     redactedText = redactedNote, route = "catalog_feedback", confidence = info.score,
