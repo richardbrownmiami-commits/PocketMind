@@ -156,6 +156,7 @@ jobs:
             printf '%s\n' "$entries" | tee -a apk-entries.txt
             grep -Fxq "$expected" <<< "$entries"
             grep -Fxq 'assets/pocketmind_engine.py' <<< "$entries"
+            grep -Fxq 'assets/task_catalog.json' <<< "$entries"
             unexpected="$(grep -E '^lib/' <<< "$entries" | grep -Fvx "$expected" || true)"
             if [[ -n "$unexpected" ]]; then echo "Unexpected native library: $unexpected"; exit 1; fi
           test -s app/build/outputs/apk/debug/app-debug.apk
