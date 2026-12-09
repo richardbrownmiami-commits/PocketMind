@@ -172,6 +172,9 @@ interface PocketMindDao {
     @Insert
     suspend fun insertAppLog(item: AppLogEntity): Long
 
+    @Query("DELETE FROM app_log WHERE id NOT IN (SELECT id FROM app_log ORDER BY timestamp DESC, id DESC LIMIT 5000)")
+    suspend fun trimAppLog()
+
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertNotification(item: NotificationEntity): Long
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertSms(item: SmsEntity): Long
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertCall(item: CallEntity): Long
