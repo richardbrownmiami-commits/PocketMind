@@ -261,6 +261,12 @@ def catalog_plan(request):
     slots = {}
     since, until = _time_bounds(raw, request.get("now_ms", 0), request.get("timezone_offset_minutes", 0))
     slots["since"], slots["until"] = since, until
+    for phrase in ("day before yesterday", "yesterday", "today", "last night", "last week", "this week", "last month", "this month", "tonight", "this morning", "this afternoon", "this evening"):
+        if phrase in raw.lower():
+            slots["time_text"] = " " + phrase
+            break
+    if "time_text" not in slots:
+        slots["time_text"] = ""
     if "ACTOR" in task.get("slots", []):
         slots["actor"] = _extract_after(raw, (" from ", " by ", " with ", " of "), known_actors)
     if "SOURCE" in task.get("slots", []):
@@ -281,7 +287,7 @@ def catalog_plan(request):
             break
     if missing:
         prompts = {"ACTOR": "Which person should I look for?", "SOURCE": "Which app should I check?", "TEXT": "What word or phrase should I search for?", "TIME": "What time period should I use?"}
-        return {"route": "ASK", "task_id": task.get("id"), "title": task.get("title"), "confidence": score, "missing_slot": missing, "answer": prompts.get(missing, "Please clarify the question."), "slots": slots}
+        return {"route": "ASK", "task_id": task.get("id"), "title": task.get("title"), "confidence": score, "missing_slot": missing, "answer": prompts.get(missing, "Please clarify the question."), "slots": slots, "buttons": task.get("buttons", [])}
     sql, args = _build_query(task.get("sql", ""), slots)
     count_sql, count_args = _build_query(task.get("count_sql", ""), slots)
     if len(sql) > 4096 or len(count_sql) > 4096 or len(args) > 16 or len(count_args) > 16:
@@ -291,6 +297,7 @@ def catalog_plan(request):
         "confidence": score, "sql": sql, "args": args,
         "count_sql": count_sql, "count_args": count_args,
         "answer_template": task.get("answer", ""), "slots": slots,
+        "buttons": task.get("buttons", []),
         "learn_template": {
             "task_id": task.get("id"), "normalized_question": _learning_pattern(raw, slots),
             "sql": task.get("sql", ""), "count_sql": task.get("count_sql", ""),
@@ -328,7 +335,7 @@ def catalog_answer(request):
         formatted.append(" — ".join(parts))
     replacements = {
         "total": str(total), "rows": "; ".join(formatted) if formatted else "No rows",
-        "time_text": "", "actor": slots.get("actor") or "that person",
+        "time_text": slots.get("time_text", ""), "actor": slots.get("actor") or "that person",
         "source": slots.get("source") or "that app", "time_rel": relative(first.get("ts")),
         "status": str(first.get("status") or ""), "body": str(first.get("body") or "")[:240],
         "seconds": str(first.get("seconds") or first.get("duration_s") or "0"),
