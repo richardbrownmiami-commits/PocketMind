@@ -27,6 +27,16 @@ class ChatPersistenceTest {
 
     @After fun tearDown() { database.close() }
 
+    @Test fun localCatalogQuestionsAndAnswersNeverEnterProviderHistory() = runBlocking {
+        val dao = database.dao()
+        dao.insertChatMessage(ChatMessageEntity(role = "user", source = "local", content = "private local query"))
+        dao.insertChatMessage(ChatMessageEntity(role = "assistant", source = "local", content = "private local answer"))
+        dao.insertChatMessage(ChatMessageEntity(role = "user", source = "user", content = "provider-visible question"))
+        dao.insertChatMessage(ChatMessageEntity(role = "assistant", source = "provider", content = "provider-visible answer"))
+        val history = dao.recentChatMessages().map { it.content }.toSet()
+        assertEquals(setOf("provider-visible question", "provider-visible answer"), history)
+    }
+
     @Test fun messagesArePersistedAndCanBeCleared() = runBlocking {
         val dao = database.dao()
         dao.insertChatMessage(ChatMessageEntity(role = "user", content = "Hello"))
