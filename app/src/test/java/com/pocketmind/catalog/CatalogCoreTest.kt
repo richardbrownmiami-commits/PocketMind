@@ -49,6 +49,8 @@ class CatalogCoreTest {
     @Test fun catalogContainsExpectedTaskKindsAndThreeExamplesEach() {
         assertEquals(32, catalog.tasks.size)
         assertEquals(24, catalog.tasks.count { it.kind == "sql" })
+        assertTrue("Every SQL task needs an exact count query",
+            catalog.tasks.filter { it.kind == "sql" }.all { !it.countSql.isNullOrBlank() })
         assertEquals(6, catalog.tasks.count { it.kind == "tool" })
         assertEquals(2, catalog.tasks.count { it.kind == "web" })
         assertTrue(catalog.tasks.all { it.examples.size == 3 })
