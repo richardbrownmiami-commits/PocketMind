@@ -500,9 +500,20 @@ def catalog_plan(request):
             if isinstance(source, str) and source.lower() in ("app", "application", "phone", "device"):
                 source = None
             task_id = None
-            if event == "call":
+            if len(event_types) > 1:
+                if "inbox" in raw.lower() or "summary" in raw.lower():
+                    task_id = "inbox_summary"
+                elif actor:
+                    task_id = "activity_from_person"
+                else:
+                    task_id = "activity_timeline"
+            elif event == "call":
                 if status == "MISSED":
                     task_id = "calls_missed_count" if aggregation == "COUNT" else "calls_missed_list"
+                elif "outgoing" in raw.lower() or "outbound" in raw.lower():
+                    task_id = "calls_outgoing"
+                elif "duration" in raw.lower() or "longest" in raw.lower():
+                    task_id = "calls_duration"
                 elif aggregation == "COUNT":
                     task_id = "calls_count"
                 elif actor:
