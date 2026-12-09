@@ -62,8 +62,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     val reply = if (result.succeeded && data.optBoolean("found")) "I remember: " + data.optString("value")
                         else if (result.succeeded) "I don't have a saved memory for ‘" + memoryKey + "’."
                         else "I couldn't read that saved memory."
-                    dao.insertChatMessage(ChatMessageEntity(role = "user", content = text))
-                    dao.insertChatMessage(ChatMessageEntity(role = "assistant", content = reply))
+                    dao.insertChatMessage(ChatMessageEntity(role = "user", source = "user", content = text))
+                    dao.insertChatMessage(ChatMessageEntity(role = "assistant", source = "local", content = reply))
                     lastFailedMessage = null
                     _status.value = "Recalled local memory"
                     return@launch
@@ -88,8 +88,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                             (index + 1).toString() + ". " + row.optString("title") + "\n" + row.optString("url") + "\n" + row.optString("snippet", row.optString("description"))
                         }
                     }
-                    dao.insertChatMessage(ChatMessageEntity(role = "user", content = text))
-                    dao.insertChatMessage(ChatMessageEntity(role = "assistant", content = reply))
+                    dao.insertChatMessage(ChatMessageEntity(role = "user", source = "user", content = text))
+                    dao.insertChatMessage(ChatMessageEntity(role = "assistant", source = "local", content = reply))
                     lastFailedMessage = null
                     _status.value = if (result.succeeded) "Web request completed locally" else "Web request failed"
                     return@launch
@@ -98,8 +98,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     val rows = dao.pendingReminders()
                     val reply = if (rows.isEmpty()) "You have no pending reminders saved in PocketMind."
                     else "You have " + rows.size + " pending reminder(s): " + rows.joinToString("; ") { it.title + " (at " + java.time.Instant.ofEpochMilli(it.triggerAt) + ")" }
-                    dao.insertChatMessage(ChatMessageEntity(role = "user", content = text))
-                    dao.insertChatMessage(ChatMessageEntity(role = "assistant", content = reply))
+                    dao.insertChatMessage(ChatMessageEntity(role = "user", source = "user", content = text))
+                    dao.insertChatMessage(ChatMessageEntity(role = "assistant", source = "local", content = reply))
                     lastFailedMessage = null
                     _status.value = "Read saved reminders"
                     return@launch
@@ -108,8 +108,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     val rows = dao.enabledAlarms()
                     val reply = if (rows.isEmpty()) "You have no enabled alarms or timers saved in PocketMind."
                     else "You have " + rows.size + " enabled alarm(s) or timer(s): " + rows.joinToString("; ") { it.label + " (at " + java.time.Instant.ofEpochMilli(it.triggerAt) + ")" }
-                    dao.insertChatMessage(ChatMessageEntity(role = "user", content = text))
-                    dao.insertChatMessage(ChatMessageEntity(role = "assistant", content = reply))
+                    dao.insertChatMessage(ChatMessageEntity(role = "user", source = "user", content = text))
+                    dao.insertChatMessage(ChatMessageEntity(role = "assistant", source = "local", content = reply))
                     lastFailedMessage = null
                     _status.value = "Read saved alarms and timers"
                     return@launch
@@ -122,8 +122,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     val localResult = LocalAnswerEngine(toolRegistry).answer(text, localConversationContext)
                     if (localResult.handled) {
                         localConversationContext = localResult.nextContext
-                        dao.insertChatMessage(ChatMessageEntity(role = "user", content = text))
-                        dao.insertChatMessage(ChatMessageEntity(role = "assistant", content = localResult.response.orEmpty()))
+                        dao.insertChatMessage(ChatMessageEntity(role = "user", source = "user", content = text))
+                        dao.insertChatMessage(ChatMessageEntity(role = "assistant", source = "local", content = localResult.response.orEmpty()))
                         lastFailedMessage = null
                         _status.value = "Answered on this device (Kotlin fallback)"
                         return@launch
@@ -131,8 +131,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     localConversationContext = null
                     val casualReply = LocalConversationResponder.reply(text)
                     if (casualReply != null) {
-                        dao.insertChatMessage(ChatMessageEntity(role = "user", content = text))
-                        dao.insertChatMessage(ChatMessageEntity(role = "assistant", content = casualReply))
+                        dao.insertChatMessage(ChatMessageEntity(role = "user", source = "user", content = text))
+                        dao.insertChatMessage(ChatMessageEntity(role = "assistant", source = "local", content = casualReply))
                         lastFailedMessage = null
                         _status.value = "Answered locally (Kotlin fallback)"
                         return@launch
@@ -144,8 +144,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                             localConversationContext = route.intent
                             val localResult = LocalAnswerEngine(toolRegistry).answerPlanned(route.intent)
                             if (localResult.handled) {
-                                dao.insertChatMessage(ChatMessageEntity(role = "user", content = text))
-                                dao.insertChatMessage(ChatMessageEntity(role = "assistant", content = localResult.response.orEmpty()))
+                                dao.insertChatMessage(ChatMessageEntity(role = "user", source = "user", content = text))
+                                dao.insertChatMessage(ChatMessageEntity(role = "assistant", source = "local", content = localResult.response.orEmpty()))
                                 lastFailedMessage = null
                                 _status.value = "Answered on this device (MicroPython plan)"
                                 return@launch
@@ -160,8 +160,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                                 LocalIntent(kind = com.pocketmind.LocalIntentKind.CALCULATION, expression = route.expression)
                             )
                             if (result.handled) {
-                                dao.insertChatMessage(ChatMessageEntity(role = "user", content = text))
-                                dao.insertChatMessage(ChatMessageEntity(role = "assistant", content = result.response.orEmpty()))
+                                dao.insertChatMessage(ChatMessageEntity(role = "user", source = "user", content = text))
+                                dao.insertChatMessage(ChatMessageEntity(role = "assistant", source = "local", content = result.response.orEmpty()))
                                 lastFailedMessage = null
                                 _status.value = "Calculated on this device (MicroPython plan)"
                                 return@launch
@@ -179,8 +179,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                             } else {
                                 "I couldn't read that saved memory."
                             }
-                            dao.insertChatMessage(ChatMessageEntity(role = "user", content = text))
-                            dao.insertChatMessage(ChatMessageEntity(role = "assistant", content = reply))
+                            dao.insertChatMessage(ChatMessageEntity(role = "user", source = "user", content = text))
+                            dao.insertChatMessage(ChatMessageEntity(role = "assistant", source = "local", content = reply))
                             lastFailedMessage = null
                             _status.value = "Recalled local memory"
                             return@launch
@@ -188,7 +188,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                         is MicroPythonRoute.DeviceAction -> {
                             microPythonContext = null
                             localConversationContext = null
-                            dao.insertChatMessage(ChatMessageEntity(role = "user", content = text))
+                            dao.insertChatMessage(ChatMessageEntity(role = "user", source = "user", content = text))
                             val deferred = CompletableDeferred<Boolean>()
                             confirmationResult = deferred
                             _confirmation.value = "PocketMind wants to make this change:\n\n" + route.confirmationText
@@ -208,7 +208,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                                     "I couldn't schedule that: " + JSONObject(result.json).optString("error", "invalid time or details")
                                 }
                             }
-                            dao.insertChatMessage(ChatMessageEntity(role = "assistant", content = reply))
+                            dao.insertChatMessage(ChatMessageEntity(role = "assistant", source = "local", content = reply))
                             lastFailedMessage = null
                             _status.value = if (approved) "Change saved locally after confirmation" else "Action cancelled"
                             return@launch
@@ -218,8 +218,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                             localConversationContext = null
                             val casualReply = LocalConversationResponder.reply(text)
                             if (casualReply != null) {
-                                dao.insertChatMessage(ChatMessageEntity(role = "user", content = text))
-                                dao.insertChatMessage(ChatMessageEntity(role = "assistant", content = casualReply))
+                                dao.insertChatMessage(ChatMessageEntity(role = "user", source = "user", content = text))
+                                dao.insertChatMessage(ChatMessageEntity(role = "assistant", source = "local", content = casualReply))
                                 lastFailedMessage = null
                                 _status.value = "Answered locally (MicroPython route)"
                                 return@launch
@@ -235,8 +235,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 localConversationContext = null
                 val localReply = LocalConversationResponder.reply(text)
                     ?: "I can work offline with PocketMind's saved SMS, calls, notifications, reminders, alarms, timers and memories. I can also search the web or fetch a public HTTPS page. I don't have an AI model enabled, so this request isn't supported by the local command handlers yet."
-                dao.insertChatMessage(ChatMessageEntity(role = "user", content = text))
-                dao.insertChatMessage(ChatMessageEntity(role = "assistant", content = localReply))
+                dao.insertChatMessage(ChatMessageEntity(role = "user", source = "user", content = text))
+                dao.insertChatMessage(ChatMessageEntity(role = "assistant", source = "local", content = localReply))
                 lastFailedMessage = null
                 _status.value = "Answered locally; no AI provider used"
             } catch (e: Exception) {
