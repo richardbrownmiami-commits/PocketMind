@@ -69,7 +69,13 @@ class InboxViewModel(application: Application) : AndroidViewModel(application) {
         if (_state.value.syncing) return
         viewModelScope.launch {
             _state.value = _state.value.copy(syncing = true)
-            runCatching { sync.sync("inbox_manual_import", force = true) }
+            try {
+                sync.sync("inbox_manual_import", force = true)
+            } catch (error: kotlinx.coroutines.CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                // The last sync result remains available for the Inbox diagnostics card.
+            }
             refreshStatus()
             _state.value = _state.value.copy(syncing = false)
         }
