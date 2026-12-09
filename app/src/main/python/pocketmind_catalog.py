@@ -111,6 +111,8 @@ def _match_catalog(raw, learned, disabled):
     tokens = text.split()
     candidates = []
     for task in _PM_CATALOG.get("tasks", []):
+        if task.get("id") in disabled:
+            continue
         groups = task.get("groups", [])
         hits = []
         valid = True
