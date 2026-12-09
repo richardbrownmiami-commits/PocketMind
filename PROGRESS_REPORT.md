@@ -603,10 +603,10 @@ Run the full build workflow and resolve any Python, MicroPython, Kotlin, or Robo
 The preceding "not yet implemented" list is historical and is superseded by the catalog implementation section below. The 32-task catalog, generator/checker/SQL inputs, Android asset, Kotlin runtime/router, Room v5 tables/migration/events view, ChatViewModel routing, feedback, settings, activity export, reference corpus, and CI catalog validation are now present on `mei-mei`.
 
 Outstanding items are now limited to:
-- Compound multi-task routing and persistent catalog follow-up state are not implemented.
-- Catalog task follow-up buttons and the unknown-task "Search web / Ask AI / Teach me" choices are not yet wired as actionable controls.
+- Compound SQL requests and persistent task/time/actor follow-ups are implemented; supported follow-up chips are now wired to the answer they belong to. Additional button labels still need review against task semantics.
+- Unknown-task "Search web / Ask AI / Teach me" choices are not yet exposed as a dedicated UI; low-confidence requests continue through the existing MicroPython/Kotlin/provider fallback.
 - Empty-result explanations do not yet distinguish capture permission/import failures from a genuine no-match result.
-- The Room schema is now configured to export under `app/schemas` and CI archives it; the generated v5 JSON still needs to be retrieved from a successful CI artifact and committed to the branch.
+- The Room schema is configured to export under `app/schemas` and CI archives it; the generated v5 JSON still needs to be retrieved from a successful CI artifact and committed.
 - The debug keystore is still the runner-generated default, not a fixed committed debug key. CI run-based versionCode is active; upgrade continuity between different runners is not verified.
 - No physical Android 11 ARMv7a phone installation/runtime check has been performed.
 
@@ -664,3 +664,13 @@ Outstanding items are now limited to:
 - Configured Room KSP schema output to `app/schemas`; CI now archives the generated schema and includes it with the debug APK/report artifact so the exact generated v5 schema can be checked in rather than hand-authored.
 - Commits: `1b76db2476121fb55ccbf9b4307ca868ec04d49d`, `20196c898a49678a6d594248219029aeb997ffea`, `a64dab9f3d9558f0a4ec06df73014b31e6421e8d`, `ff01d317d53165289822f5647da368b8872aa93f`, `39a3448540c3a358021674c89ce069120e3aa871`, `aceb084f2f65b3869d886d525604b2907b18bc1e`.
 - CI for the time parsing, selectable entity candidates, and schema-export changes has been triggered. Do not treat those latest commits as verified until their runs finish.
+
+
+### Continued catalog behavior and audit fixes — 2026-12-09
+
+- Reviewed the new tool argument parser, confirmation gate, persisted follow-up resolver, compound splitter, ChatViewModel routing, and the associated matcher/Room tests on the current branch.
+- Follow-up resolver now prioritizes filter actions before treating short replies as missing actor/app names. It preserves the prior actor and time filter for "only missed", supports "only unread", "per app", "total talk time", "count only", "show them", and "only today", and has regression coverage for missing-slot cases.
+- Follow-up chips are bound to the exact answer/message they were rendered under rather than whichever task happened to be the most recent in shared preferences. Clearing chat also clears the persisted catalog follow-up context.
+- Catalog SQL/router failures now create a redacted `app_log` error record. Completed catalog web lookups are logged as `answerSource=web`; the earlier generic fallback log is no longer emitted as a duplicate for successful tool/web routes.
+- Additional commits: `63a10ca178d469f1c05a7ef93e0043f6b8072375`, `a2fd6dae71860b365d7b0d3ea442d34fead1f0ea`, `2a8039fd483029c591450f23409a78a37c575851`, `a655f9fa0aa7f191dd71d3e7d062e1729a29d770`, `cdbd448e405800d5be4133a30c25b880addb952e`.
+- Validation for the latest changes is still running in [workflow 48288791815](https://github.com/richardbrownmiami-commits/PocketMind/actions/runs/48288791815); no green result is claimed for these latest commits yet.
