@@ -165,6 +165,20 @@ class CatalogCoreTest {
         assertEquals(2.0, withSource.matchedWeight, 0.0)
     }
 
+    @Test fun catalogLoaderRejectsUnsupportedJsonVersionAndMissingIntentGroups() {
+        val original = javaClass.getResourceAsStream("/task_catalog.json")!!.bufferedReader().use { it.readText() }
+        val wrongVersion = JSONObject(original).put("version", 99)
+        var versionRejected = false
+        try { TaskCatalog.fromJson(wrongVersion.toString()) } catch (_: IllegalArgumentException) { versionRejected = true }
+        assertTrue("Unsupported catalog JSON version must be rejected", versionRejected)
+
+        val noGroups = JSONObject(original)
+        noGroups.getJSONArray("tasks").getJSONObject(0).put("groups", org.json.JSONArray())
+        var groupsRejected = false
+        try { TaskCatalog.fromJson(noGroups.toString()) } catch (_: IllegalArgumentException) { groupsRejected = true }
+        assertTrue("Task without intent groups must be rejected", groupsRejected)
+    }
+
     @Test fun catalogLoaderRejectsMissingCountSqlAndToolNames() {
         val original = javaClass.getResourceAsStream("/task_catalog.json")!!.bufferedReader().use { it.readText() }
         val noCount = JSONObject(original)
