@@ -107,8 +107,6 @@ class DataSync(
         val errors = mutableListOf<String>()
         fun granted(permission: String): Boolean = try {
             source.hasPermission(permission)
-        } catch (_: SecurityException) {
-            errors += "Permission check failed: $permission"; false
         } catch (_: Exception) {
             errors += "Permission check failed: $permission"; false
         }
@@ -126,12 +124,14 @@ class DataSync(
             if (!contacts.containsKey(number)) {
                 contacts[number] = try {
                     source.lookupContact(number)?.let { CaptureSanitizer.safeText(it, 120) }
-                } catch (e: SecurityException) {
-                    errors += "Contacts: permission READ_CONTACTS not granted"; null
-                } catch (e: IllegalArgumentException) {
-                    errors += "Contacts: provider rejected lookup"; null
                 } catch (e: Exception) {
-                    errors += "Contacts: lookup failed: ${e.javaClass.simpleName}"; null
+                    if (e is kotlinx.coroutines.CancellationException) throw e
+                    errors += when (e) {
+                        is SecurityException -> "Contacts: permission READ_CONTACTS not granted"
+                        is IllegalArgumentException -> "Contacts: provider rejected lookup"
+                        else -> "Contacts: lookup failed: ${e.javaClass.simpleName}"
+                    }
+                    null
                 }
             }
             return contacts[number]
@@ -172,14 +172,13 @@ class DataSync(
                         }
                     }
                 }
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch (_: SecurityException) {
-                errors += "SMS: permission READ_SMS not granted"
-            } catch (_: IllegalArgumentException) {
-                errors += "SMS: provider rejected query"
             } catch (e: Exception) {
-                errors += "SMS: import failed: ${e.javaClass.simpleName}"
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                errors += when (e) {
+                    is SecurityException -> "SMS: permission READ_SMS not granted"
+                    is IllegalArgumentException -> "SMS: provider rejected query"
+                    else -> "SMS: import failed: ${e.javaClass.simpleName}"
+                }
             }
         } else errors += "SMS: permission READ_SMS not granted"
 
@@ -219,14 +218,13 @@ class DataSync(
                         }
                     }
                 }
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch (_: SecurityException) {
-                errors += "Calls: permission READ_CALL_LOG not granted"
-            } catch (_: IllegalArgumentException) {
-                errors += "Calls: provider rejected query"
             } catch (e: Exception) {
-                errors += "Calls: import failed: ${e.javaClass.simpleName}"
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                errors += when (e) {
+                    is SecurityException -> "Calls: permission READ_CALL_LOG not granted"
+                    is IllegalArgumentException -> "Calls: provider rejected query"
+                    else -> "Calls: import failed: ${e.javaClass.simpleName}"
+                }
             }
         } else errors += "Calls: permission READ_CALL_LOG not granted"
 
