@@ -12,6 +12,12 @@ android {
     sourceSets.getByName("main").assets.srcDir("src/main/python")
     externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt"); version = "3.22.1" } }
     signingConfigs {
+        create("pocketmindDebug") {
+            storeFile = rootProject.file("signing/pocketmind-debug.jks")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
         create("release") {
             val keystorePath = System.getenv("ANDROID_SIGNING_KEYSTORE_PATH")
             if (!keystorePath.isNullOrBlank()) {
@@ -23,6 +29,9 @@ android {
         }
     }
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("pocketmindDebug")
+        }
         release {
             isMinifyEnabled = true
             signingConfig = if (System.getenv("ANDROID_SIGNING_KEYSTORE_PATH").isNullOrBlank()) null else signingConfigs.getByName("release")

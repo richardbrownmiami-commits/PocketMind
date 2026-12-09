@@ -108,11 +108,12 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.10.2
-      - name: Restore persistent debug signing identity
-        uses: actions/cache@v4
-        with:
-          path: ~/.android/debug.keystore
-          key: pocketmind-debug-signing-v1
+      - name: Decode fixed PocketMind debug signing key
+        run: |
+          set -euo pipefail
+          mkdir -p signing
+          base64 --decode signing/pocketmind-debug.jks.b64 > signing/pocketmind-debug.jks
+          keytool -list -keystore signing/pocketmind-debug.jks -storepass android -alias androiddebugkey >/dev/null
       # GitHub's Ubuntu image already provides cmdline-tools. Avoid the setup-android
       # action's legacy "tools" package: Google removed it, so sdkmanager exits 1.
       - name: Install Android SDK platform, build tools, NDK and CMake
@@ -176,6 +177,8 @@ jobs:
           : > apk-entries.txt
           apk='app/build/outputs/apk/debug/app-debug.apk'
           test -s "$apk"
+          signer_sha="$(apksigner verify --print-certs "$apk" | awk -F': ' '/Signer #1 certificate SHA-256 digest:/ {print $2}' | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          test "$signer_sha" = "ed2b6ab9800876e3ec693a44928c19c41bebd9beda28d4aab09d671860d3c79f"
           entries="$(unzip -Z1 "$apk")"
             printf '%s\n' "$entries" | tee -a apk-entries.txt
             grep -Fxq "$expected" <<< "$entries"
