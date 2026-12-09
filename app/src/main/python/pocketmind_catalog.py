@@ -8,6 +8,7 @@ def _u(*codepoints):
 _PM_CATALOG = None
 _PM_TASKS = {}
 _PM_SCHEMA = {}
+_PM_SCHEMA_CATALOG = {}
 
 def load_catalog(raw_json):
     global _PM_CATALOG, _PM_TASKS
@@ -43,6 +44,52 @@ def _validate_template(sql, count_sql):
                 raise ValueError("catalogue SQL is read-only")
         if "FROM " not in upper:
             raise ValueError("catalogue SQL has no source")
+
+def _build_schema_catalog(schema, event_types):
+    event_columns = schema.get("events", [])
+    columns = set()
+    for item in event_columns:
+        if isinstance(item, dict) and item.get("name"):
+            columns.add(str(item.get("name")))
+    capabilities = []
+    if "event_type" in columns:
+        capabilities.append("filter by event category")
+    if "ts" in columns:
+        capabilities.append("filter by date and time")
+    if "actor" in columns:
+        capabilities.append("filter by person or sender")
+    if "source" in columns:
+        capabilities.append("filter by app")
+    if "title" in columns or "body" in columns:
+        capabilities.append("search captured text")
+    if "status" in columns:
+        capabilities.append("filter by read, missed or pending status")
+    if "duration_s" in columns:
+        capabilities.append("summarize call duration")
+    return {
+        "view": "events",
+        "columns": sorted(list(columns)),
+        "event_types": sorted(list(set(str(item) for item in (event_types or [])))),
+        "capabilities": capabilities,
+        "tables": sorted(list(schema.keys()))
+    }
+
+def _task_schema_supported(task):
+    profile = _PM_SCHEMA_CATALOG
+    columns = profile.get("columns", [])
+    sql = (task.get("sql", "") + " " + task.get("count_sql", "")).lower()
+    if ":actor" in sql and "actor" not in columns:
+        return False
+    if ":source" in sql and "source" not in columns:
+        return False
+    if ":text" in sql and "body" not in columns and "title" not in columns:
+        return False
+    if (":since" in sql or ":until" in sql) and "ts" not in columns:
+        return False
+    for field in ("event_type", "status", "direction", "duration_s", "title", "body", "source", "actor", "ts"):
+        if field in sql and field not in columns and field in ("event_type", "ts"):
+            return False
+    return True
 
 def _norm(value):
     value = str(value or "").lower().replace(_u(0x2019), "'").replace("'", "")
@@ -89,7 +136,7 @@ def _match_catalog(raw, learned, disabled):
     tokens = text.split()
     candidates = []
     for task in _PM_CATALOG.get("tasks", []):
-        if task.get("id") in disabled:
+        if task.get("id") in disabled or (task.get("kind") == "sql" and not _task_schema_supported(task)):
             continue
         for item in learned or []:
             if not isinstance(item, dict) or item.get("task_id") != task.get("id"):
@@ -128,7 +175,7 @@ def _match_catalog(raw, learned, disabled):
     tokens = text.split()
     candidates = []
     for task in _PM_CATALOG.get("tasks", []):
-        if task.get("id") in disabled:
+        if task.get("id") in disabled or (task.get("kind") == "sql" and not _task_schema_supported(task)):
             continue
         groups = task.get("groups", [])
         hits = []
@@ -329,6 +376,16 @@ def catalog_plan(request):
     _PM_SCHEMA.update(schema)
     if "events" not in schema:
         return {"route": "SCHEMA_UNAVAILABLE", "message": "PocketMind's events view is not available."}
+    global _PM_SCHEMA_CATALOG
+    _PM_SCHEMA_CATALOG = _build_schema_catalog(schema, request.get("event_types", []))
+    if "event_type" not in _PM_SCHEMA_CATALOG.get("columns", []) or "ts" not in _PM_SCHEMA_CATALOG.get("columns", []):
+        return {"route": "SCHEMA_UNAVAILABLE", "message": "PocketMind's events view is missing required event columns."}
+    question = _norm(raw)
+    if any(phrase in question for phrase in ("what data", "what can you see", "what do you have access", "what is stored", "show database schema", "show catalogue", "show catalog")):
+        types = _PM_SCHEMA_CATALOG.get("event_types", [])
+        categories = ", ".join(types) if types else "no captured event categories yet"
+        capabilities = ", ".join(_PM_SCHEMA_CATALOG.get("capabilities", []))
+        return {"route": "CATALOG_INFO", "answer": "PocketMind's local event catalogue currently includes " + categories + ". Available fields: " + ", ".join(_PM_SCHEMA_CATALOG.get("columns", [])) + ". I can " + capabilities + "."}
     learned = request.get("learned_templates", [])
     disabled = request.get("disabled_task_ids", [])
     if not isinstance(disabled, list):
