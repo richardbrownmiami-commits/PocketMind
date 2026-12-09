@@ -396,7 +396,10 @@ object CatalogToolArguments {
             "alarm_create" -> {
                 val date = capture("\\b(today|tomorrow)\\b")
                 val time = capture("\\b(?:at|for)\\s+(\\d{1,2}(?::\\d{2})?\\s*(?:am|pm))\\b")
-                val whenText = listOfNotNull(date, time).joinToString(" ").ifBlank { null }
+                val whenText = when {
+                    date != null && time != null -> "$date at $time"
+                    else -> time
+                }
                 if (whenText.isNullOrBlank()) JSONObject() to "What time should I set the alarm? Include AM or PM."
                 else JSONObject().put("label", "Alarm").put("when", whenText) to null
             }
