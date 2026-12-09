@@ -102,6 +102,12 @@ def _task_schema_supported(task):
             return False
     return True
 
+def _any(values):
+    for value in values:
+        if value:
+            return True
+    return False
+
 def _clip(value, limit):
     result = ""
     for character in str(value):
@@ -150,13 +156,13 @@ def _jaccard(left, right):
 def _cue(raw, slot):
     text = raw.lower()
     if slot == "TIME":
-        return any(x in text for x in ("today", "yesterday", "tonight", "last", "past", "since", "between", "morning", "evening", "noon"))
+        return _any([x in text for x in ("today", "yesterday", "tonight", "last", "past", "since", "between", "morning", "evening", "noon")])
     if slot in ("ACTOR", "SOURCE"):
-        return any(x in text for x in (" from ", " by ", " with ", " via ", " on "))
+        return _any([x in text for x in (" from ", " by ", " with ", " via ", " on ")])
     if slot == "TEXT":
-        return any(x in text for x in (" containing ", " about ", " with the word ", " regarding ", " mention ", " find ", " search "))
+        return _any([x in text for x in (" containing ", " about ", " with the word ", " regarding ", " mention ", " find ", " search ")])
     if slot == "DURATION":
-        return any(ch.isdigit() for ch in text) and any(x in text for x in ("second", "minute", "hour", "min", "sec"))
+        return _any([ch.isdigit() for ch in text]) and _any([x in text for x in ("second", "minute", "hour", "min", "sec")])
     return False
 
 def _match_catalog(raw, learned, disabled):
@@ -212,8 +218,8 @@ def _match_catalog(raw, learned, disabled):
         valid = True
         for group in groups:
             words = group.get("words", [])
-            hit = any(_phrase(text, word) for word in words if word != "<num>")
-            if "<num>" in words and any(token.isdigit() for token in tokens):
+            hit = _any([_phrase(text, word) for word in words if word != "<num>"])
+            if "<num>" in words and _any([token.isdigit() for token in tokens]):
                 hit = True
             if group.get("slot"):
                 slots = task.get("slots", [])
@@ -242,10 +248,10 @@ def _match_catalog(raw, learned, disabled):
             score += 0.15 * max([_jaccard(text, _norm(item)) for item in examples] or [0.0])
         for group in task.get("not", []):
             words = group if isinstance(group, list) else [group]
-            if any(_phrase(text, word) for word in words):
+            if _any([_phrase(text, word) for word in words]):
                 score -= 0.3
         if task.get("kind") != "web":
-            if any(_phrase(text, word) for word in _PM_CATALOG.get("global_not", [])):
+            if _any([_phrase(text, word) for word in _PM_CATALOG.get("global_not", [])]):
                 score -= float(_PM_CATALOG.get("global_not_penalty", 0.4))
         for need in task.get("needs", []):
             if not _cue(raw, need):
@@ -417,7 +423,7 @@ def catalog_plan(request):
     if "event_type" not in _PM_SCHEMA_CATALOG.get("columns", []) or "ts" not in _PM_SCHEMA_CATALOG.get("columns", []):
         return {"route": "SCHEMA_UNAVAILABLE", "message": "PocketMind's events view is missing required event columns."}
     question = _norm(raw)
-    if any(phrase in question for phrase in ("what data", "what can you see", "what do you have access", "what is stored", "show database schema", "show catalogue", "show catalog")):
+    if _any([phrase in question for phrase in ("what data", "what can you see", "what do you have access", "what is stored", "show database schema", "show catalogue", "show catalog")]):
         types = _PM_SCHEMA_CATALOG.get("event_types", [])
         categories = ", ".join(types) if types else "no captured event categories yet"
         capabilities = ", ".join(_PM_SCHEMA_CATALOG.get("capabilities", []))
