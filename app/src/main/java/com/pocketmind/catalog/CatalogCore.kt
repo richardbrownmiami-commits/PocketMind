@@ -427,6 +427,95 @@ object CatalogToolArguments {
     }
 }
 
+
+data class CatalogFollowUp(val question: String, val taskId: String)
+
+object CatalogFollowUpResolver {
+    private val timePattern = Regex(
+        "(?i)\\b(?:between\\s+[^?.!,]+\\s+and\\s+[^?.!,]+|\\d+\\s*(?:hours?|hrs?|minutes?|mins?|days?)\\s+ago|(?:last|past)\\s*\\d+\\s*(?:hours?|hrs?|minutes?|mins?|days?)|last\\s+(?:hour|day|night|week|month|year)|past\\s+(?:hour|day)|today|yesterday|tonight|this\\s+(?:morning|afternoon|evening|week|month)|yesterday\\s+(?:morning|evening)|since\\s+(?:morning|noon|evening))\\b"
+    )
+    private val filterPattern = Regex(
+        "(?i)\\s+(?:from|by|with)\\s+.+?(?=\\s+(?:today|yesterday|tonight|last|past|this|since|between)\\b|[?.!,]|$)"
+    )
+
+    fun expand(previousQuestion: String?, previousTask: String?, missingSlot: String?, raw: String): CatalogFollowUp? {
+        val previous = previousQuestion?.trim().orEmpty()
+        val task = previousTask?.trim().orEmpty()
+        val input = raw.trim().trimEnd('?', '.', '!')
+        if (previous.isBlank() || task.isBlank() || input.isBlank()) return null
+
+        val timeOnly = Regex(
+            "(?i)^(?:and\\s+|what\\s+about\\s+|for\\s+)?(today|yesterday|tonight|last\\s+night|last\\s+week|last\\s+month|last\\s+year|this\\s+week|this\\s+month|since\\s+morning|since\\s+noon|since\\s+evening|this\\s+morning|this\\s+afternoon|this\\s+evening|yesterday\\s+morning|yesterday\\s+evening|(?:last|past)\\s*\\d+\\s*(?:hours?|hrs?|minutes?|mins?|days?)|\\d+\\s*(?:hours?|hrs?|minutes?|mins?|days?)\\s+ago)$"
+        ).matchEntire(input)
+        if (timeOnly != null) {
+            val base = timePattern.replace(previous, " ").replace(Regex("\\s+"), " ").trim().trimEnd('?', '.', ',')
+            return CatalogFollowUp((base + " " + timeOnly.groupValues[1]).trim(), task)
+        }
+
+        val fromOnly = Regex("(?i)^(?:only|just)\\s+(?:from|by|with)\\s+(.+)$").matchEntire(input)
+        if (fromOnly != null) {
+            val base = filterPattern.replace(previous, " ").replace(Regex("\\s+"), " ").trim().trimEnd('?', '.', ',')
+            return CatalogFollowUp((base + " from " + fromOnly.groupValues[1].trim()).trim(), task)
+        }
+
+        if (missingSlot in setOf("ACTOR", "SOURCE") && input.length <= 60 &&
+            !Regex("(?i)\\b(?:calls?|texts?|messages?|notifications?|alerts?|reminders?|alarms?|timers?)\\b").containsMatchIn(input)
+        ) {
+            val base = filterPattern.replace(previous, " ").replace(Regex("\\s+"), " ").trim().trimEnd('?', '.', ',')
+            return CatalogFollowUp((base + " from " + input).trim(), task)
+        }
+        if (missingSlot == "TEXT" && input.length <= 120) {
+            return CatalogFollowUp((previous + " containing " + input).trim(), task)
+        }
+
+        if (Regex("(?i)^(?:just\\s+)?missed\\s+ones$").matches(input) && task.startsWith("calls_")) {
+            val time = timePattern.find(previous)?.value.orEmpty()
+            return CatalogFollowUp(("show missed calls " + time).trim(), "calls_missed_list")
+        }
+
+        if (Regex("(?i)^(?:and\\s+)?how\\s+many(?:\\s+more)?$").matches(input)) {
+            val countTask = when (task) {
+                "calls_missed_list" -> "calls_missed_count"
+                "calls_count", "calls_missed_count" -> task
+                "calls_by_person", "calls_incoming", "calls_outgoing" -> "calls_count"
+                "sms_by_person", "sms_search", "sms_count", "sms_unread" -> "sms_count"
+                "notif_by_app", "notif_last", "notif_search", "notif_count" -> "notif_count"
+                else -> return null
+            }
+            val noun = when (countTask) {
+                "calls_missed_count" -> "missed calls"
+                "calls_count" -> "calls"
+                "sms_count" -> "messages"
+                else -> "notifications"
+            }
+            val filter = filterPattern.find(previous)?.value?.trim().orEmpty()
+            val time = timePattern.find(previous)?.value.orEmpty()
+            return CatalogFollowUp(listOf("how many", noun, filter, time).filter { it.isNotBlank() }.joinToString(" "), countTask)
+        }
+        return null
+    }
+}
+
+object CatalogCompoundSplitter {
+    private val timePattern = Regex(
+        "(?i)\\b(?:between\\s+[^?.!,]+\\s+and\\s+[^?.!,]+|\\d+\\s*(?:hours?|hrs?|minutes?|mins?|days?)\\s+ago|(?:last|past)\\s*\\d+\\s*(?:hours?|hrs?|minutes?|mins?|days?)|last\\s+(?:hour|day|night|week|month|year)|past\\s+(?:hour|day)|today|yesterday|tonight|this\\s+(?:morning|afternoon|evening|week|month)|yesterday\\s+(?:morning|evening)|since\\s+(?:morning|noon|evening))\\b"
+    )
+    private val typePattern = Regex(
+        "(?i)\\b(?:calls?|missed\\s+calls?|miss\\s+calls?|misscall|phone|ring|sms|texts?|messages?|msgs?|notifications?|notifs?|alerts?|reminders?|alarms?|timers?|memories?|memory|calculator|calculate)\\b"
+    )
+
+    fun split(raw: String): List<String> {
+        val pieces = raw.split(Regex("(?i)\\s+(?:and|also|plus|then|&)\\s+"))
+            .map { it.trim().trimEnd('?', '.', ',', '!') }
+            .filter { it.isNotBlank() && typePattern.containsMatchIn(it) }
+        if (pieces.size < 2) return emptyList()
+        val inheritedTime = timePattern.find(raw)?.value
+        return pieces.map { part ->
+            if (inheritedTime != null && !timePattern.containsMatchIn(part)) "$part $inheritedTime" else part
+        }
+    }
+}
+
 class CatalogRouter(
     private val catalog: TaskCatalog, private val matcher: TaskMatcher,
     private val slots: SlotExtractor, private val runner: TaskSqlRunner,
