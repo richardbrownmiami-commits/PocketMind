@@ -9,7 +9,8 @@ class MicroPythonPlanValidatorTest {
     @Test fun jniJsonTransportEscapesEveryNonAsciiCodeUnit() {
         val escaped = escapeNonAsciiJson("""{"text":"नमस्ते 😀"}""")
         assertTrue(escaped.all { it.code <= 0x7f })
-        assertEquals("""{"text":"\\u0928\\u092e\\u0938\\u094d\\u0924\\u0947 \\ud83d\\ude00"}""", escaped)
+        val expected = "{\"text\":\"" + "\\u0928\\u092e\\u0938\\u094d\\u0924\\u0947 \\ud83d\\ude00" + "\"}"
+        assertEquals(expected, escaped)
     }
 
     @Test fun acceptsCanonicalSmsPlan() {
