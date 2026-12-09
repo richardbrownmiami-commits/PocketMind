@@ -32,7 +32,6 @@ import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 import java.security.MessageDigest
-import java.util.Locale
 
 data class CatalogMessageInfo(
     val taskId: String,
@@ -166,10 +165,10 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                         } else if (rows.length() == 0) {
                             "The web lookup returned no results for: " + query
                         } else {
-                            (0 until rows.length()).joinToString("\\n\\n") { index ->
+                            (0 until rows.length()).joinToString("\n\n") { index ->
                                 val row = rows.getJSONObject(index)
-                                (index + 1).toString() + ". " + row.optString("title") + "\\n" +
-                                    row.optString("url") + "\\n" + row.optString("snippet")
+                                (index + 1).toString() + ". " + row.optString("title") + "\n" +
+                                    row.optString("url") + "\n" + row.optString("snippet")
                             }
                         }
                         dao.insertChatMessage(ChatMessageEntity(role = "user", source = "user", content = text))
@@ -441,11 +440,6 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             _status.value = if (positive) "Thanks — saved as a local example" else "Thanks — feedback applied to this local example"
         }
     }
-
-    private fun redactCatalogQuestion(question: String): String = question
-        .replace(Regex("[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}", RegexOption.IGNORE_CASE), "[email]")
-        .replace(Regex("(?<!\\w)(?:\\+?\\d[\\d ()-]{7,}\\d)(?!\\w)"), "[phone]")
-        .take(500)
 
     private fun createToolRegistry(): ToolRegistry = ToolRegistry(
         dao,
