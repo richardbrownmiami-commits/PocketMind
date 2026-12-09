@@ -9,6 +9,7 @@ import com.pocketmind.ProviderConfig
 import com.pocketmind.ProviderKind
 import com.pocketmind.catalog.TaskCatalog
 import com.pocketmind.catalog.TaskMatcher
+import com.pocketmind.catalog.TaskSqlRunner
 import com.pocketmind.data.PocketMindDatabase
 import com.pocketmind.data.TaskExampleEntity
 import kotlinx.coroutines.Dispatchers
@@ -57,10 +58,16 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     private suspend fun refreshCatalogTasks() {
         runCatching {
+            // Validate the packaged JSON on this device, then execute all fixed SQL
+            // templates against this install's Room events view (not CI test fixtures).
             val catalog = TaskCatalog.fromAssets(getApplication())
+            val sqlErrors = TaskSqlRunner(dao).validateCatalog(catalog)
+            require(sqlErrors.isEmpty()) {
+                "On-device SQL validation failed: " + sqlErrors.take(5).joinToString("; ")
+            }
             val learned = dao.allTaskExamples().filter { it.source == "user" && it.failCount < 3 && it.successCount > it.failCount }
                 .groupBy { it.taskId }
-            catalog.tasks.map { task ->
+            val tasks = catalog.tasks.map { task ->
                 CatalogTaskSetting(
                     id = task.id, title = task.title, kind = task.kind,
                     examples = task.examples + learned[task.id].orEmpty().map { it.normalizedText },
@@ -68,8 +75,15 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                     enabled = prefs.getBoolean("catalog_enabled_" + task.id, true)
                 )
             }
-        }.onSuccess { _catalogTasks.value = it }
-            .onFailure { _catalogStatus.value = "Could not load task catalog: " + (it.message ?: "invalid catalog") }
+            catalog to tasks
+        }.onSuccess { (catalog, tasks) ->
+            _catalogTasks.value = tasks
+            _catalogStatus.value = "On-device validation passed: ${catalog.tasks.size} tasks, " +
+                "${catalog.tasks.count { it.kind == "sql" } * 2} SQL templates executed against local database."
+        }.onFailure {
+            _catalogTasks.value = emptyList()
+            _catalogStatus.value = "On-device catalog validation failed: " + (it.message ?: "invalid catalog or SQL")
+        }
     }
 
     fun setCatalogTaskEnabled(taskId: String, enabled: Boolean) {
