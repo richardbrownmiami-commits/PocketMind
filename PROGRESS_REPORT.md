@@ -603,7 +603,7 @@ Run the full build workflow and resolve any Python, MicroPython, Kotlin, or Robo
 The preceding "not yet implemented" list is historical and is superseded by the catalog implementation section below. The 32-task catalog, generator/checker/SQL inputs, Android asset, Kotlin runtime/router, Room v5 tables/migration/events view, ChatViewModel routing, feedback, settings, activity export, reference corpus, and CI catalog validation are now present on `mei-mei`.
 
 Outstanding items are now limited to:
-- Compound SQL requests and persistent task/time/actor follow-ups are implemented; supported follow-up chips are now wired to the answer they belong to. Additional button labels still need review against task semantics.
+- Compound SQL requests and persistent task/time/actor follow-ups are implemented; supported follow-up chips are wired to the answer they belong to. Recent changes added unread/missed-call filters and prioritize filter intent over asking for an entity slot.
 - Unknown-task "Search web / Ask AI / Teach me" choices are not yet exposed as a dedicated UI; low-confidence requests continue through the existing MicroPython/Kotlin/provider fallback.
 - Empty-result explanations do not yet distinguish capture permission/import failures from a genuine no-match result.
 - The Room schema is configured to export under `app/schemas` and CI archives it; the generated v5 JSON still needs to be retrieved from a successful CI artifact and committed.
@@ -674,3 +674,14 @@ Outstanding items are now limited to:
 - Catalog SQL/router failures now create a redacted `app_log` error record. Completed catalog web lookups are logged as `answerSource=web`; the earlier generic fallback log is no longer emitted as a duplicate for successful tool/web routes.
 - Additional commits: `63a10ca178d469f1c05a7ef93e0043f6b8072375`, `a2fd6dae71860b365d7b0d3ea442d34fead1f0ea`, `2a8039fd483029c591450f23409a78a37c575851`, `a655f9fa0aa7f191dd71d3e7d062e1729a29d770`, `cdbd448e405800d5be4133a30c25b880addb952e`.
 - Validation for the latest changes is still running in [workflow 48288791815](https://github.com/richardbrownmiami-commits/PocketMind/actions/runs/48288791815); no green result is claimed for these latest commits yet.
+
+## Catalog tool and follow-up completion pass — 2026-12-09
+
+- Catalog tool tasks now execute through the existing ToolRegistry. The parser is a plain Kotlin component, arguments are bounded to tool schemas, and LOCAL_WRITE tools always use the existing explicit confirmation UI.
+- Added JVM regression coverage for calculator normalization/percent, timer seconds, reminder title/weekday extraction, alarm AM/PM and tomorrow handling, memory save/recall, and missing required details.
+- Extended LocalTimeParser to accept future delays in hours for reminders.
+- Persistent follow-up context is wired through SharedPreferences. Supported follow-ups include relative time replacement, changing the actor/source, missed-call and unread filters, per-app grouping, talk-time totals, and count/list toggles.
+- Compound SQL requests route each recognized clause and inherit a shared time window; subqueries are separately logged. Regression tests cover the supplied notification-plus-missed-call phrase.
+- Chat answer cards expose catalog task follow-up chips and tappable ACTOR/SOURCE candidates. Selecting a candidate reruns the same task with the resolved entity.
+- CI now verifies that `assets/task_catalog.json` is packaged in the ARMv7a debug APK. Router/SQL failures are written to the redacted app decision log.
+- Latest source changes are committed on `mei-mei`; current CI remains the verification gate. The dedicated low-confidence unknown-task UI, contextual SQL empty-result explanations, committed Room v5 schema JSON, stable debug signing, and physical phone validation remain outstanding.
