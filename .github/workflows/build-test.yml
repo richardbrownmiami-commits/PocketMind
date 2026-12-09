@@ -20,7 +20,7 @@ jobs:
         run: |
           python scripts/catalog/build_catalog.py
           git diff --exit-code -- app/src/main/assets/task_catalog.json app/src/test/resources/task_catalog.json
-          python scripts/catalog/catalog_check.py
+          python scripts/catalog/catalog_check.py --dump
       - name: Upload catalog validation report
         if: always()
         uses: actions/upload-artifact@v4
