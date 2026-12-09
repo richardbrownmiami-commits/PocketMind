@@ -140,6 +140,51 @@ class TaskMatcher(private val catalog: TaskCatalog) {
         return value.replace(Regex("\\b(?:last night|last week|last month|last year)\\b"), "timewindow")
     }
 
+    fun normalizeForLearning(taskId: String, raw: String, slotsJson: String? = null): String {
+        val task = catalog.task(taskId) ?: return normalize(raw)
+        val slots = runCatching { JSONObject(slotsJson ?: "{}") }.getOrDefault(JSONObject())
+        var value = raw
+        fun replaceExact(key: String, placeholder: String) {
+            val candidate = slots.optString(key).takeIf { it.isNotBlank() && it != "null" } ?: return
+            val normalizedCandidate = normalize(candidate)
+            if (normalizedCandidate.isNotBlank()) {
+                val pattern = Regex("(?<![a-z0-9])" + Regex.escape(normalizedCandidate) + "(?![a-z0-9])")
+                value = pattern.replace(value.lowercase(Locale.ROOT), placeholder)
+            }
+        }
+        fun replaceCaptured(pattern: Regex, placeholder: String) {
+            val match = pattern.find(value) ?: return
+            val range = match.groups[1]?.range ?: return
+            value = value.replaceRange(range, placeholder)
+        }
+        if ("ACTOR" in task.slots) {
+            replaceExact("actor", "<actor>")
+            replaceCaptured(Regex("(?i)\\b(?:from|by|with|via|on)\\s+([a-z][a-z0-9_' -]{0,35}?)(?=\\s+(?:today|yesterday|tonight|last|past|this|between|and|as well|plus|then)\\b|[?.!,]|$)"), "<actor>")
+        }
+        if ("SOURCE" in task.slots) {
+            replaceExact("source", "<source>")
+            replaceCaptured(Regex("(?i)\\b(?:from|by|with|via|on)\\s+([a-z][a-z0-9_' -]{0,35}?)(?=\\s+(?:today|yesterday|tonight|last|past|this|between|and|as well|plus|then)\\b|[?.!,]|$)"), "<source>")
+        }
+        if ("TEXT" in task.slots) {
+            replaceExact("text", "<text>")
+            replaceCaptured(Regex("(?i)\\b(?:containing|about|with the word|regarding|mention|search\\s+(?:my\\s+)?(?:sms|messages?)\\s+for|search\\s+for|find\\s+for)\\s+([a-z0-9][a-z0-9 _'-]{0,79}?)(?=\\s+(?:today|yesterday|tonight|last|past|this|between|and|as well|plus|then)\\b|[?.!,]|$)"), "<text>")
+        }
+        if (slots.has("timeText")) replaceExact("timeText", "<time>")
+        if ("TIME" in task.slots) {
+            val range = Regex("(?i)\\bbetween\\s+.+?\\s+and\\s+.+?(?=\\s+(?:and|also|plus|then|&)\\s+|[?.!,]|$)")
+            value = range.replace(value, "<time>")
+            val time = Regex("(?i)\\b(?:last|past)\\s*\\d+\\s*(?:hours?|hrs?|minutes?|mins?|days?)\\b|\\b(?:today|yesterday|tonight|last night|last week|last month|last year|this week|this month|since morning|since noon|since evening|this morning|this afternoon|this evening|yesterday morning|yesterday evening)\\b")
+            value = time.replace(value, "<time>")
+        }
+        if ("DURATION" in task.slots) {
+            val duration = slots.optLong("durationMinutes", 0L)
+            val pattern = if (duration > 0L) Regex("(?i)\\b" + duration + "\\s*(?:minutes?|mins?)\\b")
+                else Regex("(?i)\\b\\d+\\s*(?:seconds?|secs?|minutes?|mins?|hours?|hrs?)\\b")
+            value = pattern.replace(value, "<duration>")
+        }
+        return normalize(value)
+    }
+
     fun match(raw: String, limit: Int = 10): List<CatalogMatch> {
         val normalized = normalize(raw)
         if (normalized.isBlank()) return emptyList()
@@ -155,10 +200,12 @@ class TaskMatcher(private val catalog: TaskCatalog) {
             if (task.groups.indices.any { task.groups[it].must && !hits[it] }) return@mapNotNull null
             val matchedWeight = task.groups.indices.filter { hits[it] }.sumOf { task.groups[it].weight }
             val totalWeight = task.groups.sumOf { it.weight }.coerceAtLeast(0.0001)
-            val examples = task.examples + learnedExamples[task.id].orEmpty()
-            val exactLearned = learnedExamples[task.id].orEmpty().any { normalize(it) == normalized }
+            val learned = learnedExamples[task.id].orEmpty()
+            val learningNormalized = normalizeForLearning(task.id, raw)
+            val examples = task.examples.map { normalizeForLearning(task.id, it) } + learned.map { normalizeForLearning(task.id, it) }
+            val exactLearned = learned.any { normalize(it) == learningNormalized }
             var score = if (exactLearned) 1.0 else 0.85 * matchedWeight / totalWeight +
-                0.15 * examples.maxOf { jaccard(normalized, normalize(it)) }
+                0.15 * examples.maxOf { jaccard(learningNormalized, it) }
             score -= task.notGroups.count { group -> group.any { phraseMatches(normalized, tokens, it) } } * 0.3
             if (task.kind != "web" && catalog.globalNot.any { phraseMatches(normalized, tokens, it) }) score -= catalog.globalNotPenalty
             task.needs.forEach { need -> if (!hasCue(raw, need)) score *= 0.6 }
