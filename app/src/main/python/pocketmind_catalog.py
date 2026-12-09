@@ -333,8 +333,12 @@ def catalog_plan(request):
         disabled = []
     selected = request.get("selected_task_id")
     legacy_query = None
-    if selected and selected in _PM_TASKS and selected not in disabled:
+    if selected:
+        if selected not in _PM_TASKS or selected in disabled:
+            return {"route": "NO_MATCH", "confidence": 0.0}
         task = _PM_TASKS[selected]
+        if task.get("kind") != "sql":
+            return {"route": "NO_MATCH", "confidence": 1.0}
         score = 1.0
     else:
         task, score = _match_catalog(raw, learned, disabled)
