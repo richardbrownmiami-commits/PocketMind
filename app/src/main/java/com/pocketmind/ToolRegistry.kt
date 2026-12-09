@@ -94,7 +94,7 @@ class ToolRegistry(
             if (error is kotlinx.coroutines.CancellationException) throw error
             result = ToolResult.failure(error.message ?: "Invalid tool arguments")
         }
-        runCatching {
+        try {
             val argumentKeys = org.json.JSONArray()
             arguments.keys().asSequence().take(16).forEach(argumentKeys::put)
             val safeArguments = JSONObject().put("keys", argumentKeys).toString()
@@ -124,6 +124,10 @@ class ToolRegistry(
                     succeeded = result.succeeded
                 )
             )
+        } catch (error: kotlinx.coroutines.CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            // Tool execution results remain available even if local audit logging fails.
         }
         return result
     }
