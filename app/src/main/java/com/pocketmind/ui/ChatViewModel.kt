@@ -546,7 +546,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
         val history = JSONArray()
         dao.recentChatMessages(18).asReversed().forEach { message ->
-            if (message.role == "user" || message.role == "assistant") {
+            // Local catalog answers and their local-only prompts must never enter provider context.
+            if (message.source != "local" && (message.role == "user" || message.role == "assistant")) {
                 history.put(JSONObject().put("role", message.role).put("content", message.content))
             }
         }
