@@ -60,6 +60,12 @@ jobs:
           "$SDKMANAGER" --install "ndk;27.2.12479018"
       - name: Compile debug Kotlin and unit-test Kotlin
         run: gradle --stacktrace compileDebugKotlin compileDebugUnitTestKotlin
+      - name: Upload exported Room schema
+        uses: actions/upload-artifact@v4
+        with:
+          name: room-schema
+          if-no-files-found: error
+          path: app/schemas/**
 
   build:
     needs: compile
@@ -71,6 +77,11 @@ jobs:
         with:
           name: catalog-validation
           path: catalog-validation
+      - name: Download Room schema
+        uses: actions/download-artifact@v4
+        with:
+          name: room-schema
+          path: room-schema
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -162,3 +173,4 @@ jobs:
             apk-entries.txt
             catalog-validation/catalog-report.md
             catalog-validation/catalog_reference.jsonl
+            room-schema/**
