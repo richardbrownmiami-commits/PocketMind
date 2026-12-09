@@ -42,6 +42,9 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.security.MessageDigest
 
+data class CatalogUnknownInfo(val question: String, val canAskAi: Boolean)
+data class CatalogTeachTask(val id: String, val title: String)
+
 data class CatalogMessageInfo(
     val taskId: String,
     val taskTitle: String,
@@ -82,6 +85,11 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     val catalogSuggestions: StateFlow<List<CatalogMatch>> = _catalogSuggestions.asStateFlow()
     private val _catalogMessages = MutableStateFlow<Map<Long, CatalogMessageInfo>>(emptyMap())
     val catalogMessages: StateFlow<Map<Long, CatalogMessageInfo>> = _catalogMessages.asStateFlow()
+    private val _catalogUnknown = MutableStateFlow<CatalogUnknownInfo?>(null)
+    val catalogUnknown: StateFlow<CatalogUnknownInfo?> = _catalogUnknown.asStateFlow()
+    private val _catalogTeachTasks = MutableStateFlow<List<CatalogTeachTask>>(emptyList())
+    val catalogTeachTasks: StateFlow<List<CatalogTeachTask>> = _catalogTeachTasks.asStateFlow()
+    private var pendingTeachQuestion: String? = null
     private var pendingCatalogQuestion: String? = null
     private var confirmationResult: CompletableDeferred<Boolean>? = null
     private var lastFailedMessage: String? = null
@@ -101,6 +109,42 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun send(rawText: String) = processText(rawText, selectedTaskId = null, bypassCatalog = false)
+
+    fun searchWebForUnknown() {
+        val question = _catalogUnknown.value?.question ?: return
+        clearCatalogUnknown()
+        processText("search web for " + question.take(180), selectedTaskId = null, bypassCatalog = true)
+    }
+
+    fun askAiForUnknown() {
+        val question = _catalogUnknown.value?.question ?: return
+        clearCatalogUnknown()
+        processText(question, selectedTaskId = null, bypassCatalog = true, forceProvider = true)
+    }
+
+    fun showTeachMe() {
+        val question = _catalogUnknown.value?.question ?: return
+        pendingTeachQuestion = question
+        _catalogTeachTasks.value = catalog.tasks.map { CatalogTeachTask(it.id, it.title) }
+    }
+
+    fun chooseTeachTask(taskId: String) {
+        val question = pendingTeachQuestion ?: return
+        pendingTeachQuestion = null
+        clearCatalogUnknown()
+        processText(question, selectedTaskId = taskId, bypassCatalog = false)
+    }
+
+    fun dismissTeachMe() {
+        pendingTeachQuestion = null
+        _catalogTeachTasks.value = emptyList()
+    }
+
+    private fun clearCatalogUnknown() {
+        _catalogUnknown.value = null
+        _catalogTeachTasks.value = emptyList()
+        pendingTeachQuestion = null
+    }
 
     fun chooseCatalogSuggestion(taskId: String) {
         val question = pendingCatalogQuestion ?: return
@@ -140,15 +184,33 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         processText(question, selectedTaskId = info.taskId, bypassCatalog = false)
     }
 
-    private fun processText(rawText: String, selectedTaskId: String?, bypassCatalog: Boolean) {
+    private fun processText(rawText: String, selectedTaskId: String?, bypassCatalog: Boolean, forceProvider: Boolean = false) {
         val text = rawText.trim()
         if (text.isBlank() || text.length > 4000 || _sending.value) return
+        if (!forceProvider) clearCatalogUnknown()
         viewModelScope.launch {
             _sending.value = true
             _error.value = false
             _status.value = "Preparing request…"
             try {
                 val toolRegistry = createToolRegistry()
+                if (forceProvider) {
+                    val providerAnswer = runProviderFallback(text, toolRegistry)
+                    if (providerAnswer != null) {
+                        dao.insertChatMessage(ChatMessageEntity(role = "user", source = "user", content = text))
+                        dao.insertChatMessage(ChatMessageEntity(role = "assistant", source = "provider", content = providerAnswer))
+                        lastFailedMessage = null
+                        _status.value = "Answered by configured AI provider"
+                    } else {
+                        dao.insertChatMessage(ChatMessageEntity(role = "user", source = "user", content = text))
+                        dao.insertChatMessage(ChatMessageEntity(
+                            role = "assistant", source = "local",
+                            content = "No AI provider key and model are configured. Add one in Settings to ask the AI provider."
+                        ))
+                        _status.value = "AI provider is not configured"
+                    }
+                    return@launch
+                }
                 if (!bypassCatalog) {
                     taskMatcher.setDisabledTasks(
                         catalog.tasks.filterNot { settings.getBoolean("catalog_enabled_" + it.id, true) }
@@ -192,6 +254,9 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                         logCatalogDecision(routedText, match, route, elapsed, "catalog_suggestion")
                         _status.value = "Choose a matching local task, or select None"
                         return@launch
+                    }
+                    if (route.unknown && selectedTaskId == null) {
+                        _catalogUnknown.value = CatalogUnknownInfo(routedText, hasConfiguredProvider())
                     }
                     if (route.handled) {
                         dao.insertChatMessage(ChatMessageEntity(role = "user", source = "local", content = text))
@@ -238,7 +303,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                         _status.value = "Answered from local task catalog"
                         return@launch
                     }
-                    if (match?.task?.kind == "tool" && match.score >= catalog.autoRunThreshold) {
+                    if (match?.task?.kind == "tool" && (selectedTaskId != null || match.score >= catalog.autoRunThreshold)) {
                         val (arguments, missing) = com.pocketmind.catalog.CatalogToolArguments.build(match.task.id, routedText)
                         if (missing != null) {
                             dao.insertChatMessage(ChatMessageEntity(role = "user", source = "local", content = text))
@@ -283,7 +348,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                         _status.value = if (result.succeeded) "Catalog tool completed locally" else "Catalog tool failed"
                         return@launch
                     }
-                    if (match?.task?.kind == "web" && match.score >= catalog.autoRunThreshold) {
+                    if (match?.task?.kind == "web" && (selectedTaskId != null || match.score >= catalog.autoRunThreshold)) {
                         val query = if (match.task.id == "wikipedia") "Wikipedia " + routedText else routedText
                         val webResult = toolRegistry.execute("web_search", JSONObject().put("query", query))
                         val data = JSONObject(webResult.json).optJSONObject("data") ?: JSONObject()
@@ -511,6 +576,16 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 settings.edit().putString("last_provider_error", _status.value).apply()
             } finally { _sending.value = false }
         }
+    }
+
+    private fun hasConfiguredProvider(): Boolean {
+        val kind = runCatching {
+            ProviderKind.valueOf(settings.getString("provider", "OPENROUTER") ?: "OPENROUTER")
+        }.getOrNull() ?: return false
+        val key = runCatching {
+            keyStore.read(kind.name.lowercase()) ?: keyStore.read("primary")
+        }.getOrNull().orEmpty()
+        return key.isNotBlank() && settings.getString("model", "").orEmpty().isNotBlank()
     }
 
     private suspend fun runProviderFallback(text: String, toolRegistry: ToolRegistry): String? {
