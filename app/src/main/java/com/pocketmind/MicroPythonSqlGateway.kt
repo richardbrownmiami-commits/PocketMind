@@ -36,6 +36,8 @@ internal class MicroPythonSqlGateway(
                     .put("normalized_question", item.normalizedQuestion)
                     .put("sql", item.sql)
                     .put("count_sql", item.countSql)
+                    .put("answer_template", item.answerTemplate)
+                    .put("slot_schema", item.slotSchema)
             )
         }
         JSONObject()
