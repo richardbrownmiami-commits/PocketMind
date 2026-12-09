@@ -271,7 +271,7 @@ def _match_catalog(raw, learned, disabled):
             if index < len(hits) and hits[index]:
                 hit_weight += weight
             index += 1
-        score = 0.85 * hit_weight / max(total_weight, 0.0001)
+        score = 0.85 * hit_weight / _max_value([total_weight, 0.0001])
         examples = task.get("examples", [])
         if examples:
             score += 0.15 * _max_value([_jaccard(text, _norm(item)) for item in examples])
@@ -288,10 +288,13 @@ def _match_catalog(raw, learned, disabled):
         score = _max_value([0.0, _min_value(1.0, score)])
         candidates.append((score, task))
     # Learned templates are matched above using their abstracted slot pattern.
-    candidates.sort(key=lambda item: (-item[0], item[1].get("id", "")))
     if not candidates:
         return None, 0.0
-    return candidates[0][1], candidates[0][0]
+    best = candidates[0]
+    for candidate in candidates[1:len(candidates)]:
+        if candidate[0] > best[0] or (candidate[0] == best[0] and candidate[1].get("id", "") < best[1].get("id", "")):
+            best = candidate
+    return best[1], best[0]
 
 def _extract_after(raw, markers, known):
     lowered = raw.lower()
