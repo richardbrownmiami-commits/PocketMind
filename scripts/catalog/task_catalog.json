@@ -1718,7 +1718,8 @@
       "slots": [],
       "needs": [],
       "tool": "calculator",
-      "confirm": false
+      "confirm": false,
+      "answer": "Result: {result}"
     },
     {
       "id": "reminder_create",
