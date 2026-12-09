@@ -31,6 +31,8 @@ def validate(data: dict) -> None:
         kinds[kind] += 1
         if len(task.get("examples", [])) != 3:
             raise ValueError(f"{task_id} must have exactly three examples")
+        if not isinstance(task.get("answer"), str) or not task["answer"].strip():
+            raise ValueError(f"{task_id} must define a non-empty answer template")
         for group in task.get("groups", []):
             if not group.get("words"):
                 raise ValueError(f"{task_id} contains an empty keyword group")
