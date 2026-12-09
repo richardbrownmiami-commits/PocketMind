@@ -72,8 +72,8 @@ def phrase_match(text: str, tokens: list[str], raw: str) -> bool:
 def cue(raw: str, slot: str) -> bool:
     patterns = {
       "TIME": r"\b(today|yesterday|tonight|last|past|since|between|morning|evening|noon)\b",
-      "ACTOR": r"\b(from|by|with|on|via)\s+\w+|\bdid\s+(?!anyone|someone|somebody|anybody)\w+\s+(call|text|message|ring)\b|\bwho\s+did\s+i\s+(call|phone|text)\b",
-      "SOURCE": r"\b(from|by|with|on|via)\s+\w+|\b(?:did|what did)\s+\w+\s+(notify|alert|message)\b|\b\w+\s+(?:alerts?|notifications?)\b",
+      "ACTOR": r"\b(from|by|with|of)\s+\w+|\bdid\s+(?!anyone|someone|somebody|anybody)\w+\s+(call|text|message|ring)\b|\bwho\s+did\s+i\s+(call|phone|text)\b",
+      "SOURCE": r"\b(from|on|via)\s+\w+|\b(?:show|check|list|read|any|what did|did)\s+[a-z][a-z0-9._-]{1,30}\s+(?:alerts?|notifications?)\b|\b(?:did|what did)\s+[a-z][a-z0-9._-]{1,30}\s+(?:notify|alert|message)\b",
       "TEXT": r"\b(containing|about|with the word|regarding|mention|find|search)\b",
       "DURATION": r"\b\d+\s*(seconds?|secs?|minutes?|mins?|hours?|hrs?)\b",
     }
@@ -96,7 +96,7 @@ def match(raw: str) -> dict:
         if slot_group_slot is None:
             entity_slots=[slot for slot in slots if slot in {"ACTOR","SOURCE","TEXT"}]
             slot_group_slot=entity_slots[0] if len(entity_slots)==1 else None
-        hits=[phrase_hits[i] or (g.get("slot") and slot_group_slot is not None and slot_resolved.get(slot_group_slot,False)) for i,g in enumerate(task.get("groups",[]))]
+        hits=[(slot_group_slot is not None and slot_resolved.get(slot_group_slot,False)) if g.get("slot") else phrase_hits[i] for i,g in enumerate(task.get("groups",[]))]
         if any(g.get("must") and not hits[i] for i,g in enumerate(task.get("groups",[]))): continue
         weights=[float(g.get("weight",1)) for g in task.get("groups",[])]
         matched=sum(weights[i] for i,h in enumerate(hits) if h)

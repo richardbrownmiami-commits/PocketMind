@@ -195,7 +195,8 @@ class TaskMatcher(private val catalog: TaskCatalog) {
             val slotGroupSlot = task.needs.firstOrNull { it in setOf("ACTOR", "SOURCE", "TEXT") }
                 ?: task.slots.filter { it in setOf("ACTOR", "SOURCE", "TEXT") }.singleOrNull()
             val hits = task.groups.indices.map { index ->
-                phraseHits[index] || (task.groups[index].slot && slotGroupSlot != null && slotResolved[slotGroupSlot] == true)
+                if (task.groups[index].slot) slotGroupSlot != null && slotResolved[slotGroupSlot] == true
+                else phraseHits[index]
             }
             if (task.groups.indices.any { task.groups[it].must && !hits[it] }) return@mapNotNull null
             val matchedWeight = task.groups.indices.filter { hits[it] }.sumOf { task.groups[it].weight }
@@ -219,8 +220,8 @@ class TaskMatcher(private val catalog: TaskCatalog) {
 
     private fun hasCue(raw: String, slot: String): Boolean = when (slot) {
         "TIME" -> Regex("(?i)\\b(today|yesterday|tonight|last|past|since|between|morning|evening|noon)\\b").containsMatchIn(raw)
-        "ACTOR" -> Regex("(?i)\\b(from|by|with|on|via)\\s+\\w+|\\bdid\\s+(?!anyone|someone|somebody|anybody)\\w+\\s+(call|text|message|ring)\\b|\\bwho\\s+did\\s+i\\s+(call|phone|text)\\b").containsMatchIn(raw)
-        "SOURCE" -> Regex("(?i)\\b(from|by|with|on|via)\\s+\\w+|\\b(?:did|what did)\\s+\\w+\\s+(notify|alert|message)\\b|\\b\\w+\\s+(?:alerts?|notifications?)\\b").containsMatchIn(raw)
+        "ACTOR" -> Regex("(?i)\\b(from|by|with|of)\\s+\\w+|\\bdid\\s+(?!anyone|someone|somebody|anybody)\\w+\\s+(call|text|message|ring)\\b|\\bwho\\s+did\\s+i\\s+(call|phone|text)\\b").containsMatchIn(raw)
+        "SOURCE" -> Regex("(?i)\\b(from|on|via)\\s+\\w+|\\b(?:show|check|list|read|any|what did|did)\\s+[a-z][a-z0-9._-]{1,30}\\s+(?:alerts?|notifications?)\\b|\\b(?:did|what did)\\s+[a-z][a-z0-9._-]{1,30}\\s+(?:notify|alert|message)\\b").containsMatchIn(raw)
         "TEXT" -> Regex("(?i)\\b(containing|about|with the word|regarding|mention|find|search)\\b").containsMatchIn(raw)
         "DURATION" -> Regex("(?i)\\b\\d+\\s*(seconds?|secs?|minutes?|mins?|hours?|hrs?)\\b").containsMatchIn(raw)
         else -> false
