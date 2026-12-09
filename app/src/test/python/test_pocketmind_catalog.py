@@ -17,7 +17,8 @@ class PythonCatalogTests(unittest.TestCase):
     def request(self, text, **extra):
         value = {
             "text": text,
-            "schema": {"events": [{"name": "event_type"}, {"name": "ts"}, {"name": "actor"}]},
+            "schema": {"events": [{"name": name} for name in ("event_id", "event_type", "ts", "source", "actor", "title", "body", "status", "direction", "duration_s", "ref_table", "ref_id")]},
+            "event_types": ["call", "sms", "notification", "reminder", "alarm"],
             "actors": ["Alice", "Bob"],
             "sources": ["WhatsApp", "Gmail"],
             "now_ms": 1735689600000,
@@ -48,6 +49,12 @@ class PythonCatalogTests(unittest.TestCase):
         self.assertEqual(plan["route"], "ASK")
         self.assertEqual(plan["missing_slot"], "ACTOR")
         self.assertTrue(plan["answer"])
+
+    def test_python_builds_a_runtime_catalogue_from_room_schema(self):
+        plan = catalog.catalog_plan(self.request("what data can you see"))
+        self.assertEqual(plan["route"], "CATALOG_INFO")
+        self.assertIn("call", plan["answer"])
+        self.assertIn("duration_s", plan["answer"])
 
     def test_schema_must_include_events(self):
         plan = catalog.catalog_plan({"text": "show calls", "schema": {}})
