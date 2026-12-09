@@ -18,4 +18,14 @@ p=handle({"text":"REMEMBER THAT my favorite movie is The Matrix"});check(p["acti
 p=handle({"text":"What do you remember about my favorite color?"});check(p["route"]=="MEMORY_RECALL" and p["memory"]["key"]=="favorite color","local memory recall plan")
 p=handle({"text":"Search my SMS for package delivery"});check(p["route"]=="DEVICE_DATA" and p["query"]["aggregation"]=="SEARCH" and p["query"]["text"]=="package delivery","bounded SMS content search")
 p=handle({"text":"Show my unread notifications from Gmail"});check(p["route"]=="DEVICE_DATA" and p["query"]["source"]=="gmail" and p["query"]["status"]=="UNREAD","notification app and unread filters")
+
+schema={"events":[{"name":"event_type"},{"name":"ts"},{"name":"actor"}]}
+p=catalog_plan({"text":"show missed calls yesterday","selected_task_id":"calls_missed_list","schema":schema,"actors":["Alice"],"sources":[],"now_ms":1735689600000,"timezone_offset_minutes":0})
+check(p["route"]=="SQL_QUERY" and "FROM events" in p["sql"] and "yesterday" not in p["sql"].lower(),"Python SQL query plan")
+check(len(p["args"])>0 and "Alice" not in p["sql"],"bound SQL arguments")
+p=catalog_plan({"text":"show calls by person","selected_task_id":"calls_by_person","schema":schema,"actors":["Alice"],"sources":[],"now_ms":1735689600000,"timezone_offset_minutes":0})
+check(p["route"]=="ASK" and p["missing_slot"]=="ACTOR","Python asks for missing slot")
+answer=catalog_answer({"plan":catalog_plan({"text":"show missed calls yesterday","selected_task_id":"calls_missed_list","schema":schema,"actors":[],"sources":[],"now_ms":1735689600000,"timezone_offset_minutes":0}),"rows":[{"actor":"Alice","status":"missed","ts":1735689500000}],"total":1,"now_ms":1735689600000})
+check(isinstance(answer,str) and len(answer)>0,"Python interprets Room SQL results")
+print("MICROPYTHON_SQL_CATALOG_SMOKE_OK")
 print("MICROPYTHON_SMOKE_OK")
