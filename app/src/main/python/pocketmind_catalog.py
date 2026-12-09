@@ -1,0 +1,348 @@
+"""PocketMind's MicroPython-owned catalogue, SQL planner and answer renderer.
+
+The catalogue is loaded from task_catalog.json at runtime. Python selects the task,
+extracts bounded slots, builds parameterized SQL and renders the returned rows.
+The Android Room adapter only executes validated SQL and returns data.
+"""
+import json
+
+_PM_CATALOG = None
+_PM_TASKS = {}
+_PM_SCHEMA = {}
+
+def load_catalog(raw_json):
+    global _PM_CATALOG, _PM_TASKS
+    root = json.loads(raw_json)
+    if not isinstance(root, dict) or root.get("version") != 1:
+        raise ValueError("unsupported task catalogue")
+    tasks = root.get("tasks")
+    if not isinstance(tasks, list) or len(tasks) < 1 or len(tasks) > 256:
+        raise ValueError("invalid task list")
+    by_id = {}
+    for task in tasks:
+        if not isinstance(task, dict):
+            raise ValueError("invalid task")
+        task_id = task.get("id")
+        if not isinstance(task_id, str) or not task_id or task_id in by_id:
+            raise ValueError("invalid task id")
+        if task.get("kind") == "sql":
+            _validate_template(task.get("sql", ""), task.get("count_sql", ""))
+        by_id[task_id] = task
+    _PM_CATALOG = root
+    _PM_TASKS = by_id
+    return len(by_id)
+
+def _validate_template(sql, count_sql):
+    for statement in (sql, count_sql):
+        upper = statement.upper()
+        if not statement or ";" in statement or "--" in statement or "/*" in statement:
+            raise ValueError("unsafe catalogue SQL")
+        if not upper.lstrip().startswith("SELECT ") or " FROM EVENTS" not in upper:
+            raise ValueError("catalogue SQL must read events")
+        for word in (" INSERT ", " UPDATE ", " DELETE ", " DROP ", " ALTER ", " CREATE ", " PRAGMA ", " ATTACH ", " DETACH "):
+            if word in " " + upper + " ":
+                raise ValueError("catalogue SQL is read-only")
+        if "FROM " not in upper:
+            raise ValueError("catalogue SQL has no source")
+
+def _norm(value):
+    value = str(value or "").lower().replace("’", "'").replace("'", "")
+    out = ""
+    for ch in value:
+        code = ord(ch)
+        if (48 <= code <= 57) or (97 <= code <= 122) or ch in "%<> " or code > 127:
+            out += ch
+        else:
+            out += " "
+    return " ".join(out.split())
+
+def _phrase(text, phrase):
+    p = _norm(phrase)
+    if not p:
+        return False
+    padded = " " + text + " "
+    return (" " + p + " ") in padded
+
+def _jaccard(left, right):
+    stop = ("the", "a", "an", "i", "me", "my", "do", "does", "did", "you", "is", "are", "to", "of", "in", "on", "for", "have", "what", "show", "please")
+    a = set(x for x in left.split() if len(x) > 1 and x not in stop)
+    b = set(x for x in right.split() if len(x) > 1 and x not in stop)
+    if not a or not b:
+        return 0.0
+    return float(len(a.intersection(b))) / float(len(a.union(b)))
+
+def _cue(raw, slot):
+    text = raw.lower()
+    if slot == "TIME":
+        return any(x in text for x in ("today", "yesterday", "tonight", "last", "past", "since", "between", "morning", "evening", "noon"))
+    if slot in ("ACTOR", "SOURCE"):
+        return any(x in text for x in (" from ", " by ", " with ", " via ", " on "))
+    if slot == "TEXT":
+        return any(x in text for x in (" containing ", " about ", " with the word ", " regarding ", " mention ", " find ", " search "))
+    if slot == "DURATION":
+        return any(ch.isdigit() for ch in text) and any(x in text for x in ("second", "minute", "hour", "min", "sec"))
+    return False
+
+def _match_catalog(raw, learned):
+    if _PM_CATALOG is None:
+        raise ValueError("catalogue is not loaded")
+    text = _norm(raw)
+    tokens = text.split()
+    candidates = []
+    for task in _PM_CATALOG.get("tasks", []):
+        groups = task.get("groups", [])
+        hits = []
+        valid = True
+        for group in groups:
+            words = group.get("words", [])
+            hit = any(_phrase(text, word) for word in words if word != "<num>")
+            if "<num>" in words and any(token.isdigit() for token in tokens):
+                hit = True
+            if group.get("slot"):
+                slots = task.get("slots", [])
+                slot_name = None
+                for name in ("ACTOR", "SOURCE", "TEXT"):
+                    if name in slots and _cue(raw, name):
+                        slot_name = name
+                        break
+                hit = slot_name is not None
+            hits.append(hit)
+            if group.get("must") and not hit:
+                valid = False
+                break
+        if not valid:
+            continue
+        total_weight = 0.0
+        hit_weight = 0.0
+        for index, group in enumerate(groups):
+            weight = float(group.get("weight", 1.0))
+            total_weight += weight
+            if index < len(hits) and hits[index]:
+                hit_weight += weight
+        score = 0.85 * hit_weight / max(total_weight, 0.0001)
+        examples = task.get("examples", [])
+        if examples:
+            score += 0.15 * max([_jaccard(text, _norm(item)) for item in examples] or [0.0])
+        for group in task.get("not", []):
+            words = group if isinstance(group, list) else [group]
+            if any(_phrase(text, word) for word in words):
+                score -= 0.3
+        if task.get("kind") != "web":
+            if any(_phrase(text, word) for word in _PM_CATALOG.get("global_not", [])):
+                score -= float(_PM_CATALOG.get("global_not_penalty", 0.4))
+        for need in task.get("needs", []):
+            if not _cue(raw, need):
+                score *= 0.6
+        score = max(0.0, min(1.0, score))
+        candidates.append((score, task))
+    # A saved template is an exact learned route, not an unverified SQL statement.
+    for item in learned or []:
+        if not isinstance(item, dict):
+            continue
+        task = _PM_TASKS.get(item.get("task_id"))
+        if task and task.get("kind") == "sql" and item.get("normalized_question") == text:
+            return task, 1.0
+    candidates.sort(key=lambda item: (-item[0], item[1].get("id", "")))
+    if not candidates:
+        return None, 0.0
+    return candidates[0][1], candidates[0][0]
+
+def _extract_after(raw, markers, known):
+    lowered = raw.lower()
+    candidate = None
+    start = -1
+    marker_used = ""
+    for marker in markers:
+        pos = lowered.find(marker)
+        if pos >= 0 and (start < 0 or pos < start):
+            start = pos
+            marker_used = marker
+    if start >= 0:
+        candidate = raw[start + len(marker_used):].strip(" ?.!,")
+        for stop in (" today", " yesterday", " tonight", " last ", " past ", " this ", " since ", " between "):
+            pos = candidate.lower().find(stop)
+            if pos >= 0:
+                candidate = candidate[:pos].strip()
+    if not candidate:
+        return None
+    candidate = candidate[:64]
+    for name in known or []:
+        if str(name).lower() == candidate.lower():
+            return str(name)
+    for name in known or []:
+        if candidate.lower() in str(name).lower() or str(name).lower() in candidate.lower():
+            return str(name)
+    return candidate if not known else None
+
+def _time_bounds(raw, now_ms, offset_minutes):
+    text = raw.lower()
+    offset = int(offset_minutes or 0) * 60000
+    local_now = int(now_ms) + offset
+    day = local_now - (local_now % 86400000)
+    since = None
+    until = None
+    if "today" in text:
+        since, until = day - offset, day + 86400000 - 1 - offset
+    elif "yesterday" in text:
+        since, until = day - 86400000 - offset, day - 1 - offset
+    else:
+        words = text.split()
+        for i in range(len(words) - 2):
+            if words[i] in ("last", "past") and words[i + 1].isdigit():
+                amount = int(words[i + 1])
+                unit = words[i + 2].rstrip("s")
+                scale = {"minute": 60000, "hour": 3600000, "day": 86400000}.get(unit)
+                if scale and 1 <= amount <= 365:
+                    since, until = int(now_ms) - amount * scale, int(now_ms)
+                    break
+    return since, until
+
+def _learning_pattern(raw, slots):
+    value = _norm(raw)
+    for key, marker in (("actor", "<actor>"), ("source", "<source>"), ("text", "<text>")):
+        candidate = slots.get(key)
+        if candidate:
+            value = value.replace(_norm(candidate), marker)
+    if slots.get("since") is not None or slots.get("until") is not None:
+        for phrase in ("day before yesterday", "yesterday", "today", "last night", "last week", "this week", "last month", "this month"):
+            value = value.replace(phrase, "<time>")
+    return " ".join(value.split())
+
+def _build_query(sql, slots):
+    values = {
+        "since": slots.get("since"), "until": slots.get("until"),
+        "actor": slots.get("actor"), "source": slots.get("source"),
+        "text": slots.get("text")
+    }
+    names = []
+    output = ""
+    i = 0
+    while i < len(sql):
+        if sql[i] == ":":
+            j = i + 1
+            while j < len(sql) and (sql[j].isalnum() or sql[j] == "_"):
+                j += 1
+            name = sql[i + 1:j]
+            if name:
+                if name not in values:
+                    raise ValueError("unsupported SQL parameter")
+                if name not in names:
+                    names.append(name)
+                output += "?" + str(names.index(name) + 1)
+                i = j
+                continue
+        output += sql[i]
+        i += 1
+    return output, [values[name] for name in names]
+
+def catalog_plan(request):
+    raw = request.get("text", "")
+    if not isinstance(raw, str) or not raw.strip() or len(raw) > 4000:
+        raise ValueError("invalid question")
+    schema = request.get("schema", {})
+    if not isinstance(schema, dict):
+        raise ValueError("schema snapshot is invalid")
+    _PM_SCHEMA.clear()
+    _PM_SCHEMA.update(schema)
+    if "events" not in schema:
+        return {"route": "SCHEMA_UNAVAILABLE", "message": "PocketMind's events view is not available."}
+    learned = request.get("learned_templates", [])
+    selected = request.get("selected_task_id")
+    if selected and selected in _PM_TASKS:
+        task = _PM_TASKS[selected]
+        score = 1.0
+    else:
+        task, score = _match_catalog(raw, learned)
+    thresholds = _PM_CATALOG.get("thresholds", {})
+    if task is None or task.get("kind") != "sql" or score < float(thresholds.get("ask", 0.5)):
+        return {"route": "NO_MATCH", "confidence": score}
+    known_actors = request.get("actors", [])
+    known_sources = request.get("sources", [])
+    slots = {}
+    since, until = _time_bounds(raw, request.get("now_ms", 0), request.get("timezone_offset_minutes", 0))
+    slots["since"], slots["until"] = since, until
+    if "ACTOR" in task.get("slots", []):
+        slots["actor"] = _extract_after(raw, (" from ", " by ", " with ", " of "), known_actors)
+    if "SOURCE" in task.get("slots", []):
+        slots["source"] = _extract_after(raw, (" from ", " on ", " via "), known_sources)
+    if "TEXT" in task.get("slots", []):
+        slots["text"] = _extract_after(raw, (" containing ", " with the word ", " about ", " regarding ", " mention ", " search for ", " find "), [])
+    missing = None
+    for need in task.get("needs", []):
+        if need == "ACTOR" and not slots.get("actor"):
+            missing = need
+        elif need == "SOURCE" and not slots.get("source"):
+            missing = need
+        elif need == "TEXT" and not slots.get("text"):
+            missing = need
+        elif need == "TIME" and since is None and until is None:
+            missing = need
+        if missing:
+            break
+    if missing:
+        prompts = {"ACTOR": "Which person should I look for?", "SOURCE": "Which app should I check?", "TEXT": "What word or phrase should I search for?", "TIME": "What time period should I use?"}
+        return {"route": "ASK", "task_id": task.get("id"), "title": task.get("title"), "confidence": score, "missing_slot": missing, "answer": prompts.get(missing, "Please clarify the question."), "slots": slots}
+    sql, args = _build_query(task.get("sql", ""), slots)
+    count_sql, count_args = _build_query(task.get("count_sql", ""), slots)
+    if len(sql) > 4096 or len(count_sql) > 4096 or len(args) > 16 or len(count_args) > 16:
+        raise ValueError("query plan exceeds safety limits")
+    return {
+        "route": "SQL_QUERY", "task_id": task.get("id"), "title": task.get("title"),
+        "confidence": score, "sql": sql, "args": args,
+        "count_sql": count_sql, "count_args": count_args,
+        "answer_template": task.get("answer", ""), "slots": slots,
+        "learn_template": {
+            "task_id": task.get("id"), "normalized_question": _learning_pattern(raw, slots),
+            "sql": task.get("sql", ""), "count_sql": task.get("count_sql", ""),
+            "answer_template": task.get("answer", ""),
+            "slot_schema": json.dumps(task.get("slots", []))
+        }
+    }
+
+def catalog_answer(request):
+    plan = request.get("plan", {})
+    rows = request.get("rows", [])
+    total = int(request.get("total", 0))
+    if not isinstance(plan, dict) or not isinstance(rows, list):
+        raise ValueError("invalid SQL result")
+    slots = plan.get("slots", {})
+    template = plan.get("answer_template", "")
+    first = rows[0] if rows else {}
+    def relative(value):
+        try:
+            minutes = abs(int(request.get("now_ms", 0)) - int(value)) // 60000
+        except Exception:
+            return ""
+        if minutes < 1: return "just now"
+        if minutes < 60: return str(minutes) + " min ago"
+        if minutes < 1440: return str(minutes // 60) + " hr ago"
+        return str(minutes // 1440) + " days ago"
+    formatted = []
+    for row in rows[:5]:
+        who = row.get("actor") or row.get("source") or "Unknown"
+        parts = [str(who)]
+        if row.get("title"): parts.append(str(row.get("title"))[:100])
+        if row.get("body"): parts.append(str(row.get("body"))[:140])
+        rel = relative(row.get("ts"))
+        if rel: parts.append(rel)
+        formatted.append(" — ".join(parts))
+    replacements = {
+        "total": str(total), "rows": "; ".join(formatted) if formatted else "No rows",
+        "time_text": "", "actor": slots.get("actor") or "that person",
+        "source": slots.get("source") or "that app", "time_rel": relative(first.get("ts")),
+        "status": str(first.get("status") or ""), "body": str(first.get("body") or "")[:240],
+        "seconds": str(first.get("seconds") or first.get("duration_s") or "0"),
+        "calls": str(first.get("calls") or total),
+        "longest": str(first.get("longest") or first.get("duration_s") or "0"),
+        "text": slots.get("text") or ""
+    }
+    answer = template
+    for key, value in replacements.items():
+        answer = answer.replace("{" + key + "}", value)
+    if total == 0 and not rows:
+        target = slots.get("actor") or slots.get("source") or slots.get("text")
+        if target:
+            answer = "I found no captured records matching " + str(target) + "."
+        else:
+            answer = "I found no captured " + str(plan.get("title", "records")).lower() + " records."
+    return " ".join(answer.split())
