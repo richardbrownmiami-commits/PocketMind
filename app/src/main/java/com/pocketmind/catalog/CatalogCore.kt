@@ -369,7 +369,7 @@ class CatalogRouter(
             else candidates.firstOrNull { it.task.id == selectedTaskId }
         if (best == null) return CatalogRouteResult(false, unknown = true)
         if (best.score < catalog.askThreshold) return CatalogRouteResult(false, unknown = true)
-        if (best.score < catalog.autoRunThreshold) return CatalogRouteResult(false, suggestions = candidates)
+        if (selectedTaskId == null && best.score < catalog.autoRunThreshold) return CatalogRouteResult(false, suggestions = candidates)
         if (best.task.kind != "sql") return CatalogRouteResult(false, match = best)
         val extracted = slots.extract(best.task, text)
         if (extracted.missing != null) {
