@@ -174,7 +174,7 @@ object LocalTimeParser {
         "friday" to DayOfWeek.FRIDAY, "saturday" to DayOfWeek.SATURDAY,
         "sunday" to DayOfWeek.SUNDAY
     )
-    private val durationPattern = Regex("^in (\\d{1,6}) minutes?$")
+    private val durationPattern = Regex("^in (\\d{1,6}) (minutes?|hours?)$")
     private val pastHoursPattern = Regex("^(?:last|past) (\\d{1,4}) hours?$")
     private val pastMinutesPattern = Regex("^(?:last|past) (\\d{1,5}) minutes?$")
     private val pastDaysPattern = Regex("^(?:last|past) (\\d{1,5}) days?$")
@@ -311,9 +311,10 @@ object LocalTimeParser {
             return day(target)
         }
         durationPattern.matchEntire(phrase)?.let { match ->
-            val minutes = match.groupValues[1].toLong()
-            require(minutes in 1..525600) { "Minutes must be between 1 and 525600" }
-            val target = clock.instant().plus(Duration.ofMinutes(minutes))
+            val amount = match.groupValues[1].toLong()
+            val duration = if (match.groupValues[2].startsWith("hour")) Duration.ofHours(amount) else Duration.ofMinutes(amount)
+            require(amount in 1..525600 && duration.toMinutes() <= 525600) { "Duration must be between 1 minute and 365 days" }
+            val target = clock.instant().plus(duration)
             return instantRange(target)
         }
         if (phrase == "last hour" || phrase == "past hour") {
