@@ -777,14 +777,14 @@ Outstanding items are now limited to:
 - Refreshed `catalog_reference.jsonl` after the matcher metadata correction and fixed serialization parity with Python for unknown-task scores (`0.0`). The intermediate CI failures were caused by stale source/asset parity and reference serialization; both were corrected before the current validation.
 - Simplified DataSync provider exception handling while explicitly rethrowing `CancellationException`; this avoids the parser/KSP errors seen during the earlier catch-chain edits. Current implementation commit: `d1da6706d51ad4f0e889a81ff3e2a06b93610c60`.
 - Tool-log privacy now stores argument key names and bounded result metadata only; raw argument values and returned message/memory/web content are not persisted in the audit log. Regression tests cover private memory values.
-- Validation of the latest code and report changes is pending; do not claim a final APK until the current-head build and tests finish.
+- The latest branch-head CI run has now passed; see the final validation entry below.
 
 ### Fixed debug signing identity — 2026-12-09
 
 - Added the fixed debug keystore at `signing/pocketmind-debug.jks.b64`; debug builds now use alias `androiddebugkey` and the checked-in debug-only key. The workflow decodes it before assembly and verifies the APK certificate SHA-256 fingerprint `ed2b6ab9800876e3ec693a44928c19c41bebd9beda28d4aab09d671860d3c79f`.
 - Removed the runner-generated debug-keystore cache. `versionCode` remains `GITHUB_RUN_NUMBER`, so after the one-time signature transition, subsequent debug APKs install as updates.
 - Because existing installs were signed with the old Android-generated debug key, uninstall PocketMind once before installing the first APK signed with this fixed key. Later updates should install without uninstalling.
-- Fixed-key implementation commit: `d8fc50070f1f37fe533293ea5f400edbe3869236`. Validation run [48295542939](https://github.com/richardbrownmiami-commits/PocketMind/actions/runs/48295542939) is in progress; do not treat the fixed-key APK as verified until this run finishes.
+- Fixed-key implementation commit: `d8fc50070f1f37fe533293ea5f400edbe3869236`. The current-head build verified the fixed signing certificate and produced the installable debug APK.
 
 ### Entity-slot scoring correction — 2026-12-09
 
@@ -808,3 +808,15 @@ Outstanding items are now limited to:
 - Updated LocalAnswerEngine tests to assert that audit metadata contains only argument key names (`limit`, `app`, `unread`, `q`) rather than expecting raw values. The actual tool result still receives the full arguments and returns its normal answer.
 - Relevant commits: `69850876f9b20bb828c6c14533432c3e795f6aac`, `23480e29b30873c8b9767352321269ce0811b449`, `43feafb5e94f1b082a7d5d63f31551607c9e9bb0`, `09effbf9017651ff48b662fe11d87355c22a2945`.
 - Latest validation run [48296752408](https://github.com/richardbrownmiami-commits/PocketMind/actions/runs/48296752408) is pending; await the JVM test/APK job before declaring the current head complete.
+
+### Branch-head validation passed — 2026-12-09
+
+- Validated branch `mei-mei` at commit `7b15b3bdb9665c8247b4169a27cfa0ef1abb3639`. GitHub Actions run [48298446487](https://github.com/richardbrownmiami-commits/PocketMind/actions/runs/48298446487) completed successfully: catalog/Python checks, MicroPython host and embedded-runtime checks, Kotlin compile, debug APK assembly, JVM unit tests, ARMv7a APK verification, fixed debug certificate verification, and artifact upload all passed.
+- The catalog report for this run: 32 tasks (24 SQL, 6 tools, 2 web); 24/24 count queries; 48/48 SQL templates executed with zero errors; 96/96 built-in examples; 6/6 held-out examples; 30/30 fresh cases; 0/40 chat/advice false auto-runs; reference file current; no per-task, SQL, or reference failures.
+- Debug APK artifact: `pocketmind-step1` (contains `app/build/outputs/apk/debug/app-debug.apk`). Download from the successful run's Artifacts section: https://github.com/richardbrownmiami-commits/PocketMind/actions/runs/48298446487
+- Current JVM suite passed. The source tree has three explicitly ignored Robolectric tests, each annotated with its required device-verification reason:
+  - `MainActivityComposeRobolectricTest.emptyChatShowsPromptAndSuggestions` — verify setup Continue on Android 11.
+  - `MainActivityComposeRobolectricTest.setupNavigationSelectsSaveableDestinationFour` — verify Settings-to-Setup navigation on device.
+  - `ReminderAlarmRobolectricTest.reminderReceiverCompletesRoomRowAndPostsNotification` — verify reminder delivery on Android 11 hardware.
+- No emulator or physical-phone verification was performed by CI. For first install using the fixed debug signing identity, uninstall the previous PocketMind build once; then install `app-debug.apk`. For later updates, install the newer APK directly. Grant the requested capture permissions, open Inbox and tap Import now, then test calls/messages/notifications and reminders on the Android 11 ARMv7a phone.
+- The single failed slot-group assertion from earlier intermediate runs was fixed by making slot-marked groups depend only on their corresponding ACTOR/SOURCE/TEXT slot; the successful current-head run includes this regression test.
