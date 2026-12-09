@@ -522,7 +522,7 @@ class CatalogRouter(
     private val renderer: AnswerRenderer
 ) {
     suspend fun route(text: String, selectedTaskId: String? = null): CatalogRouteResult {
-        val candidates = matcher.match(text, 3)
+        val candidates = matcher.match(text, if (selectedTaskId == null) 3 else catalog.tasks.size)
         val best = if (selectedTaskId == null) candidates.firstOrNull()
             else candidates.firstOrNull { it.task.id == selectedTaskId }
         if (best == null) return CatalogRouteResult(false, unknown = true)
