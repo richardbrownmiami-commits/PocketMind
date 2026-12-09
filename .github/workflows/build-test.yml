@@ -177,7 +177,9 @@ jobs:
           : > apk-entries.txt
           apk='app/build/outputs/apk/debug/app-debug.apk'
           test -s "$apk"
-          signer_sha="$(apksigner verify --print-certs "$apk" | awk -F': ' '/Signer #1 certificate SHA-256 digest:/ {print $2}' | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          apksigner="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner -print -quit)"
+          if [[ -z "$apksigner" ]]; then echo "apksigner not found under $ANDROID_HOME/build-tools"; exit 1; fi
+          signer_sha="$("$apksigner" verify --print-certs "$apk" | awk -F': ' '/Signer #1 certificate SHA-256 digest:/ {print $2}' | tr -d ':' | tr '[:upper:]' '[:lower:]')"
           test "$signer_sha" = "ed2b6ab9800876e3ec693a44928c19c41bebd9beda28d4aab09d671860d3c79f"
           entries="$(unzip -Z1 "$apk")"
             printf '%s\n' "$entries" | tee -a apk-entries.txt
