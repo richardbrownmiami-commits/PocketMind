@@ -857,3 +857,37 @@ Outstanding items are now limited to:
   - `ReminderAlarmRobolectricTest.reminderReceiverCompletesRoomRowAndPostsNotification` — reminder delivery.
 - CI does not test on a physical phone. First install: uninstall the old PocketMind build once because the fixed debug signing key differs from the prior runner-generated key. Then install `app-debug.apk`, grant the requested SMS/call/contacts/notification permissions, open Inbox and tap **Import now**, and test recent calls/SMS/notifications, app/contact/time filters, compound queries, follow-ups, reminder/alarm/timer confirmations, Teach me, and provider fallback. Later APK updates signed with the fixed key should install over the existing app.
 - CI is debug-only: no release workflow, release assembly, emulator job, screenshot placeholder, or tag-triggered release remains. Physical-device validation is the remaining verification step.
+
+
+### Task Catalog Layer — branch-head verification — 2026-12-09
+
+Checklist (implementation and CI evidence at the branch head):
+- [x] Canonical 32-task catalog packaged as an APK asset; source, runtime asset, and test fixture are generated/checked for parity (24 SQL, 6 tool, 2 web).
+- [x] Kotlin catalog loader validates task shape, three examples per task, SQL/count SQL, tool identifiers, and confidence thresholds.
+- [x] Kotlin matcher ports normalization, phrase/typo matching, weighted groups, task-specific slot cues, negative groups, learned examples, and the 0.80/0.50 bands.
+- [x] Slot extraction covers TIME, ACTOR, SOURCE, and TEXT, including unresolved-slot prompts and candidate selection.
+- [x] SQL execution uses fixed catalog SQL, bound parameters, read-only query validation, and bounded result rendering; all 24 main and 24 count templates execute in the Python SQLite fixture.
+- [x] Room schema v6 includes the catalog tables, decision log, chat source boundary, events view, read-only query access, and non-destructive migrations; fresh install and migration tests pass.
+- [x] Compound queries, inherited time windows, persistent follow-up state, and actor/source follow-up chips are implemented and covered by tests.
+- [x] Catalog-first routing is integrated with existing Kotlin tools, web tools, MicroPython fallback, and provider fallback; local answers are excluded from provider history.
+- [x] Unknown-task actions, Teach me, feedback, How details, task enable/disable, example import/export, and redacted activity logging are implemented.
+- [x] Python catalog builder/checker and committed Kotlin reference corpus are enforced in CI.
+- [x] Debug-only CI verifies the ARMv7a native library, MicroPython asset, catalog asset, fixed debug signing certificate, JVM tests, and APK artifact; release/emulator/screenshot requirements are absent.
+- [x] Latest branch-head validation passed on `mei-mei` at `2827894dd201ec102aaa9816d6905e6c7db65688`: [workflow 48304428487](https://github.com/richardbrownmiami-commits/PocketMind/actions/runs/48304428487).
+- [x] Catalog report from that run: 32 tasks (24 SQL, 6 tools, 2 web); 24/24 count queries; 48/48 SQL templates; 96/96 built-in examples; 6/6 held-out; 30/30 fresh; 0/40 chat/advice false auto-runs; reference corpus current; zero SQL, matcher-example, or reference failures.
+- [x] JVM report from that run: 147 tests, 143 passed, 0 failures, 0 errors, 4 skipped (three explicit `@Ignore` device-verification tests and one provider-credential assumption skip).
+- [x] Debug APK artifact `pocketmind-step1` (artifact ID `16286300545`) and catalog report artifact `catalog-validation` (artifact ID `16284173150`) were uploaded by the same successful run.
+
+CI failure corrections remain recorded individually in the earlier dated entries above; this branch-head run has no failing CI job or test.
+
+Remaining physical-device verification (not performed by CI):
+- [ ] On the Android 11 ARMv7a phone, uninstall the old app once because the fixed debug signer differs from the earlier runner-generated signer; install `app-debug.apk` from artifact `pocketmind-step1`.
+- [ ] Grant SMS, call-log, contacts, and notification-listener access in Setup; open Inbox and tap **Import now**.
+- [ ] Verify local calls/SMS/notifications, source/contact/time filters, the compound notification-plus-missed-call request, follow-ups, unknown-task actions, Teach me, and provider fallback.
+- [ ] Verify reminder, alarm, and timer write confirmations and delivery on-device.
+
+Explicit Robolectric skips requiring device verification:
+- `MainActivityComposeRobolectricTest.emptyChatShowsPromptAndSuggestions` — setup Continue to Chat.
+- `MainActivityComposeRobolectricTest.setupNavigationSelectsSaveableDestinationFour` — Settings-to-Setup navigation.
+- `ReminderAlarmRobolectricTest.reminderReceiverCompletesRoomRowAndPostsNotification` — reminder delivery.
+- `LiveProviderSmokeTest.eachConfiguredProviderCompletesChatAndReturnsAFunctionCall` — assumption-skipped when provider credentials are not configured in ordinary push CI.
