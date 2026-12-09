@@ -107,6 +107,11 @@ class TaskCatalog private constructor(
 
 class TaskMatcher(private val catalog: TaskCatalog) {
     @Volatile private var learnedExamples: Map<String, List<String>> = emptyMap()
+    @Volatile private var disabledTasks: Set<String> = emptySet()
+
+    fun setDisabledTasks(taskIds: Set<String>) {
+        disabledTasks = taskIds
+    }
 
     fun setLearnedExamples(examples: Map<String, List<String>>) {
         learnedExamples = examples.mapValues { (_, values) -> values.distinct().take(100) }
@@ -129,7 +134,7 @@ class TaskMatcher(private val catalog: TaskCatalog) {
         val normalized = normalize(raw)
         if (normalized.isBlank()) return emptyList()
         val tokens = normalized.split(' ').filter(String::isNotBlank)
-        return catalog.tasks.mapNotNull { task ->
+        return catalog.tasks.asSequence().filterNot { it.id in disabledTasks }.mapNotNull { task ->
             val phraseHits = task.groups.map { group -> group.words.any { phraseMatches(normalized, tokens, it) } }
             if (task.groups.indices.any { task.groups[it].must && !phraseHits[it] }) return@mapNotNull null
             val slotResolved = task.slots.associateWith { hasCue(raw, it) }
