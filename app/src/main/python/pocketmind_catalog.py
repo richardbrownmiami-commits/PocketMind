@@ -102,6 +102,18 @@ def _task_schema_supported(task):
             return False
     return True
 
+def _is_digit(character):
+    code = ord(character)
+    return 48 <= code <= 57
+
+def _is_digit_string(value):
+    if not value:
+        return False
+    for character in value:
+        if not _is_digit(character):
+            return False
+    return True
+
 def _is_alnum(character):
     code = ord(character)
     return (48 <= code <= 57) or (65 <= code <= 90) or (97 <= code <= 122)
@@ -166,7 +178,7 @@ def _cue(raw, slot):
     if slot == "TEXT":
         return _any([x in text for x in (" containing ", " about ", " with the word ", " regarding ", " mention ", " find ", " search ")])
     if slot == "DURATION":
-        return _any([ch.isdigit() for ch in text]) and _any([x in text for x in ("second", "minute", "hour", "min", "sec")])
+        return _any([_is_digit(ch) for ch in text]) and _any([x in text for x in ("second", "minute", "hour", "min", "sec")])
     return False
 
 def _match_catalog(raw, learned, disabled):
@@ -223,7 +235,7 @@ def _match_catalog(raw, learned, disabled):
         for group in groups:
             words = group.get("words", [])
             hit = _any([_phrase(text, word) for word in words if word != "<num>"])
-            if "<num>" in words and _any([token.isdigit() for token in tokens]):
+            if "<num>" in words and _any([_is_digit_string(token) for token in tokens]):
                 hit = True
             if group.get("slot"):
                 slots = task.get("slots", [])
@@ -345,7 +357,7 @@ def _time_bounds(raw, now_ms, offset_minutes, time_hint=None):
     else:
         words = text.split()
         for i in range(len(words) - 2):
-            if words[i] in ("last", "past") and words[i + 1].isdigit():
+            if words[i] in ("last", "past") and _is_digit_string(words[i + 1]):
                 amount = int(words[i + 1])
                 unit = words[i + 2].rstrip("s")
                 scale = {"minute": 60000, "hour": 3600000, "day": 86400000}.get(unit)
@@ -371,7 +383,7 @@ def _learning_pattern(raw, slots):
         abstracted = []
         index = 0
         while index < len(words):
-            if index + 2 < len(words) and words[index] in ("last", "past") and words[index + 1].isdigit() and words[index + 2].rstrip("s") in ("minute", "hour", "day"):
+            if index + 2 < len(words) and words[index] in ("last", "past") and _is_digit_string(words[index + 1]) and words[index + 2].rstrip("s") in ("minute", "hour", "day"):
                 abstracted.append("<time>")
                 index += 3
             else:
