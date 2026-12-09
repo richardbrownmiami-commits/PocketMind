@@ -645,29 +645,34 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private suspend fun runPythonSqlCatalog(text: String, selectedTaskId: String?): JSONObject? {
         val started = System.nanoTime()
         val pending = pythonCatalogPendingQuestion
-        val looksLikeSlotAnswer = pending != null && text.length <= 80 &&
-            !Regex("(?i)\\b(show|list|find|search|how many|what happened|timeline|notifications|messages|sms|calls)\\b").containsMatchIn(text)
+        val greeting = Regex("(?i)^(hi|hello|hey|thanks|thank you|good morning|good evening)[!. ]*$").matches(text.trim())
+        val looksLikeSlotAnswer = pending != null && text.length <= 80 && !greeting &&
+            !Regex("(?i)\\b(show|list|find|search|how many|what happened|timeline|notifications?|messages?|sms|calls?|reminders?|alarms?|timers?|who|why|explain|calculate|remind me|set alarm)\\b").containsMatchIn(text)
         val routedText = if (selectedTaskId == null && looksLikeSlotAnswer) {
             val pendingObject = JSONObject(pending!!)
             val slot = pendingObject.optString("missing_slot")
+            val priorSlots = pendingObject.optJSONObject("slots") ?: JSONObject()
+            val slotSchema = pendingObject.optJSONArray("slot_schema")?.let { array ->
+                (0 until array.length()).map { array.optString(it) }.toSet()
+            }.orEmpty()
             val connector = when (slot) {
                 "ACTOR" -> "from|by|with|of"
                 "SOURCE" -> "from|on|via"
                 "TEXT" -> "containing|about|with the word|regarding"
+                else -> "from|by|with|via|on|containing|about"
+            }
+            val alreadyHasConnector = Regex("(?i)^\\s*(?:" + connector + ")\\s+").containsMatchIn(text)
+            val timeAnswer = Regex("(?i)\\b(today|yesterday|tonight|last|past|this week|this month|morning|afternoon|evening|since)\\b").containsMatchIn(text)
+            val prefix = when {
+                alreadyHasConnector || timeAnswer -> ""
+                slot == "ACTOR" || slot == "SOURCE" ||
+                    ("ACTOR" in slotSchema && priorSlots.optString("actor").isBlank()) ||
+                    ("SOURCE" in slotSchema && priorSlots.optString("source").isBlank()) -> "from "
+                slot == "TEXT" || ("TEXT" in slotSchema && priorSlots.optString("text").isBlank()) -> "containing "
                 else -> ""
             }
-            val alreadyHasConnector = connector.isNotBlank() &&
-                Regex("(?i)^\\s*(?:" + connector + ")\\s+").containsMatchIn(text)
-            val addition = if (alreadyHasConnector || slot == "TIME") text else {
-                val prefix = when (slot) {
-                    "ACTOR", "SOURCE" -> "from "
-                    "TEXT" -> "containing "
-                    else -> ""
-                }
-                prefix + text
-            }
             pythonCatalogPendingQuestion = null
-            pendingObject.optString("question") + " " + addition
+            pendingObject.optString("question") + " " + prefix + text
         } else {
             if (pending != null && !looksLikeSlotAnswer) {
                 pythonCatalogPendingQuestion = null
@@ -691,6 +696,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             pythonCatalogPendingQuestion = JSONObject()
                 .put("question", routedText)
                 .put("missing_slot", response.optString("missing_slot"))
+                .put("slots", response.optJSONObject("slots") ?: JSONObject())
+                .put("slot_schema", response.optJSONArray("slot_schema") ?: JSONArray())
                 .toString()
             pythonCatalogPendingTaskId = response.optString("task_id")
             return JSONObject()
@@ -703,8 +710,19 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         val result = microPythonSqlGateway.execute(response)
         val reply = MicroPythonEngine.catalogAnswer(appContext, response, result)
         microPythonSqlGateway.saveLearnedTemplate(response)
-        pythonCatalogPendingQuestion = null
-        pythonCatalogPendingTaskId = null
+        val taskId = response.optString("task_id")
+        pythonCatalogPendingQuestion = JSONObject()
+            .put("question", routedText)
+            .put("missing_slot", "")
+            .put("slots", response.optJSONObject("slots") ?: JSONObject())
+            .put("slot_schema", response.optJSONArray("slot_schema") ?: JSONArray())
+            .toString()
+        pythonCatalogPendingTaskId = taskId
+        settings.edit()
+            .putString("catalog_last_question", routedText)
+            .putString("catalog_last_task", taskId)
+            .putString("catalog_last_missing_slot", "")
+            .apply()
         return JSONObject()
             .put("plan", response)
             .put("reply", reply)
