@@ -719,14 +719,17 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 ))
             } else {
                 dao.incrementTaskExampleFailure(existing.id)
-                val updated = dao.findTaskExample(normalized)
-                if (updated != null && updated.failCount >= 3) dao.deleteTaskExample(updated.id)
             }
+            val updated = dao.findTaskExample(normalized)
             val learned = dao.allTaskExamples()
                 .filter { it.source == "user" && it.failCount < 3 && it.successCount > it.failCount }
                 .groupBy { it.taskId }.mapValues { (_, rows) -> rows.map { it.normalizedText } }
             taskMatcher.setLearnedExamples(learned)
-            _status.value = if (positive) "Thanks — saved as a local example" else "Thanks — feedback applied to this local example"
+            _status.value = when {
+                positive -> "Thanks — saved as a local example"
+                updated?.failCount ?: 0 >= 3 -> "Thanks — this learned example is disabled after three incorrect matches"
+                else -> "Thanks — feedback applied to this local example"
+            }
         }
     }
 
