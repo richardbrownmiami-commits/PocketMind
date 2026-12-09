@@ -106,6 +106,12 @@ class TaskCatalog private constructor(
 }
 
 class TaskMatcher(private val catalog: TaskCatalog) {
+    @Volatile private var learnedExamples: Map<String, List<String>> = emptyMap()
+
+    fun setLearnedExamples(examples: Map<String, List<String>>) {
+        learnedExamples = examples.mapValues { (_, values) -> values.distinct().take(100) }
+    }
+
     fun normalize(raw: String): String {
         var value = raw.lowercase(Locale.ROOT).replace('’', '\'')
             .replace(Regex("\\bmis\\s+call\\b"), "misscall")
@@ -143,7 +149,8 @@ class TaskMatcher(private val catalog: TaskCatalog) {
 
     private fun hasCue(raw: String, slot: String): Boolean = when (slot) {
         "TIME" -> Regex("(?i)\\b(today|yesterday|tonight|last|past|since|between|morning|evening|noon)\\b").containsMatchIn(raw)
-        "ACTOR", "SOURCE" -> Regex("(?i)\\b(from|by|with|on|via)\\s+\\w+").containsMatchIn(raw)
+        "ACTOR" -> Regex("(?i)\\b(from|by|with|on|via)\\s+\\w+|\\bdid\\s+\\w+\\s+(call|text|message|ring)\\b|\\bwho\\s+did\\s+i\\s+(call|phone|text)\\b").containsMatchIn(raw)
+        "SOURCE" -> Regex("(?i)\\b(from|by|with|on|via)\\s+\\w+|\\b(?:did|what did)\\s+\\w+\\s+(notify|alert|message)\\b|\\b\\w+\\s+(?:alerts?|notifications?)\\b").containsMatchIn(raw)
         "TEXT" -> Regex("(?i)\\b(containing|about|with the word|regarding|mention|find|search)\\b").containsMatchIn(raw)
         "DURATION" -> Regex("(?i)\\b\\d+\\s*(seconds?|secs?|minutes?|mins?|hours?|hrs?)\\b").containsMatchIn(raw)
         else -> false
@@ -191,9 +198,21 @@ class SlotExtractor(private val dao: PocketMindDao, private val clock: Clock = C
         } else null
         val actors = if ("ACTOR" in task.slots) runCatching { dao.distinctEventActors() }.getOrDefault(emptyList()) else emptyList()
         val sources = if ("SOURCE" in task.slots) runCatching { dao.distinctEventSources() }.getOrDefault(emptyList()) else emptyList()
-        val sourceCandidate = if ("SOURCE" in task.slots) extractAfter(normalized, listOf("from ", "on ", "via ")) else null
+        val sourceCandidate = if ("SOURCE" in task.slots) {
+            extractAfter(normalized, listOf("from ", "on ", "via "))
+                ?: Regex("(?i)\\b(?:show|check|list|read|any|what did|did)\\s+([a-z][a-z0-9._-]{1,30})\\s+(?:alerts?|notifications?)\\b")
+                    .find(normalized)?.groupValues?.get(1)
+                ?: Regex("(?i)\\b(?:did|what did)\\s+([a-z][a-z0-9._-]{1,30})\\s+(?:notify|alert)\\b")
+                    .find(normalized)?.groupValues?.get(1)
+        } else null
         val source = resolve(sourceCandidate, sources)
-        val actorCandidate = if ("ACTOR" in task.slots) extractAfter(normalized, listOf("from ", "by ", "with ", "of ")) else null
+        val actorCandidate = if ("ACTOR" in task.slots) {
+            extractAfter(normalized, listOf("from ", "by ", "with ", "of "))
+                ?: Regex("(?i)\\bdid\\s+([a-z][a-z0-9 .'-]{1,35}?)\\s+(?:call|text|message|ring)\\s+me\\b")
+                    .find(normalized)?.groupValues?.get(1)?.trim()
+                ?: Regex("(?i)\\bwho\\s+did\\s+i\\s+(?:call|phone|text)\\s+(.+?)(?=\\s+(?:today|yesterday|last|past|this)\\b|[?.!,]|$)")
+                    .find(normalized)?.groupValues?.get(1)?.trim()
+        } else null
         val actor = if (source != null && same(actorCandidate, source)) null else resolve(actorCandidate, actors.filterNot { same(it, source) })
         val duration = if ("DURATION" in task.slots) {
             val m = Regex("(?i)\\b(\\d+)\\s*(seconds?|secs?|minutes?|mins?|hours?|hrs?)\\b").find(normalized)
@@ -338,9 +357,11 @@ class CatalogRouter(
     private val slots: SlotExtractor, private val runner: TaskSqlRunner,
     private val renderer: AnswerRenderer
 ) {
-    suspend fun route(text: String): CatalogRouteResult {
+    suspend fun route(text: String, selectedTaskId: String? = null): CatalogRouteResult {
         val candidates = matcher.match(text, 3)
-        val best = candidates.firstOrNull() ?: return CatalogRouteResult(false, unknown = true)
+        val best = if (selectedTaskId == null) candidates.firstOrNull()
+            else candidates.firstOrNull { it.task.id == selectedTaskId }
+        if (best == null) return CatalogRouteResult(false, unknown = true)
         if (best.score < catalog.askThreshold) return CatalogRouteResult(false, unknown = true)
         if (best.score < catalog.autoRunThreshold) return CatalogRouteResult(false, suggestions = candidates)
         if (best.task.kind != "sql") return CatalogRouteResult(false, match = best)
