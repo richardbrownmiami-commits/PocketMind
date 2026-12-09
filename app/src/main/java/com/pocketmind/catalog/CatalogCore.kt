@@ -130,12 +130,18 @@ class TaskMatcher(private val catalog: TaskCatalog) {
         if (normalized.isBlank()) return emptyList()
         val tokens = normalized.split(' ').filter(String::isNotBlank)
         return catalog.tasks.mapNotNull { task ->
-            val hits = task.groups.map { group -> group.words.any { phraseMatches(normalized, tokens, it) } }
-            if (task.groups.indices.any { task.groups[it].must && !hits[it] }) return@mapNotNull null
+            val phraseHits = task.groups.map { group -> group.words.any { phraseMatches(normalized, tokens, it) } }
+            if (task.groups.indices.any { task.groups[it].must && !phraseHits[it] }) return@mapNotNull null
+            val slotResolved = task.slots.associateWith { hasCue(raw, it) }
+            val hits = task.groups.indices.map { index ->
+                phraseHits[index] || (task.groups[index].slot && slotResolved.values.any { it })
+            }
             val matchedWeight = task.groups.indices.filter { hits[it] }.sumOf { task.groups[it].weight }
-            val totalWeight = task.groups.sumOf { it.weight }.coerceAtLeast(0.0001)
-            var score = 0.85 * matchedWeight / totalWeight +
-                0.15 * task.examples.maxOf { jaccard(normalized, normalize(it)) }
+            val totalWeight = task.groups.sumOf { task.groups[it].weight }.coerceAtLeast(0.0001)
+            val examples = task.examples + learnedExamples[task.id].orEmpty()
+            val exactLearned = learnedExamples[task.id].orEmpty().any { normalize(it) == normalized }
+            var score = if (exactLearned) 1.0 else 0.85 * matchedWeight / totalWeight +
+                0.15 * examples.maxOf { jaccard(normalized, normalize(it)) }
             score -= task.notGroups.count { group -> group.any { phraseMatches(normalized, tokens, it) } } * 0.3
             if (task.kind != "web" && catalog.globalNot.any { phraseMatches(normalized, tokens, it) }) score -= catalog.globalNotPenalty
             task.needs.forEach { need -> if (!hasCue(raw, need)) score *= 0.6 }
