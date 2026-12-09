@@ -8,6 +8,7 @@ import com.pocketmind.EncryptedProviderKeyStore
 import com.pocketmind.ProviderClient
 import com.pocketmind.ProviderConfig
 import com.pocketmind.ProviderKind
+import com.pocketmind.PrivacyRedactor
 import com.pocketmind.ProviderToolCall
 import com.pocketmind.LocalAnswerEngine
 import com.pocketmind.LocalConversationResponder
@@ -136,7 +137,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                         return@launch
                     }
                     if (route.handled) {
-                        dao.insertChatMessage(ChatMessageEntity(role = "user", source = "user", content = text))
+                        dao.insertChatMessage(ChatMessageEntity(role = "user", source = "local", content = text))
                         val assistantId = dao.insertChatMessage(
                             ChatMessageEntity(role = "assistant", source = "local", content = route.reply.orEmpty())
                         )
@@ -460,21 +461,25 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         routeName: String
     ) {
         val slots = route.slots
+        val redactPrivate = settings.getBoolean("block_private_data", true) ||
+            settings.getBoolean("redact_personal_data", true)
+        fun redact(value: String?): String? {
+            if (value == null) return null
+            val secrets = PrivacyRedactor.redact(value)
+            return if (redactPrivate) PrivacyRedactor.redactPrivateData(secrets) else secrets
+        }
         val querySpecs = JSONObject().apply {
             put("taskId", match?.task?.id ?: JSONObject.NULL)
             put("since", slots?.since ?: JSONObject.NULL)
             put("until", slots?.until ?: JSONObject.NULL)
-            put("actor", slots?.actor ?: JSONObject.NULL)
-            put("source", slots?.source ?: JSONObject.NULL)
-            put("text", slots?.text ?: JSONObject.NULL)
+            put("actor", redact(slots?.actor) ?: JSONObject.NULL)
+            put("source", redact(slots?.source) ?: JSONObject.NULL)
+            put("text", redact(slots?.text) ?: JSONObject.NULL)
             put("missing", slots?.missing ?: JSONObject.NULL)
         }
         val digest = MessageDigest.getInstance("SHA-256").digest(question.toByteArray(Charsets.UTF_8))
             .joinToString("") { "%02x".format(it) }
-        val redacted = question
-            .replace(Regex("[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}", RegexOption.IGNORE_CASE), "[email]")
-            .replace(Regex("(?<!\\w)(?:\\+?\\d[\\d ()-]{7,}\\d)(?!\\w)"), "[phone]")
-            .take(500)
+        val redacted = redact(question).orEmpty().take(500)
         dao.insertAppLog(
             AppLogEntity(
                 timestamp = System.currentTimeMillis(), questionHash = digest, redactedText = redacted,
