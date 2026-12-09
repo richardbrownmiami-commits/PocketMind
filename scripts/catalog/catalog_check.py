@@ -55,11 +55,11 @@ def phrase_match(text: str, tokens: list[str], raw: str) -> bool:
 
 def cue(raw: str, slot: str) -> bool:
     patterns = {
-      "TIME": r"\\b(today|yesterday|tonight|last|past|since|between|morning|evening|noon)\\b",
-      "ACTOR": r"\\b(from|by|with|on|via)\\s+\\w+|\\bdid\\s+(?!anyone|someone|somebody|anybody)\\w+\\s+(call|text|message|ring)\\b|\\bwho\\s+did\\s+i\\s+(call|phone|text)\\b",
-      "SOURCE": r"\\b(from|by|with|on|via)\\s+\\w+|\\b(?:did|what did)\\s+\\w+\\s+(notify|alert|message)\\b|\\b\\w+\\s+(?:alerts?|notifications?)\\b",
-      "TEXT": r"\\b(containing|about|with the word|regarding|mention|find|search)\\b",
-      "DURATION": r"\\b\\d+\\s*(seconds?|secs?|minutes?|mins?|hours?|hrs?)\\b",
+      "TIME": r"\b(today|yesterday|tonight|last|past|since|between|morning|evening|noon)\b",
+      "ACTOR": r"\b(from|by|with|on|via)\s+\w+|\bdid\s+(?!anyone|someone|somebody|anybody)\w+\s+(call|text|message|ring)\b|\bwho\s+did\s+i\s+(call|phone|text)\b",
+      "SOURCE": r"\b(from|by|with|on|via)\s+\w+|\b(?:did|what did)\s+\w+\s+(notify|alert|message)\b|\b\w+\s+(?:alerts?|notifications?)\b",
+      "TEXT": r"\b(containing|about|with the word|regarding|mention|find|search)\b",
+      "DURATION": r"\b\d+\s*(seconds?|secs?|minutes?|mins?|hours?|hrs?)\b",
     }
     return bool(re.search(patterns.get(slot, r"(?!)"),raw,re.I))
 
