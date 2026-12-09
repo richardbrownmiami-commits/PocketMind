@@ -9,6 +9,7 @@ import shutil
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "scripts/catalog/task_catalog.json"
 TARGET = ROOT / "app/src/main/assets/task_catalog.json"
+TEST_TARGET = ROOT / "app/src/test/resources/task_catalog.json"
 ALLOWED_PARAMS = {"since", "until", "actor", "source", "text"}
 
 def validate(data: dict) -> None:
@@ -61,9 +62,10 @@ def validate(data: dict) -> None:
 def main() -> None:
     data = json.loads(SOURCE.read_text(encoding="utf-8"))
     validate(data)
-    TARGET.parent.mkdir(parents=True, exist_ok=True)
-    if not TARGET.exists() or json.loads(TARGET.read_text(encoding="utf-8")) != data:
-        shutil.copyfile(SOURCE, TARGET)
-    print(f"Catalog valid: {len(data['tasks'])} tasks (24 SQL, 6 tool, 2 web)")
+    for target in (TARGET, TEST_TARGET):
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if not target.exists() or json.loads(target.read_text(encoding="utf-8")) != data:
+            shutil.copyfile(SOURCE, target)
+    print(f"Catalog valid and synced to runtime/test fixtures: {len(data['tasks'])} tasks (24 SQL, 6 tool, 2 web)")
 if __name__ == "__main__":
     main()
