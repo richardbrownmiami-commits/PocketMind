@@ -1750,7 +1750,8 @@
       ],
       "needs": [],
       "tool": "set_reminder",
-      "confirm": true
+      "confirm": true,
+      "answer": "Reminder saved for {when}: {title}."
     },
     {
       "id": "alarm_create",
@@ -1782,7 +1783,8 @@
       ],
       "needs": [],
       "tool": "set_alarm",
-      "confirm": true
+      "confirm": true,
+      "answer": "Alarm saved for {when}."
     },
     {
       "id": "timer_create",
@@ -1813,7 +1815,8 @@
       ],
       "needs": [],
       "tool": "set_timer",
-      "confirm": true
+      "confirm": true,
+      "answer": "Timer started for {minutes} minute(s)."
     },
     {
       "id": "memory_save",
@@ -1844,7 +1847,8 @@
       ],
       "needs": [],
       "tool": "memory_save",
-      "confirm": true
+      "confirm": true,
+      "answer": "Saved this note on your device: {value}."
     },
     {
       "id": "memory_recall",
@@ -1889,7 +1893,8 @@
       ],
       "needs": [],
       "tool": "memory_recall",
-      "confirm": false
+      "confirm": false,
+      "answer": "I remember: {value}."
     },
     {
       "id": "web_search",
@@ -1921,7 +1926,8 @@
       "not": [],
       "slots": [],
       "needs": [],
-      "confirm": false
+      "confirm": false,
+      "answer": "Searching the web for {query}."
     },
     {
       "id": "wikipedia",
@@ -1989,7 +1995,8 @@
       ],
       "slots": [],
       "needs": [],
-      "confirm": false
+      "confirm": false,
+      "answer": "Looking up {query} in Wikipedia."
     }
   ]
 }
