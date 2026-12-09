@@ -44,6 +44,7 @@ internal class MicroPythonSqlGateway(
             .put("selected_task_id", selectedTaskId ?: JSONObject.NULL)
             .put("disabled_task_ids", JSONArray(disabledTaskIds))
             .put("schema", discoverSchema())
+            .put("event_types", discoverEventTypes())
             .put("actors", JSONArray(dao.distinctEventActors().take(100)))
             .put("sources", JSONArray(dao.distinctEventSources().take(100)))
             .put("learned_templates", learned)
@@ -93,6 +94,16 @@ internal class MicroPythonSqlGateway(
             )
         )
         if (inserted == -1L) dao.incrementPythonQueryTemplateSuccess(normalized)
+    }
+
+    private fun discoverEventTypes(): JSONArray {
+        val values = JSONArray()
+        dao.executeCatalogQuery(
+            SimpleSQLiteQuery("SELECT DISTINCT event_type FROM events ORDER BY event_type LIMIT 20")
+        ).use { cursor ->
+            while (cursor.moveToNext()) values.put(cursor.getString(0))
+        }
+        return values
     }
 
     private fun discoverSchema(): JSONObject {
