@@ -1,6 +1,8 @@
 package com.pocketmind.data
 
 import com.pocketmind.catalog.CatalogSlots
+import com.pocketmind.catalog.CatalogRouter
+import com.pocketmind.catalog.TaskMatcher
 import com.pocketmind.catalog.TaskCatalog
 import com.pocketmind.catalog.TaskSqlRunner
 import com.pocketmind.catalog.SlotExtractor
@@ -68,6 +70,19 @@ class PocketMindDatabaseTest {
         assertEquals(2L, runner.run(catalog.task("calls_missed_count")!!, slots).total)
         assertEquals(3L, runner.run(catalog.task("sms_count")!!, slots).total)
         assertEquals(4L, runner.run(catalog.task("notif_count")!!, slots).total)
+    }
+
+    @Test fun teachMeSelectionCanRouteBelowMatcherThreshold() = runBlocking {
+        val catalog = TaskCatalog.fromJson(
+            javaClass.getResourceAsStream("/task_catalog.json")!!.bufferedReader().use { it.readText() }
+        )
+        val router = CatalogRouter(catalog, TaskMatcher(catalog), SlotExtractor(dao), TaskSqlRunner(dao), AnswerRenderer())
+        val selectedSql = router.route("a phrase with no catalog keywords", selectedTaskId = "calls_count")
+        assertTrue("Explicitly selected SQL task must execute despite a low matcher score", selectedSql.handled)
+        assertEquals("calls_count", selectedSql.match?.task?.id)
+
+        val selectedTool = router.route("a phrase with no catalog keywords", selectedTaskId = "calculator")
+        assertEquals("calculator", selectedTool.match?.task?.id)
     }
 
     @Test fun slotExtractorStopsActorAndAppNamesBeforeRelativeTimeSuffixes() = runBlocking {
