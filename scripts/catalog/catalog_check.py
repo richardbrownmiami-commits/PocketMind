@@ -37,7 +37,6 @@ def normalize_for_learning(task: dict, raw: str) -> str:
     value=raw
     slots=set(task.get("slots",[]))
     if "ACTOR" in slots:
-        value=re.sub(r"(?i)\\b(?:from|by|with|via|on)\\s+([a-z][a-z0-9_' -]{0,35}?)(?=\\s+(?:today|yesterday|tonight|last|past|this|between|and|as well|plus|then)\\b|[?.!,]|$)",r"\\g<0>".replace("", ""),value) if False else value
         value=re.sub(r"(?i)(\\b(?:from|by|with|via|on)\\s+)[a-z][a-z0-9_' -]{0,35}?(?=\\s+(?:today|yesterday|tonight|last|past|this|between|and|as well|plus|then)\\b|[?.!,]|$)",r"\\1<actor>",value)
     if "SOURCE" in slots:
         value=re.sub(r"(?i)(\\b(?:from|by|with|via|on)\\s+)[a-z][a-z0-9_' -]{0,35}?(?=\\s+(?:today|yesterday|tonight|last|past|this|between|and|as well|plus|then)\\b|[?.!,]|$)",r"\\1<source>",value)
