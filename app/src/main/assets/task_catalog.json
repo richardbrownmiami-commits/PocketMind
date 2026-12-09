@@ -115,7 +115,7 @@
       ],
       "needs": [],
       "sql": "SELECT COUNT(*) AS total FROM events WHERE event_type='call' AND (:since IS NULL OR ts >= :since) AND (:until IS NULL OR ts <= :until) AND (:actor IS NULL OR actor LIKE '%' || :actor || '%')",
-      "count_sql": null,
+      "count_sql": "SELECT COUNT(*) AS total FROM events WHERE event_type='call' AND (:since IS NULL OR ts >= :since) AND (:until IS NULL OR ts <= :until) AND (:actor IS NULL OR actor LIKE '%' || :actor || '%')",
       "answer": "You have {total} calls{time_text}.",
       "buttons": [
         "Only missed",
@@ -196,7 +196,7 @@
       ],
       "needs": [],
       "sql": "SELECT COUNT(*) AS total FROM events WHERE event_type='call' AND status='missed' AND (:since IS NULL OR ts >= :since) AND (:until IS NULL OR ts <= :until) AND (:actor IS NULL OR actor LIKE '%' || :actor || '%')",
-      "count_sql": null,
+      "count_sql": "SELECT COUNT(*) AS total FROM events WHERE event_type='call' AND status='missed' AND (:since IS NULL OR ts >= :since) AND (:until IS NULL OR ts <= :until) AND (:actor IS NULL OR actor LIKE '%' || :actor || '%')",
       "answer": "You missed {total} calls{time_text}.",
       "buttons": [
         "Show them",
@@ -454,7 +454,7 @@
       ],
       "needs": [],
       "sql": "SELECT ts, actor, status, duration_s FROM events WHERE event_type='call' AND (:actor IS NULL OR actor LIKE '%' || :actor || '%') ORDER BY ts DESC LIMIT 1",
-      "count_sql": null,
+      "count_sql": "SELECT COUNT(*) AS total FROM events WHERE event_type='call' AND (:actor IS NULL OR actor LIKE '%' || :actor || '%')",
       "answer": "Your last call was {status} with {actor}, {time_rel}.",
       "buttons": [
         "Last 5 calls",
@@ -536,7 +536,7 @@
       ],
       "needs": [],
       "sql": "SELECT COUNT(*) AS calls, COALESCE(SUM(duration_s),0) AS seconds, COALESCE(MAX(duration_s),0) AS longest FROM events WHERE event_type='call' AND duration_s > 0 AND (:since IS NULL OR ts >= :since) AND (:until IS NULL OR ts <= :until) AND (:actor IS NULL OR actor LIKE '%' || :actor || '%')",
-      "count_sql": null,
+      "count_sql": "SELECT COUNT(*) AS total FROM events WHERE event_type='call' AND duration_s > 0 AND (:since IS NULL OR ts >= :since) AND (:until IS NULL OR ts <= :until) AND (:actor IS NULL OR actor LIKE '%' || :actor || '%')",
       "answer": "{calls} answered calls, {seconds} seconds in total{time_text}, longest {longest} seconds.",
       "buttons": [
         "Per person",
@@ -695,7 +695,7 @@
       ],
       "needs": [],
       "sql": "SELECT COUNT(*) AS total FROM events WHERE event_type='sms' AND direction='incoming' AND (:since IS NULL OR ts >= :since) AND (:until IS NULL OR ts <= :until) AND (:actor IS NULL OR actor LIKE '%' || :actor || '%')",
-      "count_sql": null,
+      "count_sql": "SELECT COUNT(*) AS total FROM events WHERE event_type='sms' AND direction='incoming' AND (:since IS NULL OR ts >= :since) AND (:until IS NULL OR ts <= :until) AND (:actor IS NULL OR actor LIKE '%' || :actor || '%')",
       "answer": "You received {total} messages{time_text}.",
       "buttons": [
         "Only unread",
@@ -877,7 +877,7 @@
       ],
       "needs": [],
       "sql": "SELECT ts, actor, body FROM events WHERE event_type='sms' AND direction='incoming' AND (:actor IS NULL OR actor LIKE '%' || :actor || '%') ORDER BY ts DESC LIMIT 1",
-      "count_sql": null,
+      "count_sql": "SELECT COUNT(*) AS total FROM events WHERE event_type='sms' AND direction='incoming' AND (:actor IS NULL OR actor LIKE '%' || :actor || '%')",
       "answer": "Your latest message is from {actor}, {time_rel}: {body}",
       "buttons": [
         "Last 5 messages",
@@ -1009,7 +1009,7 @@
       ],
       "needs": [],
       "sql": "SELECT COUNT(*) AS total FROM events WHERE event_type='notification' AND (:since IS NULL OR ts >= :since) AND (:until IS NULL OR ts <= :until) AND (:source IS NULL OR source LIKE '%' || :source || '%')",
-      "count_sql": null,
+      "count_sql": "SELECT COUNT(*) AS total FROM events WHERE event_type='notification' AND (:since IS NULL OR ts >= :since) AND (:until IS NULL OR ts <= :until) AND (:source IS NULL OR source LIKE '%' || :source || '%')",
       "answer": "You got {total} notifications{time_text}.",
       "buttons": [
         "Only unread",
@@ -1212,7 +1212,7 @@
       ],
       "needs": [],
       "sql": "SELECT ts, source, title, body FROM events WHERE event_type='notification' AND (:source IS NULL OR source LIKE '%' || :source || '%') ORDER BY ts DESC LIMIT 1",
-      "count_sql": null,
+      "count_sql": "SELECT COUNT(*) AS total FROM events WHERE event_type='notification' AND (:source IS NULL OR source LIKE '%' || :source || '%')",
       "answer": "Your latest notification is from {source}, {time_rel}: {title} {body}",
       "buttons": [
         "Last 5",
@@ -1268,7 +1268,7 @@
       ],
       "needs": [],
       "sql": "SELECT source, COUNT(*) AS total FROM events WHERE event_type='notification' AND (:since IS NULL OR ts >= :since) AND (:until IS NULL OR ts <= :until) GROUP BY source ORDER BY total DESC LIMIT 10",
-      "count_sql": null,
+      "count_sql": "SELECT COUNT(DISTINCT source) AS total FROM events WHERE event_type='notification' AND (:since IS NULL OR ts >= :since) AND (:until IS NULL OR ts <= :until)",
       "answer": "Notifications per app{time_text}: {rows}.",
       "buttons": [
         "Only unread",
@@ -1502,7 +1502,7 @@
       ],
       "needs": [],
       "sql": "SELECT event_type, status, COUNT(*) AS total FROM events WHERE event_type IN ('notification','sms','call') AND (:since IS NULL OR ts >= :since) AND (:until IS NULL OR ts <= :until) GROUP BY event_type, status ORDER BY event_type, total DESC",
-      "count_sql": null,
+      "count_sql": "SELECT COUNT(DISTINCT event_type || ':' || COALESCE(status,'')) AS total FROM events WHERE event_type IN ('notification','sms','call') AND (:since IS NULL OR ts >= :since) AND (:until IS NULL OR ts <= :until)",
       "answer": "Summary{time_text}: {rows}.",
       "buttons": [
         "Missed calls",
@@ -1568,7 +1568,7 @@
       "slots": [],
       "needs": [],
       "sql": "SELECT ts, title, body FROM events WHERE event_type='reminder' AND status='pending' ORDER BY ts LIMIT 20",
-      "count_sql": null,
+      "count_sql": "SELECT COUNT(*) AS total FROM events WHERE event_type='reminder' AND status='pending'",
       "answer": "Your pending reminders: {rows}.",
       "buttons": [
         "Done reminders",
@@ -1634,7 +1634,7 @@
       "slots": [],
       "needs": [],
       "sql": "SELECT ts, event_type, title FROM events WHERE event_type IN ('alarm','timer') AND status='enabled' ORDER BY ts LIMIT 20",
-      "count_sql": null,
+      "count_sql": "SELECT COUNT(*) AS total FROM events WHERE event_type IN ('alarm','timer') AND status='enabled'",
       "answer": "Your active alarms and timers: {rows}.",
       "buttons": [
         "Disabled ones",
@@ -1671,7 +1671,7 @@
       ],
       "needs": [],
       "sql": "SELECT ts, title AS question, status AS route, body AS error, duration_s AS ms FROM events WHERE event_type='app_log' AND (:since IS NULL OR ts >= :since) AND (:until IS NULL OR ts <= :until) ORDER BY ts DESC LIMIT 20",
-      "count_sql": null,
+      "count_sql": "SELECT COUNT(*) AS total FROM events WHERE event_type='app_log' AND (:since IS NULL OR ts >= :since) AND (:until IS NULL OR ts <= :until)",
       "answer": "My last actions{time_text}: {rows}.",
       "buttons": [
         "Only errors",
