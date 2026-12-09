@@ -156,6 +156,18 @@ class PocketMindDatabaseTest {
         assertTrue(notifications.orEmpty().contains("Notification access is off"))
     }
 
+    @Test fun threeIncorrectCatalogVerdictsRetainButDisableTheLearnedExample() = runBlocking {
+        val normalized = "show messages from sam yesterday"
+        val id = dao.insertTaskExample(TaskExampleEntity(
+            taskId = "sms_by_person", normalizedText = normalized, source = "user",
+            createdAt = 1L, successCount = 0, failCount = 2
+        ))
+        dao.incrementTaskExampleFailure(id)
+        val stored = dao.findTaskExample(normalized)
+        assertEquals("The third incorrect verdict disables but does not delete the example", 3, stored?.failCount)
+        assertTrue("Disabled example remains exportable", dao.allTaskExamples().any { it.id == id })
+    }
+
     @Test fun storesAndReadsEveryRequiredDomain() = runBlocking {
         dao.insertNotification(NotificationEntity(packageName = "mail", appName = "Mail", title = "Hello", body = "World", receivedAt = 1))
         dao.insertSms(SmsEntity(address = "123", contactName = "A", body = "Meeting", receivedAt = 2))
