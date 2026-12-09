@@ -203,7 +203,7 @@ class TaskMatcher(private val catalog: TaskCatalog) {
             val learned = learnedExamples[task.id].orEmpty()
             val learningNormalized = normalizeForLearning(task.id, raw)
             val examples = task.examples.map { normalizeForLearning(task.id, it) } + learned.map { normalizeForLearning(task.id, it) }
-            val exactLearned = learned.any { normalize(it) == learningNormalized }
+            val exactLearned = learned.any { normalizeForLearning(task.id, it) == learningNormalized }
             var score = if (exactLearned) 1.0 else 0.85 * matchedWeight / totalWeight +
                 0.15 * examples.maxOf { jaccard(learningNormalized, it) }
             score -= task.notGroups.count { group -> group.any { phraseMatches(normalized, tokens, it) } } * 0.3
