@@ -64,7 +64,7 @@ internal class MicroPythonSqlGateway(
         val countRows = executeRows(countSql, countArgs, 1)
         val total = countRows.firstOrNull()?.optLong("total", rows.size.toLong()) ?: rows.size.toLong()
 
-        JSONObject().put("rows", rows).put("total", total)
+        JSONObject().put("rows", JSONArray(rows)).put("total", total)
     }
 
     suspend fun saveLearnedTemplate(plan: JSONObject) = withContext(Dispatchers.IO) {
