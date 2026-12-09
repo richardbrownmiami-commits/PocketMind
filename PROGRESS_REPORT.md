@@ -685,3 +685,9 @@ Outstanding items are now limited to:
 - Chat answer cards expose catalog task follow-up chips and tappable ACTOR/SOURCE candidates. Selecting a candidate reruns the same task with the resolved entity.
 - CI now verifies that `assets/task_catalog.json` is packaged in the ARMv7a debug APK. Router/SQL failures are written to the redacted app decision log.
 - Latest source changes are committed on `mei-mei`; current CI remains the verification gate. The dedicated low-confidence unknown-task UI, contextual SQL empty-result explanations, committed Room v5 schema JSON, stable debug signing, and physical phone validation remain outstanding.
+
+### CI regression diagnosis and correction — 2026-12-09
+
+- Workflow [48288016933](https://github.com/richardbrownmiami-commits/PocketMind/actions/runs/48288016933) reached JVM tests and exposed an alarm argument normalization mismatch: the parser returned `at 6:30 am` rather than `6:30 am`, while the date-qualified form must remain `tomorrow at 6:30 am`. Updated `CatalogToolArguments` to parse optional day and clock separately and compose the canonical value. Fix: `b3448ff34182d4e1b1e6485a148dcfec06e9c26a`.
+- Workflows [48288674143](https://github.com/richardbrownmiami-commits/PocketMind/actions/runs/48288674143), [48288791815](https://github.com/richardbrownmiami-commits/PocketMind/actions/runs/48288791815), and [48289112502](https://github.com/richardbrownmiami-commits/PocketMind/actions/runs/48289112502) caught a Kotlin scope error after fallback decision logging was moved outside the catalog-routing block. Moved that log call back inside the routing scope. Fix: `41ff89ea519eac579bf128a74384b429383428f7`.
+- Workflow [48289219310](https://github.com/richardbrownmiami-commits/PocketMind/actions/runs/48289219310) is validating the corrected branch head. Its result is pending; no green claim is made yet.
