@@ -2,9 +2,16 @@ package com.pocketmind
 
 import org.json.JSONObject
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class MicroPythonPlanValidatorTest {
+    @Test fun jniJsonTransportEscapesEveryNonAsciiCodeUnit() {
+        val escaped = escapeNonAsciiJson("""{"text":"नमस्ते 😀"}""")
+        assertTrue(escaped.all { it.code <= 0x7f })
+        assertEquals("""{"text":"\\u0928\\u092e\\u0938\\u094d\\u0924\\u0947 \\ud83d\\ude00"}""", escaped)
+    }
+
     @Test fun acceptsCanonicalSmsPlan() {
         val response = JSONObject("""{"ok":true,"plan":{"version":"0.2.0","route":"DEVICE_DATA","query":{"event_types":["sms"],"aggregation":"COUNT","limit":20,"time_hint":"today","actor":null,"source":null,"status":null}}}""")
         val route = MicroPythonPlanValidator.validate(response)
