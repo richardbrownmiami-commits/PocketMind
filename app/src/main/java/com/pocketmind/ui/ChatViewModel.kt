@@ -345,7 +345,13 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                             else -> match.task.title + " completed."
                         }
                         dao.insertChatMessage(ChatMessageEntity(role = "user", source = "local", content = text))
-                        dao.insertChatMessage(ChatMessageEntity(role = "assistant", source = "local", content = reply))
+                        val assistantId = dao.insertChatMessage(ChatMessageEntity(role = "assistant", source = "local", content = reply))
+                        _catalogMessages.value = _catalogMessages.value + (assistantId to CatalogMessageInfo(
+                            taskId = match.task.id, taskTitle = match.task.title, question = routedText,
+                            score = match.score, band = match.band, slotsJson = arguments.toString(),
+                            sqlText = "", argCount = arguments.length(), rowCount = if (result.succeeded) 1L else 0L,
+                            elapsedMs = elapsed, followUpButtons = match.task.buttons
+                        ))
                         logCatalogDecision(routedText, match, route, elapsed, if (result.succeeded) "catalog_tool" else "catalog_tool_error")
                         lastFailedMessage = null
                         _status.value = if (result.succeeded) "Catalog tool completed locally" else "Catalog tool failed"
@@ -367,8 +373,15 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                                     row.optString("url") + "\n" + row.optString("snippet")
                             }
                         }
-                        dao.insertChatMessage(ChatMessageEntity(role = "user", source = "user", content = text))
-                        dao.insertChatMessage(ChatMessageEntity(role = "assistant", source = "local", content = reply))
+                        dao.insertChatMessage(ChatMessageEntity(role = "user", source = "local", content = text))
+                        val assistantId = dao.insertChatMessage(ChatMessageEntity(role = "assistant", source = "local", content = reply))
+                        _catalogMessages.value = _catalogMessages.value + (assistantId to CatalogMessageInfo(
+                            taskId = match.task.id, taskTitle = match.task.title, question = routedText,
+                            score = match.score, band = match.band,
+                            slotsJson = JSONObject().put("query", query).toString(),
+                            sqlText = "", argCount = 1, rowCount = rows.length().toLong(),
+                            elapsedMs = elapsed, followUpButtons = match.task.buttons
+                        ))
                         logCatalogDecision(routedText, match, route, elapsed, "catalog_web", answerSource = "web")
                         lastFailedMessage = null
                         _status.value = "Completed catalog-routed web lookup"
