@@ -227,6 +227,9 @@ interface PocketMindDao {
     @Insert
     suspend fun insertAppLog(item: AppLogEntity): Long
 
+    @Query("UPDATE app_log SET answerSource = :answerSource WHERE id = (SELECT id FROM app_log WHERE questionHash = :questionHash ORDER BY timestamp DESC, id DESC LIMIT 1)")
+    suspend fun updateLatestAppLogAnswerSource(questionHash: String, answerSource: String)
+
     @Query("DELETE FROM app_log WHERE id NOT IN (SELECT id FROM app_log ORDER BY timestamp DESC, id DESC LIMIT 5000)")
     suspend fun trimAppLog()
 
