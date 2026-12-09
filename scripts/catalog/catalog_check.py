@@ -180,7 +180,7 @@ def main() -> int:
     reference=[]
     for q,expected in examples+held+fresh+[(q,"CHAT") for q in chat]:
         m=match(q)
-        reference.append(json.dumps({"question":q,"expected":expected,"task":m["task"],"score":m["score"],"band":m["band"]},ensure_ascii=False,sort_keys=True))
+        reference.append(json.dumps({"question":q,"expected":expected,"task":m["task"],"score":m["score"],"band":m["band"]},ensure_ascii=False,sort_keys=True,separators=(",",":")))
     REFERENCE_PATH.parent.mkdir(parents=True,exist_ok=True)
     generated="\n".join(reference)+"\n"
     if "--write-reference" in sys.argv:
