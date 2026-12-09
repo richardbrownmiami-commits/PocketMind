@@ -211,7 +211,7 @@ def main() -> int:
         reference.append(json.dumps({"question":q,"expected":expected,"task":m["task"],"score":m["score"],"band":m["band"]},ensure_ascii=False,sort_keys=True,separators=(",",":")))
     REFERENCE_PATH.parent.mkdir(parents=True,exist_ok=True)
     generated="\n".join(reference)+"\n"
-    if "--write-reference" in sys.argv:
+    if "--write-reference" in sys.argv or "--dump" in sys.argv:
         REFERENCE_PATH.write_text(generated,encoding="utf-8")
     stale=not REFERENCE_PATH.exists() or REFERENCE_PATH.read_text(encoding="utf-8")!=generated
     report=[
@@ -223,6 +223,9 @@ def main() -> int:
       f"- Fresh data/tool auto-matches: {fresh_ok}/{len(fresh)}",
       f"- Chat/advice false auto-runs: {len(chat_auto)}/{len(chat)}",
       f"- Reference file current: {'yes' if not stale else 'no'}","",
+      "## Per-task example failures","",
+      *([f"- {task['id']}: " + "; ".join(repr(e) for e in task["examples"] if match(e)["task"] != task["id"] or match(e)["band"] != "auto")
+         for task in TASKS if any(match(e)["task"] != task["id"] or match(e)["band"] != "auto" for e in task["examples"])] or ["- None"]),
       "## SQL failures","",*(["- "+x for x in sql_failures] or ["- None"]),
       "## Chat/advice false auto-runs","",*(["- "+q for q in chat_auto] or ["- None"]),
       "## Held-out misses","",*(["- "+repr((q,e,match(q))) for q,e in held if match(q)['task']!=e or match(q)['band']!='auto'] or ["- None"]),
