@@ -103,6 +103,11 @@ def _match_catalog(raw, learned, disabled):
             }
             rough_since, rough_until = _time_bounds(raw, 0, 0) if "TIME" in task_slots else (None, None)
             rough_slots["since"], rough_slots["until"] = rough_since, rough_until
+            if "TIME" in task_slots:
+                for time_phrase in ("day before yesterday", "yesterday evening", "yesterday morning", "yesterday", "today", "last night", "last week", "this week", "last month", "this month", "this morning", "this afternoon", "this evening", "tonight", "आज सुबह", "आज दोपहर", "कल रात", "परसों", "आज", "कल", "ਅੱਜ ਸਵੇਰੇ", "ਕੱਲ੍ਹ ਰਾਤ", "ਅੱਜ", "ਕੱਲ੍ਹ"):
+                    if time_phrase in raw.lower():
+                        rough_slots["time_text"] = " " + time_phrase
+                        break
             if item.get("normalized_question") == _learning_pattern(raw, rough_slots):
                 learned_task = dict(task)
                 learned_sql = item.get("sql")
@@ -264,9 +269,7 @@ def _learning_pattern(raw, slots):
         candidate = slots.get(key)
         if candidate:
             value = value.replace(_norm(candidate), marker)
-    time_words = ("day before yesterday", "yesterday evening", "yesterday morning", "yesterday", "today", "last night", "last week", "this week", "last month", "this month", "this morning", "this afternoon", "this evening", "tonight", "आज सुबह", "आज दोपहर", "कल रात", "परसों", "आज", "कल", "ਅੱਜ ਸਵੇਰੇ", "ਕੱਲ੍ਹ ਰਾਤ", "ਅੱਜ", "ਕੱਲ੍ਹ")
-    has_time = slots.get("since") is not None or slots.get("until") is not None or any(word in value for word in time_words)
-    if has_time:
+    if slots.get("since") is not None or slots.get("until") is not None or slots.get("time_text"):
         time_text = _norm(slots.get("time_text", "")).strip()
         if time_text:
             value = value.replace(time_text, "<time>")
@@ -399,14 +402,17 @@ def catalog_plan(request):
     known_sources = request.get("sources", [])
     slots = {}
     time_hint = legacy_query.get("time_hint") if isinstance(legacy_query, dict) else None
-    since, until = _time_bounds(raw, request.get("now_ms", 0), request.get("timezone_offset_minutes", 0), time_hint)
-    slots["since"], slots["until"] = since, until
-    for phrase in ("day before yesterday", "yesterday evening", "yesterday morning", "yesterday", "today", "last night", "last week", "this week", "last month", "this month", "tonight", "this morning", "this afternoon", "this evening"):
-        if phrase in raw.lower():
-            slots["time_text"] = " " + phrase
-            break
-    if not slots.get("time_text") and time_hint:
-        slots["time_text"] = " " + str(time_hint)
+    if "TIME" in task.get("slots", []):
+        since, until = _time_bounds(raw, request.get("now_ms", 0), request.get("timezone_offset_minutes", 0), time_hint)
+        slots["since"], slots["until"] = since, until
+        for phrase in ("day before yesterday", "yesterday evening", "yesterday morning", "yesterday", "today", "last night", "last week", "this week", "last month", "this month", "tonight", "this morning", "this afternoon", "this evening", "आज सुबह", "आज दोपहर", "कल रात", "परसों", "आज", "कल", "ਅੱਜ ਸਵੇਰੇ", "ਕੱਲ੍ਹ ਰਾਤ", "ਅੱਜ", "ਕੱਲ੍ਹ"):
+            if phrase in raw.lower():
+                slots["time_text"] = " " + phrase
+                break
+        if not slots.get("time_text") and time_hint:
+            slots["time_text"] = " " + str(time_hint)
+    else:
+        slots["since"], slots["until"], slots["time_text"] = None, None, ""
     if "time_text" not in slots:
         slots["time_text"] = ""
     if "ACTOR" in task.get("slots", []):
