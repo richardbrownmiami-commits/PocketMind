@@ -71,7 +71,9 @@
       "count",
       "number of",
       "total",
-      "tally"
+      "tally",
+      "did i get any",
+      "do i have"
      ],
      "weight": 1,
      "must": false,
@@ -248,7 +250,8 @@
       "not answered",
       "did not answer",
       "not pick",
-      "never answered"
+      "never answered",
+      "anyone ring me"
      ],
      "weight": 1,
      "must": false,
@@ -284,6 +287,9 @@
      "number of",
      "total",
      "tally"
+    ],
+    [
+     "did i get any"
     ]
    ],
    "slots": [
@@ -676,6 +682,11 @@
      "not seen",
      "not checked",
      "unchecked"
+    ],
+    [
+     "from",
+     "by",
+     "with"
     ]
    ],
    "slots": [
@@ -997,7 +1008,8 @@
      "havent seen",
      "not seen",
      "not checked",
-     "unchecked"    ]
+     "unchecked"
+    ]
    ],
    "slots": [
     "TIME",
@@ -1194,6 +1206,13 @@
      "number of",
      "total",
      "tally"
+    ],
+    [
+     "from",
+     "by",
+     "with",
+     "on",
+     "via"
     ]
    ],
    "slots": [
