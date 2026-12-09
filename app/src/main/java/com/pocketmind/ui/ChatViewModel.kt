@@ -656,7 +656,16 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         val request = microPythonSqlGateway.buildPlannerRequest(routedText, forcedTask, disabledTaskIds)
         val response = MicroPythonEngine.catalogPlan(appContext, request)
         val route = response.optString("route")
-        if (route == "NO_MATCH" || route == "SCHEMA_UNAVAILABLE") {
+        if (route == "SCHEMA_UNAVAILABLE") {
+            pythonCatalogPendingQuestion = null
+            pythonCatalogPendingTaskId = null
+            return JSONObject()
+                .put("plan", response)
+                .put("reply", response.optString("message", "PocketMind's local event schema is not ready."))
+                .put("question", routedText)
+                .put("elapsed_ms", ((System.nanoTime() - started) / 1_000_000L).coerceAtLeast(0))
+        }
+        if (route == "NO_MATCH") {
             pythonCatalogPendingQuestion = null
             pythonCatalogPendingTaskId = null
             return null
