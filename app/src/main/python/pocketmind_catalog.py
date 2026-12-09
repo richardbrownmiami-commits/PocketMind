@@ -264,11 +264,13 @@ def _learning_pattern(raw, slots):
         candidate = slots.get(key)
         if candidate:
             value = value.replace(_norm(candidate), marker)
-    if slots.get("since") is not None or slots.get("until") is not None:
+    time_words = ("day before yesterday", "yesterday evening", "yesterday morning", "yesterday", "today", "last night", "last week", "this week", "last month", "this month", "this morning", "this afternoon", "this evening", "tonight", "आज सुबह", "आज दोपहर", "कल रात", "परसों", "आज", "कल", "ਅੱਜ ਸਵੇਰੇ", "ਕੱਲ੍ਹ ਰਾਤ", "ਅੱਜ", "ਕੱਲ੍ਹ")
+    has_time = slots.get("since") is not None or slots.get("until") is not None or any(word in value for word in time_words)
+    if has_time:
         time_text = _norm(slots.get("time_text", "")).strip()
         if time_text:
             value = value.replace(time_text, "<time>")
-        for phrase in ("day before yesterday", "yesterday evening", "yesterday morning", "yesterday", "today", "last night", "last week", "this week", "last month", "this month", "this morning", "this afternoon", "this evening", "tonight", "आज सुबह", "आज दोपहर", "कल रात", "परसों", "आज", "कल", "ਅੱਜ ਸਵੇਰੇ", "ਕੱਲ੍ਹ ਰਾਤ", "ਅੱਜ", "ਕੱਲ੍ਹ"):
+        for phrase in time_words:
             value = value.replace(phrase, "<time>")
         words = value.split()
         abstracted = []
@@ -347,6 +349,10 @@ def catalog_plan(request):
             actor = query.get("actor")
             source = query.get("source")
             search_text = query.get("text")
+            if isinstance(actor, str) and actor.lower() in ("person", "someone", "somebody", "anyone", "anybody", "contact"):
+                actor = None
+            if isinstance(source, str) and source.lower() in ("app", "application", "phone", "device"):
+                source = None
             task_id = None
             if event == "call":
                 if status == "MISSED":
