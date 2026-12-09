@@ -11,17 +11,43 @@ internal object MicroPythonEngine {
     private val executor = Executors.newSingleThreadExecutor { Thread(it, "PocketMind-MicroPython").apply { isDaemon = true } }
     private val runtime = MicroPythonRuntime()
     private var initialized = false
+
     suspend fun plan(context: Context, text: String, previous: JSONObject?): JSONObject =
+        call(context, JSONObject().put("text", text).put("context", previous ?: JSONObject.NULL))
+
+    suspend fun catalogPlan(context: Context, request: JSONObject): JSONObject =
+        call(context, request).getJSONObject("plan")
+
+    suspend fun catalogAnswer(
+        context: Context,
+        plan: JSONObject,
+        result: JSONObject
+    ): String {
+        val request = JSONObject()
+            .put("op", "catalog_answer")
+            .put("plan", plan)
+            .put("rows", result.optJSONArray("rows") ?: org.json.JSONArray())
+            .put("total", result.optLong("total", 0L))
+            .put("now_ms", System.currentTimeMillis())
+        return call(context, request).optString("answer")
+    }
+
+    private suspend fun call(context: Context, request: JSONObject): JSONObject =
         suspendCancellableCoroutine { continuation ->
             executor.execute {
                 try {
                     if (!initialized) {
-                        val source = context.applicationContext.assets.open("pocketmind_engine.py").bufferedReader(Charsets.UTF_8).use { it.readText() }
-                        check(runtime.nativeInit(source)) { "Embedded MicroPython could not load the engine" }
+                        val app = context.applicationContext
+                        val catalogSource = app.assets.open("pocketmind_catalog.py").bufferedReader(Charsets.UTF_8).use { it.readText() }
+                        val engineSource = app.assets.open("pocketmind_engine.py").bufferedReader(Charsets.UTF_8).use { it.readText() }
+                        val catalogJson = app.assets.open("task_catalog.json").bufferedReader(Charsets.UTF_8).use { it.readText() }
+                        val bootstrap = catalogSource + "\n" + engineSource +
+                            "\nload_catalog(" + JSONObject.quote(catalogJson) + ")\n"
+                        check(runtime.nativeInit(bootstrap)) { "Embedded MicroPython could not load the engine and task catalogue" }
                         initialized = true
                     }
-                    val request = JSONObject().put("text", text).put("context", previous ?: JSONObject.NULL)
-                    val raw = runtime.nativePlan(escapeNonAsciiJson(request.toString())) ?: error("MicroPython returned no plan")
+                    val raw = runtime.nativePlan(escapeNonAsciiJson(request.toString()))
+                        ?: error("MicroPython returned no response")
                     val response = JSONObject(raw)
                     check(response.optBoolean("ok")) { response.optString("error", "Invalid Python response") }
                     if (continuation.isActive) continuation.resume(response)
