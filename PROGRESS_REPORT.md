@@ -778,3 +778,10 @@ Outstanding items are now limited to:
 - Simplified DataSync provider exception handling while explicitly rethrowing `CancellationException`; this avoids the parser/KSP errors seen during the earlier catch-chain edits. Current implementation commit: `d1da6706d51ad4f0e889a81ff3e2a06b93610c60`.
 - Tool-log privacy now stores argument key names and bounded result metadata only; raw argument values and returned message/memory/web content are not persisted in the audit log. Regression tests cover private memory values.
 - Validation of the latest code and report changes is pending; do not claim a final APK until the current-head build and tests finish.
+
+### Fixed debug signing identity — 2026-12-09
+
+- Added the fixed debug keystore at `signing/pocketmind-debug.jks.b64`; debug builds now use alias `androiddebugkey` and the checked-in debug-only key. The workflow decodes it before assembly and verifies the APK certificate SHA-256 fingerprint `ed2b6ab9800876e3ec693a44928c19c41bebd9beda28d4aab09d671860d3c79f`.
+- Removed the runner-generated debug-keystore cache. `versionCode` remains `GITHUB_RUN_NUMBER`, so after the one-time signature transition, subsequent debug APKs install as updates.
+- Because existing installs were signed with the old Android-generated debug key, uninstall PocketMind once before installing the first APK signed with this fixed key. Later updates should install without uninstalling.
+- Fixed-key implementation commit: `d8fc50070f1f37fe533293ea5f400edbe3869236`. Validation run [48295542939](https://github.com/richardbrownmiami-commits/PocketMind/actions/runs/48295542939) is in progress; do not treat the fixed-key APK as verified until this run finishes.
