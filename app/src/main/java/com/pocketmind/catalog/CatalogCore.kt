@@ -199,7 +199,7 @@ class TaskMatcher(private val catalog: TaskCatalog) {
 class SlotExtractor(private val dao: PocketMindDao, private val clock: Clock = Clock.systemDefaultZone()) {
     suspend fun extract(task: CatalogTask, raw: String): CatalogSlots {
         val normalized = raw.lowercase(Locale.ROOT).replace('’', '\'').replace(Regex("\\s+"), " ").trim()
-        val time = Regex("(?i)\\bbetween\\s+[^?.!,]+\\s+and\\s+[^?.!,]+|\\b\\d+\\s*(?:hours?|hrs?|minutes?|mins?)\\s+ago\\b|\\b(?:last|past)\\s*\\d+\\s*(?:hours?|hrs?|minutes?|mins?|days?)\\b|\\b(?:today|yesterday|tonight|last night|last week|last month|this week|this month|since morning|since noon|since evening|this morning|yesterday morning)\\b")
+        val time = Regex("(?i)\\bbetween\\s+[^?.!,]+\\s+and\\s+[^?.!,]+|\\b\\d+\\s*(?:hours?|hrs?|minutes?|mins?|days?)\\s+ago\\b|\\b(?:last|past)\\s*\\d+\\s*(?:hours?|hrs?|minutes?|mins?|days?)\\b|\\b(?:last|past)\\s+(?:hour|day)\\b|\\b(?:day before yesterday|today|yesterday|tonight|last night|last week|last month|last year|this week|this month|since morning|since noon|since evening|this morning|this afternoon|this evening|yesterday morning|yesterday evening)\\b")
             .find(normalized)?.value?.replace(Regex("(\\d)(hours?|hrs?|minutes?|mins?|days?)", RegexOption.IGNORE_CASE), "$1 $2")
         val range = if (time != null && "TIME" in task.slots) runCatching { LocalTimeParser.parse(time, clock) }.getOrNull() else null
         val text = if ("TEXT" in task.slots) {
@@ -242,8 +242,7 @@ class SlotExtractor(private val dao: PocketMindDao, private val clock: Clock = C
     private fun extractAfter(text: String, prefixes: List<String>): String? {
         val found = prefixes.mapNotNull { prefix -> text.indexOf(prefix).takeIf { it >= 0 }?.let { it to prefix } }.minByOrNull { it.first } ?: return null
         return text.substring(found.first + found.second.length)
-            .substringBefore(" today").substringBefore(" yesterday").substringBefore(" this week")
-            .substringBefore(" last week").substringBefore(" this month").substringBefore(" last month")
+            .replace(Regex("(?i)\\s+(?:between\\s+.+\\s+and\\s+.+|\\d+\\s*(?:hours?|hrs?|minutes?|mins?|days?)\\s+ago|(?:last|past)\\s*\\d+\\s*(?:hours?|hrs?|minutes?|mins?|days?)|(?:today|yesterday|tonight|last night|last week|last month|last year|this week|this month|since morning|since noon|since evening|this morning|this afternoon|this evening|yesterday morning|yesterday evening))\\b.*$"), "")
             .substringBefore(" and ").substringBefore(" as well").trim().trimEnd('?', '.', ',', '!')
             .takeIf { it.isNotBlank() && it.length <= 60 }
     }
@@ -343,8 +342,8 @@ class AnswerRenderer(private val clock: Clock = Clock.systemDefaultZone()) {
             "time_text" to slots.timeText, "actor" to (slots.actor ?: "that person"),
             "source" to (slots.source ?: "that app"), "time_rel" to relative(first["ts"]),
             "status" to (first["status"]?.toString() ?: ""), "body" to (first["body"]?.toString()?.take(240) ?: ""),
-            "seconds" to (first["seconds"]?.toString() ?: "0"), "calls" to (first["calls"]?.toString() ?: result.total.toString()),
-            "longest" to (first["longest"]?.toString() ?: "0"), "text" to (slots.text ?: "")
+            "seconds" to (first["seconds"] ?: first["duration_s"] ?: "0").toString(), "calls" to (first["calls"]?.toString() ?: result.total.toString()),
+            "longest" to (first["longest"] ?: first["duration_s"] ?: "0").toString(), "text" to (slots.text ?: "")
         )
         var answer = task.answer
         values.forEach { (key, value) -> answer = answer.replace("{" + key + "}", value) }
