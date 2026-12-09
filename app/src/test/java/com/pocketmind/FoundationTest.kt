@@ -64,6 +64,7 @@ class FoundationTest {
         assertEquals(24 * 60 * 60 * 1000L, today.endMillis - today.startMillis + 1)
         assertEquals(2 * 60 * 60 * 1000L, duration("last 2 hours").endMillis - duration("last 2 hours").startMillis)
         assertEquals(Instant.parse("2026-12-02T15:40:00Z").toEpochMilli(), duration("in 10 minutes").startMillis)
+        assertEquals(Instant.parse("2026-12-02T21:30:00Z").toEpochMilli(), duration("in 6 hours").startMillis)
         assertEquals(Instant.parse("2026-12-03T05:00:00Z").toEpochMilli(), duration("tomorrow").startMillis)
         assertTrue(duration("tonight").startMillis < duration("tonight").endMillis)
         assertTrue(duration("yesterday evening").startMillis < duration("yesterday evening").endMillis)
