@@ -91,6 +91,7 @@ class ToolRegistry(
             }
             result = ToolResult.success(tool.execute(arguments))
         } catch (error: Exception) {
+            if (error is kotlinx.coroutines.CancellationException) throw error
             result = ToolResult.failure(error.message ?: "Invalid tool arguments")
         }
         runCatching {
