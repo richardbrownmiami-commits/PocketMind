@@ -104,7 +104,19 @@ def _match_catalog(raw, learned, disabled):
             rough_since, rough_until = _time_bounds(raw, 0, 0) if "TIME" in task_slots else (None, None)
             rough_slots["since"], rough_slots["until"] = rough_since, rough_until
             if item.get("normalized_question") == _learning_pattern(raw, rough_slots):
-                return task, 1.0
+                learned_task = dict(task)
+                learned_sql = item.get("sql")
+                learned_count_sql = item.get("count_sql")
+                if learned_sql and learned_count_sql:
+                    try:
+                        _validate_template(learned_sql, learned_count_sql)
+                    except Exception:
+                        continue
+                    learned_task["sql"] = learned_sql
+                    learned_task["count_sql"] = learned_count_sql
+                if item.get("answer_template"):
+                    learned_task["answer"] = item.get("answer_template")
+                return learned_task, 1.0
 
     if _PM_CATALOG is None:
         raise ValueError("catalogue is not loaded")
@@ -253,7 +265,10 @@ def _learning_pattern(raw, slots):
         if candidate:
             value = value.replace(_norm(candidate), marker)
     if slots.get("since") is not None or slots.get("until") is not None:
-        for phrase in ("day before yesterday", "yesterday evening", "yesterday morning", "yesterday", "today", "last night", "last week", "this week", "last month", "this month", "this morning", "this afternoon", "this evening", "tonight"):
+        time_text = _norm(slots.get("time_text", "")).strip()
+        if time_text:
+            value = value.replace(time_text, "<time>")
+        for phrase in ("day before yesterday", "yesterday evening", "yesterday morning", "yesterday", "today", "last night", "last week", "this week", "last month", "this month", "this morning", "this afternoon", "this evening", "tonight", "आज सुबह", "आज दोपहर", "कल रात", "परसों", "आज", "कल", "ਅੱਜ ਸਵੇਰੇ", "ਕੱਲ੍ਹ ਰਾਤ", "ਅੱਜ", "ਕੱਲ੍ਹ"):
             value = value.replace(phrase, "<time>")
         words = value.split()
         abstracted = []
