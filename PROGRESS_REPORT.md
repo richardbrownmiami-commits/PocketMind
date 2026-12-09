@@ -717,3 +717,8 @@ Outstanding items are now limited to:
 - Made capture-permission tests deterministic by explicitly denying SMS and call-log permissions in Robolectric.
 - Commits: `bbf595c478ac19a12c7c0e2660f1c4589cc078a5`, `5c058849036bb5bdb3989f543912a6e58b50c29f`, `ed1cfdabaf4ba806cfbaa0f10de27746c9664aaf`, `8377aac676e250e8ab0978514ccbb6f500bd677f`, `f3aabbefc73cffc1cc85ffd84bdef713959f9828`.
 - The latest validation run is [48291950449](https://github.com/richardbrownmiami-commits/PocketMind/actions/runs/48291950449). Its result is pending; the generated schema v6 JSON still needs to be captured from the successful run and committed under `app/schemas/com.pocketmind.data.PocketMindDatabase/6.json`.
+
+### Permission-test compile correction — 2026-12-09
+
+- Workflow [48291587825](https://github.com/richardbrownmiami-commits/PocketMind/actions/runs/48291587825) caught that the pinned Robolectric version does not expose `Shadows.shadowOf(application).denyPermissions`. Replaced that test-only call with a small `ContextWrapper` that deterministically returns `PERMISSION_DENIED` for the permission checks. No production permission behavior was changed.
+- Fix commit: `93f7fec8dc6128fe54f8ec465cf92836d3c8387c`. The current validation run is [48292186748](https://github.com/richardbrownmiami-commits/PocketMind/actions/runs/48292186748); result pending.
