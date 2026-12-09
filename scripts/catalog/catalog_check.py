@@ -1,0 +1,207 @@
+#!/usr/bin/env python3
+"""SQLite and intent-matcher validation for the shipped task catalog."""
+from __future__ import annotations
+import json
+import pathlib
+import re
+import sqlite3
+import sys
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+CATALOG_PATH = ROOT / "scripts/catalog/task_catalog.json"
+FRESH_PATH = ROOT / "scripts/catalog/fresh_test.py"
+REFERENCE_PATH = ROOT / "app/src/test/resources/catalog_reference.jsonl"
+REPORT_PATH = ROOT / "catalog-report.md"
+DATA = json.loads(CATALOG_PATH.read_text(encoding="utf-8"))
+TASKS = DATA["tasks"]
+BY_ID = {t["id"]: t for t in TASKS}
+GLOBAL_NOT = DATA["global_not"]
+AUTO = float(DATA["thresholds"]["auto_run"])
+ASK = float(DATA["thresholds"]["ask"])
+STOP = {"the","a","an","i","me","my","do","does","did","you","is","are","to","of","in","on","for","have","what","show","please"}
+
+def normalize(raw: str) -> str:
+    value = raw.lower().replace("’", "'")
+    value = re.sub(r"\bmis\s+call\b", "misscall", value)
+    value = re.sub(r"\bmiss\s+calls\b", "misscalls", value)
+    value = re.sub(r"\bmsgs?\b", "message", value)
+    value = re.sub(r"\bnotifs?\b", "notification", value)
+    value = re.sub(r"\b(\d+)\s*(hours?|hrs?|minutes?|mins?|days?)\b", r"\1 \2", value)
+    value = value.replace("'", "")
+    value = re.sub(r"[^a-z0-9%<> ]", " ", value)
+    value = re.sub(r"\s+", " ", value).strip()
+    value = re.sub(r"\b(?:last|past)\s+\d+\s+(?:hours?|minutes?|days?)\b", "timewindow", value)
+    return re.sub(r"\b(?:last night|last week|last month|last year)\b", "timewindow", value)
+
+def edit_one(a: str, b: str) -> bool:
+    if abs(len(a)-len(b)) > 1: return False
+    i=j=edits=0
+    while i<len(a) and j<len(b):
+        if a[i]==b[j]: i+=1; j+=1
+        else:
+            edits+=1
+            if edits>1: return False
+            if len(a)>len(b): i+=1
+            elif len(b)>len(a): j+=1
+            else: i+=1; j+=1
+    return edits + (i<len(a) or j<len(b)) <= 1
+
+def phrase_match(text: str, tokens: list[str], raw: str) -> bool:
+    phrase = normalize(raw)
+    if phrase == "<num>": return any(t.isdigit() for t in tokens)
+    if f" {phrase} " in f" {text} ": return True
+    if " " in phrase or len(phrase)<7: return False
+    return any(len(t)>=6 and edit_one(t,phrase) for t in tokens)
+
+def cue(raw: str, slot: str) -> bool:
+    patterns = {
+      "TIME": r"\b(today|yesterday|tonight|last|past|since|between|morning|evening|noon)\b",
+      "ACTOR": r"\b(from|by|with|on|via)\s+\w+",
+      "SOURCE": r"\b(from|by|with|on|via)\s+\w+",
+      "TEXT": r"\b(containing|about|with the word|regarding|mention|find|search)\b",
+      "DURATION": r"\b\d+\s*(seconds?|secs?|minutes?|mins?|hours?|hrs?)\b",
+    }
+    return bool(re.search(patterns.get(slot, r"(?!)"),raw,re.I))
+
+def similarity(a: str,b: str) -> float:
+    left={x for x in a.split() if len(x)>1 and x not in STOP}
+    right={x for x in b.split() if len(x)>1 and x not in STOP}
+    return len(left&right)/len(left|right) if left and right else 0.0
+
+def match(raw: str) -> dict:
+    text=normalize(raw)
+    tokens=text.split()
+    scored=[]
+    for task in TASKS:
+        hits=[any(phrase_match(text,tokens,w) for w in g["words"]) for g in task.get("groups",[])]
+        if any(g.get("must") and not hits[i] for i,g in enumerate(task.get("groups",[]))): continue
+        weights=[float(g.get("weight",1)) for g in task.get("groups",[])]
+        matched=sum(weights[i] for i,h in enumerate(hits) if h)
+        total=max(sum(weights),0.0001)
+        score=.85*matched/total + .15*max((similarity(text,normalize(e)) for e in task["examples"]),default=0)
+        for group in task.get("not",[]):
+            words=group if isinstance(group,list) else [group]
+            if any(phrase_match(text,tokens,w) for w in words): score-=.3
+        if task["kind"]!="web" and any(phrase_match(text,tokens,w) for w in GLOBAL_NOT):
+            score-=float(DATA.get("global_not_penalty",.4))
+        for need in task.get("needs",[]):
+            if not cue(raw,need): score*=.6
+        groups=sum(1 for i,g in enumerate(task.get("groups",[])) if hits[i] or (g.get("slot") and any(cue(raw,s) for s in task.get("slots",[]))))
+        score=max(0,min(1,score))
+        band="auto" if score>=AUTO else "ask" if score>=ASK else "unknown"
+        scored.append((score,matched,groups,task["id"],band))
+    scored.sort(key=lambda x:(-x[0],-x[1],-x[2],x[3]))
+    if not scored: return {"task":None,"score":0.0,"decision":"unknown","band":"unknown"}
+    score,_,_,task_id,band=scored[0]
+    return {"task":task_id,"score":round(score,6),"decision":"run" if band=="auto" else band,"band":band}
+
+def make_db() -> sqlite3.Connection:
+    db=sqlite3.connect(":memory:")
+    db.execute("""CREATE TABLE events(event_id INTEGER,event_type TEXT,ts INTEGER,source TEXT,actor TEXT,title TEXT,body TEXT,status TEXT,direction TEXT,duration_s INTEGER,ref_table TEXT,ref_id INTEGER)""")
+    rows=[
+      (1,"call",1000,None,"Sam",None,None,"missed","incoming",0,"calls",1),
+      (2,"call",2000,None,"Lee",None,None,"answered","incoming",60,"calls",2),
+      (3,"call",3000,None,"Sam",None,None,"outgoing","outgoing",30,"calls",3),
+      (4,"sms",1100,None,"Sam",None,"hello","unread","incoming",None,"sms",1),
+      (5,"sms",2100,None,"Lee",None,"OTP code","read","incoming",None,"sms",2),
+      (6,"sms",3100,None,"Sam",None,"sent","read","outgoing",None,"sms",3),
+      (7,"notification",1200,"Alive",None,"Payment received","paid","unread",None,None,"notifications",1),
+      (8,"notification",2200,"WhatsApp",None,"New message","hello","read",None,None,"notifications",2),
+      (9,"notification",3200,"Alive",None,"Delivery","arriving","unread",None,None,"notifications",3),
+      (10,"reminder",4000,None,None,"Dentist","Checkup","pending",None,None,"reminders",1),
+      (11,"alarm",5000,None,None,"Wake","", "enabled",None,None,"alarms",1),
+      (12,"timer",6000,None,None,"Tea","", "enabled",None,None,"alarms",2),
+      (13,"app_log",7000,None,None,"last question","failure","catalog",None,12,"app_log",1),
+    ]
+    db.executemany("INSERT INTO events VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",rows)
+    return db
+
+def validate_sql() -> tuple[int,list[str]]:
+    db=make_db()
+    failures=[]
+    sql_count=0
+    for task in TASKS:
+        if task["kind"]!="sql": continue
+        sql_count+=1
+        for field in ("sql","count_sql"):
+            sql=task.get(field)
+            if not sql: continue
+            params=set(re.findall(r":([a-zA-Z][a-zA-Z0-9_]*)",sql))
+            args={p:None for p in params}
+            args.update({"since":None,"until":None,"actor":None,"source":None,"text":None})
+            try:
+                db.execute(sql,args).fetchall()
+            except Exception as exc:
+                failures.append(f"{task['id']}.{field}: {exc}")
+    db.close()
+    return sql_count,failures
+
+def test_sets():
+    held_out=[
+      ("did i get any phone calls", "calls_count"),
+      ("how many alerts came in today", "notif_count"),
+      ("show messages from sam", "sms_by_person"),
+      ("show missed calls", "calls_missed_list"),
+      ("texts with the word otp", "sms_search"),
+      ("which app sent the most alerts", "notif_group_by_app"),
+    ]
+    chat=[
+      "i hate it when people don't reply to my messages","how can i reduce notifications on my phone",
+      "what does missed call mean","my mom called me a genius","write me a poem about calls",
+      "is it rude to ignore a text","tell me something funny","i got a new phone yesterday",
+      "can you help me plan my day","why is my battery draining so fast","what is a reminder app",
+      "do you like music","good morning how did you sleep","i will call you later","thank you so much",
+      "how do alarms work on android","i am happy today","explain what sms stands for","should i buy a new phone",
+      "i missed the bus today"
+    ]
+    fresh=[]
+    if FRESH_PATH.exists():
+        import importlib.util
+        spec=importlib.util.spec_from_file_location("catalog_fresh_test",FRESH_PATH)
+        module=importlib.util.module_from_spec(spec)
+        sys.modules[spec.name]=module
+        spec.loader.exec_module(module)
+        fresh=list(module.FRESH)
+        chat.extend(module.NEG)
+    return held_out,fresh,chat
+
+def main() -> int:
+    from build_catalog import validate
+    validate(DATA)
+    sql_count,sql_failures=validate_sql()
+    held,fresh,chat=test_sets()
+    examples=[(e,t["id"]) for t in TASKS for e in t["examples"]]
+    example_ok=sum(1 for q,expected in examples if match(q)["task"]==expected and match(q)["band"]=="auto")
+    held_ok=sum(1 for q,expected in held if match(q)["task"]==expected and match(q)["band"]=="auto")
+    fresh_ok=sum(1 for q,expected in fresh if match(q)["task"]==expected and match(q)["band"]=="auto")
+    chat_auto=[q for q in chat if match(q)["band"]=="auto"]
+    reference=[]
+    for q,expected in examples+held+fresh+[(q,"CHAT") for q in chat]:
+        m=match(q)
+        reference.append(json.dumps({"question":q,"expected":expected,"task":m["task"],"score":m["score"],"band":m["band"]},ensure_ascii=False,sort_keys=True))
+    REFERENCE_PATH.parent.mkdir(parents=True,exist_ok=True)
+    generated="\n".join(reference)+"\n"
+    if "--write-reference" in sys.argv:
+        REFERENCE_PATH.write_text(generated,encoding="utf-8")
+    stale=not REFERENCE_PATH.exists() or REFERENCE_PATH.read_text(encoding="utf-8")!=generated
+    report=[
+      "# Catalog validation report","",
+      f"- Catalog tasks: {len(TASKS)} (SQL: {sql_count}, tools: {sum(t['kind']=='tool' for t in TASKS)}, web: {sum(t['kind']=='web' for t in TASKS)})",
+      f"- SQL templates executed: {sql_count} main templates; failures: {len(sql_failures)}",
+      f"- Built-in examples auto-matched: {example_ok}/{len(examples)}",
+      f"- Held-out auto-matches: {held_ok}/{len(held)}",
+      f"- Fresh data/tool auto-matches: {fresh_ok}/{len(fresh)}",
+      f"- Chat/advice false auto-runs: {len(chat_auto)}/{len(chat)}",
+      f"- Reference file current: {'yes' if not stale else 'no'}","",
+      "## SQL failures","",*(["- "+x for x in sql_failures] or ["- None"]),
+      "## Chat/advice false auto-runs","",*(["- "+q for q in chat_auto] or ["- None"]),
+      "## Held-out misses","",*(["- "+repr((q,e,match(q))) for q,e in held if match(q)['task']!=e or match(q)['band']!='auto'] or ["- None"]),
+      "## Fresh misses","",*(["- "+repr((q,e,match(q))) for q,e in fresh if match(q)['task']!=e or match(q)['band']!='auto'] or ["- None"]),
+    ]
+    REPORT_PATH.write_text("\n".join(report)+"\n",encoding="utf-8")
+    print("\n".join(report))
+    passed=not sql_failures and example_ok==len(examples) and held_ok/len(held)>=.95 and (not fresh or fresh_ok/len(fresh)>=.85) and len(chat_auto)/max(1,len(chat))<=.05 and not stale
+    return 0 if passed else 1
+
+if __name__=="__main__":
+    raise SystemExit(main())
