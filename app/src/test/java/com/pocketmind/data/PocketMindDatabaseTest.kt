@@ -156,6 +156,17 @@ class PocketMindDatabaseTest {
         assertTrue(notifications.orEmpty().contains("Notification access is off"))
     }
 
+    @Test fun providerFallbackCanFinalizeTheCatalogDecisionAnswerSource() = runBlocking {
+        dao.insertAppLog(AppLogEntity(
+            timestamp = 1L, questionHash = "question-hash", redactedText = "question",
+            route = "catalog_unknown", confidence = 0.1, reasons = "task=none; band=unknown",
+            querySpecsJson = "{}", sqlText = "", argCount = 0, resultCount = 0,
+            answerSource = "local", elapsedMs = 5, error = null
+        ))
+        dao.updateLatestAppLogAnswerSource("question-hash", "provider")
+        assertEquals("provider", dao.recentAppLogs(1).single().answerSource)
+    }
+
     @Test fun threeIncorrectCatalogVerdictsRetainButDisableTheLearnedExample() = runBlocking {
         val normalized = "show messages from sam yesterday"
         val id = dao.insertTaskExample(TaskExampleEntity(
