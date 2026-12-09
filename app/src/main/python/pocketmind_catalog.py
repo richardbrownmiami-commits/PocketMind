@@ -192,17 +192,17 @@ def _extract_after(raw, markers, known):
             start = pos
             marker_used = marker
     if start >= 0:
-        candidate = raw[start:]
+        candidate = raw[start:len(raw)]
         if marker_used:
-            candidate = candidate[len(marker_used):]
+            candidate = candidate[len(marker_used):len(candidate)]
         candidate = candidate.strip(" ?.!,")
         for stop in (" today", " yesterday", " tonight", " last ", " past ", " this ", " since ", " between "):
             pos = candidate.lower().find(stop)
             if pos >= 0:
-                candidate = candidate[:pos].strip()
+                candidate = candidate[0:pos].strip()
     if not candidate:
         return None
-    candidate = candidate[:64]
+    candidate = candidate[0:64]
     if candidate.lower() in ("person", "someone", "somebody", "anyone", "anybody", "contact", "app", "application"):
         return None
     for name in known or []:
@@ -486,11 +486,11 @@ def catalog_answer(request):
         if minutes < 1440: return str(minutes // 60) + " hr ago"
         return str(minutes // 1440) + " days ago"
     formatted = []
-    for row in rows[:5]:
+    for row in rows[0:5]:
         who = row.get("actor") or row.get("source") or "Unknown"
         parts = [str(who)]
-        if row.get("title"): parts.append(str(row.get("title"))[:100])
-        if row.get("body"): parts.append(str(row.get("body"))[:140])
+        if row.get("title"): parts.append(str(row.get("title"))[0:100])
+        if row.get("body"): parts.append(str(row.get("body"))[0:140])
         rel = relative(row.get("ts"))
         if rel: parts.append(rel)
         formatted.append(_u(0x20, 0x2014, 0x20).join(parts))
@@ -498,7 +498,7 @@ def catalog_answer(request):
         "total": str(total), "rows": "; ".join(formatted) if formatted else "No rows",
         "time_text": slots.get("time_text", ""), "actor": slots.get("actor") or "that person",
         "source": slots.get("source") or "that app", "time_rel": relative(first.get("ts")),
-        "status": str(first.get("status") or ""), "body": str(first.get("body") or "")[:240],
+        "status": str(first.get("status") or ""), "body": str(first.get("body") or "")[0:240],
         "seconds": str(first.get("seconds") or first.get("duration_s") or "0"),
         "calls": str(first.get("calls") or total),
         "longest": str(first.get("longest") or first.get("duration_s") or "0"),
