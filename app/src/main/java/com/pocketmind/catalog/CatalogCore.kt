@@ -472,28 +472,60 @@ object CatalogFollowUpResolver {
             return CatalogFollowUp((base + " from " + fromOnly.groupValues[1].trim()).trim(), task)
         }
 
-        if (Regex("(?i)^(?:(?:just|only)\\s+)?(?:missed\\s+ones|missed\\s+calls?)$").matches(input) && task.startsWith("calls_")) {
-            val filter = filterPattern.find(previous)?.value?.trim().orEmpty()
-            val time = timePattern.find(previous)?.value.orEmpty()
-            val target = if (task == "calls_count") "calls_missed_count" else "calls_missed_list"
-            return CatalogFollowUp(listOf("show missed calls", filter, time).filter { it.isNotBlank() }.joinToString(" "), target)
-        }
-
         val inheritedFilter = filterPattern.find(previous)?.value?.trim().orEmpty()
         val inheritedTime = timePattern.find(previous)?.value.orEmpty()
-        when {
-            input.equals("only unread", true) && task.startsWith("sms_") ->
-                return CatalogFollowUp(listOf("show unread messages", inheritedFilter, inheritedTime).filter { it.isNotBlank() }.joinToString(" "), "sms_unread")
-            input.equals("only unread", true) && task.startsWith("notif_") ->
-                return CatalogFollowUp(listOf("show unread notifications", inheritedFilter, inheritedTime).filter { it.isNotBlank() }.joinToString(" "), "notif_unread")
-            input.equals("per app", true) && task.startsWith("notif_") ->
+        val missedOnly = Regex("(?i)^(?:(?:just|only)\\s+)?(?:missed|missed\\s+ones|missed\\s+calls?)$").matches(input)
+        if (missedOnly && task.startsWith("calls_")) {
+            val target = if (task == "calls_count" || task == "calls_missed_count") "calls_missed_count" else "calls_missed_list"
+            return CatalogFollowUp(listOf("show missed calls", inheritedFilter, inheritedTime).filter { it.isNotBlank() }.joinToString(" "), target)
+        }
+        when (input.lowercase(Locale.ROOT)) {
+            "only unread", "unread only" -> when {
+                task.startsWith("sms_") -> return CatalogFollowUp(listOf("show unread messages", inheritedFilter, inheritedTime).filter { it.isNotBlank() }.joinToString(" "), "sms_unread")
+                task.startsWith("notif_") -> return CatalogFollowUp(listOf("show unread notifications", inheritedFilter, inheritedTime).filter { it.isNotBlank() }.joinToString(" "), "notif_unread")
+            }
+            "per app" -> if (task.startsWith("notif_") || task == "inbox_summary")
                 return CatalogFollowUp(listOf("notifications per app", inheritedTime).filter { it.isNotBlank() }.joinToString(" "), "notif_group_by_app")
-            input.equals("total talk time", true) && task.startsWith("calls_") ->
+            "total talk time" -> if (task.startsWith("calls_"))
                 return CatalogFollowUp(listOf("total talk time calls", inheritedFilter, inheritedTime).filter { it.isNotBlank() }.joinToString(" "), "calls_duration")
-            input.equals("count only", true) && task == "calls_missed_list" ->
-                return CatalogFollowUp(listOf("how many missed calls", inheritedFilter, inheritedTime).filter { it.isNotBlank() }.joinToString(" "), "calls_missed_count")
-            input.equals("show them", true) && task == "calls_missed_count" ->
+            "count only" -> when {
+                task in setOf("calls_missed_list", "calls_last") ->
+                    return CatalogFollowUp(listOf("how many missed calls", inheritedFilter, inheritedTime).filter { it.isNotBlank() }.joinToString(" "), "calls_missed_count")
+                task.startsWith("sms_") -> return CatalogFollowUp(listOf("how many messages", inheritedFilter, inheritedTime).filter { it.isNotBlank() }.joinToString(" "), "sms_count")
+                task.startsWith("notif_") -> return CatalogFollowUp(listOf("how many notifications", inheritedTime).filter { it.isNotBlank() }.joinToString(" "), "notif_count")
+            }
+            "show them", "show the list" -> when {
+                task == "calls_missed_count" -> return CatalogFollowUp(listOf("show missed calls", inheritedFilter, inheritedTime).filter { it.isNotBlank() }.joinToString(" "), "calls_missed_list")
+                task == "calls_count" -> return CatalogFollowUp(listOf("show last 5 calls", inheritedFilter, inheritedTime).filter { it.isNotBlank() }.joinToString(" "), "calls_last")
+                task == "sms_count" -> return CatalogFollowUp(listOf("show last 5 messages", inheritedFilter, inheritedTime).filter { it.isNotBlank() }.joinToString(" "), "sms_last")
+                task == "notif_count" -> return CatalogFollowUp(listOf("show last 5 notifications", inheritedTime).filter { it.isNotBlank() }.joinToString(" "), "notif_last")
+            }
+            "last 5 calls" -> if (task.startsWith("calls_"))
+                return CatalogFollowUp(listOf("show last 5 calls", inheritedFilter, inheritedTime).filter { it.isNotBlank() }.joinToString(" "), "calls_last")
+            "last 5 messages" -> if (task.startsWith("sms_"))
+                return CatalogFollowUp(listOf("show last 5 messages", inheritedFilter, inheritedTime).filter { it.isNotBlank() }.joinToString(" "), "sms_last")
+            "last 5" -> if (task.startsWith("notif_"))
+                return CatalogFollowUp(listOf("show last 5 notifications", inheritedTime).filter { it.isNotBlank() }.joinToString(" "), "notif_last")
+            "last missed call" -> if (task.startsWith("calls_"))
                 return CatalogFollowUp(listOf("show missed calls", inheritedFilter, inheritedTime).filter { it.isNotBlank() }.joinToString(" "), "calls_missed_list")
+            "only calls" -> when (task) {
+                "activity_timeline" -> return CatalogFollowUp(listOf("show last 5 calls", inheritedTime).filter { it.isNotBlank() }.joinToString(" "), "calls_last")
+                "activity_from_person" -> return CatalogFollowUp(listOf("show calls", inheritedFilter, inheritedTime).filter { it.isNotBlank() }.joinToString(" "), "calls_by_person")
+            }
+            "only messages" -> when (task) {
+                "activity_timeline" -> return CatalogFollowUp(listOf("show last 5 messages", inheritedTime).filter { it.isNotBlank() }.joinToString(" "), "sms_last")
+                "activity_from_person" -> return CatalogFollowUp(listOf("show messages", inheritedFilter, inheritedTime).filter { it.isNotBlank() }.joinToString(" "), "sms_by_person")
+            }
+            "only notifications" -> if (task == "activity_timeline")
+                return CatalogFollowUp(listOf("show last 5 notifications", inheritedTime).filter { it.isNotBlank() }.joinToString(" "), "notif_last")
+            "missed calls" -> if (task == "inbox_summary")
+                return CatalogFollowUp(listOf("how many missed calls", inheritedTime).filter { it.isNotBlank() }.joinToString(" "), "calls_missed_count")
+            "unread messages" -> if (task == "inbox_summary")
+                return CatalogFollowUp(listOf("show unread messages", inheritedTime).filter { it.isNotBlank() }.joinToString(" "), "sms_unread")
+            "add a reminder" -> if (task == "reminders_pending")
+                return CatalogFollowUp("remind me", "reminder_create")
+            "set a new alarm" -> if (task == "alarms_enabled")
+                return CatalogFollowUp("set an alarm", "alarm_create")
         }
 
         if (missingSlot in setOf("ACTOR", "SOURCE") && input.length <= 60 &&
