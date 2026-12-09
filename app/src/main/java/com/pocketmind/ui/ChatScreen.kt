@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -48,6 +50,8 @@ fun ChatScreen(viewModel: ChatViewModel) {
     val confirmation by viewModel.confirmation.collectAsState()
     val catalogSuggestions by viewModel.catalogSuggestions.collectAsState()
     val catalogMessages by viewModel.catalogMessages.collectAsState()
+    val catalogUnknown by viewModel.catalogUnknown.collectAsState()
+    val catalogTeachTasks by viewModel.catalogTeachTasks.collectAsState()
     val clipboard = LocalClipboardManager.current
     var draft by remember { mutableStateOf("") }
     var menuExpanded by remember { mutableStateOf(false) }
@@ -162,6 +166,44 @@ fun ChatScreen(viewModel: ChatViewModel) {
                 }
                 TextButton(onClick = viewModel::dismissCatalogSuggestions, modifier = Modifier.testTag("catalog_suggestion_none")) {
                     Text("None")
+                }
+            }
+        }
+        catalogUnknown?.let { unknown ->
+            Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)) {
+                Text("I couldn't confidently match that to a local task.", style = MaterialTheme.typography.bodySmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(onClick = viewModel::searchWebForUnknown, modifier = Modifier.testTag("catalog_unknown_web")) {
+                        Text("Search web")
+                    }
+                    if (unknown.canAskAi) {
+                        TextButton(onClick = viewModel::askAiForUnknown, modifier = Modifier.testTag("catalog_unknown_ai")) {
+                            Text("Ask AI")
+                        }
+                    }
+                    TextButton(onClick = viewModel::showTeachMe, modifier = Modifier.testTag("catalog_unknown_teach")) {
+                        Text("Teach me")
+                    }
+                }
+            }
+        }
+        if (catalogTeachTasks.isNotEmpty()) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
+                Text("Choose the task you meant:", style = MaterialTheme.typography.labelLarge)
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    catalogTeachTasks.forEach { task ->
+                        AssistChip(
+                            onClick = { viewModel.chooseTeachTask(task.id) },
+                            label = { Text(task.title) },
+                            modifier = Modifier.testTag("catalog_teach_" + task.id)
+                        )
+                    }
+                }
+                TextButton(onClick = viewModel::dismissTeachMe, modifier = Modifier.testTag("catalog_teach_cancel")) {
+                    Text("Cancel")
                 }
             }
         }
