@@ -13,7 +13,16 @@ import com.pocketmind.MicroPythonRoute
 import com.pocketmind.ReminderAlarmScheduler
 import com.pocketmind.ToolRegistry
 import com.pocketmind.WebToolService
+import com.pocketmind.catalog.CatalogMatch
+import com.pocketmind.catalog.CatalogRouter
+import com.pocketmind.catalog.TaskCatalog
+import com.pocketmind.catalog.TaskMatcher
+import com.pocketmind.catalog.SlotExtractor
+import com.pocketmind.catalog.TaskSqlRunner
+import com.pocketmind.catalog.AnswerRenderer
+import com.pocketmind.data.AppLogEntity
 import com.pocketmind.data.ChatMessageEntity
+import com.pocketmind.data.TaskExampleEntity
 import com.pocketmind.data.PocketMindDatabase
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,12 +31,32 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
+import java.security.MessageDigest
+import java.util.Locale
+
+data class CatalogMessageInfo(
+    val taskId: String,
+    val taskTitle: String,
+    val question: String,
+    val score: Double,
+    val band: String,
+    val slotsJson: String,
+    val sqlText: String,
+    val argCount: Int,
+    val rowCount: Long,
+    val elapsedMs: Long
+)
 
 class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private val appContext: Application = application
     private val dao = PocketMindDatabase.get(application).dao()
     private val settings = application.getSharedPreferences("agent_settings", Application.MODE_PRIVATE)
     private val keyStore = EncryptedProviderKeyStore(application.applicationContext)
+    private val catalog by lazy { TaskCatalog.fromAssets(appContext) }
+    private val taskMatcher by lazy { TaskMatcher(catalog) }
+    private val catalogRouter by lazy {
+        CatalogRouter(catalog, taskMatcher, SlotExtractor(dao), TaskSqlRunner(dao), AnswerRenderer())
+    }
     private val _messages = MutableStateFlow<List<ChatMessageEntity>>(emptyList())
     val messages: StateFlow<List<ChatMessageEntity>> = _messages.asStateFlow()
     private val _sending = MutableStateFlow(false)
@@ -38,14 +67,45 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     val error: StateFlow<Boolean> = _error.asStateFlow()
     private val _confirmation = MutableStateFlow<String?>(null)
     val confirmation: StateFlow<String?> = _confirmation.asStateFlow()
+    private val _catalogSuggestions = MutableStateFlow<List<CatalogMatch>>(emptyList())
+    val catalogSuggestions: StateFlow<List<CatalogMatch>> = _catalogSuggestions.asStateFlow()
+    private val _catalogMessages = MutableStateFlow<Map<Long, CatalogMessageInfo>>(emptyMap())
+    val catalogMessages: StateFlow<Map<Long, CatalogMessageInfo>> = _catalogMessages.asStateFlow()
+    private var pendingCatalogQuestion: String? = null
     private var confirmationResult: CompletableDeferred<Boolean>? = null
     private var lastFailedMessage: String? = null
     private var localConversationContext: LocalIntent? = null
     private var microPythonContext: JSONObject? = null
 
-    init { viewModelScope.launch { dao.observeChatMessages().collect { _messages.value = it } } }
+    init {
+        viewModelScope.launch {
+            dao.observeChatMessages().collect { _messages.value = it }
+        }
+        viewModelScope.launch {
+            runCatching {
+                dao.allTaskExamples().filter { it.source == "user" && it.failCount < 3 && it.successCount > it.failCount }
+                    .groupBy { it.taskId }.mapValues { (_, rows) -> rows.map { it.normalizedText } }
+            }.onSuccess { taskMatcher.setLearnedExamples(it) }
+        }
+    }
 
-    fun send(rawText: String) {
+    fun send(rawText: String) = processText(rawText, selectedTaskId = null, bypassCatalog = false)
+
+    fun chooseCatalogSuggestion(taskId: String) {
+        val question = pendingCatalogQuestion ?: return
+        pendingCatalogQuestion = null
+        _catalogSuggestions.value = emptyList()
+        processText(question, selectedTaskId = taskId, bypassCatalog = false)
+    }
+
+    fun dismissCatalogSuggestions() {
+        val question = pendingCatalogQuestion ?: return
+        pendingCatalogQuestion = null
+        _catalogSuggestions.value = emptyList()
+        processText(question, selectedTaskId = null, bypassCatalog = true)
+    }
+
+    private fun processText(rawText: String, selectedTaskId: String?, bypassCatalog: Boolean) {
         val text = rawText.trim()
         if (text.isBlank() || text.length > 4000 || _sending.value) return
         viewModelScope.launch {
@@ -54,6 +114,49 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             _status.value = "Preparing request…"
             try {
                 val toolRegistry = createToolRegistry()
+                if (!bypassCatalog) {
+                    val startedAt = System.nanoTime()
+                    val route = catalogRouter.route(text, selectedTaskId)
+                    val match = route.match ?: route.suggestions.firstOrNull()
+                        ?: taskMatcher.match(text, 1).firstOrNull()
+                    val elapsed = ((System.nanoTime() - startedAt) / 1_000_000L).coerceAtLeast(0)
+                    if (route.suggestions.isNotEmpty() && selectedTaskId == null) {
+                        pendingCatalogQuestion = text
+                        _catalogSuggestions.value = route.suggestions.take(3)
+                        logCatalogDecision(text, match, route, elapsed, "catalog_suggestion")
+                        _status.value = "Choose a matching local task, or select None"
+                        return@launch
+                    }
+                    if (route.handled) {
+                        dao.insertChatMessage(ChatMessageEntity(role = "user", source = "user", content = text))
+                        val assistantId = dao.insertChatMessage(
+                            ChatMessageEntity(role = "assistant", source = "local", content = route.reply.orEmpty())
+                        )
+                        logCatalogDecision(text, route.match, route, elapsed, "catalog")
+                        val info = route.match?.let { best ->
+                            CatalogMessageInfo(
+                                taskId = best.task.id, taskTitle = best.task.title, question = text,
+                                score = best.score, band = best.band,
+                                slotsJson = JSONObject().apply {
+                                    route.slots?.let { slots ->
+                                        put("since", slots.since); put("until", slots.until)
+                                        put("actor", slots.actor); put("source", slots.source); put("text", slots.text)
+                                        put("durationMinutes", slots.durationMinutes); put("missing", slots.missing)
+                                        put("suggestions", JSONArray(slots.suggestions))
+                                    }
+                                }.toString(),
+                                sqlText = route.query?.sql.orEmpty(), argCount = route.query?.argCount ?: 0,
+                                rowCount = route.query?.total ?: 0L, elapsedMs = elapsed
+                            )
+                        }
+                        if (info != null) _catalogMessages.value = _catalogMessages.value + (assistantId to info)
+                        lastFailedMessage = null
+                        _status.value = "Answered from local task catalog"
+                        return@launch
+                    }
+                    if (match != null) logCatalogDecision(text, match, route, elapsed,
+                        if (route.unknown) "catalog_unknown" else "catalog_fallback")
+                }
                 val memoryKey = Regex("(?:recall|what do you remember about|what did i ask you to remember|what did i save about|my saved memory about)\\s+(.+)", RegexOption.IGNORE_CASE)
                     .find(text)?.groupValues?.get(1)?.trim()?.trimEnd('?', '.')?.takeIf { it.isNotBlank() && it.length <= 80 }
                 if (memoryKey != null) {
@@ -248,6 +351,79 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private suspend fun logCatalogDecision(
+        question: String,
+        match: CatalogMatch?,
+        route: com.pocketmind.catalog.CatalogRouteResult,
+        elapsedMs: Long,
+        routeName: String
+    ) {
+        val slots = route.slots
+        val querySpecs = JSONObject().apply {
+            put("taskId", match?.task?.id ?: JSONObject.NULL)
+            put("since", slots?.since ?: JSONObject.NULL)
+            put("until", slots?.until ?: JSONObject.NULL)
+            put("actor", slots?.actor ?: JSONObject.NULL)
+            put("source", slots?.source ?: JSONObject.NULL)
+            put("text", slots?.text ?: JSONObject.NULL)
+            put("missing", slots?.missing ?: JSONObject.NULL)
+        }
+        val digest = MessageDigest.getInstance("SHA-256").digest(question.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+        val redacted = question
+            .replace(Regex("[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}", RegexOption.IGNORE_CASE), "[email]")
+            .replace(Regex("(?<!\\w)(?:\\+?\\d[\\d ()-]{7,}\\d)(?!\\w)"), "[phone]")
+            .take(500)
+        dao.insertAppLog(
+            AppLogEntity(
+                timestamp = System.currentTimeMillis(), questionHash = digest, redactedText = redacted,
+                route = routeName, confidence = match?.score ?: 0.0,
+                reasons = "task=${match?.task?.id ?: "none"}; band=${match?.band ?: "unknown"}",
+                querySpecsJson = querySpecs.toString(), sqlText = route.query?.sql.orEmpty().take(4000),
+                argCount = route.query?.argCount ?: 0,
+                resultCount = (route.query?.total ?: 0L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
+                answerSource = "local", elapsedMs = elapsedMs, error = null
+            )
+        )
+    }
+
+    fun submitCatalogFeedback(messageId: Long, positive: Boolean) {
+        val info = _catalogMessages.value[messageId] ?: return
+        viewModelScope.launch {
+            val normalized = taskMatcher.normalize(info.question)
+            val existing = dao.findTaskExample(normalized)
+            if (positive) {
+                if (existing == null) {
+                    dao.insertTaskExample(TaskExampleEntity(
+                        taskId = info.taskId, normalizedText = normalized, source = "user",
+                        createdAt = System.currentTimeMillis(), successCount = 1, failCount = 0
+                    ))
+                } else {
+                    dao.incrementTaskExampleSuccess(existing.id)
+                }
+            } else if (existing == null) {
+                dao.insertTaskExample(TaskExampleEntity(
+                    taskId = info.taskId, normalizedText = normalized, source = "user",
+                    createdAt = System.currentTimeMillis(), successCount = 0, failCount = 1
+                ))
+            } else {
+                dao.incrementTaskExampleFailure(existing.id)
+                val updated = dao.findTaskExample(normalized)
+                if (updated != null && updated.failCount >= 3) dao.deleteTaskExample(updated.id)
+            }
+            val learned = dao.allTaskExamples()
+                .filter { it.source == "user" && it.failCount < 3 && it.successCount > it.failCount }
+                .groupBy { it.taskId }.mapValues { (_, rows) -> rows.map { it.normalizedText } }
+            taskMatcher.setLearnedExamples(learned)
+            _status.value = if (positive) "Thanks — saved as a local example" else "Thanks — feedback applied to this local example"
+        }
+    }
+
+    private fun redactCatalogQuestion(question: String): String = question
+        .replace(Regex("[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}", RegexOption.IGNORE_CASE), "[email]")
+        .replace(Regex("(?<!\\w)(?:\\+?\\d[\\d ()-]{7,}\\d)(?!\\w)"), "[phone]")
+        .take(500)
+
     private fun createToolRegistry(): ToolRegistry = ToolRegistry(
         dao,
         context = appContext,
@@ -269,7 +445,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     fun resolveConfirmation(approved: Boolean) { confirmationResult?.takeIf { it.isActive }?.complete(approved); _confirmation.value = null }
     fun clearConversation() {
         if (_sending.value) return
-        viewModelScope.launch { dao.clearChatMessages(); lastFailedMessage = null; localConversationContext = null; microPythonContext = null; _error.value = false; _status.value = "Conversation cleared" }
+        viewModelScope.launch { dao.clearChatMessages(); lastFailedMessage = null; localConversationContext = null; microPythonContext = null; pendingCatalogQuestion = null; _catalogSuggestions.value = emptyList(); _catalogMessages.value = emptyMap(); _error.value = false; _status.value = "Conversation cleared" }
     }
     override fun onCleared() { confirmationResult?.cancel(); super.onCleared() }
 }
