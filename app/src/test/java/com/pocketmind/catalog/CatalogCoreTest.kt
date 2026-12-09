@@ -218,6 +218,13 @@ class CatalogCoreTest {
         assertTrue(parts[1].contains("misscall"))
     }
 
+    @Test fun compoundSplitterDoesNotSplitTheAndInsideABetweenRange() {
+        val parts = CatalogCompoundSplitter.split("show calls between 2 pm and 4 pm and messages")
+        assertEquals(2, parts.size)
+        assertTrue(parts[0].contains("between 2 pm and 4 pm"))
+        assertTrue(parts[1].contains("between 2 pm and 4 pm"))
+    }
+
     @Test fun timeWindowNormalizationDoesNotBecomeLatestIntent() {
         val normalized = matcher.normalize("show notifications in last 4hours")
         assertTrue(normalized.contains("timewindow"))
