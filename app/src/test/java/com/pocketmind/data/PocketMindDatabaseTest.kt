@@ -211,7 +211,7 @@ class PocketMindDatabaseTest {
                 .put("sql", "SELECT ts, actor FROM events WHERE event_type='call' AND (:actor IS NULL OR actor LIKE '%' || :actor || '%')")
                 .put("count_sql", "SELECT COUNT(*) AS total FROM events WHERE event_type='call' AND (:actor IS NULL OR actor LIKE '%' || :actor || '%')")
                 .put("answer_template", "{total} calls from {actor}: {rows}")
-                .put("slot_schema", "[\\"ACTOR\\",\\"TIME\\"]")
+                .put("slot_schema", "[]")
         )
         gateway.saveLearnedTemplate(plan)
         val stored = dao.pythonQueryTemplates().single()
