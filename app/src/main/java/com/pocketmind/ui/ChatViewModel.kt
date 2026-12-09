@@ -194,6 +194,10 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private fun processText(rawText: String, selectedTaskId: String?, bypassCatalog: Boolean, forceProvider: Boolean = false) {
         val text = rawText.trim()
         if (text.isBlank() || text.length > 4000 || _sending.value) return
+        if (forceProvider || bypassCatalog) {
+            pythonCatalogPendingQuestion = null
+            pythonCatalogPendingTaskId = null
+        }
         if (!forceProvider) clearCatalogUnknown()
         viewModelScope.launch {
             _sending.value = true
