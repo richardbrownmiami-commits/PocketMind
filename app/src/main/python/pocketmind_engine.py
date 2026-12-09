@@ -538,6 +538,11 @@ def handle(request):
     result["input_language"] = "unicode"
     return result
 
+def _hex4(value):
+    digits = "0123456789abcdef"
+    value = int(value)
+    return digits[(value >> 12) & 15] + digits[(value >> 8) & 15] + digits[(value >> 4) & 15] + digits[value & 15]
+
 def _ascii_json(value):
     encoded = json.dumps(value)
     result = ""
@@ -546,12 +551,12 @@ def _ascii_json(value):
         if code <= 127:
             result += char
         elif code <= 0xffff:
-            result += "\\u%04x" % code
+            result += "\\u" + _hex4(code)
         else:
             code -= 0x10000
             high = 0xd800 + (code >> 10)
             low = 0xdc00 + (code & 0x3ff)
-            result += "\\u%04x\\u%04x" % (high, low)
+            result += "\\u" + _hex4(high) + "\\u" + _hex4(low)
     return result
 
 def process_line(line):
