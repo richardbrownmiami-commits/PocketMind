@@ -37,7 +37,7 @@ class PythonCatalogTests(unittest.TestCase):
         self.assertIn("?", plan["sql"])
         self.assertNotIn("yesterday", plan["sql"].lower())
         self.assertEqual(len(plan["args"]), len(set(
-            int(value) for value in __import__("re").findall(r"\\?(\\d+)", plan["sql"])
+            int(value) for value in __import__("re").findall(r"\?(\d+)", plan["sql"])
         )))
 
     def test_python_asks_for_required_actor(self):
