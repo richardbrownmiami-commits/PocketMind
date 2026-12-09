@@ -83,6 +83,11 @@ class PocketMindDatabaseTest {
 
         val selectedTool = router.route("a phrase with no catalog keywords", selectedTaskId = "calculator")
         assertEquals("calculator", selectedTool.match?.task?.id)
+
+        val matcher = TaskMatcher(catalog).apply { setDisabledTasks(setOf("calls_count")) }
+        val disabledRouter = CatalogRouter(catalog, matcher, SlotExtractor(dao), TaskSqlRunner(dao), AnswerRenderer())
+        val disabled = disabledRouter.route("a phrase with no catalog keywords", selectedTaskId = "calls_count")
+        assertTrue("Disabled tasks cannot be forced through Teach me", disabled.unknown)
     }
 
     @Test fun slotExtractorStopsActorAndAppNamesBeforeRelativeTimeSuffixes() = runBlocking {
