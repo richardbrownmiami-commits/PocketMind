@@ -707,8 +707,9 @@ class CatalogRouter(
         val candidates = matcher.match(text, if (selectedTaskId == null) 3 else catalog.tasks.size)
         val best = if (selectedTaskId == null) candidates.firstOrNull()
             else candidates.firstOrNull { it.task.id == selectedTaskId }
+                ?: catalog.task(selectedTaskId)?.let { CatalogMatch(it, 0.0, 0.0, 0, "selected") }
         if (best == null) return CatalogRouteResult(false, unknown = true)
-        if (best.score < catalog.askThreshold) return CatalogRouteResult(false, unknown = true)
+        if (selectedTaskId == null && best.score < catalog.askThreshold) return CatalogRouteResult(false, unknown = true)
         if (selectedTaskId == null && best.score < catalog.autoRunThreshold) return CatalogRouteResult(false, suggestions = candidates)
         if (best.task.kind != "sql") return CatalogRouteResult(false, match = best)
         val extracted = slots.extract(best.task, text)
