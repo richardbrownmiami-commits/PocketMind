@@ -698,7 +698,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         dao.trimAppLog()
     }
 
-    fun submitCatalogFeedback(messageId: Long, positive: Boolean) {
+    fun submitCatalogFeedback(messageId: Long, positive: Boolean, note: String? = null) {
         val info = _catalogMessages.value[messageId] ?: return
         viewModelScope.launch {
             val normalized = taskMatcher.normalizeForLearning(info.taskId, info.question, info.slotsJson)
@@ -725,6 +725,23 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 .filter { it.source == "user" && it.failCount < 3 && it.successCount > it.failCount }
                 .groupBy { it.taskId }.mapValues { (_, rows) -> rows.map { it.normalizedText } }
             taskMatcher.setLearnedExamples(learned)
+            val feedbackNote = note?.trim()?.take(500).orEmpty()
+            if (!positive && feedbackNote.isNotBlank()) {
+                val redactedNote = PrivacyRedactor.redact(feedbackNote).let {
+                    if (settings.getBoolean("block_private_data", true) || settings.getBoolean("redact_personal_data", true))
+                        PrivacyRedactor.redactPrivateData(it) else it
+                }
+                val questionHash = MessageDigest.getInstance("SHA-256")
+                    .digest(info.question.toByteArray(Charsets.UTF_8))
+                    .joinToString("") { "%02x".format(it) }
+                dao.insertAppLog(AppLogEntity(
+                    timestamp = System.currentTimeMillis(), questionHash = questionHash,
+                    redactedText = redactedNote, route = "catalog_feedback", confidence = info.score,
+                    reasons = "task=${info.taskId}; verdict=wrong", querySpecsJson = JSONObject().put("taskId", info.taskId).toString(),
+                    sqlText = "", argCount = 0, resultCount = 0, answerSource = "local", elapsedMs = 0, error = null
+                ))
+                dao.trimAppLog()
+            }
             _status.value = when {
                 positive -> "Thanks — saved as a local example"
                 (updated?.failCount ?: 0) >= 3 -> "Thanks — this learned example is disabled after three incorrect matches"
