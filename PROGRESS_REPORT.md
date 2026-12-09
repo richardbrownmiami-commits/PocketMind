@@ -708,3 +708,12 @@ Outstanding items are now limited to:
 - CI now restores/caches `~/.android/debug.keystore` with stable key `pocketmind-debug-signing-v1`, so later hosted builds can retain the same debug signing identity. It is not a committed keystore file; the cache must first be populated successfully.
 - Commits: `760d9a5a4538dc3a546701fe0dfebe384af3dd6d`, `ba6d7557a6cb97d75fb5afd63b556a0e5c948072`, `2e708e6b0d02a64127c363dc42224bbaf31a39a5`, `669a5a89fac51ab6986aa98b297a4f3d60c570b5`, `bc18b6a73071b975a3bfc4d7dc60888e476fb804`.
 - Workflow [48289846817](https://github.com/richardbrownmiami-commits/PocketMind/actions/runs/48289846817) is the current validation run; it has not yet completed.
+
+### Room view declaration and migration hardening — 2026-12-09
+
+- Declared the canonical `events` SQL as a Room `@DatabaseView`, with typed columns matching the catalog event contract. The existing create/open callback remains as an idempotent safety path.
+- Because adding a Room view changes the generated schema identity hash, kept the already established v4→v5 catalog migration intact and added an additive v5→v6 migration. The database is now schema version 6; the new migration recreates the view without deleting data. Added a v5→v6 preservation test.
+- CI had exposed two additional runtime-test issues: the `Only missed` chip text was not accepted by the follow-up resolver, and substring matching treated the `on ` inside the word `notification` as a source prefix. The resolver now accepts the button label; actor/app extraction now requires a true word-boundary prefix.
+- Made capture-permission tests deterministic by explicitly denying SMS and call-log permissions in Robolectric.
+- Commits: `bbf595c478ac19a12c7c0e2660f1c4589cc078a5`, `5c058849036bb5bdb3989f543912a6e58b50c29f`, `ed1cfdabaf4ba806cfbaa0f10de27746c9664aaf`, `8377aac676e250e8ab0978514ccbb6f500bd677f`, `f3aabbefc73cffc1cc85ffd84bdef713959f9828`.
+- The latest validation run is [48291950449](https://github.com/richardbrownmiami-commits/PocketMind/actions/runs/48291950449). Its result is pending; the generated schema v6 JSON still needs to be captured from the successful run and committed under `app/schemas/com.pocketmind.data.PocketMindDatabase/6.json`.
