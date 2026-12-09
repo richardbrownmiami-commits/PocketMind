@@ -95,11 +95,31 @@ class ToolRegistry(
             result = ToolResult.failure(error.message ?: "Invalid tool arguments")
         }
         runCatching {
+            val argumentKeys = org.json.JSONArray()
+            arguments.keys().asSequence().take(16).forEach(argumentKeys::put)
+            val safeArguments = JSONObject().put("keys", argumentKeys).toString()
+            val payload = runCatching { JSONObject(result.json).optJSONObject("data") }.getOrNull() ?: JSONObject()
+            val safeData = JSONObject()
+            when (canonicalName) {
+                "recent_notifications", "recent_sms", "recent_calls" ->
+                    safeData.put("count", payload.optInt("count")).put("total_count", payload.optInt("total_count"))
+                "inbox_summary" -> listOf("notifications", "unread_notifications", "sms", "unread_sms", "calls")
+                    .forEach { key -> if (payload.has(key)) safeData.put(key, payload.optInt(key)) }
+                "memory_recall" -> safeData.put("found", payload.optBoolean("found"))
+                "memory_save" -> safeData.put("saved", payload.optBoolean("saved"))
+                "web_search" -> safeData.put("count", payload.optInt("count")).put("provider", payload.optString("provider"))
+                "web_fetch" -> safeData.put("fetched", payload.optBoolean("ok")).put("status", payload.optInt("status"))
+                else -> payload.keys().asSequence().take(8).forEach { key ->
+                    val value = payload.opt(key)
+                    if (value is Number || value is Boolean) safeData.put(key, value)
+                }
+            }
+            val safeResult = JSONObject().put("ok", result.succeeded).put("data", safeData).toString()
             dao.insertToolLog(
                 ToolLogEntity(
                     toolName = name.take(64),
-                    arguments = PrivacyRedactor.redact(arguments.toString()).take(1000),
-                    resultSummary = PrivacyRedactor.redact(result.json).take(500),
+                    arguments = PrivacyRedactor.redact(safeArguments).take(1000),
+                    resultSummary = PrivacyRedactor.redact(safeResult).take(500),
                     createdAt = clock.millis(),
                     succeeded = result.succeeded
                 )
