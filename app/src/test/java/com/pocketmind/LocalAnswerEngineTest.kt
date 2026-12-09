@@ -35,6 +35,11 @@ class LocalAnswerEngineTest {
 
     @After fun tearDown() { database.close() }
 
+    private fun loggedArgumentKeys(raw: String): Set<String> {
+        val keys = org.json.JSONObject(raw).optJSONArray("keys") ?: return emptySet()
+        return (0 until keys.length()).map { keys.optString(it) }.toSet()
+    }
+
     @Test fun personalStatementsAndConversationDoNotTriggerLocalLookups() = runBlocking {
         listOf(
             "I missed a call yesterday.",
@@ -218,9 +223,10 @@ class LocalAnswerEngineTest {
         assertFalse(result.response!!.contains("Already read"))
         val log = database.dao().recentToolLog(1).first()
         assertEquals("recent_notifications", log.toolName)
-        val args = org.json.JSONObject(log.arguments)
-        assertTrue(args.optString("app").equals("Gmail", ignoreCase = true))
-        assertTrue(args.optBoolean("unread"))
+        val keys = loggedArgumentKeys(log.arguments)
+        assertTrue("app" in keys)
+        assertTrue("unread" in keys)
+        assertFalse(log.arguments.contains("Gmail"))
         assertTrue(log.succeeded)
     }
 
@@ -242,7 +248,8 @@ class LocalAnswerEngineTest {
         val log = database.dao().recentToolLog(1).first()
         assertEquals("recent_sms", log.toolName)
         assertTrue(log.succeeded)
-        assertTrue(org.json.JSONObject(log.arguments).optString("q").contains("package"))
+        assertTrue("q" in loggedArgumentKeys(log.arguments))
+        assertFalse(log.arguments.contains("package delivery"))
     }
 
     @Test fun arithmeticQuestionIsAnsweredLocally() = runBlocking {
@@ -414,8 +421,8 @@ class LocalAnswerEngineTest {
             }
             val log = database.dao().recentToolLog(1).firstOrNull()
             if (log?.toolName != tool || log.succeeded != true) failures += "$question => wrong tool log: $log"
-            if (question.contains("unread", true) && !org.json.JSONObject(log?.arguments ?: "{}").optBoolean("unread")) {
-                failures += "$question => unread filter missing from SQL tool arguments"
+            if (question.contains("unread", true) && "unread" !in loggedArgumentKeys(log?.arguments ?: "{}")) {
+                failures += "$question => unread filter key missing from private audit metadata"
             }
         }
         assertTrue("Human-style populated Room failures:\n" + failures.joinToString("\n"), failures.isEmpty())
@@ -652,7 +659,7 @@ class LocalAnswerEngineTest {
         assertTrue(calls.handled)
         assertTrue(calls.response!!.contains("Newest Caller"))
         assertFalse(calls.response!!.contains("Older Caller"))
-        assertEquals(1, org.json.JSONObject(database.dao().recentToolLog(1).first().arguments).getInt("limit"))
+        assertTrue("limit" in loggedArgumentKeys(database.dao().recentToolLog(1).first().arguments))
 
         val sms = engine.answer("Read my latest messages")
         assertTrue(sms.handled)
