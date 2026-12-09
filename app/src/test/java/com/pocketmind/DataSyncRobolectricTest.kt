@@ -117,6 +117,26 @@ class DataSyncRobolectricTest {
         } finally { db.close() }
     }
 
+    @Test fun permissionCheckCancellationPropagates() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = PocketMindDatabase.inMemory(context)
+        try {
+            val cancelled = object : DeviceContentSource {
+                override fun hasPermission(permission: String): Boolean =
+                    throw kotlinx.coroutines.CancellationException("permission check cancelled")
+                override fun lookupContact(number: String): String? = null
+                override fun query(uri: Uri, projection: Array<String>, args: Bundle): Cursor? = null
+            }
+            try {
+                DataSync(context, db.dao(), preferences = context.getSharedPreferences("datasync-cancel", 0),
+                    source = cancelled).sync("cancel", force = true)
+                fail("Permission-check cancellation must propagate")
+            } catch (expected: kotlinx.coroutines.CancellationException) {
+                assertEquals("permission check cancelled", expected.message)
+            }
+        } finally { db.close() }
+    }
+
     @Test fun syncBackfillsPreviouslyStoredRowsWithMissingContactNames() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val db = PocketMindDatabase.inMemory(context)
