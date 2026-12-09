@@ -214,6 +214,16 @@ def main() -> int:
     if "--write-reference" in sys.argv or "--dump" in sys.argv:
         REFERENCE_PATH.write_text(generated,encoding="utf-8")
     stale=not REFERENCE_PATH.exists() or REFERENCE_PATH.read_text(encoding="utf-8")!=generated
+    reference_diffs=[]
+    if stale and REFERENCE_PATH.exists():
+        old_lines=REFERENCE_PATH.read_text(encoding="utf-8").splitlines()
+        new_lines=generated.splitlines()
+        for index,(old_line,new_line) in enumerate(zip(old_lines,new_lines)):
+            if old_line != new_line:
+                reference_diffs.append(f"line {index+1}: committed={old_line[:240]} generated={new_line[:240]}")
+                if len(reference_diffs) >= 5: break
+        if len(old_lines) != len(new_lines):
+            reference_diffs.append(f"line counts: committed={len(old_lines)} generated={len(new_lines)}")
     report=[
       "# Catalog validation report","",
       f"- Catalog tasks: {len(TASKS)} (SQL: {sql_count}, tools: {sum(t['kind']=='tool' for t in TASKS)}, web: {sum(t['kind']=='web' for t in TASKS)})",
@@ -223,6 +233,7 @@ def main() -> int:
       f"- Fresh data/tool auto-matches: {fresh_ok}/{len(fresh)}",
       f"- Chat/advice false auto-runs: {len(chat_auto)}/{len(chat)}",
       f"- Reference file current: {'yes' if not stale else 'no'}","",
+      "## Reference differences","",*(["- "+x for x in reference_diffs] or ["- None"]),
       "## Per-task example failures","",
       *([f"- {task['id']}: " + "; ".join(repr(e) for e in task["examples"] if match(e)["task"] != task["id"] or match(e)["band"] != "auto")
          for task in TASKS if any(match(e)["task"] != task["id"] or match(e)["band"] != "auto" for e in task["examples"])] or ["- None"]),
