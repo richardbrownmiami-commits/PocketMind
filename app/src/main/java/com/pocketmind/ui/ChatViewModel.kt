@@ -125,11 +125,14 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     fun showTeachMe() {
         val question = _catalogUnknown.value?.question ?: return
         pendingTeachQuestion = question
-        _catalogTeachTasks.value = catalog.tasks.map { CatalogTeachTask(it.id, it.title) }
+        _catalogTeachTasks.value = catalog.tasks
+            .filter { settings.getBoolean("catalog_enabled_" + it.id, true) }
+            .map { CatalogTeachTask(it.id, it.title) }
     }
 
     fun chooseTeachTask(taskId: String) {
         val question = pendingTeachQuestion ?: return
+        if (catalog.task(taskId) == null || !settings.getBoolean("catalog_enabled_" + taskId, true)) return
         pendingTeachQuestion = null
         clearCatalogUnknown()
         processText(question, selectedTaskId = taskId, bypassCatalog = false)
