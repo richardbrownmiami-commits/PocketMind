@@ -153,6 +153,17 @@ class ToolRegistryTest {
             .forEach { assertEquals(ToolPermission.LOCAL_READ, registry.permissionFor(it)) }
     }
 
+    @Test fun toolLogsNeverPersistMemoryValuesOrRawSearchArguments() = runBlocking {
+        registry.execute("memory_save", JSONObject().put("key", "wifi").put("value", "secret network phrase"), confirmed = true)
+        val recalled = registry.execute("memory_recall", JSONObject().put("key", "wifi"))
+        assertTrue(recalled.succeeded)
+        val log = database.dao().recentToolLog(2)
+        assertTrue(log.isNotEmpty())
+        assertFalse(log.joinToString { it.arguments + it.resultSummary }.contains("secret network phrase"))
+        assertFalse(log.joinToString { it.arguments + it.resultSummary }.contains("wifi"))
+        assertTrue(log.first().resultSummary.contains("found"))
+    }
+
     @Test fun toolLogReaderIsBoundedAndRedactsStoredArguments() = runBlocking {
         repeat(12) { index ->
             registry.execute("memory_save", JSONObject().put("key", "k$index").put("value", "OTP 123456"), confirmed = true)
