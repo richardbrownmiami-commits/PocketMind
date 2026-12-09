@@ -462,7 +462,8 @@ def catalog_plan(request):
         types = _PM_SCHEMA_CATALOG.get("event_types", [])
         categories = ", ".join(types) if types else "no captured event categories yet"
         capabilities = ", ".join(_PM_SCHEMA_CATALOG.get("capabilities", []))
-        return {"route": "CATALOG_INFO", "answer": "PocketMind's local event catalogue currently includes " + categories + ". Available fields: " + ", ".join(_PM_SCHEMA_CATALOG.get("columns", [])) + ". I can " + capabilities + "."}
+        tables = ", ".join(_PM_SCHEMA_CATALOG.get("tables", []))
+        return {"route": "CATALOG_INFO", "answer": "I inspected PocketMind's Room schema. Its local tables and views include: " + tables + ". I query captured records through the events view. Available event categories: " + categories + ". Event fields: " + ", ".join(_PM_SCHEMA_CATALOG.get("columns", [])) + ". I can " + capabilities + "."}
     learned = request.get("learned_templates", [])
     disabled = request.get("disabled_task_ids", [])
     if not isinstance(disabled, list):
