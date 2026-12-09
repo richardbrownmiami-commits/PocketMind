@@ -202,7 +202,7 @@ class TaskMatcher(private val catalog: TaskCatalog) {
 class SlotExtractor(private val dao: PocketMindDao, private val clock: Clock = Clock.systemDefaultZone()) {
     suspend fun extract(task: CatalogTask, raw: String): CatalogSlots {
         val normalized = raw.lowercase(Locale.ROOT).replace('’', '\'').replace(Regex("\\s+"), " ").trim()
-        val time = Regex("(?i)\\bbetween\\s+[^?.!,]+\\s+and\\s+[^?.!,]+|\\b\\d+\\s*(?:hours?|hrs?|minutes?|mins?|days?)\\s+ago\\b|\\b(?:last|past)\\s*\\d+\\s*(?:hours?|hrs?|minutes?|mins?|days?)\\b|\\b(?:last|past)\\s+(?:hour|day)\\b|\\b(?:day before yesterday|today|yesterday|tonight|last night|last week|last month|last year|this week|this month|since morning|since noon|since evening|this morning|this afternoon|this evening|yesterday morning|yesterday evening)\\b")
+        val time = Regex("(?i)\\bbetween\\s+.+?\\s+and\\s+.+?(?=\\s+(?:and|also|plus|then|&)\\s+|[?.!,]|$)|\\b\\d+\\s*(?:hours?|hrs?|minutes?|mins?|days?)\\s+ago\\b|\\b(?:last|past)\\s*\\d+\\s*(?:hours?|hrs?|minutes?|mins?|days?)\\b|\\b(?:last|past)\\s+(?:hour|day)\\b|\\b(?:day before yesterday|today|yesterday|tonight|last night|last week|last month|last year|this week|this month|since morning|since noon|since evening|this morning|this afternoon|this evening|yesterday morning|yesterday evening)\\b")
             .find(normalized)?.value?.replace(Regex("(\\d)(hours?|hrs?|minutes?|mins?|days?)", RegexOption.IGNORE_CASE), "$1 $2")
         val range = if (time != null && "TIME" in task.slots) runCatching { LocalTimeParser.parse(time, clock) }.getOrNull() else null
         val text = if ("TEXT" in task.slots) {
@@ -448,7 +448,7 @@ data class CatalogFollowUp(val question: String, val taskId: String)
 
 object CatalogFollowUpResolver {
     private val timePattern = Regex(
-        "(?i)\\b(?:between\\s+[^?.!,]+\\s+and\\s+[^?.!,]+|\\d+\\s*(?:hours?|hrs?|minutes?|mins?|days?)\\s+ago|(?:last|past)\\s*\\d+\\s*(?:hours?|hrs?|minutes?|mins?|days?)|last\\s+(?:hour|day|night|week|month|year)|past\\s+(?:hour|day)|today|yesterday|tonight|this\\s+(?:morning|afternoon|evening|week|month)|yesterday\\s+(?:morning|evening)|since\\s+(?:morning|noon|evening))\\b"
+        "(?i)\\b(?:between\\s+.+?\\s+and\\s+.+?(?=\\s+(?:and|also|plus|then|&)\\s+|[?.!,]|$)|\\d+\\s*(?:hours?|hrs?|minutes?|mins?|days?)\\s+ago|(?:last|past)\\s*\\d+\\s*(?:hours?|hrs?|minutes?|mins?|days?)|last\\s+(?:hour|day|night|week|month|year)|past\\s+(?:hour|day)|today|yesterday|tonight|this\\s+(?:morning|afternoon|evening|week|month)|yesterday\\s+(?:morning|evening)|since\\s+(?:morning|noon|evening))\\b"
     )
     private val filterPattern = Regex(
         "(?i)\\s+(?:from|by|with)\\s+.+?(?=\\s+(?:today|yesterday|tonight|last|past|this|since|between)\\b|[?.!,]|$)"
@@ -565,7 +565,7 @@ object CatalogFollowUpResolver {
 
 object CatalogCompoundSplitter {
     private val timePattern = Regex(
-        "(?i)\\b(?:between\\s+[^?.!,]+\\s+and\\s+[^?.!,]+|\\d+\\s*(?:hours?|hrs?|minutes?|mins?|days?)\\s+ago|(?:last|past)\\s*\\d+\\s*(?:hours?|hrs?|minutes?|mins?|days?)|last\\s+(?:hour|day|night|week|month|year)|past\\s+(?:hour|day)|today|yesterday|tonight|this\\s+(?:morning|afternoon|evening|week|month)|yesterday\\s+(?:morning|evening)|since\\s+(?:morning|noon|evening))\\b"
+        "(?i)\\b(?:between\\s+.+?\\s+and\\s+.+?(?=\\s+(?:and|also|plus|then|&)\\s+|[?.!,]|$)|\\d+\\s*(?:hours?|hrs?|minutes?|mins?|days?)\\s+ago|(?:last|past)\\s*\\d+\\s*(?:hours?|hrs?|minutes?|mins?|days?)|last\\s+(?:hour|day|night|week|month|year)|past\\s+(?:hour|day)|today|yesterday|tonight|this\\s+(?:morning|afternoon|evening|week|month)|yesterday\\s+(?:morning|evening)|since\\s+(?:morning|noon|evening))\\b"
     )
     private val typePattern = Regex(
         "(?i)\\b(?:calls?|missed\\s+calls?|miss\\s+calls?|misscall|phone|ring|sms|texts?|messages?|msgs?|notifications?|notifs?|alerts?|reminders?|alarms?|timers?|memories?|memory|calculator|calculate)\\b"
