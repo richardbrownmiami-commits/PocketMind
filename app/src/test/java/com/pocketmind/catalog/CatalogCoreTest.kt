@@ -86,6 +86,36 @@ class CatalogCoreTest {
         assertTrue("Reference band accuracy: $bandCorrect/${lines.size}", bandRate >= 0.95)
     }
 
+    @Test fun localToolArgumentsAreBoundedAndMatchRegisteredToolSchemas() {
+        val calculator = CatalogToolArguments.build("calculator", "calculate 12 times 15")
+        assertEquals(null, calculator.second)
+        assertEquals("12 * 15", calculator.first.getString("expression"))
+
+        val timer = CatalogToolArguments.build("timer_create", "start a 30 second timer")
+        assertEquals(null, timer.second)
+        assertEquals(1, timer.first.getInt("minutes"))
+
+        val reminder = CatalogToolArguments.build("reminder_create", "remind me to pay rent on friday")
+        assertEquals(null, reminder.second)
+        assertEquals("pay rent", reminder.first.getString("title"))
+        assertEquals("friday", reminder.first.getString("when"))
+
+        val alarm = CatalogToolArguments.build("alarm_create", "set an alarm at 6:30 am")
+        assertEquals(null, alarm.second)
+        assertEquals("6:30 am", alarm.first.getString("when"))
+
+        val memory = CatalogToolArguments.build("memory_save", "remember that wifi password is on the fridge")
+        assertEquals(null, memory.second)
+        assertEquals("wifi password", memory.first.getString("key"))
+        assertEquals("wifi password is on the fridge", memory.first.getString("value"))
+    }
+
+    @Test fun unsafeOrIncompleteToolRequestsAskForMissingDetails() {
+        assertTrue(CatalogToolArguments.build("alarm_create", "wake me at 7:30").second!!.contains("AM or PM"))
+        assertTrue(CatalogToolArguments.build("timer_create", "start a timer").second!!.contains("minutes"))
+        assertTrue(CatalogToolArguments.build("memory_recall", "what do you remember").second!!.contains("Which saved note"))
+    }
+
     @Test fun timeWindowNormalizationDoesNotBecomeLatestIntent() {
         val normalized = matcher.normalize("show notifications in last 4hours")
         assertTrue(normalized.contains("timewindow"))
