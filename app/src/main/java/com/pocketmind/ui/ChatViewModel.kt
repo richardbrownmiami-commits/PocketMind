@@ -305,11 +305,11 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                         _status.value = "Completed catalog-routed web lookup"
                         return@launch
                     }
+                    logCatalogDecision(
+                        routedText, match, route, elapsed,
+                        if (route.unknown) "catalog_unknown" else "catalog_fallback"
+                    )
                 }
-                logCatalogDecision(
-                    routedText, match, route, elapsed,
-                    if (route.unknown) "catalog_unknown" else "catalog_fallback"
-                )
                 val memoryKey = Regex("(?:recall|what do you remember about|what did i ask you to remember|what did i save about|my saved memory about)\\s+(.+)", RegexOption.IGNORE_CASE)
                     .find(text)?.groupValues?.get(1)?.trim()?.trimEnd('?', '.')?.takeIf { it.isNotBlank() && it.length <= 80 }
                 if (memoryKey != null) {
