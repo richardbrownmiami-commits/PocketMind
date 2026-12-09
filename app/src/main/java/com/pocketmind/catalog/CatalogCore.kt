@@ -146,11 +146,13 @@ class TaskMatcher(private val catalog: TaskCatalog) {
         val tokens = normalized.split(' ').filter(String::isNotBlank)
         return catalog.tasks.asSequence().filterNot { it.id in disabledTasks }.mapNotNull { task ->
             val phraseHits = task.groups.map { group -> group.words.any { phraseMatches(normalized, tokens, it) } }
-            if (task.groups.indices.any { task.groups[it].must && !phraseHits[it] }) return@mapNotNull null
             val slotResolved = task.slots.associateWith { hasCue(raw, it) }
+            val slotGroupSlot = task.needs.firstOrNull { it in setOf("ACTOR", "SOURCE", "TEXT") }
+                ?: task.slots.filter { it in setOf("ACTOR", "SOURCE", "TEXT") }.singleOrNull()
             val hits = task.groups.indices.map { index ->
-                phraseHits[index] || (task.groups[index].slot && slotResolved.values.any { it })
+                phraseHits[index] || (task.groups[index].slot && slotGroupSlot != null && slotResolved[slotGroupSlot] == true)
             }
+            if (task.groups.indices.any { task.groups[it].must && !hits[it] }) return@mapNotNull null
             val matchedWeight = task.groups.indices.filter { hits[it] }.sumOf { task.groups[it].weight }
             val totalWeight = task.groups.sumOf { it.weight }.coerceAtLeast(0.0001)
             val examples = task.examples + learnedExamples[task.id].orEmpty()
@@ -160,7 +162,7 @@ class TaskMatcher(private val catalog: TaskCatalog) {
             score -= task.notGroups.count { group -> group.any { phraseMatches(normalized, tokens, it) } } * 0.3
             if (task.kind != "web" && catalog.globalNot.any { phraseMatches(normalized, tokens, it) }) score -= catalog.globalNotPenalty
             task.needs.forEach { need -> if (!hasCue(raw, need)) score *= 0.6 }
-            val groups = task.groups.indices.count { hits[it] || (task.groups[it].slot && task.slots.any { slot -> hasCue(raw, slot) }) }
+            val groups = hits.count { it }
             score = score.coerceIn(0.0, 1.0)
             CatalogMatch(task, score, matchedWeight, groups,
                 if (score >= catalog.autoRunThreshold) "auto" else if (score >= catalog.askThreshold) "ask" else "unknown")
