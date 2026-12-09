@@ -81,15 +81,22 @@ class TaskCatalog private constructor(
                 require(task.examples.size == 3) { task.id + " must have exactly 3 examples" }
                 if (task.kind == "sql") {
                     require(!task.sql.isNullOrBlank())
+                    require(!task.countSql.isNullOrBlank()) { task.id + " must define count_sql" }
                     validateSql(task.sql ?: error("Missing SQL"))
-                    task.countSql?.let(::validateSql)
+                    validateSql(task.countSql ?: error("Missing count SQL"))
                 }
+                if (task.kind == "tool") require(!task.tool.isNullOrBlank()) { task.id + " must define a tool" }
                 tasks += task
             }
+            require(tasks.size == 32) { "Catalog must contain exactly 32 tasks" }
             require(tasks.map { it.id }.distinct().size == tasks.size) { "Duplicate catalog task id" }
+            require(tasks.count { it.kind == "sql" } == 24 && tasks.count { it.kind == "tool" } == 6 &&
+                tasks.count { it.kind == "web" } == 2) { "Unexpected catalog task-kind counts" }
             val thresholds = root.optJSONObject("thresholds") ?: JSONObject()
-            return TaskCatalog(tasks, root.strings("global_not"), root.optDouble("global_not_penalty", 0.4),
-                thresholds.optDouble("auto_run", 0.8), thresholds.optDouble("ask", 0.5))
+            val auto = thresholds.optDouble("auto_run", 0.8)
+            val ask = thresholds.optDouble("ask", 0.5)
+            require(auto == 0.8 && ask == 0.5) { "Catalog thresholds must be 0.80/0.50" }
+            return TaskCatalog(tasks, root.strings("global_not"), root.optDouble("global_not_penalty", 0.4), auto, ask)
         }
 
         private fun JSONObject.strings(key: String): List<String> = optJSONArray(key).strings()
