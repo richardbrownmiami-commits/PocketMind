@@ -56,6 +56,31 @@ class CatalogCoreTest {
         assertTrue(catalog.tasks.all { it.examples.size == 3 })
     }
 
+    @Test fun learnedExamplesReplaceEntityTextAndTimeWithStablePlaceholders() {
+        val actor = matcher.normalizeForLearning(
+            "sms_by_person", "show messages from Alice last 4 hours",
+            """{"actor":"Alice","timeText":"last 4 hours"}"""
+        )
+        assertEquals("show messages from <actor> <time>", actor)
+
+        val source = matcher.normalizeForLearning(
+            "notif_by_app", "show notifications from Gmail yesterday",
+            """{"source":"Gmail","timeText":"yesterday"}"""
+        )
+        assertEquals("show notifications from <source> <time>", source)
+
+        val text = matcher.normalizeForLearning(
+            "sms_search", "search my SMS for package delivery",
+            """{"text":"package delivery"}"""
+        )
+        assertEquals("search my sms for <text>", text)
+
+        matcher.setLearnedExamples(mapOf("sms_by_person" to listOf(actor)))
+        val learnedMatch = matcher.match("show messages from Bob last 4 hours")
+            .first { it.task.id == "sms_by_person" }
+        assertEquals(1.0, learnedMatch.score, 0.000001)
+    }
+
     @Test fun everyBuiltInExampleIsAnAutomaticMatchForItsTask() {
         val failures = catalog.tasks.flatMap { task ->
             task.examples.mapNotNull { phrase ->
