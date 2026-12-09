@@ -73,8 +73,10 @@ def match(raw: str) -> dict:
     tokens=text.split()
     scored=[]
     for task in TASKS:
-        hits=[any(phrase_match(text,tokens,w) for w in g["words"]) for g in task.get("groups",[])]
-        if any(g.get("must") and not hits[i] for i,g in enumerate(task.get("groups",[]))): continue
+        phrase_hits=[any(phrase_match(text,tokens,w) for w in g["words"]) for g in task.get("groups",[])]
+        if any(g.get("must") and not phrase_hits[i] for i,g in enumerate(task.get("groups",[]))): continue
+        slot_resolved={slot:cue(raw,slot) for slot in task.get("slots",[])}
+        hits=[phrase_hits[i] or (g.get("slot") and any(slot_resolved.values())) for i,g in enumerate(task.get("groups",[]))]
         weights=[float(g.get("weight",1)) for g in task.get("groups",[])]
         matched=sum(weights[i] for i,h in enumerate(hits) if h)
         total=max(sum(weights),0.0001)
