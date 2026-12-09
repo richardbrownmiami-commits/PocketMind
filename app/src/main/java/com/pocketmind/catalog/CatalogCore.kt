@@ -181,7 +181,7 @@ class TaskMatcher(private val catalog: TaskCatalog) {
 class SlotExtractor(private val dao: PocketMindDao, private val clock: Clock = Clock.systemDefaultZone()) {
     suspend fun extract(task: CatalogTask, raw: String): CatalogSlots {
         val normalized = raw.lowercase(Locale.ROOT).replace('’', '\'').replace(Regex("\\s+"), " ").trim()
-        val time = Regex("(?i)\\b(?:last|past)\\s*\\d+\\s*(?:hours?|hrs?|minutes?|mins?|days?)\\b|\\b(?:today|yesterday|tonight|last night|last week|last month|this week|this month|since morning|since noon|since evening|this morning|yesterday morning)\\b")
+        val time = Regex("(?i)\\bbetween\\s+[^?.!,]+\\s+and\\s+[^?.!,]+|\\b\\d+\\s*(?:hours?|hrs?|minutes?|mins?)\\s+ago\\b|\\b(?:last|past)\\s*\\d+\\s*(?:hours?|hrs?|minutes?|mins?|days?)\\b|\\b(?:today|yesterday|tonight|last night|last week|last month|this week|this month|since morning|since noon|since evening|this morning|yesterday morning)\\b")
             .find(normalized)?.value?.replace(Regex("(\\d)(hours?|hrs?|minutes?|mins?|days?)", RegexOption.IGNORE_CASE), "$1 $2")
         val range = if (time != null && "TIME" in task.slots) runCatching { LocalTimeParser.parse(time, clock) }.getOrNull() else null
         val text = if ("TEXT" in task.slots) {
