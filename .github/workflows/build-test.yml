@@ -19,6 +19,7 @@ jobs:
       - name: Validate task catalog and execute every fixed SQL template
         run: |
           python scripts/catalog/build_catalog.py
+          git diff --exit-code -- app/src/main/assets/task_catalog.json
           python scripts/catalog/catalog_check.py
       - name: Upload catalog validation report
         if: always()
@@ -29,11 +30,6 @@ jobs:
           path: |
             catalog-report.md
             app/src/test/resources/catalog_reference.jsonl
-      - name: Download catalog validation report
-        uses: actions/download-artifact@v4
-        with:
-          name: catalog-validation
-          path: catalog-validation
       - name: Prepare pinned MicroPython embed sources
         run: ./scripts/prepare_micropython.sh
       - name: Test orchestration engine in the actual MicroPython runtime
@@ -70,6 +66,11 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
+      - name: Download catalog validation report
+        uses: actions/download-artifact@v4
+        with:
+          name: catalog-validation
+          path: catalog-validation
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -159,3 +160,5 @@ jobs:
             app/build/test-results/**
             gradle-build.log
             apk-entries.txt
+            catalog-validation/catalog-report.md
+            catalog-validation/catalog_reference.jsonl
