@@ -177,6 +177,12 @@ class EngineTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 engine.handle({"text": value})
 
+    def test_line_protocol_returns_ascii_json_for_unicode_input(self):
+        response = engine.process_line('{"text":"क्या मुझे कोई कॉल आया","context":null}')
+        self.assertTrue(response.isascii())
+        parsed = json.loads(response)
+        self.assertTrue(parsed["ok"])
+
     def test_line_protocol_returns_json(self):
         response = json.loads(engine.process_line('{"text":"hello"}'))
         self.assertTrue(response["ok"])
