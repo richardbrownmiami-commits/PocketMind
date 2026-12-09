@@ -230,6 +230,14 @@ def _match_catalog(raw, learned, disabled):
                     learned_task["count_sql"] = learned_count_sql
                 if item.get("answer_template"):
                     learned_task["answer"] = item.get("answer_template")
+                saved_slots = item.get("slot_schema")
+                if isinstance(saved_slots, str):
+                    try:
+                        saved_slots = json.loads(saved_slots)
+                    except Exception:
+                        saved_slots = None
+                if isinstance(saved_slots, list) and saved_slots:
+                    learned_task["slots"] = saved_slots
                 return learned_task, 1.0
 
     if _PM_CATALOG is None:
