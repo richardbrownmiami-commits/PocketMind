@@ -142,7 +142,7 @@ class TaskMatcher(private val catalog: TaskCatalog) {
                 phraseHits[index] || (task.groups[index].slot && slotResolved.values.any { it })
             }
             val matchedWeight = task.groups.indices.filter { hits[it] }.sumOf { task.groups[it].weight }
-            val totalWeight = task.groups.sumOf { task.groups[it].weight }.coerceAtLeast(0.0001)
+            val totalWeight = task.groups.sumOf { it.weight }.coerceAtLeast(0.0001)
             val examples = task.examples + learnedExamples[task.id].orEmpty()
             val exactLearned = learnedExamples[task.id].orEmpty().any { normalize(it) == normalized }
             var score = if (exactLearned) 1.0 else 0.85 * matchedWeight / totalWeight +
