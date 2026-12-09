@@ -605,9 +605,9 @@ The preceding "not yet implemented" list is historical and is superseded by the 
 Outstanding items are now limited to:
 - Compound SQL requests and persistent task/time/actor follow-ups are implemented; supported follow-up chips are wired to the answer they belong to. Recent changes added unread/missed-call filters and prioritize filter intent over asking for an entity slot.
 - Unknown-task "Search web / Ask AI / Teach me" choices are not yet exposed as a dedicated UI; low-confidence requests continue through the existing MicroPython/Kotlin/provider fallback.
-- Empty-result explanations do not yet distinguish capture permission/import failures from a genuine no-match result.
+- Catalog empty-result diagnostics now distinguish missing SMS/call/notification capture access, no imported records, and a real filter mismatch; new Room/Robolectric tests cover the permission guidance.
 - The Room schema is configured to export under `app/schemas` and CI archives it; the generated v5 JSON still needs to be retrieved from a successful CI artifact and committed.
-- The debug keystore is still the runner-generated default, not a fixed committed debug key. CI run-based versionCode is active; upgrade continuity between different runners is not verified.
+- CI now cache-persists the Android debug keystore at a fixed cache key so subsequent runners can reuse the signing identity. The first successful cache save and a later cache hit still need verification; no signing key is committed to the repository.
 - No physical Android 11 ARMv7a phone installation/runtime check has been performed.
 
 ## Catalog runtime integration and matcher CI repair — 2026-12-09
@@ -691,3 +691,10 @@ Outstanding items are now limited to:
 - Workflow [48288016933](https://github.com/richardbrownmiami-commits/PocketMind/actions/runs/48288016933) reached JVM tests and exposed an alarm argument normalization mismatch: the parser returned `at 6:30 am` rather than `6:30 am`, while the date-qualified form must remain `tomorrow at 6:30 am`. Updated `CatalogToolArguments` to parse optional day and clock separately and compose the canonical value. Fix: `b3448ff34182d4e1b1e6485a148dcfec06e9c26a`.
 - Workflows [48288674143](https://github.com/richardbrownmiami-commits/PocketMind/actions/runs/48288674143), [48288791815](https://github.com/richardbrownmiami-commits/PocketMind/actions/runs/48288791815), and [48289112502](https://github.com/richardbrownmiami-commits/PocketMind/actions/runs/48289112502) caught a Kotlin scope error after fallback decision logging was moved outside the catalog-routing block. Moved that log call back inside the routing scope. Fix: `41ff89ea519eac579bf128a74384b429383428f7`.
 - Workflow [48289219310](https://github.com/richardbrownmiami-commits/PocketMind/actions/runs/48289219310) is validating the corrected branch head. Its result is pending; no green claim is made yet.
+
+### Empty-result diagnostics and build continuity — 2026-12-09
+
+- Added `CatalogEmptyResultDiagnoser` to the SQL router. It checks notification-listener state, SMS/call permissions, and whether the corresponding local data store has any rows. Answers now give the relevant Setup/Inbox fix for missing access or import, and distinguish a real filter mismatch when records exist.
+- Added Robolectric coverage for missing SMS, call-log, and notification access. Audit-log exception text is now redacted through the same privacy path as the question and slot values.
+- CI now restores/caches `~/.android/debug.keystore` under the fixed key `pocketmind-debug-signing-v1`; this is intended to preserve debug APK update compatibility between runners without committing a keystore. Verify the first successful save and a subsequent cache hit before relying on it.
+- The validation workflow for these changes is still in progress. Do not treat compilation/tests/APK as green until the latest head run completes.
