@@ -42,7 +42,7 @@ internal object MicroPythonEngine {
                         val engineSource = app.assets.open("pocketmind_engine.py").bufferedReader(Charsets.UTF_8).use { it.readText() }
                         val catalogJson = app.assets.open("task_catalog.json").bufferedReader(Charsets.UTF_8).use { it.readText() }
                         val bootstrap = catalogSource + "\n" + engineSource +
-                            "\nload_catalog(" + JSONObject.quote(catalogJson) + ")\n"
+                            "\n_pocketmind_catalog_loaded = load_catalog(" + JSONObject.quote(catalogJson) + ")\n"
                         if (!runtime.nativeInit(bootstrap)) {
                             val detail = runtime.nativeLastError()
                                 ?.trim()
