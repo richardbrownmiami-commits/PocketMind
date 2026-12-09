@@ -2,9 +2,9 @@
 #include <string.h>
 #include "port/micropython_embed.h"
 #include "pocketmind_runtime.h"
-#define PM_HEAP_SIZE (512u * 1024u)
+#define PM_HEAP_SIZE (2u * 1024u * 1024u)
 #define PM_OUT_SIZE 16384u
-#define PM_SRC_SIZE 12000u
+#define PM_SRC_SIZE (64u * 1024u)
 static uint8_t heap[PM_HEAP_SIZE];
 static char output[PM_OUT_SIZE], source[PM_SRC_SIZE];
 static size_t out_len;
