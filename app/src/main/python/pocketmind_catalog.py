@@ -273,6 +273,7 @@ def _learning_pattern(raw, slots):
         time_text = _norm(slots.get("time_text", "")).strip()
         if time_text:
             value = value.replace(time_text, "<time>")
+        time_words = ("day before yesterday", "yesterday evening", "yesterday morning", "yesterday", "today", "last night", "last week", "this week", "last month", "this month", "this morning", "this afternoon", "this evening", "tonight", "आज सुबह", "आज दोपहर", "कल रात", "परसों", "आज", "कल", "ਅੱਜ ਸਵੇਰੇ", "ਕੱਲ੍ਹ ਰਾਤ", "ਅੱਜ", "ਕੱਲ੍ਹ")
         for phrase in time_words:
             value = value.replace(phrase, "<time>")
         words = value.split()
