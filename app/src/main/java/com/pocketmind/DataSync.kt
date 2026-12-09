@@ -105,9 +105,13 @@ class DataSync(
         }
         val started = clock.millis()
         val errors = mutableListOf<String>()
-        fun granted(permission: String): Boolean = try { source.hasPermission(permission) }
-        catch (_: SecurityException) { errors += "Permission check failed: $permission"; false }
-        catch (_: Exception) { errors += "Permission check failed: $permission"; false }
+        fun granted(permission: String): Boolean = try {
+            source.hasPermission(permission)
+        } catch (_: SecurityException) {
+            errors += "Permission check failed: $permission"; false
+        } catch (_: Exception) {
+            errors += "Permission check failed: $permission"; false
+        }
         val permissions = SyncPermissionState(
             granted(Manifest.permission.READ_SMS),
             granted(Manifest.permission.RECEIVE_SMS),
@@ -120,10 +124,15 @@ class DataSync(
         fun contact(number: String): String? {
             if (!permissions.readContacts || number.isBlank()) return null
             if (!contacts.containsKey(number)) {
-                contacts[number] = try { source.lookupContact(number)?.let { CaptureSanitizer.safeText(it, 120) } }
-                catch (e: SecurityException) { errors += "Contacts: permission READ_CONTACTS not granted"; null }
-                catch (e: IllegalArgumentException) { errors += "Contacts: provider rejected lookup"; null }
-                catch (e: Exception) { errors += "Contacts: lookup failed: ${e.javaClass.simpleName}"; null }
+                contacts[number] = try {
+                    source.lookupContact(number)?.let { CaptureSanitizer.safeText(it, 120) }
+                } catch (e: SecurityException) {
+                    errors += "Contacts: permission READ_CONTACTS not granted"; null
+                } catch (e: IllegalArgumentException) {
+                    errors += "Contacts: provider rejected lookup"; null
+                } catch (e: Exception) {
+                    errors += "Contacts: lookup failed: ${e.javaClass.simpleName}"; null
+                }
             }
             return contacts[number]
         }
@@ -163,10 +172,15 @@ class DataSync(
                         }
                     }
                 }
-            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
-            catch (_: SecurityException) { errors += "SMS: permission READ_SMS not granted" }
-            catch (_: IllegalArgumentException) { errors += "SMS: provider rejected query" }
-            catch (e: Exception) { errors += "SMS: import failed: ${e.javaClass.simpleName}" }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: SecurityException) {
+                errors += "SMS: permission READ_SMS not granted"
+            } catch (_: IllegalArgumentException) {
+                errors += "SMS: provider rejected query"
+            } catch (e: Exception) {
+                errors += "SMS: import failed: ${e.javaClass.simpleName}"
+            }
         } else errors += "SMS: permission READ_SMS not granted"
 
         if (permissions.readCalls) {
@@ -205,10 +219,15 @@ class DataSync(
                         }
                     }
                 }
-            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
-            catch (_: SecurityException) { errors += "Calls: permission READ_CALL_LOG not granted" }
-            catch (_: IllegalArgumentException) { errors += "Calls: provider rejected query" }
-            catch (e: Exception) { errors += "Calls: import failed: ${e.javaClass.simpleName}" }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: SecurityException) {
+                errors += "Calls: permission READ_CALL_LOG not granted"
+            } catch (_: IllegalArgumentException) {
+                errors += "Calls: provider rejected query"
+            } catch (e: Exception) {
+                errors += "Calls: import failed: ${e.javaClass.simpleName}"
+            }
         } else errors += "Calls: permission READ_CALL_LOG not granted"
 
         val result = SyncResult(smsImported, callsImported, runCatching { dao.countSms() }.getOrDefault(0),
