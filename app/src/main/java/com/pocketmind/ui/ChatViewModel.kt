@@ -114,6 +114,10 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             try {
                 val toolRegistry = createToolRegistry()
                 if (!bypassCatalog) {
+                    taskMatcher.setDisabledTasks(
+                        catalog.tasks.filterNot { settings.getBoolean("catalog_enabled_" + it.id, true) }
+                            .map { it.id }.toSet()
+                    )
                     val startedAt = System.nanoTime()
                     val route = catalogRouter.route(text, selectedTaskId)
                     val match = route.match ?: route.suggestions.firstOrNull()
