@@ -19,7 +19,7 @@ p=handle({"text":"What do you remember about my favorite color?"});check(p["rout
 p=handle({"text":"Search my SMS for package delivery"});check(p["route"]=="DEVICE_DATA" and p["query"]["aggregation"]=="SEARCH" and p["query"]["text"]=="package delivery","bounded SMS content search")
 p=handle({"text":"Show my unread notifications from Gmail"});check(p["route"]=="DEVICE_DATA" and p["query"]["source"]=="gmail" and p["query"]["status"]=="UNREAD","notification app and unread filters")
 
-schema={"events":[{"name":"event_type"},{"name":"ts"},{"name":"actor"}]}
+schema={"events":[{"name":name} for name in ("event_id","event_type","ts","source","actor","title","body","status","direction","duration_s","ref_table","ref_id")]}
 p=catalog_plan({"text":"show missed calls yesterday","selected_task_id":"calls_missed_list","schema":schema,"actors":["Alice"],"sources":[],"now_ms":1735689600000,"timezone_offset_minutes":0})
 check(p["route"]=="SQL_QUERY" and "FROM events" in p["sql"] and "yesterday" not in p["sql"].lower(),"Python SQL query plan")
 check(len(p["args"])>0 and "Alice" not in p["sql"],"bound SQL arguments")
@@ -31,5 +31,7 @@ p=catalog_plan({"text":_u(0x92e, 0x947, 0x930, 0x947, 0x20, 0x90f, 0x938, 0x90f,
 check(p["route"]=="SQL_QUERY" and p["task_id"]=="sms_last","Hindi query uses Python SQL catalogue")
 p=catalog_plan({"text":_u(0xa2e, 0xa47, 0xa30, 0xa47, 0x20, 0xa38, 0xa41, 0xa28, 0xa47, 0xa39, 0xa47, 0x20, 0xa26, 0xa3f, 0xa16, 0xa3e, 0xa13),"schema":schema,"actors":[],"sources":[],"now_ms":1735689600000,"timezone_offset_minutes":0})
 check(p["route"]=="SQL_QUERY" and p["task_id"]=="sms_last","Punjabi query uses Python SQL catalogue")
+p=catalog_plan({"text":"what data can you see","schema":schema,"event_types":["call","sms","notification"],"actors":[],"sources":[],"now_ms":1735689600000,"timezone_offset_minutes":0})
+check(p["route"]=="CATALOG_INFO" and "call" in p["answer"],"Python builds catalogue from live Room schema")
 print("MICROPYTHON_SQL_CATALOG_SMOKE_OK")
 print("MICROPYTHON_SMOKE_OK")
