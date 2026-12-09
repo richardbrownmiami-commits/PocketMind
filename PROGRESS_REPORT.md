@@ -731,3 +731,12 @@ Outstanding items are now limited to:
 - Added JVM coverage for Devanagari and supplementary Unicode escaping and Python coverage for ASCII-only output from a Unicode request.
 - Commits: `d40661be92ec2183ec3da906b18d2818d7572841`, `f33006b407c2214dac9497c41590c36fb9dda2c5`, `ef779db2d319cf092111e2359d99a91be0012759`, `4877241ab46fc855c21d2f9e0cd67cab9b7ac474`, `d71a8c6605713786337048598ff9f246b063d45d`.
 - These transport changes are pending CI validation. The Android database is now schema version 6 with explicit `@DatabaseView` and v5→v6 migration; keep the v4→v5 migration intact.
+
+### Green Android 11 / ARMv7a debug build and generated schema — 2026-12-09
+
+- Workflow [48293061047](https://github.com/richardbrownmiami-commits/PocketMind/actions/runs/48293061047) passed after the Room v6 schema, permission diagnostics, and ASCII-only MicroPython JSON transport changes: compile, KSP, Python/MicroPython validation, JVM/Room tests, debug APK assembly, and ARMv7a packaging all passed.
+- Test XML: 137 tests, 133 passed, 0 failures, 0 errors, 4 skipped. Three are the documented @Ignore hardware/Robolectric tests; the fourth is the live-provider credential assumption in ordinary CI.
+- The catalog report remains: 32 tasks (24 SQL, 6 tool, 2 web); 24/24 SQL templates and count queries execute; 96/96 built-in examples; 6/6 held-out; 29/30 fresh; 0/40 chat/advice false auto-runs; reference corpus current.
+- The exact generated Room v6 schema is now committed at `app/schemas/com.pocketmind.data.PocketMindDatabase/6.json` (identity hash `c9bfb299f5f1fe18306d2f85f460201f`). CI commits regenerated schema only when the current `mei-mei` SHA is still the workflow SHA.
+- APK artifact from the green baseline: `pocketmind-step1`, run [48293061047](https://github.com/richardbrownmiami-commits/PocketMind/actions/runs/48293061047), artifact ID `16279748263`. This baseline predates the later coroutine-cancellation propagation fixes.
+- Later cancellation fixes are under validation in [48293833054](https://github.com/richardbrownmiami-commits/PocketMind/actions/runs/48293833054); do not use the baseline APK as the final artifact until a green run includes those commits.
