@@ -89,6 +89,11 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.10.2
+      - name: Restore persistent debug signing identity
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: pocketmind-debug-signing-v1
       # GitHub's Ubuntu image already provides cmdline-tools. Avoid the setup-android
       # action's legacy "tools" package: Google removed it, so sdkmanager exits 1.
       - name: Install Android SDK platform, build tools, NDK and CMake
