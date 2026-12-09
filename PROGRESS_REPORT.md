@@ -785,3 +785,11 @@ Outstanding items are now limited to:
 - Removed the runner-generated debug-keystore cache. `versionCode` remains `GITHUB_RUN_NUMBER`, so after the one-time signature transition, subsequent debug APKs install as updates.
 - Because existing installs were signed with the old Android-generated debug key, uninstall PocketMind once before installing the first APK signed with this fixed key. Later updates should install without uninstalling.
 - Fixed-key implementation commit: `d8fc50070f1f37fe533293ea5f400edbe3869236`. Validation run [48295542939](https://github.com/richardbrownmiami-commits/PocketMind/actions/runs/48295542939) is in progress; do not treat the fixed-key APK as verified until this run finishes.
+
+### Entity-slot scoring correction — 2026-12-09
+
+- Corrected matcher semantics so a time cue cannot satisfy an ACTOR/SOURCE/TEXT keyword group. Slot-marked groups now receive weight only when their corresponding entity slot is present; required entity slots remain penalized when unresolved.
+- Mirrored the same scoring rule in `catalog_check.py`; added Kotlin regression coverage for calls without/from a person and notifications without/from an app.
+- Refreshed the 172-row reference corpus for the new scoring behavior. The first validation of the refreshed matcher reported 30/30 fresh cases and 0 SQL failures; its reference check only failed on Python's `0.0` serialization for unknown cases, which has now been corrected in the committed JSONL.
+- Matcher/checker/test commits: `fa707e348dbd8b5300d2d94d49abd5bb35ce0f4f`, `bc926deb6a17d9edd026d9bfea51898b5285a52a`, `2e855212b91559752370ae96117e2565a0e7782b`, `5705b919f19267be2239d70201fd0193cbc31f71`, `c6f2ab17b6b02e4d8d743db42786dbc40504a3ec`.
+- Current-head validation: [48295900197](https://github.com/richardbrownmiami-commits/PocketMind/actions/runs/48295900197), pending.
