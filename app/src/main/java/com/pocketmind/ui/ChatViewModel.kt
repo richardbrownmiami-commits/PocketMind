@@ -154,8 +154,30 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                         _status.value = "Answered from local task catalog"
                         return@launch
                     }
-                    if (match != null) logCatalogDecision(text, match, route, elapsed,
+                    logCatalogDecision(text, match, route, elapsed,
                         if (route.unknown) "catalog_unknown" else "catalog_fallback")
+                    if (match?.task?.kind == "web" && match.score >= catalog.autoRunThreshold) {
+                        val query = if (match.task.id == "wikipedia") "Wikipedia " + text else text
+                        val webResult = toolRegistry.execute("web_search", JSONObject().put("query", query))
+                        val data = JSONObject(webResult.json).optJSONObject("data") ?: JSONObject()
+                        val rows = data.optJSONArray("results") ?: JSONArray()
+                        val reply = if (!webResult.succeeded) {
+                            "I couldn't complete the web lookup: " + JSONObject(webResult.json).optString("error", "search unavailable")
+                        } else if (rows.length() == 0) {
+                            "The web lookup returned no results for: " + query
+                        } else {
+                            (0 until rows.length()).joinToString("\\n\\n") { index ->
+                                val row = rows.getJSONObject(index)
+                                (index + 1).toString() + ". " + row.optString("title") + "\\n" +
+                                    row.optString("url") + "\\n" + row.optString("snippet")
+                            }
+                        }
+                        dao.insertChatMessage(ChatMessageEntity(role = "user", source = "user", content = text))
+                        dao.insertChatMessage(ChatMessageEntity(role = "assistant", source = "local", content = reply))
+                        lastFailedMessage = null
+                        _status.value = "Completed catalog-routed web lookup"
+                        return@launch
+                    }
                 }
                 val memoryKey = Regex("(?:recall|what do you remember about|what did i ask you to remember|what did i save about|my saved memory about)\\s+(.+)", RegexOption.IGNORE_CASE)
                     .find(text)?.groupValues?.get(1)?.trim()?.trimEnd('?', '.')?.takeIf { it.isNotBlank() && it.length <= 80 }
@@ -385,6 +407,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 answerSource = "local", elapsedMs = elapsedMs, error = null
             )
         )
+        dao.trimAppLog()
     }
 
     fun submitCatalogFeedback(messageId: Long, positive: Boolean) {
