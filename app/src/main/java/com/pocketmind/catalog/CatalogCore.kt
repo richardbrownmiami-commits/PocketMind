@@ -243,8 +243,10 @@ class SlotExtractor(private val dao: PocketMindDao, private val clock: Clock = C
     }
 
     private fun extractAfter(text: String, prefixes: List<String>): String? {
-        val found = prefixes.mapNotNull { prefix -> text.indexOf(prefix).takeIf { it >= 0 }?.let { it to prefix } }.minByOrNull { it.first } ?: return null
-        return text.substring(found.first + found.second.length)
+        val alternatives = prefixes.joinToString("|") { Regex.escape(it.trim()) }
+        val candidate = Regex("(?i)\\b(?:$alternatives)\\s+(.+)$")
+            .find(text)?.groupValues?.get(1) ?: return null
+        return candidate
             .replace(Regex("(?i)\\s+(?:between\\s+.+\\s+and\\s+.+|\\d+\\s*(?:hours?|hrs?|minutes?|mins?|days?)\\s+ago|(?:last|past)\\s*\\d+\\s*(?:hours?|hrs?|minutes?|mins?|days?)|(?:today|yesterday|tonight|last night|last week|last month|last year|this week|this month|since morning|since noon|since evening|this morning|this afternoon|this evening|yesterday morning|yesterday evening))\\b.*$"), "")
             .substringBefore(" and ").substringBefore(" as well").trim().trimEnd('?', '.', ',', '!')
             .takeIf { it.isNotBlank() && it.length <= 60 }
