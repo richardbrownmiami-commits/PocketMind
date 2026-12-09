@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.room.*
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import androidx.sqlite.db.SupportSQLiteQuery
+import android.database.Cursor
 import kotlinx.coroutines.flow.Flow
 
 @Entity(tableName = "notifications", indices = [Index("receivedAt")])
@@ -83,6 +85,20 @@ data class ToolLogEntity(
     val succeeded: Boolean
 )
 
+@Entity(tableName = "app_log", indices = [Index("timestamp"), Index("route")])
+data class AppLogEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val timestamp: Long, val questionHash: String, val redactedText: String, val route: String,
+    val confidence: Double, val reasons: String, val querySpecsJson: String, val sqlText: String,
+    val argCount: Int, val resultCount: Int, val answerSource: String, val elapsedMs: Long, val error: String?
+)
+
+@Entity(tableName = "task_examples", indices = [Index("taskId"), Index(value = ["normalizedText"], unique = true)])
+data class TaskExampleEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0, val taskId: String, val normalizedText: String,
+    val source: String, val createdAt: Long, val successCount: Int = 0, val failCount: Int = 0
+)
+
 @Fts4(contentEntity = NotificationEntity::class)
 @Entity(tableName = "notification_fts")
 data class NotificationFtsEntity(
@@ -120,6 +136,24 @@ data class MemoryFtsEntity(
 
 @Dao
 interface PocketMindDao {
+    @RawQuery
+    suspend fun executeCatalogQuery(query: SupportSQLiteQuery): Cursor
+
+    @Query("SELECT DISTINCT source FROM events WHERE source IS NOT NULL AND source != '' ORDER BY source LIMIT 200")
+    suspend fun distinctEventSources(): List<String>
+
+    @Query("SELECT DISTINCT actor FROM events WHERE actor IS NOT NULL AND actor != '' ORDER BY actor LIMIT 500")
+    suspend fun distinctEventActors(): List<String>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertTaskExample(item: TaskExampleEntity): Long
+
+    @Query("SELECT * FROM task_examples WHERE taskId = :taskId ORDER BY createdAt DESC LIMIT 100")
+    suspend fun taskExamples(taskId: String): List<TaskExampleEntity>
+
+    @Insert
+    suspend fun insertAppLog(item: AppLogEntity): Long
+
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertNotification(item: NotificationEntity): Long
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertSms(item: SmsEntity): Long
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertCall(item: CallEntity): Long
@@ -242,9 +276,9 @@ interface PocketMindDao {
         ReminderEntity::class, AlarmEntity::class, CalcHistoryEntity::class,
         MemoryEntity::class, ToolLogEntity::class, ChatMessageEntity::class,
         NotificationFtsEntity::class, SmsFtsEntity::class,
-        CallFtsEntity::class, MemoryFtsEntity::class
+        CallFtsEntity::class, MemoryFtsEntity::class, AppLogEntity::class, TaskExampleEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = true
 )
 abstract class PocketMindDatabase : RoomDatabase() {
@@ -268,16 +302,39 @@ abstract class PocketMindDatabase : RoomDatabase() {
         internal val MIGRATION_3_4 = object : Migration(3, 4) {
             override fun migrate(db: SupportSQLiteDatabase) { db.execSQL("ALTER TABLE sms ADD COLUMN isRead INTEGER NOT NULL DEFAULT 0") }
         }
+        internal val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE chat_messages ADD COLUMN source TEXT NOT NULL DEFAULT 'provider'")
+                db.execSQL("CREATE TABLE IF NOT EXISTS app_log (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, timestamp INTEGER NOT NULL, questionHash TEXT NOT NULL, redactedText TEXT NOT NULL, route TEXT NOT NULL, confidence REAL NOT NULL, reasons TEXT NOT NULL, querySpecsJson TEXT NOT NULL, sqlText TEXT NOT NULL, argCount INTEGER NOT NULL, resultCount INTEGER NOT NULL, answerSource TEXT NOT NULL, elapsedMs INTEGER NOT NULL, error TEXT)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_app_log_timestamp ON app_log(timestamp)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_app_log_route ON app_log(route)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS task_examples (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, taskId TEXT NOT NULL, normalizedText TEXT NOT NULL, source TEXT NOT NULL, createdAt INTEGER NOT NULL, successCount INTEGER NOT NULL, failCount INTEGER NOT NULL)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_task_examples_taskId ON task_examples(taskId)")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_task_examples_normalizedText ON task_examples(normalizedText)")
+                createEventsView(db)
+            }
+        }
+        private fun createEventsView(db: SupportSQLiteDatabase) {
+            db.execSQL("DROP VIEW IF EXISTS events")
+            db.execSQL("CREATE VIEW events AS SELECT id AS event_id, 'notification' AS event_type, receivedAt AS ts, appName AS source, NULL AS actor, title, body, CASE WHEN isRead=1 THEN 'read' ELSE 'unread' END AS status, NULL AS direction, NULL AS duration_s, 'notifications' AS ref_table, id AS ref_id FROM notifications UNION ALL SELECT id, 'sms', receivedAt, NULL, COALESCE(contactName,address), NULL, body, CASE WHEN isRead=1 THEN 'read' ELSE 'unread' END, NULL, NULL, 'sms', id FROM sms UNION ALL SELECT id, 'call', date, NULL, COALESCE(contactName,number), NULL, NULL, CAST(callType AS TEXT), CASE WHEN callType=3 THEN 'missed' WHEN callType=2 THEN 'outgoing' ELSE 'incoming' END, durationSeconds, 'calls', id FROM calls UNION ALL SELECT id, 'reminder', triggerAt, NULL, NULL, title, notes, CASE WHEN completed=1 THEN 'completed' ELSE 'pending' END, NULL, NULL, 'reminders', id FROM reminders UNION ALL SELECT id, CASE WHEN isTimer=1 THEN 'timer' ELSE 'alarm' END, triggerAt, NULL, NULL, label, NULL, CASE WHEN enabled=1 THEN 'enabled' ELSE 'disabled' END, NULL, NULL, 'alarms', id FROM alarms")
+        }
         @Volatile private var INSTANCE: PocketMindDatabase? = null
         fun get(context: Context): PocketMindDatabase =
             INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
                     context.applicationContext, PocketMindDatabase::class.java, "pocketmind.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build().also { INSTANCE = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                .addCallback(object : RoomDatabase.Callback() {
+                    override fun onCreate(db: SupportSQLiteDatabase) { createEventsView(db) }
+                    override fun onOpen(db: SupportSQLiteDatabase) { createEventsView(db) }
+                }).build().also { INSTANCE = it }
             }
 
         fun inMemory(context: Context): PocketMindDatabase =
             Room.inMemoryDatabaseBuilder(context, PocketMindDatabase::class.java)
+                .addCallback(object : RoomDatabase.Callback() {
+                    override fun onCreate(db: SupportSQLiteDatabase) { createEventsView(db) }
+                })
                 .allowMainThreadQueries()
                 .build()
     }
