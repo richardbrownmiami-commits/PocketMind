@@ -29,7 +29,7 @@ internal class MicroPythonSqlGateway(
         val now = System.currentTimeMillis()
         val offset = TimeZone.getDefault().getOffset(now) / 60000
         val learned = JSONArray()
-        dao.pythonQueryTemplates().take(50).forEach { item ->
+        dao.pythonQueryTemplates().take(20).forEach { item ->
             learned.put(
                 JSONObject()
                     .put("task_id", item.taskId)
@@ -55,7 +55,7 @@ internal class MicroPythonSqlGateway(
         val sql = plan.getString("sql")
         val args = readArgs(plan.optJSONArray("args"))
         validateReadQuery(sql, args.size)
-        val rows = executeRows(sql, args, 50)
+        val rows = executeRows(sql, args, 10)
 
         val countSql = plan.getString("count_sql")
         val countArgs = readArgs(plan.optJSONArray("count_args"))
@@ -141,7 +141,7 @@ internal class MicroPythonSqlGateway(
                     Cursor.FIELD_TYPE_INTEGER -> cursor.getLong(index)
                     Cursor.FIELD_TYPE_FLOAT -> cursor.getDouble(index)
                     Cursor.FIELD_TYPE_BLOB -> Base64.encodeToString(cursor.getBlob(index), Base64.NO_WRAP)
-                    else -> cursor.getString(index)
+                    else -> cursor.getString(index)?.take(1000)
                 }
                 row.put(cursor.getColumnName(index), value)
             }
