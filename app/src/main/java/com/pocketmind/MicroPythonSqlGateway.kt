@@ -23,7 +23,8 @@ internal class MicroPythonSqlGateway(
 
     suspend fun buildPlannerRequest(
         text: String,
-        selectedTaskId: String? = null
+        selectedTaskId: String? = null,
+        disabledTaskIds: Set<String> = emptySet()
     ): JSONObject = withContext(Dispatchers.IO) {
         val now = System.currentTimeMillis()
         val offset = TimeZone.getDefault().getOffset(now) / 60000
@@ -41,6 +42,7 @@ internal class MicroPythonSqlGateway(
             .put("op", "catalog_plan")
             .put("text", text)
             .put("selected_task_id", selectedTaskId ?: JSONObject.NULL)
+            .put("disabled_task_ids", JSONArray(disabledTaskIds))
             .put("schema", discoverSchema())
             .put("actors", JSONArray(dao.distinctEventActors().take(100)))
             .put("sources", JSONArray(dao.distinctEventSources().take(100)))
