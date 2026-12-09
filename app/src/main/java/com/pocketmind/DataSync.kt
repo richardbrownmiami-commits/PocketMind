@@ -163,6 +163,7 @@ class DataSync(
                         }
                     }
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
             } catch (_: SecurityException) { errors += "SMS: permission READ_SMS not granted" }
             catch (_: IllegalArgumentException) { errors += "SMS: provider rejected query" }
             catch (e: Exception) { errors += "SMS: import failed: ${e.javaClass.simpleName}" }
@@ -204,6 +205,7 @@ class DataSync(
                         }
                     }
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
             } catch (_: SecurityException) { errors += "Calls: permission READ_CALL_LOG not granted" }
             catch (_: IllegalArgumentException) { errors += "Calls: provider rejected query" }
             catch (e: Exception) { errors += "Calls: import failed: ${e.javaClass.simpleName}" }
