@@ -235,7 +235,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                             _catalogMessages.value = _catalogMessages.value + (assistantId to CatalogMessageInfo(
                                 taskId = taskId,
                                 taskTitle = plan.optString("title", taskId),
-                                question = text,
+                                question = pythonSqlAnswer.optString("question", text),
                                 score = plan.optDouble("confidence", 0.0),
                                 band = if (plan.optString("route") == "ASK") "ask" else "auto",
                                 slotsJson = slots.toString(),
@@ -643,22 +643,38 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     private suspend fun runPythonSqlCatalog(text: String, selectedTaskId: String?): JSONObject? {
         val started = System.nanoTime()
-        val routedText = if (selectedTaskId == null && pythonCatalogPendingQuestion != null) {
-            val slot = runCatching { JSONObject(pythonCatalogPendingQuestion!!).optString("missing_slot") }.getOrDefault("")
-            val prefix = when (slot) {
-                "ACTOR" -> " from "
-                "SOURCE" -> " from "
-                "TEXT" -> " containing "
-                "TIME" -> " "
-                else -> " "
+        val pending = pythonCatalogPendingQuestion
+        val looksLikeSlotAnswer = pending != null && text.length <= 80 &&
+            !Regex("(?i)\\b(show|list|find|search|how many|what happened|timeline|notifications|messages|sms|calls)\\b").containsMatchIn(text)
+        val routedText = if (selectedTaskId == null && looksLikeSlotAnswer) {
+            val pendingObject = JSONObject(pending!!)
+            val slot = pendingObject.optString("missing_slot")
+            val connector = when (slot) {
+                "ACTOR" -> "from|by|with|of"
+                "SOURCE" -> "from|on|via"
+                "TEXT" -> "containing|about|with the word|regarding"
+                else -> ""
             }
-            val combined = pythonCatalogPendingQuestion!!.let {
-                runCatching { JSONObject(it).optString("question") }.getOrDefault(it)
-            } + prefix + text
+            val alreadyHasConnector = connector.isNotBlank() &&
+                Regex("(?i)^\\s*(?:" + connector + ")\\s+").containsMatchIn(text)
+            val addition = if (alreadyHasConnector || slot == "TIME") text else {
+                val prefix = when (slot) {
+                    "ACTOR", "SOURCE" -> "from "
+                    "TEXT" -> "containing "
+                    else -> ""
+                }
+                prefix + text
+            }
             pythonCatalogPendingQuestion = null
-            combined
-        } else text
-        val forcedTask = selectedTaskId ?: pythonCatalogPendingTaskId
+            pendingObject.optString("question") + " " + addition
+        } else {
+            if (pending != null && !looksLikeSlotAnswer) {
+                pythonCatalogPendingQuestion = null
+                pythonCatalogPendingTaskId = null
+            }
+            text
+        }
+        val forcedTask = selectedTaskId ?: if (looksLikeSlotAnswer) pythonCatalogPendingTaskId else null
         val request = microPythonSqlGateway.buildPlannerRequest(routedText, forcedTask)
         val response = MicroPythonEngine.catalogPlan(appContext, request)
         val route = response.optString("route")
@@ -676,6 +692,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             return JSONObject()
                 .put("plan", response)
                 .put("reply", response.optString("answer", "Could you clarify that?"))
+                .put("question", routedText)
                 .put("elapsed_ms", ((System.nanoTime() - started) / 1_000_000L).coerceAtLeast(0))
         }
         if (route != "SQL_QUERY") return null
@@ -687,6 +704,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         return JSONObject()
             .put("plan", response)
             .put("reply", reply)
+            .put("question", routedText)
             .put("total", result.optLong("total", 0L))
             .put("elapsed_ms", ((System.nanoTime() - started) / 1_000_000L).coerceAtLeast(0))
     }
