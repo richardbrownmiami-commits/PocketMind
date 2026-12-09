@@ -237,7 +237,11 @@ def _match_catalog(raw, learned, disabled):
                     except Exception:
                         saved_slots = None
                 if isinstance(saved_slots, list) and saved_slots:
+                    if not _any([slot in ("TIME", "ACTOR", "SOURCE", "TEXT", "DURATION") for slot in saved_slots]):
+                        continue
                     learned_task["slots"] = saved_slots
+                if not _task_schema_supported(learned_task):
+                    continue
                 return learned_task, 1.0
 
     if _PM_CATALOG is None:
