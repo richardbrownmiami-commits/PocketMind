@@ -155,7 +155,7 @@ class TaskMatcher(private val catalog: TaskCatalog) {
 
     private fun hasCue(raw: String, slot: String): Boolean = when (slot) {
         "TIME" -> Regex("(?i)\\b(today|yesterday|tonight|last|past|since|between|morning|evening|noon)\\b").containsMatchIn(raw)
-        "ACTOR" -> Regex("(?i)\\b(from|by|with|on|via)\\s+\\w+|\\bdid\\s+\\w+\\s+(call|text|message|ring)\\b|\\bwho\\s+did\\s+i\\s+(call|phone|text)\\b").containsMatchIn(raw)
+        "ACTOR" -> Regex("(?i)\\b(from|by|with|on|via)\\s+\\w+|\\bdid\\s+(?!anyone|someone|somebody|anybody)\\w+\\s+(call|text|message|ring)\\b|\\bwho\\s+did\\s+i\\s+(call|phone|text)\\b").containsMatchIn(raw)
         "SOURCE" -> Regex("(?i)\\b(from|by|with|on|via)\\s+\\w+|\\b(?:did|what did)\\s+\\w+\\s+(notify|alert|message)\\b|\\b\\w+\\s+(?:alerts?|notifications?)\\b").containsMatchIn(raw)
         "TEXT" -> Regex("(?i)\\b(containing|about|with the word|regarding|mention|find|search)\\b").containsMatchIn(raw)
         "DURATION" -> Regex("(?i)\\b\\d+\\s*(seconds?|secs?|minutes?|mins?|hours?|hrs?)\\b").containsMatchIn(raw)
