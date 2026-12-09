@@ -253,8 +253,12 @@ class SlotExtractor(private val dao: PocketMindDao, private val clock: Clock = C
     private fun resolve(candidate: String?, names: List<String>): String? {
         if (candidate.isNullOrBlank()) return null
         names.firstOrNull { norm(it) == norm(candidate) }?.let { return it }
-        names.firstOrNull { norm(it).contains(norm(candidate)) || norm(candidate).contains(norm(it)) }?.let { return it }
-        return names.filter { distance(norm(it), norm(candidate)) <= 1 }.minByOrNull { distance(norm(it), norm(candidate)) }
+        return names.filter { candidateKey ->
+            val candidateNorm = norm(candidate)
+            val nameNorm = norm(candidateKey)
+            candidateNorm.isNotBlank() && nameNorm.isNotBlank() &&
+                distance(nameNorm, candidateNorm) <= 1
+        }.minByOrNull { distance(norm(it), norm(candidate)) }
     }
     private fun closest(candidate: String?, names: List<String>): List<String> =
         if (candidate.isNullOrBlank()) names.take(3) else names.sortedBy { distance(norm(it), norm(candidate)) }.take(3)
