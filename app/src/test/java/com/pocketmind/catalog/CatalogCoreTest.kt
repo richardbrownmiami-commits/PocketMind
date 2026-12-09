@@ -90,6 +90,8 @@ class CatalogCoreTest {
         val calculator = CatalogToolArguments.build("calculator", "calculate 12 times 15")
         assertEquals(null, calculator.second)
         assertEquals("12 * 15", calculator.first.getString("expression"))
+        val percent = CatalogToolArguments.build("calculator", "what is 15 percent of 2400")
+        assertEquals("15 % of 2400", percent.first.getString("expression"))
 
         val timer = CatalogToolArguments.build("timer_create", "start a 30 second timer")
         assertEquals(null, timer.second)
@@ -103,6 +105,8 @@ class CatalogCoreTest {
         val alarm = CatalogToolArguments.build("alarm_create", "set an alarm at 6:30 am")
         assertEquals(null, alarm.second)
         assertEquals("6:30 am", alarm.first.getString("when"))
+        val tomorrowAlarm = CatalogToolArguments.build("alarm_create", "set an alarm tomorrow at 6:30 am")
+        assertEquals("tomorrow at 6:30 am", tomorrowAlarm.first.getString("when"))
 
         val memory = CatalogToolArguments.build("memory_save", "remember that wifi password is on the fridge")
         assertEquals(null, memory.second)
