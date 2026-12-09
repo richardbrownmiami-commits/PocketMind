@@ -76,6 +76,21 @@ class PythonCatalogTests(unittest.TestCase):
         self.assertEqual(plan["route"], "SQL_QUERY")
         self.assertEqual(plan["task_id"], "calls_last")
 
+    def test_saved_template_reuses_sql_for_new_actor_and_time_slots(self):
+        first = catalog.catalog_plan(self.request(
+            "show calls from Alice yesterday",
+            selected_task_id="calls_by_person"
+        ))
+        learned = first["learn_template"]
+        second = catalog.catalog_plan(self.request(
+            "show calls from Bob today",
+            learned_templates=[learned]
+        ))
+        self.assertEqual(second["route"], "SQL_QUERY")
+        self.assertEqual(second["task_id"], "calls_by_person")
+        self.assertEqual(second["slots"]["actor"], "Bob")
+        self.assertEqual(second["confidence"], 1.0)
+
     def test_python_renders_rows_returned_by_room(self):
         plan = catalog.catalog_plan(self.request(
             "show missed calls yesterday",
