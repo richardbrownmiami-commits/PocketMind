@@ -184,6 +184,8 @@ def _extract_after(raw, markers, known):
     if not candidate:
         return None
     candidate = candidate[:64]
+    if candidate.lower() in ("person", "someone", "somebody", "anyone", "anybody", "contact", "app", "application"):
+        return None
     for name in known or []:
         if str(name).lower() == candidate.lower():
             return str(name)
@@ -205,10 +207,33 @@ def _time_bounds(raw, now_ms, offset_minutes, time_hint=None):
     day = local_now - (local_now % 86400000)
     since = None
     until = None
-    if "today" in text:
+    if "day before yesterday" in text:
+        since, until = day - 2 * 86400000 - offset, day - 86400000 - 1 - offset
+    elif "today" in text:
         since, until = day - offset, day + 86400000 - 1 - offset
+    elif "yesterday evening" in text:
+        since, until = day - 86400000 + 18 * 3600000 - offset, day - 1 - offset
+    elif "yesterday morning" in text:
+        since, until = day - 86400000 - offset, day - 86400000 + 12 * 3600000 - 1 - offset
+    elif "last night" in text:
+        since, until = day - 86400000 + 18 * 3600000 - offset, day + 6 * 3600000 - 1 - offset
     elif "yesterday" in text:
         since, until = day - 86400000 - offset, day - 1 - offset
+    elif "this morning" in text:
+        since, until = day - offset, min(int(now_ms), day + 12 * 3600000 - 1 - offset)
+    elif "this afternoon" in text:
+        since, until = day + 12 * 3600000 - offset, min(int(now_ms), day + 18 * 3600000 - 1 - offset)
+    elif "this evening" in text or "tonight" in text:
+        since, until = day + 18 * 3600000 - offset, day + 86400000 - 1 - offset
+    elif "since morning" in text:
+        since, until = day + 6 * 3600000 - offset, int(now_ms)
+    elif "this week" in text or "last week" in text:
+        weekday = ((day // 86400000) + 3) % 7
+        week_start = day - weekday * 86400000
+        if "last week" in text:
+            since, until = week_start - 7 * 86400000 - offset, week_start - 1 - offset
+        else:
+            since, until = week_start - offset, int(now_ms)
     else:
         words = text.split()
         for i in range(len(words) - 2):
@@ -355,10 +380,12 @@ def catalog_plan(request):
     time_hint = legacy_query.get("time_hint") if isinstance(legacy_query, dict) else None
     since, until = _time_bounds(raw, request.get("now_ms", 0), request.get("timezone_offset_minutes", 0), time_hint)
     slots["since"], slots["until"] = since, until
-    for phrase in ("day before yesterday", "yesterday", "today", "last night", "last week", "this week", "last month", "this month", "tonight", "this morning", "this afternoon", "this evening"):
+    for phrase in ("day before yesterday", "yesterday evening", "yesterday morning", "yesterday", "today", "last night", "last week", "this week", "last month", "this month", "tonight", "this morning", "this afternoon", "this evening"):
         if phrase in raw.lower():
             slots["time_text"] = " " + phrase
             break
+    if not slots.get("time_text") and time_hint:
+        slots["time_text"] = " " + str(time_hint)
     if "time_text" not in slots:
         slots["time_text"] = ""
     if "ACTOR" in task.get("slots", []):
