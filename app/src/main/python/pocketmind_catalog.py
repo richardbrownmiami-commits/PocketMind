@@ -95,12 +95,13 @@ def _match_catalog(raw, learned, disabled):
         for item in learned or []:
             if not isinstance(item, dict) or item.get("task_id") != task.get("id"):
                 continue
+            task_slots = task.get("slots", [])
             rough_slots = {
-                "actor": _extract_after(raw, (" from ", " by ", " with ", " of "), []),
-                "source": _extract_after(raw, (" from ", " on ", " via "), []),
-                "text": _extract_after(raw, (" containing ", " with the word ", " about ", " regarding ", " mention ", " search for ", " find "), [])
+                "actor": _extract_after(raw, (" from ", " by ", " with ", " of "), []) if "ACTOR" in task_slots else None,
+                "source": _extract_after(raw, (" from ", " on ", " via "), []) if "SOURCE" in task_slots else None,
+                "text": _extract_after(raw, (" containing ", " with the word ", " about ", " regarding ", " mention ", " search for ", " find "), []) if "TEXT" in task_slots else None
             }
-            rough_since, rough_until = _time_bounds(raw, 0, 0)
+            rough_since, rough_until = _time_bounds(raw, 0, 0) if "TIME" in task_slots else (None, None)
             rough_slots["since"], rough_slots["until"] = rough_since, rough_until
             if item.get("normalized_question") == _learning_pattern(raw, rough_slots):
                 return task, 1.0
@@ -221,8 +222,19 @@ def _learning_pattern(raw, slots):
         if candidate:
             value = value.replace(_norm(candidate), marker)
     if slots.get("since") is not None or slots.get("until") is not None:
-        for phrase in ("day before yesterday", "yesterday", "today", "last night", "last week", "this week", "last month", "this month"):
+        for phrase in ("day before yesterday", "yesterday evening", "yesterday morning", "yesterday", "today", "last night", "last week", "this week", "last month", "this month", "this morning", "this afternoon", "this evening", "tonight"):
             value = value.replace(phrase, "<time>")
+        words = value.split()
+        abstracted = []
+        index = 0
+        while index < len(words):
+            if index + 2 < len(words) and words[index] in ("last", "past") and words[index + 1].isdigit() and words[index + 2].rstrip("s") in ("minute", "hour", "day"):
+                abstracted.append("<time>")
+                index += 3
+            else:
+                abstracted.append(words[index])
+                index += 1
+        value = " ".join(abstracted)
     return " ".join(value.split())
 
 def _build_query(sql, slots):
