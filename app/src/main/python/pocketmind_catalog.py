@@ -102,6 +102,10 @@ def _task_schema_supported(task):
             return False
     return True
 
+def _is_alnum(character):
+    code = ord(character)
+    return (48 <= code <= 57) or (65 <= code <= 90) or (97 <= code <= 122)
+
 def _any(values):
     for value in values:
         if value:
@@ -388,7 +392,7 @@ def _build_query(sql, slots):
     while i < len(sql):
         if sql[i] == ":":
             j = i + 1
-            while j < len(sql) and (sql[j].isalnum() or sql[j] == "_"):
+            while j < len(sql) and (_is_alnum(sql[j]) or sql[j] == "_"):
                 j += 1
             name = ""
             name_index = i + 1
