@@ -130,16 +130,18 @@ def make_db() -> sqlite3.Connection:
     db.executescript(view_sql)
     return db
 
-def validate_sql() -> tuple[int,list[str]]:
+def validate_sql() -> tuple[int,int,list[str]]:
     db=make_db()
     failures=[]
     sql_count=0
+    count_sql_count=0
     for task in TASKS:
         if task["kind"]!="sql": continue
         sql_count+=1
         for field in ("sql","count_sql"):
             sql=task.get(field)
             if not sql: continue
+            if field=="count_sql": count_sql_count+=1
             params=set(re.findall(r":([a-zA-Z][a-zA-Z0-9_]*)",sql))
             args={p:None for p in params}
             args.update({"since":None,"until":None,"actor":None,"source":None,"text":None})
@@ -164,7 +166,7 @@ def validate_sql() -> tuple[int,list[str]]:
             except Exception as exc:
                 failures.append(f"{task_id} seeded contract: {exc}")
     db.close()
-    return sql_count,failures
+    return sql_count,count_sql_count,failures
 
 def test_sets():
     held_out=[
@@ -198,7 +200,7 @@ def test_sets():
 def main() -> int:
     from build_catalog import validate
     validate(DATA)
-    sql_count,sql_failures=validate_sql()
+    sql_count,count_sql_count,sql_failures=validate_sql()
     held,fresh,chat=test_sets()
     examples=[(e,t["id"]) for t in TASKS for e in t["examples"]]
     example_ok=sum(1 for q,expected in examples if match(q)["task"]==expected and match(q)["band"]=="auto")
@@ -227,7 +229,8 @@ def main() -> int:
     report=[
       "# Catalog validation report","",
       f"- Catalog tasks: {len(TASKS)} (SQL: {sql_count}, tools: {sum(t['kind']=='tool' for t in TASKS)}, web: {sum(t['kind']=='web' for t in TASKS)})",
-      f"- SQL templates executed: {sql_count} main templates; failures: {len(sql_failures)}",
+      f"- SQL tasks with count queries: {count_sql_count}/{sql_count}",
+      f"- SQL templates executed: {sql_count + count_sql_count} total ({sql_count} main + {count_sql_count} count); failures: {len(sql_failures)}",
       f"- Built-in examples auto-matched: {example_ok}/{len(examples)}",
       f"- Held-out auto-matches: {held_ok}/{len(held)}",
       f"- Fresh data/tool auto-matches: {fresh_ok}/{len(fresh)}",
