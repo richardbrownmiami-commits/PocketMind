@@ -165,6 +165,51 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     }
                     logCatalogDecision(text, match, route, elapsed,
                         if (route.unknown) "catalog_unknown" else "catalog_fallback")
+                    if (match?.task?.kind == "tool" && match.score >= catalog.autoRunThreshold) {
+                        val (arguments, missing) = catalogToolArguments(match.task.id, text)
+                        if (missing != null) {
+                            val promptId = dao.insertChatMessage(ChatMessageEntity(role = "user", source = "local", content = text))
+                            dao.insertChatMessage(ChatMessageEntity(role = "assistant", source = "local", content = missing))
+                            _status.value = "More information needed for " + match.task.title.lowercase()
+                            logCatalogDecision(text, match, route, elapsed, "catalog_tool_needs_input")
+                            return@launch
+                        }
+                        val toolName = match.task.tool ?: error("Catalog tool name is missing")
+                        val permission = toolRegistry.permissionFor(toolName)
+                            ?: error("Catalog tool is not registered: " + toolName)
+                        val requiresConfirmation = permission == com.pocketmind.ToolPermission.LOCAL_WRITE
+                        val approved = if (requiresConfirmation) {
+                            val deferred = CompletableDeferred<Boolean>()
+                            confirmationResult = deferred
+                            _confirmation.value = "PocketMind wants to run " + match.task.title + ":\n\n" + arguments.toString(2)
+                            try { deferred.await() } finally {
+                                if (confirmationResult === deferred) confirmationResult = null
+                                _confirmation.value = null
+                            }
+                        } else true
+                        val result = if (approved) toolRegistry.execute(toolName, arguments, confirmed = requiresConfirmation)
+                            else com.pocketmind.ToolResult.failure("Cancelled by user")
+                        val data = JSONObject(result.json).optJSONObject("data") ?: JSONObject()
+                        val reply = when {
+                            !approved -> "Cancelled. No changes were made."
+                            !result.succeeded -> "I couldn't complete " + match.task.title.lowercase() + ": " +
+                                JSONObject(result.json).optString("error", "invalid details")
+                            match.task.id == "calculator" -> "The answer is " + data.optString("result", "unavailable") + "."
+                            match.task.id == "memory_recall" -> if (data.optBoolean("found")) "I remember: " + data.optString("value")
+                                else "I don't have a saved note matching that phrase."
+                            match.task.id == "memory_save" -> "Saved that note on this device."
+                            match.task.id == "timer_create" -> "Timer started for " + arguments.optInt("minutes") + " minute(s)."
+                            match.task.id == "alarm_create" -> "Alarm saved on this device."
+                            match.task.id == "reminder_create" -> "Reminder saved on this device."
+                            else -> match.task.title + " completed."
+                        }
+                        dao.insertChatMessage(ChatMessageEntity(role = "user", source = "local", content = text))
+                        dao.insertChatMessage(ChatMessageEntity(role = "assistant", source = "local", content = reply))
+                        logCatalogDecision(text, match, route, elapsed, if (result.succeeded) "catalog_tool" else "catalog_tool_error")
+                        lastFailedMessage = null
+                        _status.value = if (result.succeeded) "Catalog tool completed locally" else "Catalog tool failed"
+                        return@launch
+                    }
                     if (match?.task?.kind == "web" && match.score >= catalog.autoRunThreshold) {
                         val query = if (match.task.id == "wikipedia") "Wikipedia " + text else text
                         val webResult = toolRegistry.execute("web_search", JSONObject().put("query", query))
@@ -387,6 +432,67 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 _status.value = "Request failed: " + (e.message ?: "unknown error").take(180)
                 settings.edit().putString("last_provider_error", _status.value).apply()
             } finally { _sending.value = false }
+        }
+    }
+
+    private fun catalogToolArguments(taskId: String, raw: String): Pair<JSONObject, String?> {
+        val text = raw.trim()
+        fun capture(pattern: String): String? =
+            Regex(pattern, RegexOption.IGNORE_CASE).find(text)?.groupValues?.getOrNull(1)?.trim()
+                ?.trimEnd('?', '.', ',', '!')
+        return when (taskId) {
+            "calculator" -> {
+                var expression = text.replace(Regex("(?i)^(?:please\\s+)?(?:calculate|compute|what is|how much is)\\s+"), "")
+                    .replace(Regex("(?i)\\bplus\\b"), "+")
+                    .replace(Regex("(?i)\\bminus\\b"), "-")
+                    .replace(Regex("(?i)\\b(?:times|multiplied by)\\b"), "*")
+                    .replace(Regex("(?i)\\b(?:divided by|over)\\b"), "/")
+                    .trim().trimEnd('?', '.', '!')
+                if (expression.isBlank()) return JSONObject() to "What expression should I calculate?"
+                JSONObject().put("expression", expression) to null
+            }
+            "reminder_create" -> {
+                val whenText = capture("\\b(in\\s+\\d+\\s+(?:minutes?|hours?)|(?:today|tomorrow)\\s+at\\s+\\d{1,2}(?::\\d{2})?\\s*(?:am|pm)|\\d{1,2}(?::\\d{2})?\\s*(?:am|pm)|(?:on\\s+)?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday))\\b")
+                val title = capture("\\bto\\s+(.+?)(?=\\s+(?:in\\s+\\d+|today|tomorrow|on\\s+(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday))\\b|$)")
+                    ?: capture("\\breminder\\s+for\\s+(.+?)(?=\\s+(?:today|tomorrow)\\b|$)")
+                if (title.isNullOrBlank()) JSONObject() to "What should I remind you about?"
+                else if (whenText.isNullOrBlank()) JSONObject() to "When should I remind you?"
+                else JSONObject().put("title", title.take(120)).put("when", whenText) to null
+            }
+            "alarm_create" -> {
+                val whenText = capture("\\b(?:at|for)\\s+((?:(?:today|tomorrow)\\s+)?\\d{1,2}(?::\\d{2})?\\s*(?:am|pm))\\b")
+                if (whenText.isNullOrBlank()) JSONObject() to "What time should I set the alarm? Include AM or PM."
+                else JSONObject().put("label", "Alarm").put("when", whenText) to null
+            }
+            "timer_create" -> {
+                val duration = Regex("(?i)\\b(\\d{1,6})\\s*(seconds?|secs?|minutes?|mins?|hours?|hrs?)\\b").find(text)
+                val amount = duration?.groupValues?.get(1)?.toLongOrNull()
+                val unit = duration?.groupValues?.get(2)?.lowercase().orEmpty()
+                val minutes = amount?.let {
+                    when {
+                        unit.startsWith("hour") || unit.startsWith("hr") -> it * 60
+                        unit.startsWith("sec") -> (it + 59) / 60
+                        else -> it
+                    }
+                }
+                if (minutes == null || minutes !in 1..10080) JSONObject() to "How many minutes should the timer run for?"
+                else JSONObject().put("minutes", minutes.toInt()).put("label", "Timer") to null
+            }
+            "memory_save" -> {
+                val value = capture("\\b(?:remember that|save this note|note that|keep in mind|make a note)\\s+(.+)")
+                if (value.isNullOrBlank()) JSONObject() to "What should I remember?"
+                else {
+                    val key = value.substringBefore(Regex("\\s+(?:is|=|:|means)\\s+")).trim().take(80).ifBlank { value.take(80) }
+                    JSONObject().put("key", key).put("value", value.take(500)) to null
+                }
+            }
+            "memory_recall" -> {
+                val key = capture("\\b(?:about|regarding)\\s+(.+)")
+                    ?: capture("\\b(?:recall|remember)\\s+(.+)")
+                if (key.isNullOrBlank()) JSONObject() to "Which saved note should I look up?"
+                else JSONObject().put("key", key.take(80)) to null
+            }
+            else -> JSONObject() to "I can't safely prepare the details for that task yet."
         }
     }
 
