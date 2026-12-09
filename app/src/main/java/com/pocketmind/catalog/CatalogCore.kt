@@ -155,7 +155,7 @@ class TaskMatcher(private val catalog: TaskCatalog) {
             CatalogMatch(task, score, matchedWeight, groups,
                 if (score >= catalog.autoRunThreshold) "auto" else if (score >= catalog.askThreshold) "ask" else "unknown")
         }.sortedWith(compareByDescending<CatalogMatch> { it.score }.thenByDescending { it.matchedWeight }
-            .thenByDescending { it.matchedGroups }.thenBy { it.task.id }).take(limit)
+            .thenByDescending { it.matchedGroups }.thenBy { it.task.id }).take(limit).toList()
     }
 
     private fun hasCue(raw: String, slot: String): Boolean = when (slot) {
