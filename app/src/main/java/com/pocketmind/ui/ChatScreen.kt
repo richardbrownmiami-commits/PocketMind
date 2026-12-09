@@ -187,7 +187,8 @@ fun ChatScreen(viewModel: ChatViewModel) {
             confirmButton = { TextButton(onClick = { selectedHow = null }) { Text("Close") } }
         )
     }
-\n    confirmation?.let { prompt ->
+
+    confirmation?.let { prompt ->
         AlertDialog(
             onDismissRequest = { viewModel.resolveConfirmation(false) },
             title = { Text("Confirm local action") },
