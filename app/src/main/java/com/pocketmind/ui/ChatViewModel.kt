@@ -20,6 +20,8 @@ import com.pocketmind.ReminderAlarmScheduler
 import com.pocketmind.ToolRegistry
 import com.pocketmind.WebToolService
 import com.pocketmind.catalog.CatalogMatch
+import com.pocketmind.catalog.CatalogFollowUpResolver
+import com.pocketmind.catalog.CatalogCompoundSplitter
 import com.pocketmind.catalog.CatalogRouter
 import com.pocketmind.catalog.TaskCatalog
 import com.pocketmind.catalog.TaskMatcher
