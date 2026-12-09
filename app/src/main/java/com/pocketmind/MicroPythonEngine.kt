@@ -43,7 +43,14 @@ internal object MicroPythonEngine {
                         val catalogJson = app.assets.open("task_catalog.json").bufferedReader(Charsets.UTF_8).use { it.readText() }
                         val bootstrap = catalogSource + "\n" + engineSource +
                             "\nload_catalog(" + JSONObject.quote(catalogJson) + ")\n"
-                        check(runtime.nativeInit(bootstrap)) { "Embedded MicroPython could not load the engine and task catalogue" }
+                        if (!runtime.nativeInit(bootstrap)) {
+                            val detail = runtime.nativeLastError()
+                                ?.trim()
+                                ?.takeIf { it.isNotEmpty() }
+                                ?.take(1200)
+                                ?: "MicroPython returned no startup diagnostic."
+                            error("Embedded MicroPython startup failed: $detail")
+                        }
                         initialized = true
                     }
                     val raw = runtime.nativePlan(escapeNonAsciiJson(request.toString()))
@@ -59,6 +66,7 @@ internal object MicroPythonEngine {
 }
 private class MicroPythonRuntime {
     external fun nativeInit(source: String): Boolean
+    external fun nativeLastError(): String?
     external fun nativePlan(requestJson: String): String?
     external fun nativeShutdown()
     companion object { init { System.loadLibrary("pocketmind_micropython") } }
