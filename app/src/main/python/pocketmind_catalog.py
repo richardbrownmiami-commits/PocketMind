@@ -410,9 +410,15 @@ def catalog_plan(request):
     if "time_text" not in slots:
         slots["time_text"] = ""
     if "ACTOR" in task.get("slots", []):
-        slots["actor"] = (legacy_query.get("actor") if isinstance(legacy_query, dict) else None) or _extract_after(raw, (" from ", " by ", " with ", " of "), known_actors)
+        resolved_actor = _extract_after(raw, (" from ", " by ", " with ", " of "), known_actors)
+        if resolved_actor is None and not known_actors and isinstance(legacy_query, dict):
+            resolved_actor = legacy_query.get("actor")
+        slots["actor"] = resolved_actor
     if "SOURCE" in task.get("slots", []):
-        slots["source"] = (legacy_query.get("source") if isinstance(legacy_query, dict) else None) or _extract_after(raw, (" from ", " on ", " via "), known_sources)
+        resolved_source = _extract_after(raw, (" from ", " on ", " via "), known_sources)
+        if resolved_source is None and not known_sources and isinstance(legacy_query, dict):
+            resolved_source = legacy_query.get("source")
+        slots["source"] = resolved_source
     if "TEXT" in task.get("slots", []):
         slots["text"] = (legacy_query.get("text") if isinstance(legacy_query, dict) else None) or _extract_after(raw, (" containing ", " with the word ", " about ", " regarding ", " mention ", " search for ", " find "), [])
     missing = None
