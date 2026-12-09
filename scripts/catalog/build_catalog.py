@@ -34,6 +34,8 @@ def validate(data: dict) -> None:
             if not group.get("words"):
                 raise ValueError(f"{task_id} contains an empty keyword group")
         if kind == "sql":
+            if not task.get("count_sql"):
+                raise ValueError(f"{task_id} must define a count_sql template")
             for key in ("sql", "count_sql"):
                 sql = task.get(key)
                 if not sql:
