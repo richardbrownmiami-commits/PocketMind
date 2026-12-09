@@ -56,6 +56,8 @@ fun ChatScreen(viewModel: ChatViewModel) {
     var draft by remember { mutableStateOf("") }
     var menuExpanded by remember { mutableStateOf(false) }
     var selectedHow by remember { mutableStateOf<CatalogMessageInfo?>(null) }
+    var feedbackTarget by remember { mutableStateOf<Long?>(null) }
+    var feedbackNote by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
 
     LaunchedEffect(messages.size, sending) {
@@ -111,7 +113,7 @@ fun ChatScreen(viewModel: ChatViewModel) {
                                 catalogMessages[message.id]?.let { info ->
                                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                         TextButton(onClick = { viewModel.submitCatalogFeedback(message.id, true) }) { Text("✓") }
-                                        TextButton(onClick = { viewModel.submitCatalogFeedback(message.id, false) }) { Text("✗") }
+                                        TextButton(onClick = { feedbackTarget = message.id; feedbackNote = "" }) { Text("✗") }
                                         TextButton(onClick = { selectedHow = info }) { Text("How?") }
                                     }
                                     if (info.followUpButtons.isNotEmpty()) {
@@ -229,6 +231,36 @@ fun ChatScreen(viewModel: ChatViewModel) {
                 ) { Text("Send") }
             }
         }
+    }
+
+    feedbackTarget?.let { messageId ->
+        AlertDialog(
+            onDismissRequest = { feedbackTarget = null; feedbackNote = "" },
+            title = { Text("What was wrong?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Optional note — this is stored in the redacted local decision log.")
+                    OutlinedTextField(
+                        value = feedbackNote,
+                        onValueChange = { feedbackNote = it.take(500) },
+                        label = { Text("Feedback note (optional)") },
+                        minLines = 2,
+                        maxLines = 4,
+                        modifier = Modifier.fillMaxWidth().testTag("catalog_feedback_note")
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.submitCatalogFeedback(messageId, false, feedbackNote)
+                    feedbackTarget = null
+                    feedbackNote = ""
+                }, modifier = Modifier.testTag("catalog_feedback_submit")) { Text("Send feedback") }
+            },
+            dismissButton = {
+                TextButton(onClick = { feedbackTarget = null; feedbackNote = "" }) { Text("Cancel") }
+            }
+        )
     }
 
     selectedHow?.let { info ->
