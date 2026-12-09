@@ -459,16 +459,6 @@ object CatalogFollowUpResolver {
             return CatalogFollowUp((base + " from " + fromOnly.groupValues[1].trim()).trim(), task)
         }
 
-        if (missingSlot in setOf("ACTOR", "SOURCE") && input.length <= 60 &&
-            !Regex("(?i)\\b(?:calls?|texts?|messages?|notifications?|alerts?|reminders?|alarms?|timers?)\\b").containsMatchIn(input)
-        ) {
-            val base = filterPattern.replace(previous, " ").replace(Regex("\\s+"), " ").trim().trimEnd('?', '.', ',')
-            return CatalogFollowUp((base + " from " + input).trim(), task)
-        }
-        if (missingSlot == "TEXT" && input.length <= 120) {
-            return CatalogFollowUp((previous + " containing " + input).trim(), task)
-        }
-
         if (Regex("(?i)^(?:(?:just|only)\\s+)?(?:missed\\s+ones|missed\\s+calls?)$").matches(input) && task.startsWith("calls_")) {
             val filter = filterPattern.find(previous)?.value?.trim().orEmpty()
             val time = timePattern.find(previous)?.value.orEmpty()
@@ -491,6 +481,16 @@ object CatalogFollowUpResolver {
                 return CatalogFollowUp(listOf("how many missed calls", inheritedFilter, inheritedTime).filter { it.isNotBlank() }.joinToString(" "), "calls_missed_count")
             input.equals("show them", true) && task == "calls_missed_count" ->
                 return CatalogFollowUp(listOf("show missed calls", inheritedFilter, inheritedTime).filter { it.isNotBlank() }.joinToString(" "), "calls_missed_list")
+        }
+
+        if (missingSlot in setOf("ACTOR", "SOURCE") && input.length <= 60 &&
+            !Regex("(?i)\\b(?:calls?|texts?|messages?|notifications?|alerts?|reminders?|alarms?|timers?)\\b").containsMatchIn(input)
+        ) {
+            val base = filterPattern.replace(previous, " ").replace(Regex("\\s+"), " ").trim().trimEnd('?', '.', ',')
+            return CatalogFollowUp((base + " from " + input).trim(), task)
+        }
+        if (missingSlot == "TEXT" && input.length <= 120) {
+            return CatalogFollowUp((previous + " containing " + input).trim(), task)
         }
 
         if (Regex("(?i)^(?:and\\s+)?how\\s+many(?:\\s+more)?$").matches(input)) {
