@@ -564,3 +564,23 @@ Run the full build workflow and resolve any Python, MicroPython, Kotlin, or Robo
 - Implement the matcher, slot parser, fixed SQL templates and safe parameter binding, answer renderer, router, feedback and task settings UI.
 - Add migration/fresh-install tests, catalog oracle/reference reports, and CI catalog gates.
 - Remove release/emulator/screenshot jobs per the debug-only validation scope after the catalog CI gate is in place.
+
+
+## CI correction and debug-only build scope — 2026-12-09
+
+### First catalog-foundation CI failure
+- Run [48271142434](https://github.com/richardbrownmiami-commits/PocketMind/actions/runs/48271142434) passed all 30 CPython tests and the pinned MicroPython host-runtime smoke test.
+- Kotlin KSP then rejected the initial catalog DAO shape: it attempted to validate the new `events` view as a compile-time Room table and could not map a suspend Cursor return.
+- Corrected the DAO: the raw-query Cursor entry point is synchronous (callers must invoke it off the main thread), and distinct source/actor lookups use Room-verifiable base-table SQL instead of referring to the runtime-created view.
+- The migration/fresh-install tests for v4-to-v5 and the events view were added before the failed run. The next CI run is the gate for both compilation and those tests.
+
+### Debug-only workflow correction
+- Removed the release workflow file from `mei-mei`.
+- Removed release APK assembly/verification/artifact upload, v* tag triggers, emulator job, and screenshot-placeholder upload from the branch build workflow.
+- The branch build now validates and uploads only `app-debug.apk` plus test/build reports.
+- Android `versionCode` now uses `GITHUB_RUN_NUMBER` in CI, with the existing local fallback retained.
+
+### Validation state
+- Latest branch head: `ed5cec361bf2511d7644087d4f2cd80709d4c353`.
+- CI run [48272213743](https://github.com/richardbrownmiami-commits/PocketMind/actions/runs/48272213743) is running. No passing APK is claimed yet.
+- A fixed checked-in debug keystore has not been added; CI still uses Gradle's default debug signing until a stable key can be safely installed. Therefore update-install continuity across separate hosted runners is not yet guaranteed.
