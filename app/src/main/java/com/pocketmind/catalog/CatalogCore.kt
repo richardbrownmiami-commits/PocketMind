@@ -572,8 +572,19 @@ object CatalogCompoundSplitter {
     )
 
     fun split(raw: String): List<String> {
-        val pieces = raw.split(Regex("(?i)\\s+(?:and|also|plus|then|&)\\s+"))
-            .map { it.trim().trimEnd('?', '.', ',', '!') }
+        val connector = Regex("(?i)\\s+(?:and|also|plus|then|&)\\s+")
+        val rawPieces = mutableListOf<String>()
+        var segmentStart = 0
+        connector.findAll(raw).forEach { match ->
+            val left = raw.substring(segmentStart, match.range.first)
+            val lastBetween = left.lastIndexOf("between", ignoreCase = true)
+            val lastAnd = left.lastIndexOf("and", ignoreCase = true)
+            if (lastBetween > lastAnd) return@forEach
+            rawPieces += left
+            segmentStart = match.range.last + 1
+        }
+        rawPieces += raw.substring(segmentStart)
+        val pieces = rawPieces.map { it.trim().trimEnd('?', '.', ',', '!') }
             .filter { it.isNotBlank() && typePattern.containsMatchIn(it) }
         if (pieces.size < 2) return emptyList()
         val inheritedTime = timePattern.find(raw)?.value
