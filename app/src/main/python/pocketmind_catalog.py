@@ -73,10 +73,7 @@ def _build_schema_catalog(schema, event_types):
         event_type = str(item)
         if event_type not in unique_event_types:
             unique_event_types.append(event_type)
-    columns.sort()
-    unique_event_types.sort()
     table_names = list(schema.keys())
-    table_names.sort()
     return {
         "view": "events",
         "columns": columns,
@@ -101,6 +98,20 @@ def _task_schema_supported(task):
         if field in sql and field not in columns:
             return False
     return True
+
+def _min_value(left, right):
+    if left < right:
+        return left
+    return right
+
+def _max_value(values):
+    found = False
+    best = 0.0
+    for value in values:
+        if not found or value > best:
+            best = value
+            found = True
+    return best if found else 0.0
 
 def _is_digit(character):
     code = ord(character)
@@ -253,15 +264,17 @@ def _match_catalog(raw, learned, disabled):
             continue
         total_weight = 0.0
         hit_weight = 0.0
-        for index, group in enumerate(groups):
+        index = 0
+        for group in groups:
             weight = float(group.get("weight", 1.0))
             total_weight += weight
             if index < len(hits) and hits[index]:
                 hit_weight += weight
+            index += 1
         score = 0.85 * hit_weight / max(total_weight, 0.0001)
         examples = task.get("examples", [])
         if examples:
-            score += 0.15 * max([_jaccard(text, _norm(item)) for item in examples] or [0.0])
+            score += 0.15 * _max_value([_jaccard(text, _norm(item)) for item in examples])
         for group in task.get("not", []):
             words = group if isinstance(group, list) else [group]
             if _any([_phrase(text, word) for word in words]):
@@ -272,7 +285,7 @@ def _match_catalog(raw, learned, disabled):
         for need in task.get("needs", []):
             if not _cue(raw, need):
                 score *= 0.6
-        score = max(0.0, min(1.0, score))
+        score = _max_value([0.0, _min_value(1.0, score)])
         candidates.append((score, task))
     # Learned templates are matched above using their abstracted slot pattern.
     candidates.sort(key=lambda item: (-item[0], item[1].get("id", "")))
@@ -340,9 +353,9 @@ def _time_bounds(raw, now_ms, offset_minutes, time_hint=None):
     elif "yesterday" in text:
         since, until = day - 86400000 - offset, day - 1 - offset
     elif "this morning" in text:
-        since, until = day - offset, min(int(now_ms), day + 12 * 3600000 - 1 - offset)
+        since, until = day - offset, _min_value(int(now_ms), day + 12 * 3600000 - 1 - offset)
     elif "this afternoon" in text:
-        since, until = day + 12 * 3600000 - offset, min(int(now_ms), day + 18 * 3600000 - 1 - offset)
+        since, until = day + 12 * 3600000 - offset, _min_value(int(now_ms), day + 18 * 3600000 - 1 - offset)
     elif "this evening" in text or "tonight" in text:
         since, until = day + 18 * 3600000 - offset, day + 86400000 - 1 - offset
     elif "since morning" in text:
@@ -518,7 +531,7 @@ def catalog_plan(request):
                 task_id = "alarms_enabled"
             if task_id and task_id not in disabled:
                 task = _PM_TASKS.get(task_id)
-                score = max(score, 0.78)
+                score = _max_value([score, 0.78])
                 legacy_query = query
     if task is None or task.get("kind") != "sql" or score < float(thresholds.get("ask", 0.5)) or not _task_schema_supported(task):
         return {"route": "NO_MATCH", "confidence": score}
@@ -603,7 +616,7 @@ def catalog_answer(request):
         if minutes < 1440: return str(minutes // 60) + " hr ago"
         return str(minutes // 1440) + " days ago"
     formatted = []
-    for row_index in range(min(5, len(rows))):
+    for row_index in range(_min_value(5, len(rows))):
         row = rows[row_index]
         who = row.get("actor") or row.get("source") or "Unknown"
         parts = [str(who)]
