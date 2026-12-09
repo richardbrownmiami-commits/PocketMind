@@ -153,10 +153,10 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     val compoundRoutes = if (compoundParts.size >= 2) compoundParts.map { catalogRouter.route(it) } else emptyList()
                     val route = if (compoundRoutes.size >= 2 && compoundRoutes.all { it.handled && it.match?.task?.kind == "sql" }) {
                         val first = compoundRoutes.first()
-                        first.copy(reply = compoundRoutes.mapNotNull { it.reply }.joinToString("\\n\\n"))
+                        first.copy(reply = compoundRoutes.mapNotNull { it.reply }.joinToString("\n\n"))
                     } else catalogRouter.route(routedText, routedTaskId)
                     val match = route.match ?: route.suggestions.firstOrNull()
-                        ?: taskMatcher.match(text, 1).firstOrNull()
+                        ?: taskMatcher.match(routedText, 1).firstOrNull()
                     val elapsed = ((System.nanoTime() - startedAt) / 1_000_000L).coerceAtLeast(0)
                     if (route.suggestions.isNotEmpty() && selectedTaskId == null) {
                         pendingCatalogQuestion = routedText
@@ -170,16 +170,25 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                         val assistantId = dao.insertChatMessage(
                             ChatMessageEntity(role = "assistant", source = "local", content = route.reply.orEmpty())
                         )
-                        logCatalogDecision(routedText, route.match, route, elapsed, "catalog")
-                        route.match?.let { best ->
-                            settings.edit().putString("catalog_last_question", routedText)
+                        val isCompound = compoundRoutes.size >= 2 && compoundRoutes.all { it.handled && it.match?.task?.kind == "sql" }
+                        val lastRoute = if (isCompound) compoundRoutes.last() else route
+                        val lastQuestion = if (isCompound) compoundParts.last() else routedText
+                        if (isCompound) {
+                            compoundParts.zip(compoundRoutes).forEach { (part, partRoute) ->
+                                logCatalogDecision(part, partRoute.match, partRoute, (elapsed / compoundRoutes.size).coerceAtLeast(0), "catalog_compound")
+                            }
+                        } else {
+                            logCatalogDecision(routedText, route.match, route, elapsed, "catalog")
+                        }
+                        lastRoute.match?.let { best ->
+                            settings.edit().putString("catalog_last_question", lastQuestion)
                                 .putString("catalog_last_task", best.task.id)
-                                .putString("catalog_last_missing_slot", route.slots?.missing)
+                                .putString("catalog_last_missing_slot", lastRoute.slots?.missing)
                                 .apply()
                         }
                         val info = route.match?.let { best ->
                             CatalogMessageInfo(
-                                taskId = best.task.id, taskTitle = best.task.title, question = text,
+                                taskId = best.task.id, taskTitle = best.task.title, question = if (isCompound) compoundParts.first() else routedText,
                                 score = best.score, band = best.band,
                                 slotsJson = JSONObject().apply {
                                     route.slots?.let { slots ->
@@ -203,12 +212,12 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     logCatalogDecision(routedText, match, route, elapsed,
                         if (route.unknown) "catalog_unknown" else "catalog_fallback")
                     if (match?.task?.kind == "tool" && match.score >= catalog.autoRunThreshold) {
-                        val (arguments, missing) = com.pocketmind.catalog.CatalogToolArguments.build(match.task.id, text)
+                        val (arguments, missing) = com.pocketmind.catalog.CatalogToolArguments.build(match.task.id, routedText)
                         if (missing != null) {
                             dao.insertChatMessage(ChatMessageEntity(role = "user", source = "local", content = text))
                             dao.insertChatMessage(ChatMessageEntity(role = "assistant", source = "local", content = missing))
                             _status.value = "More information needed for " + match.task.title.lowercase()
-                            logCatalogDecision(text, match, route, elapsed, "catalog_tool_needs_input")
+                            logCatalogDecision(routedText, match, route, elapsed, "catalog_tool_needs_input")
                             return@launch
                         }
                         val toolName = match.task.tool ?: error("Catalog tool name is missing")
@@ -242,13 +251,13 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                         }
                         dao.insertChatMessage(ChatMessageEntity(role = "user", source = "local", content = text))
                         dao.insertChatMessage(ChatMessageEntity(role = "assistant", source = "local", content = reply))
-                        logCatalogDecision(text, match, route, elapsed, if (result.succeeded) "catalog_tool" else "catalog_tool_error")
+                        logCatalogDecision(routedText, match, route, elapsed, if (result.succeeded) "catalog_tool" else "catalog_tool_error")
                         lastFailedMessage = null
                         _status.value = if (result.succeeded) "Catalog tool completed locally" else "Catalog tool failed"
                         return@launch
                     }
                     if (match?.task?.kind == "web" && match.score >= catalog.autoRunThreshold) {
-                        val query = if (match.task.id == "wikipedia") "Wikipedia " + text else text
+                        val query = if (match.task.id == "wikipedia") "Wikipedia " + routedText else routedText
                         val webResult = toolRegistry.execute("web_search", JSONObject().put("query", query))
                         val data = JSONObject(webResult.json).optJSONObject("data") ?: JSONObject()
                         val rows = data.optJSONArray("results") ?: JSONArray()
