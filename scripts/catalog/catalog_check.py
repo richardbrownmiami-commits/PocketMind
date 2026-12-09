@@ -74,9 +74,14 @@ def match(raw: str) -> dict:
     scored=[]
     for task in TASKS:
         phrase_hits=[any(phrase_match(text,tokens,w) for w in g["words"]) for g in task.get("groups",[])]
-        if any(g.get("must") and not phrase_hits[i] for i,g in enumerate(task.get("groups",[]))): continue
-        slot_resolved={slot:cue(raw,slot) for slot in task.get("slots",[])}
-        hits=[phrase_hits[i] or (g.get("slot") and any(slot_resolved.values())) for i,g in enumerate(task.get("groups",[]))]
+        slots=task.get("slots",[])
+        slot_resolved={slot:cue(raw,slot) for slot in slots}
+        slot_group_slot=next((slot for slot in task.get("needs",[]) if slot in {"ACTOR","SOURCE","TEXT"}),None)
+        if slot_group_slot is None:
+            entity_slots=[slot for slot in slots if slot in {"ACTOR","SOURCE","TEXT"}]
+            slot_group_slot=entity_slots[0] if len(entity_slots)==1 else None
+        hits=[phrase_hits[i] or (g.get("slot") and slot_group_slot is not None and slot_resolved.get(slot_group_slot,False)) for i,g in enumerate(task.get("groups",[]))]
+        if any(g.get("must") and not hits[i] for i,g in enumerate(task.get("groups",[]))): continue
         weights=[float(g.get("weight",1)) for g in task.get("groups",[])]
         matched=sum(weights[i] for i,h in enumerate(hits) if h)
         total=max(sum(weights),0.0001)
@@ -88,7 +93,7 @@ def match(raw: str) -> dict:
             score-=float(DATA.get("global_not_penalty",.4))
         for need in task.get("needs",[]):
             if not cue(raw,need): score*=.6
-        groups=sum(1 for i,g in enumerate(task.get("groups",[])) if hits[i] or (g.get("slot") and any(cue(raw,s) for s in task.get("slots",[]))))
+        groups=sum(1 for hit in hits if hit)
         score=max(0,min(1,score))
         band="auto" if score>=AUTO else "ask" if score>=ASK else "unknown"
         scored.append((score,matched,groups,task["id"],band))
