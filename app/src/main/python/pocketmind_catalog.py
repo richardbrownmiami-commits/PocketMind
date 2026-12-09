@@ -440,6 +440,8 @@ def catalog_plan(request):
         task = _PM_TASKS[selected]
         if task.get("kind") != "sql":
             return {"route": "NO_MATCH", "confidence": 1.0}
+        if not _task_schema_supported(task):
+            return {"route": "SCHEMA_UNAVAILABLE", "message": "This query template needs columns that are not present in the Room events view."}
         score = 1.0
     else:
         task, score = _match_catalog(raw, learned, disabled)
@@ -502,7 +504,7 @@ def catalog_plan(request):
                 task = _PM_TASKS.get(task_id)
                 score = max(score, 0.78)
                 legacy_query = query
-    if task is None or task.get("kind") != "sql" or score < float(thresholds.get("ask", 0.5)):
+    if task is None or task.get("kind") != "sql" or score < float(thresholds.get("ask", 0.5)) or not _task_schema_supported(task):
         return {"route": "NO_MATCH", "confidence": score}
     known_actors = request.get("actors", [])
     known_sources = request.get("sources", [])
