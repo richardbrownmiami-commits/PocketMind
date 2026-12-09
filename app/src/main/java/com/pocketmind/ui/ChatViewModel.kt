@@ -53,7 +53,8 @@ data class CatalogMessageInfo(
     val rowCount: Long,
     val elapsedMs: Long,
     val missingSlot: String? = null,
-    val slotSuggestions: List<String> = emptyList()
+    val slotSuggestions: List<String> = emptyList(),
+    val followUpButtons: List<String> = emptyList()
 )
 
 class ChatViewModel(application: Application) : AndroidViewModel(application) {
@@ -112,6 +113,11 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         pendingCatalogQuestion = null
         _catalogSuggestions.value = emptyList()
         processText(question, selectedTaskId = null, bypassCatalog = true)
+    }
+
+    fun submitCatalogFollowUp(messageId: Long, buttonText: String) {
+        if (_catalogMessages.value[messageId] == null) return
+        processText(buttonText, selectedTaskId = null, bypassCatalog = false)
     }
 
     fun chooseCatalogSlotSuggestion(messageId: Long, candidate: String) {
@@ -201,7 +207,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                                 sqlText = route.query?.sql.orEmpty(), argCount = route.query?.argCount ?: 0,
                                 rowCount = route.query?.total ?: 0L, elapsedMs = elapsed,
                                 missingSlot = route.slots?.missing,
-                                slotSuggestions = route.slots?.suggestions.orEmpty()
+                                slotSuggestions = route.slots?.suggestions.orEmpty(),
+                                followUpButtons = best.task.buttons
                             )
                         }
                         if (info != null) _catalogMessages.value = _catalogMessages.value + (assistantId to info)
@@ -638,7 +645,19 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     fun resolveConfirmation(approved: Boolean) { confirmationResult?.takeIf { it.isActive }?.complete(approved); _confirmation.value = null }
     fun clearConversation() {
         if (_sending.value) return
-        viewModelScope.launch { dao.clearChatMessages(); lastFailedMessage = null; localConversationContext = null; microPythonContext = null; pendingCatalogQuestion = null; _catalogSuggestions.value = emptyList(); _catalogMessages.value = emptyMap(); _error.value = false; _status.value = "Conversation cleared" }
+        viewModelScope.launch {
+            dao.clearChatMessages()
+            lastFailedMessage = null
+            localConversationContext = null
+            microPythonContext = null
+            pendingCatalogQuestion = null
+            settings.edit().remove("catalog_last_question").remove("catalog_last_task")
+                .remove("catalog_last_missing_slot").apply()
+            _catalogSuggestions.value = emptyList()
+            _catalogMessages.value = emptyMap()
+            _error.value = false
+            _status.value = "Conversation cleared"
+        }
     }
     override fun onCleared() { confirmationResult?.cancel(); super.onCleared() }
 }
