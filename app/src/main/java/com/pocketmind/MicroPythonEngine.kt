@@ -21,7 +21,7 @@ internal object MicroPythonEngine {
                         initialized = true
                     }
                     val request = JSONObject().put("text", text).put("context", previous ?: JSONObject.NULL)
-                    val raw = runtime.nativePlan(request.toString()) ?: error("MicroPython returned no plan")
+                    val raw = runtime.nativePlan(escapeNonAsciiJson(request.toString())) ?: error("MicroPython returned no plan")
                     val response = JSONObject(raw)
                     check(response.optBoolean("ok")) { response.optString("error", "Invalid Python response") }
                     if (continuation.isActive) continuation.resume(response)
@@ -167,5 +167,13 @@ internal object MicroPythonPlanValidator {
         require(time==null||time in timeHints||Regex("^past [0-9]{1,5} (minutes?|hours?|days?)$").matches(time))
         val intent=LocalIntent(kind=kind,datePhrase=time,contact=actor?.takeIf{kind==LocalIntentKind.CALLS||kind==LocalIntentKind.SMS},callType=if(status=="MISSED")android.provider.CallLog.Calls.MISSED_TYPE else null,source=source?.takeIf{kind==LocalIntentKind.NOTIFICATIONS},unreadOnly=status=="UNREAD",action=action,searchText=searchText)
         return MicroPythonRoute.DeviceData(intent,JSONObject(p.toString()))
+    }
+}
+
+/** JNI NewStringUTF consumes modified UTF-8; keep JSON transport strictly ASCII. */
+internal fun escapeNonAsciiJson(value: String): String = buildString(value.length) {
+    value.forEach { char ->
+        if (char.code <= 0x7f) append(char)
+        else append("\\u").append(char.code.toString(16).padStart(4, '0'))
     }
 }
