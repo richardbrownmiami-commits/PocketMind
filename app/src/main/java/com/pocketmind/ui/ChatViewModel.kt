@@ -613,7 +613,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 querySpecsJson = querySpecs.toString(), sqlText = route.query?.sql.orEmpty().take(4000),
                 argCount = route.query?.argCount ?: 0,
                 resultCount = (route.query?.total ?: 0L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
-                answerSource = answerSource, elapsedMs = elapsedMs, error = error?.take(5000)
+                answerSource = answerSource, elapsedMs = elapsedMs, error = redact(error)?.take(5000)
             )
         )
         dao.trimAppLog()
