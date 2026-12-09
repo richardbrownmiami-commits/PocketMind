@@ -192,8 +192,14 @@ def _extract_after(raw, markers, known):
             return str(name)
     return candidate if not known else None
 
-def _time_bounds(raw, now_ms, offset_minutes):
-    text = raw.lower()
+def _time_bounds(raw, now_ms, offset_minutes, time_hint=None):
+    aliases = {
+        "आज": "today", "कल": "yesterday", "परसों": "day before yesterday",
+        "आज सुबह": "this morning", "आज दोपहर": "this afternoon", "कल रात": "last night",
+        "ਅੱਜ": "today", "ਕੱਲ੍ਹ": "yesterday", "ਅੱਜ ਸਵੇਰੇ": "this morning", "ਕੱਲ੍ਹ ਰਾਤ": "last night"
+    }
+    hint = aliases.get(time_hint, time_hint) if time_hint else None
+    text = (raw + " " + (hint or "")).lower()
     offset = int(offset_minutes or 0) * 60000
     local_now = int(now_ms) + offset
     day = local_now - (local_now % 86400000)
@@ -280,6 +286,7 @@ def catalog_plan(request):
     if not isinstance(disabled, list):
         disabled = []
     selected = request.get("selected_task_id")
+    legacy_query = None
     if selected and selected in _PM_TASKS and selected not in disabled:
         task = _PM_TASKS[selected]
         score = 1.0
@@ -287,11 +294,66 @@ def catalog_plan(request):
         task, score = _match_catalog(raw, learned, disabled)
     thresholds = _PM_CATALOG.get("thresholds", {})
     if task is None or task.get("kind") != "sql" or score < float(thresholds.get("ask", 0.5)):
+        try:
+            legacy = _plan(_normalise(raw), request.get("context"), _normalise_preserving_case(raw))
+        except Exception:
+            legacy = None
+        if isinstance(legacy, dict) and legacy.get("route") == "DEVICE_DATA":
+            query = legacy.get("query") or {}
+            event_types = query.get("event_types") or []
+            event = event_types[0] if event_types else None
+            aggregation = query.get("aggregation", "LIST")
+            status = query.get("status")
+            actor = query.get("actor")
+            source = query.get("source")
+            search_text = query.get("text")
+            task_id = None
+            if event == "call":
+                if status == "MISSED":
+                    task_id = "calls_missed_count" if aggregation == "COUNT" else "calls_missed_list"
+                elif aggregation == "COUNT":
+                    task_id = "calls_count"
+                elif actor:
+                    task_id = "calls_by_person"
+                else:
+                    task_id = "calls_last"
+            elif event == "sms":
+                if aggregation == "COUNT":
+                    task_id = "sms_count"
+                elif aggregation == "SEARCH":
+                    task_id = "sms_search"
+                elif actor:
+                    task_id = "sms_by_person"
+                elif "unread" in raw.lower():
+                    task_id = "sms_unread"
+                else:
+                    task_id = "sms_last"
+            elif event == "notification":
+                if status == "UNREAD":
+                    task_id = "notif_unread"
+                elif aggregation == "COUNT":
+                    task_id = "notif_count"
+                elif aggregation == "SEARCH":
+                    task_id = "notif_search"
+                elif source:
+                    task_id = "notif_by_app"
+                else:
+                    task_id = "notif_last"
+            elif event == "reminder":
+                task_id = "reminders_pending"
+            elif event == "alarm":
+                task_id = "alarms_enabled"
+            if task_id and task_id not in disabled:
+                task = _PM_TASKS.get(task_id)
+                score = max(score, 0.78)
+                legacy_query = query
+    if task is None or task.get("kind") != "sql" or score < float(thresholds.get("ask", 0.5)):
         return {"route": "NO_MATCH", "confidence": score}
     known_actors = request.get("actors", [])
     known_sources = request.get("sources", [])
     slots = {}
-    since, until = _time_bounds(raw, request.get("now_ms", 0), request.get("timezone_offset_minutes", 0))
+    time_hint = legacy_query.get("time_hint") if isinstance(legacy_query, dict) else None
+    since, until = _time_bounds(raw, request.get("now_ms", 0), request.get("timezone_offset_minutes", 0), time_hint)
     slots["since"], slots["until"] = since, until
     for phrase in ("day before yesterday", "yesterday", "today", "last night", "last week", "this week", "last month", "this month", "tonight", "this morning", "this afternoon", "this evening"):
         if phrase in raw.lower():
@@ -300,11 +362,11 @@ def catalog_plan(request):
     if "time_text" not in slots:
         slots["time_text"] = ""
     if "ACTOR" in task.get("slots", []):
-        slots["actor"] = _extract_after(raw, (" from ", " by ", " with ", " of "), known_actors)
+        slots["actor"] = (legacy_query.get("actor") if isinstance(legacy_query, dict) else None) or _extract_after(raw, (" from ", " by ", " with ", " of "), known_actors)
     if "SOURCE" in task.get("slots", []):
-        slots["source"] = _extract_after(raw, (" from ", " on ", " via "), known_sources)
+        slots["source"] = (legacy_query.get("source") if isinstance(legacy_query, dict) else None) or _extract_after(raw, (" from ", " on ", " via "), known_sources)
     if "TEXT" in task.get("slots", []):
-        slots["text"] = _extract_after(raw, (" containing ", " with the word ", " about ", " regarding ", " mention ", " search for ", " find "), [])
+        slots["text"] = (legacy_query.get("text") if isinstance(legacy_query, dict) else None) or _extract_after(raw, (" containing ", " with the word ", " about ", " regarding ", " mention ", " search for ", " find "), [])
     missing = None
     for need in task.get("needs", []):
         if need == "ACTOR" and not slots.get("actor"):
