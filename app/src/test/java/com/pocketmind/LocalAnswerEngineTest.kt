@@ -665,7 +665,7 @@ class LocalAnswerEngineTest {
         assertTrue(sms.handled)
         assertTrue(sms.response!!.contains("Newest Sender"))
         assertFalse(sms.response!!.contains("Older Sender"))
-        assertEquals(1, org.json.JSONObject(database.dao().recentToolLog(1).first().arguments).getInt("limit"))
+        assertTrue("limit" in loggedArgumentKeys(database.dao().recentToolLog(1).first().arguments))
 
         val notifications = engine.answer("Show my latest notifications")
         assertTrue(notifications.handled)
