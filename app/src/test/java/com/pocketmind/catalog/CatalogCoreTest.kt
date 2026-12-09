@@ -116,6 +116,24 @@ class CatalogCoreTest {
         assertEquals("wifi password is on the fridge", memory.first.getString("value"))
     }
 
+    @Test fun slotGroupsRequireTheEntitySlotTheyDescribe() {
+        val noActor = matcher.match("show calls last 4 hours", 32)
+            .first { it.task.id == "calls_by_person" }
+        assertEquals(1.0, noActor.matchedWeight, 0.0)
+
+        val withActor = matcher.match("show calls from Sam last 4 hours", 32)
+            .first { it.task.id == "calls_by_person" }
+        assertEquals(2.0, withActor.matchedWeight, 0.0)
+
+        val noSource = matcher.match("show notifications today", 32)
+            .first { it.task.id == "notif_by_app" }
+        assertEquals(1.0, noSource.matchedWeight, 0.0)
+
+        val withSource = matcher.match("show notifications from Alive today", 32)
+            .first { it.task.id == "notif_by_app" }
+        assertEquals(2.0, withSource.matchedWeight, 0.0)
+    }
+
     @Test fun catalogLoaderRejectsMissingCountSqlAndToolNames() {
         val original = javaClass.getResourceAsStream("/task_catalog.json")!!.bufferedReader().use { it.readText() }
         val noCount = JSONObject(original)
