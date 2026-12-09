@@ -87,7 +87,7 @@ def _task_schema_supported(task):
     if (":since" in sql or ":until" in sql) and "ts" not in columns:
         return False
     for field in ("event_type", "status", "direction", "duration_s", "title", "body", "source", "actor", "ts"):
-        if field in sql and field not in columns and field in ("event_type", "ts"):
+        if field in sql and field not in columns:
             return False
     return True
 
