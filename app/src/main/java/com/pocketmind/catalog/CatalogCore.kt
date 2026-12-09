@@ -78,7 +78,7 @@ class TaskCatalog private constructor(
                 require(task.examples.size == 3) { task.id + " must have exactly 3 examples" }
                 if (task.kind == "sql") {
                     require(!task.sql.isNullOrBlank())
-                    validateSql(task.sql)
+                    validateSql(task.sql ?: error("Missing SQL"))
                     task.countSql?.let(::validateSql)
                 }
                 tasks += task
