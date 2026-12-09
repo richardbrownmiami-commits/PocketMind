@@ -99,23 +99,35 @@ def match(raw: str) -> dict:
 
 def make_db() -> sqlite3.Connection:
     db=sqlite3.connect(":memory:")
-    db.execute("""CREATE TABLE events(event_id INTEGER,event_type TEXT,ts INTEGER,source TEXT,actor TEXT,title TEXT,body TEXT,status TEXT,direction TEXT,duration_s INTEGER,ref_table TEXT,ref_id INTEGER)""")
-    rows=[
-      (1,"call",1000,None,"Sam",None,None,"missed","incoming",0,"calls",1),
-      (2,"call",2000,None,"Lee",None,None,"answered","incoming",60,"calls",2),
-      (3,"call",3000,None,"Sam",None,None,"outgoing","outgoing",30,"calls",3),
-      (4,"sms",1100,None,"Sam",None,"hello","unread","incoming",None,"sms",1),
-      (5,"sms",2100,None,"Lee",None,"OTP code","read","incoming",None,"sms",2),
-      (6,"sms",3100,None,"Sam",None,"sent","read","outgoing",None,"sms",3),
-      (7,"notification",1200,"Alive",None,"Payment received","paid","unread",None,None,"notifications",1),
-      (8,"notification",2200,"WhatsApp",None,"New message","hello","read",None,None,"notifications",2),
-      (9,"notification",3200,"Alive",None,"Delivery","arriving","unread",None,None,"notifications",3),
-      (10,"reminder",4000,None,None,"Dentist","Checkup","pending",None,None,"reminders",1),
-      (11,"alarm",5000,None,None,"Wake","", "enabled",None,None,"alarms",1),
-      (12,"timer",6000,None,None,"Tea","", "enabled",None,None,"alarms",2),
-      (13,"app_log",7000,None,None,"last question","failure","catalog",None,12,"app_log",1),
-    ]
-    db.executemany("INSERT INTO events VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",rows)
+    db.executescript("""
+      CREATE TABLE notifications(id INTEGER, appName TEXT, receivedAt INTEGER, isRead INTEGER, title TEXT, body TEXT);
+      CREATE TABLE sms(id INTEGER, receivedAt INTEGER, isRead INTEGER, messageType INTEGER, contactName TEXT, address TEXT, body TEXT);
+      CREATE TABLE calls(id INTEGER, date INTEGER, contactName TEXT, number TEXT, callType INTEGER, durationSeconds INTEGER);
+      CREATE TABLE reminders(id INTEGER, triggerAt INTEGER, completed INTEGER, title TEXT, notes TEXT);
+      CREATE TABLE alarms(id INTEGER, triggerAt INTEGER, isTimer INTEGER, label TEXT, enabled INTEGER);
+      CREATE TABLE app_log(id INTEGER, timestamp INTEGER, redactedText TEXT, error TEXT, route TEXT, elapsedMs INTEGER);
+    """)
+    db.executemany("INSERT INTO calls VALUES (?,?,?,?,?,?)",[
+      (1,1000,"Sam","+15550000001",3,0),
+      (2,2000,"Lee","+15550000002",3,0),
+      (3,3000,"Sam","+15550000001",1,60),
+    ])
+    db.executemany("INSERT INTO sms VALUES (?,?,?,?,?,?,?)",[
+      (1,1100,0,1,"Sam","+15550000001","hello"),
+      (2,2100,0,1,"Lee","+15550000002","OTP code"),
+      (3,3100,1,1,"Sam","+15550000001","delivery"),
+    ])
+    db.executemany("INSERT INTO notifications VALUES (?,?,?,?,?,?)",[
+      (1,"Alive",1200,0,"Payment received","paid"),
+      (2,"WhatsApp",2200,1,"New message","hello"),
+      (3,"Alive",3200,0,"Delivery","arriving"),
+      (4,"Gmail",3900,1,"Invoice","ready"),
+    ])
+    db.execute("INSERT INTO reminders VALUES (1,4000,0,'Dentist','Checkup')")
+    db.executemany("INSERT INTO alarms VALUES (?,?,?,?,?)",[(1,5000,0,"Wake",1),(2,6000,1,"Tea",1)])
+    db.execute("INSERT INTO app_log VALUES (1,7000,'last question','failure','catalog',12)")
+    view_sql=(ROOT / "scripts/catalog/events_view.sql").read_text(encoding="utf-8")
+    db.executescript(view_sql)
     return db
 
 def validate_sql() -> tuple[int,list[str]]:
@@ -135,6 +147,22 @@ def validate_sql() -> tuple[int,list[str]]:
                 db.execute(sql,args).fetchall()
             except Exception as exc:
                 failures.append(f"{task['id']}.{field}: {exc}")
+    if not failures:
+        checks = {
+            "calls_count": 3,
+            "calls_missed_count": 2,
+            "sms_count": 3,
+            "notif_count": 4,
+        }
+        for task_id, expected in checks.items():
+            task=BY_ID[task_id]
+            try:
+                row=db.execute(task["sql"],{"since":0,"until":4000,"actor":None,"source":None,"text":None}).fetchone()
+                actual=row[0] if row else None
+                if actual != expected:
+                    failures.append(f"{task_id}: expected {expected}, got {actual}")
+            except Exception as exc:
+                failures.append(f"{task_id} seeded contract: {exc}")
     db.close()
     return sql_count,failures
 
