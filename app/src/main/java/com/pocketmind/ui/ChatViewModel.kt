@@ -443,7 +443,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private suspend fun confirmProviderTool(call: ProviderToolCall): Boolean {
         val deferred = CompletableDeferred<Boolean>()
         confirmationResult = deferred
-        _confirmation.value = "Allow this local action?\\n\\n" + call.name + "\\n" + call.arguments.toString(2)
+        _confirmation.value = "Allow this local action?\n\n" + call.name + "\n" + call.arguments.toString(2)
         return try {
             deferred.await()
         } finally {
