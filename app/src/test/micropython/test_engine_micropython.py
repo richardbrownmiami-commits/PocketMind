@@ -29,7 +29,7 @@ answer=catalog_answer({"plan":catalog_plan({"text":"show missed calls yesterday"
 check(isinstance(answer,str) and len(answer)>0,"Python interprets Room SQL results")
 p=catalog_plan({"text":_u(0x92e, 0x947, 0x930, 0x947, 0x20, 0x90f, 0x938, 0x90f, 0x92e, 0x90f, 0x938, 0x20, 0x926, 0x93f, 0x916, 0x93e, 0x913),"schema":schema,"actors":[],"sources":[],"now_ms":1735689600000,"timezone_offset_minutes":0})
 check(p["route"]=="SQL_QUERY" and p["task_id"]=="sms_last","Hindi query uses Python SQL catalogue")
-p=catalog_plan({"text":_u(0xa2e, 0xa47, 0x30, 0xa47, 0x20, 0xa38, 0xa41, 0xa28, 0xa47, 0xa39, 0xa47, 0x20, 0xa26, 0xa3f, 0xa16, 0xa3e, 0xa13),"schema":schema,"actors":[],"sources":[],"now_ms":1735689600000,"timezone_offset_minutes":0})
+p=catalog_plan({"text":_u(0xa2e, 0xa47, 0xa30, 0xa47, 0x20, 0xa38, 0xa41, 0xa28, 0xa47, 0xa39, 0xa47, 0x20, 0xa26, 0xa3f, 0xa16, 0xa3e, 0xa13),"schema":schema,"actors":[],"sources":[],"now_ms":1735689600000,"timezone_offset_minutes":0})
 check(p["route"]=="SQL_QUERY" and p["task_id"]=="sms_last","Punjabi query uses Python SQL catalogue")
 print("MICROPYTHON_SQL_CATALOG_SMOKE_OK")
 print("MICROPYTHON_SMOKE_OK")
