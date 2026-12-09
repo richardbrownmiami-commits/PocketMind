@@ -6,6 +6,9 @@ The Android Room adapter only executes validated SQL and returns data.
 """
 import json
 
+def _u(*codepoints):
+    return "".join(chr(value) for value in codepoints)
+
 _PM_CATALOG = None
 _PM_TASKS = {}
 _PM_SCHEMA = {}
@@ -46,7 +49,7 @@ def _validate_template(sql, count_sql):
             raise ValueError("catalogue SQL has no source")
 
 def _norm(value):
-    value = str(value or "").lower().replace("’", "'").replace("'", "")
+    value = str(value or "").lower().replace(_u(0x2019), "'").replace("'", "")
     out = ""
     for ch in value:
         code = ord(ch)
@@ -104,7 +107,7 @@ def _match_catalog(raw, learned, disabled):
             rough_since, rough_until = _time_bounds(raw, 0, 0) if "TIME" in task_slots else (None, None)
             rough_slots["since"], rough_slots["until"] = rough_since, rough_until
             if "TIME" in task_slots:
-                for time_phrase in ("day before yesterday", "yesterday evening", "yesterday morning", "yesterday", "today", "last night", "last week", "this week", "last month", "this month", "this morning", "this afternoon", "this evening", "tonight", "आज सुबह", "आज दोपहर", "कल रात", "परसों", "आज", "कल", "ਅੱਜ ਸਵੇਰੇ", "ਕੱਲ੍ਹ ਰਾਤ", "ਅੱਜ", "ਕੱਲ੍ਹ"):
+                for time_phrase in ("day before yesterday", "yesterday evening", "yesterday morning", "yesterday", "today", "last night", "last week", "this week", "last month", "this month", "this morning", "this afternoon", "this evening", "tonight", _u(0x906, 0x91c, 0x20, 0x938, 0x941, 0x92c, 0x939), _u(0x906, 0x91c, 0x20, 0x926, 0x94b, 0x92a, 0x939, 0x930), _u(0x915, 0x932, 0x20, 0x930, 0x93e, 0x924), _u(0x92a, 0x930, 0x938, 0x94b, 0x902), _u(0x906, 0x91c), _u(0x915, 0x932), _u(0xa05, 0xa71, 0xa1c, 0x20, 0xa38, 0xa35, 0xa47, 0xa30, 0xa47), _u(0xa15, 0xa71, 0xa32, 0xa4d, 0xa39, 0x20, 0xa30, 0xa3e, 0xa24), _u(0xa05, 0xa71, 0xa1c), _u(0xa15, 0xa71, 0xa32, 0xa4d, 0xa39)):
                     if time_phrase in raw.lower():
                         rough_slots["time_text"] = " " + time_phrase
                         break
@@ -213,9 +216,9 @@ def _extract_after(raw, markers, known):
 
 def _time_bounds(raw, now_ms, offset_minutes, time_hint=None):
     aliases = {
-        "आज": "today", "कल": "yesterday", "परसों": "day before yesterday",
-        "आज सुबह": "this morning", "आज दोपहर": "this afternoon", "कल रात": "last night",
-        "ਅੱਜ": "today", "ਕੱਲ੍ਹ": "yesterday", "ਅੱਜ ਸਵੇਰੇ": "this morning", "ਕੱਲ੍ਹ ਰਾਤ": "last night"
+        _u(0x906, 0x91c): "today", _u(0x915, 0x932): "yesterday", _u(0x92a, 0x930, 0x938, 0x94b, 0x902): "day before yesterday",
+        _u(0x906, 0x91c, 0x20, 0x938, 0x941, 0x92c, 0x939): "this morning", _u(0x906, 0x91c, 0x20, 0x926, 0x94b, 0x92a, 0x939, 0x930): "this afternoon", _u(0x915, 0x932, 0x20, 0x930, 0x93e, 0x924): "last night",
+        _u(0xa05, 0xa71, 0xa1c): "today", _u(0xa15, 0xa71, 0xa32, 0xa4d, 0xa39): "yesterday", _u(0xa05, 0xa71, 0xa1c, 0x20, 0xa38, 0xa35, 0xa47, 0xa30, 0xa47): "this morning", _u(0xa15, 0xa71, 0xa32, 0xa4d, 0xa39, 0x20, 0xa30, 0xa3e, 0xa24): "last night"
     }
     hint = aliases.get(time_hint, time_hint) if time_hint else None
     text = (raw + " " + (hint or "")).lower()
@@ -273,7 +276,7 @@ def _learning_pattern(raw, slots):
         time_text = _norm(slots.get("time_text", "")).strip()
         if time_text:
             value = value.replace(time_text, "<time>")
-        time_words = ("day before yesterday", "yesterday evening", "yesterday morning", "yesterday", "today", "last night", "last week", "this week", "last month", "this month", "this morning", "this afternoon", "this evening", "tonight", "आज सुबह", "आज दोपहर", "कल रात", "परसों", "आज", "कल", "ਅੱਜ ਸਵੇਰੇ", "ਕੱਲ੍ਹ ਰਾਤ", "ਅੱਜ", "ਕੱਲ੍ਹ")
+        time_words = ("day before yesterday", "yesterday evening", "yesterday morning", "yesterday", "today", "last night", "last week", "this week", "last month", "this month", "this morning", "this afternoon", "this evening", "tonight", _u(0x906, 0x91c, 0x20, 0x938, 0x941, 0x92c, 0x939), _u(0x906, 0x91c, 0x20, 0x926, 0x94b, 0x92a, 0x939, 0x930), _u(0x915, 0x932, 0x20, 0x930, 0x93e, 0x924), _u(0x92a, 0x930, 0x938, 0x94b, 0x902), _u(0x906, 0x91c), _u(0x915, 0x932), _u(0xa05, 0xa71, 0xa1c, 0x20, 0xa38, 0xa35, 0xa47, 0xa30, 0xa47), _u(0xa15, 0xa71, 0xa32, 0xa4d, 0xa39, 0x20, 0xa30, 0xa3e, 0xa24), _u(0xa05, 0xa71, 0xa1c), _u(0xa15, 0xa71, 0xa32, 0xa4d, 0xa39))
         for phrase in time_words:
             value = value.replace(phrase, "<time>")
         words = value.split()
@@ -410,7 +413,7 @@ def catalog_plan(request):
     if "TIME" in task.get("slots", []):
         since, until = _time_bounds(raw, request.get("now_ms", 0), request.get("timezone_offset_minutes", 0), time_hint)
         slots["since"], slots["until"] = since, until
-        for phrase in ("day before yesterday", "yesterday evening", "yesterday morning", "yesterday", "today", "last night", "last week", "this week", "last month", "this month", "tonight", "this morning", "this afternoon", "this evening", "आज सुबह", "आज दोपहर", "कल रात", "परसों", "आज", "कल", "ਅੱਜ ਸਵੇਰੇ", "ਕੱਲ੍ਹ ਰਾਤ", "ਅੱਜ", "ਕੱਲ੍ਹ"):
+        for phrase in ("day before yesterday", "yesterday evening", "yesterday morning", "yesterday", "today", "last night", "last week", "this week", "last month", "this month", "tonight", "this morning", "this afternoon", "this evening", _u(0x906, 0x91c, 0x20, 0x938, 0x941, 0x92c, 0x939), _u(0x906, 0x91c, 0x20, 0x926, 0x94b, 0x92a, 0x939, 0x930), _u(0x915, 0x932, 0x20, 0x930, 0x93e, 0x924), _u(0x92a, 0x930, 0x938, 0x94b, 0x902), _u(0x906, 0x91c), _u(0x915, 0x932), _u(0xa05, 0xa71, 0xa1c, 0x20, 0xa38, 0xa35, 0xa47, 0xa30, 0xa47), _u(0xa15, 0xa71, 0xa32, 0xa4d, 0xa39, 0x20, 0xa30, 0xa3e, 0xa24), _u(0xa05, 0xa71, 0xa1c), _u(0xa15, 0xa71, 0xa32, 0xa4d, 0xa39)):
             if phrase in raw.lower():
                 slots["time_text"] = " " + phrase
                 break
@@ -491,7 +494,7 @@ def catalog_answer(request):
         if row.get("body"): parts.append(str(row.get("body"))[:140])
         rel = relative(row.get("ts"))
         if rel: parts.append(rel)
-        formatted.append(" — ".join(parts))
+        formatted.append(_u(0x20, 0x2014, 0x20).join(parts))
     replacements = {
         "total": str(total), "rows": "; ".join(formatted) if formatted else "No rows",
         "time_text": slots.get("time_text", ""), "actor": slots.get("actor") or "that person",
