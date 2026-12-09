@@ -32,11 +32,20 @@ jobs:
             app/src/test/resources/catalog_reference.jsonl
       - name: Prepare pinned MicroPython embed sources
         run: ./scripts/prepare_micropython.sh
-      - name: Test orchestration engine in the actual MicroPython runtime
+      - name: Test orchestration engine and SQL catalogue in the actual MicroPython runtime
         run: |
           cmake -S app/src/main/cpp -B build/micropython-host
           cmake --build build/micropython-host --parallel 2
-          build/micropython-host/pocketmind_micropython_host_test app/src/main/python/pocketmind_engine.py app/src/test/micropython/test_engine_micropython.py
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          catalog_source = Path("app/src/main/python/pocketmind_catalog.py").read_text(encoding="utf-8")
+          engine_source = Path("app/src/main/python/pocketmind_engine.py").read_text(encoding="utf-8")
+          catalog_json = Path("app/src/main/assets/task_catalog.json").read_text(encoding="utf-8")
+          combined = catalog_source + "\\n" + engine_source + "\\nload_catalog(" + json.dumps(catalog_json, ensure_ascii=True) + ")\\n"
+          Path("build/pocketmind_python_runtime.py").write_text(combined, encoding="utf-8")
+          PY
+          build/micropython-host/pocketmind_micropython_host_test build/pocketmind_python_runtime.py app/src/test/micropython/test_engine_micropython.py
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -185,6 +194,7 @@ jobs:
             printf '%s\n' "$entries" | tee -a apk-entries.txt
             grep -Fxq "$expected" <<< "$entries"
             grep -Fxq 'assets/pocketmind_engine.py' <<< "$entries"
+            grep -Fxq 'assets/pocketmind_catalog.py' <<< "$entries"
             grep -Fxq 'assets/task_catalog.json' <<< "$entries"
             unexpected="$(grep -E '^lib/' <<< "$entries" | grep -Fvx "$expected" || true)"
             if [[ -n "$unexpected" ]]; then echo "Unexpected native library: $unexpected"; exit 1; fi
