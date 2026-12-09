@@ -149,6 +149,29 @@ class CatalogCoreTest {
         assertTrue(count.question.contains("yesterday"))
     }
 
+    @Test fun taskFollowUpButtonsPreserveFiltersAndChangeTask() {
+        val missed = CatalogFollowUpResolver.expand(
+            "show calls from Sam last 4 hours", "calls_by_person", null, "Only missed"
+        )!!
+        assertEquals("calls_missed_list", missed.taskId)
+        assertTrue(missed.question.contains("from Sam"))
+        assertTrue(missed.question.contains("last 4 hours"))
+
+        val unread = CatalogFollowUpResolver.expand(
+            "show messages from Raj yesterday", "sms_by_person", null, "Only unread"
+        )!!
+        assertEquals("sms_unread", unread.taskId)
+        assertTrue(unread.question.contains("from Raj"))
+        assertTrue(unread.question.contains("yesterday"))
+
+        val today = CatalogFollowUpResolver.expand(
+            "show notifications yesterday", "notif_count", null, "Only today"
+        )!!
+        assertEquals("notif_count", today.taskId)
+        assertTrue(today.question.contains("today"))
+        assertTrue(!today.question.contains("yesterday"))
+    }
+
     @Test fun compoundSplitterInheritsSharedTimeWindow() {
         val parts = CatalogCompoundSplitter.split(
             "read and check what last 4hours notification i have from alive and does it gave any misscall as well"
