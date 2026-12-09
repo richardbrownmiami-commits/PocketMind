@@ -181,8 +181,16 @@ object LocalTimeParser {
     private val clockTimePattern = Regex("^(?:(today|tomorrow|tonight|yesterday)\\s+)?(?:at\\s+)?(\\d{1,2})(?::(\\d{2}))?\\s*(am|pm)$")
 
     fun parse(value: String, clock: Clock = Clock.systemDefaultZone()): TimeRange {
-        val phrase = value.trim().lowercase().replace(Regex("\\s+"), " ")
+        val phrase = value.trim().lowercase().replace(Regex("(\\d)(hours?|hrs?|minutes?|mins?|days?)\\b"), "$1 $2").replace(Regex("\\s+"), " ")
         require(phrase.isNotEmpty()) { "Time expression is empty" }
+        Regex("^between (.+) and (.+)$").matchEntire(phrase)?.let { match ->
+            val startText = match.groupValues[1].trim()
+            val endText = match.groupValues[2].trim()
+            val start = parse(if (startText.startsWith("today ") || startText.startsWith("tomorrow ")) startText else "today at " + startText, clock).startMillis
+            var end = parse(if (endText.startsWith("today ") || endText.startsWith("tomorrow ")) endText else "today at " + endText, clock).startMillis
+            if (end < start) end += Duration.ofDays(1).toMillis()
+            return TimeRange(start, end)
+        }
         val zone = clock.zone
         val now = ZonedDateTime.ofInstant(clock.instant(), zone)
         val today = now.toLocalDate()
@@ -303,6 +311,18 @@ object LocalTimeParser {
         if (phrase == "last hour" || phrase == "past hour") {
             val end = clock.instant()
             return instantRange(end.minus(Duration.ofHours(1)), end)
+        }
+        Regex("^(\\d{1,4})\\s+hours? ago$").matchEntire(phrase)?.let { match ->
+            val hours = match.groupValues[1].toLong()
+            require(hours in 1..8760) { "Hours must be between 1 and 8760" }
+            val end = clock.instant()
+            return instantRange(end.minus(Duration.ofHours(hours)), end)
+        }
+        Regex("^(\\d{1,5})\\s+minutes? ago$").matchEntire(phrase)?.let { match ->
+            val minutes = match.groupValues[1].toLong()
+            require(minutes in 1..525600) { "Minutes must be between 1 and 525600" }
+            val end = clock.instant()
+            return instantRange(end.minus(Duration.ofMinutes(minutes)), end)
         }
         pastHoursPattern.matchEntire(phrase)?.let { match ->
             val hours = match.groupValues[1].toLong()
