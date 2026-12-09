@@ -247,6 +247,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                                 followUpButtons = buttons
                             ))
                         }
+                        runCatching { logPythonCatalogDecision(text, plan, pythonSqlAnswer) }
                         lastFailedMessage = null
                         _status.value = if (plan.optString("route") == "ASK")
                             "MicroPython needs one more detail"
@@ -710,6 +711,48 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             .put("question", routedText)
             .put("total", result.optLong("total", 0L))
             .put("elapsed_ms", ((System.nanoTime() - started) / 1_000_000L).coerceAtLeast(0))
+    }
+
+    private suspend fun logPythonCatalogDecision(question: String, plan: JSONObject, outcome: JSONObject) {
+        val redactPrivate = settings.getBoolean("block_private_data", true) ||
+            settings.getBoolean("redact_personal_data", true)
+        fun redact(value: String?): String? {
+            if (value == null) return null
+            val redacted = PrivacyRedactor.redact(value)
+            return if (redactPrivate) PrivacyRedactor.redactPrivateData(redacted) else redacted
+        }
+        val slots = plan.optJSONObject("slots") ?: JSONObject()
+        val taskId = plan.optString("task_id", "none")
+        val sql = plan.optString("sql")
+        val args = plan.optJSONArray("args")?.length() ?: 0
+        val route = plan.optString("route", "python_catalog")
+        val querySpecs = JSONObject()
+            .put("taskId", taskId)
+            .put("since", if (slots.isNull("since")) JSONObject.NULL else slots.opt("since"))
+            .put("until", if (slots.isNull("until")) JSONObject.NULL else slots.opt("until"))
+            .put("actor", redact(slots.optString("actor").takeIf { it.isNotBlank() }))
+            .put("source", redact(slots.optString("source").takeIf { it.isNotBlank() }))
+            .put("text", redact(slots.optString("text").takeIf { it.isNotBlank() }))
+            .put("missing", plan.optString("missing_slot").takeIf { it.isNotBlank() } ?: JSONObject.NULL)
+        val elapsed = outcome.optLong("elapsed_ms", 0L)
+        dao.insertAppLog(
+            AppLogEntity(
+                timestamp = System.currentTimeMillis(),
+                questionHash = hashQuestion(question),
+                redactedText = redact(question).orEmpty().take(500),
+                route = "python_$route",
+                confidence = plan.optDouble("confidence", 0.0),
+                reasons = "task=$taskId; engine=micropython",
+                querySpecsJson = querySpecs.toString(),
+                sqlText = sql.take(4000),
+                argCount = args,
+                resultCount = outcome.optLong("total", 0L).coerceIn(0L, Int.MAX_VALUE.toLong()).toInt(),
+                answerSource = "local",
+                elapsedMs = elapsed,
+                error = null
+            )
+        )
+        dao.trimAppLog()
     }
 
     private fun hasConfiguredProvider(): Boolean {
