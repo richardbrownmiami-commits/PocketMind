@@ -42,7 +42,7 @@ jobs:
           catalog_source = Path("app/src/main/python/pocketmind_catalog.py").read_text(encoding="utf-8")
           engine_source = Path("app/src/main/python/pocketmind_engine.py").read_text(encoding="utf-8")
           catalog_json = Path("app/src/main/assets/task_catalog.json").read_text(encoding="utf-8")
-          combined = catalog_source + "\\n" + engine_source + "\\nload_catalog(" + json.dumps(catalog_json, ensure_ascii=True) + ")\\n"
+          combined = catalog_source + "\n" + engine_source + "\nload_catalog(" + json.dumps(catalog_json, ensure_ascii=True) + ")\n"
           Path("build/pocketmind_python_runtime.py").write_text(combined, encoding="utf-8")
           PY
           build/micropython-host/pocketmind_micropython_host_test build/pocketmind_python_runtime.py app/src/test/micropython/test_engine_micropython.py
