@@ -37,16 +37,16 @@ def normalize_for_learning(task: dict, raw: str) -> str:
     value=raw
     slots=set(task.get("slots",[]))
     if "ACTOR" in slots:
-        value=re.sub(r"(?i)(\\b(?:from|by|with|via|on)\\s+)[a-z][a-z0-9_' -]{0,35}?(?=\\s+(?:today|yesterday|tonight|last|past|this|between|and|as well|plus|then)\\b|[?.!,]|$)",r"\\1<actor>",value)
+        value=re.sub(r"(?i)(\b(?:from|by|with|via|on)\s+)[a-z][a-z0-9_' -]{0,35}?(?=\s+(?:today|yesterday|tonight|last|past|this|between|and|as well|plus|then)\b|[?.!,]|$)",r"\1<actor>",value)
     if "SOURCE" in slots:
-        value=re.sub(r"(?i)(\\b(?:from|by|with|via|on)\\s+)[a-z][a-z0-9_' -]{0,35}?(?=\\s+(?:today|yesterday|tonight|last|past|this|between|and|as well|plus|then)\\b|[?.!,]|$)",r"\\1<source>",value)
+        value=re.sub(r"(?i)(\b(?:from|by|with|via|on)\s+)[a-z][a-z0-9_' -]{0,35}?(?=\s+(?:today|yesterday|tonight|last|past|this|between|and|as well|plus|then)\b|[?.!,]|$)",r"\1<source>",value)
     if "TEXT" in slots:
-        value=re.sub(r"(?i)(\\b(?:containing|about|with the word|regarding|mention|search\\s+(?:my\\s+)?(?:sms|messages?)\\s+for|search\\s+for|find\\s+for)\\s+)[a-z0-9][a-z0-9 _'-]{0,79}?(?=\\s+(?:today|yesterday|tonight|last|past|this|between|and|as well|plus|then)\\b|[?.!,]|$)",r"\\1<text>",value)
+        value=re.sub(r"(?i)(\b(?:containing|about|with the word|regarding|mention|search\s+(?:my\s+)?(?:sms|messages?)\s+for|search\s+for|find\s+for)\s+)[a-z0-9][a-z0-9 _'-]{0,79}?(?=\s+(?:today|yesterday|tonight|last|past|this|between|and|as well|plus|then)\b|[?.!,]|$)",r"\1<text>",value)
     if "TIME" in slots:
-        value=re.sub(r"(?i)\\bbetween\\s+.+?\\s+and\\s+.+?(?=\\s+(?:and|also|plus|then|&)\\s+|[?.!,]|$)","<time>",value)
-        value=re.sub(r"(?i)\\b(?:last|past)\\s*\\d+\\s*(?:hours?|hrs?|minutes?|mins?|days?)\\b|\\b(?:today|yesterday|tonight|last night|last week|last month|last year|this week|this month|since morning|since noon|since evening|this morning|this afternoon|this evening|yesterday morning|yesterday evening)\\b","<time>",value)
+        value=re.sub(r"(?i)\bbetween\s+.+?\s+and\s+.+?(?=\s+(?:and|also|plus|then|&)\s+|[?.!,]|$)","<time>",value)
+        value=re.sub(r"(?i)\b(?:last|past)\s*\d+\s*(?:hours?|hrs?|minutes?|mins?|days?)\b|\b(?:today|yesterday|tonight|last night|last week|last month|last year|this week|this month|since morning|since noon|since evening|this morning|this afternoon|this evening|yesterday morning|yesterday evening)\b","<time>",value)
     if "DURATION" in slots:
-        value=re.sub(r"(?i)\\b\\d+\\s*(?:seconds?|secs?|minutes?|mins?|hours?|hrs?)\\b","<duration>",value)
+        value=re.sub(r"(?i)\b\d+\s*(?:seconds?|secs?|minutes?|mins?|hours?|hrs?)\b","<duration>",value)
     return normalize(value)
 
 def edit_one(a: str, b: str) -> bool:
