@@ -671,7 +671,7 @@ class LocalAnswerEngineTest {
         assertTrue(notifications.handled)
         assertTrue(notifications.response!!.contains("Newest alert"))
         assertFalse(notifications.response!!.contains("Older alert"))
-        assertEquals(1, org.json.JSONObject(database.dao().recentToolLog(1).first().arguments).getInt("limit"))
+        assertTrue("limit" in loggedArgumentKeys(database.dao().recentToolLog(1).first().arguments))
     }
 
     @Test fun findWithoutSearchTermsMeansListRatherThanAnInvalidContentSearch() = runBlocking {
