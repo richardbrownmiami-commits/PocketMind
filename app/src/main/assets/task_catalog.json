@@ -1,0 +1,1983 @@
+{
+ "version": 1,
+ "global_not": [
+  "what does",
+  "what is a",
+  "what is an",
+  "what are",
+  "mean",
+  "means",
+  "meaning",
+  "explain",
+  "how do i",
+  "how can i",
+  "how do",
+  "why",
+  "should i",
+  "write me",
+  "poem",
+  "joke",
+  "funny",
+  "called me a",
+  "call you",
+  "will call",
+  "calling you",
+  "help me plan"
+ ],
+ "global_not_penalty": 0.4,
+ "thresholds": {
+  "auto_run": 0.8,
+  "ask": 0.5,
+  "pick_highest_when_two_pass": true
+ },
+ "time_clause": "(:since IS NULL OR ts >= :since) AND (:until IS NULL OR ts <= :until)",
+ "tasks": [
+  {
+   "id": "calls_count",
+   "kind": "sql",
+   "title": "Count calls",
+   "examples": [
+    "how many calls do i have",
+    "how much calls today",
+    "total number of calls this week"
+   ],
+   "groups": [
+    {
+     "words": [
+      "call",
+      "calls",
+      "called",
+      "calling",
+      "phone call",
+      "ring",
+      "rings",
+      "rang",
+      "phone ring",
+      "phoned",
+      "did i phone",
+      "i phone",
+      "misscall",
+      "missed call",
+      "missed calls"
+     ],
+     "weight": 1,
+     "must": true,
+     "slot": false
+    },
+    {
+     "words": [
+      "how many",
+      "how much",
+      "count",
+      "number of",
+      "total",
+      "tally"
+     ],
+     "weight": 1,
+     "must": false,
+     "slot": false
+    }
+   ],
+   "not": [
+    [
+     "missed",
+     "miss",
+     "misscall",
+     "missed call",
+     "missed calls",
+     "didnt pick",
+     "didnt pick up",
+     "unanswered",
+     "didnt answer",
+     "not answer",
+     "not answered",
+     "did not answer",
+     "not pick",
+     "never answered"
+    ],
+    [
+     "unread",
+     "new",
+     "unseen",
+     "not read",
+     "havent read",
+     "havent seen",
+     "not seen",
+     "not checked",
+     "unchecked"
+    ]
+   ],
+   "slots": [
+    "TIME",
+    "ACTOR"
+   ],
+   "needs": [],
+   "sql": "SELECT COUNT(*) AS total FROM events WHERE event_type='call' AND (:since IS NULL OR ts >= :since) AND (:until IS NULL OR ts <= :until) AND (:actor IS NULL OR actor LIKE '%' || :actor || '%')",
+   "count_sql": null,
+   "answer": "You have {total} calls{time_text}.",
+   "buttons": [
+    "Only missed",
+    "Show the list"
+   ]
+  },
+  {
+   "id": "calls_missed_count",
+   "kind": "sql",
+   "title": "Count missed calls",
+   "examples": [
+    "how many missed calls do i have",
+    "number of calls i missed today",
+    "count my misscalls this week"
+   ],
+   "groups": [
+    {
+     "words": [
+      "call",
+      "calls",
+      "called",
+      "calling",
+      "phone call",
+      "ring",
+      "rings",
+      "rang",
+      "phone ring",
+      "phoned",
+      "did i phone",
+      "i phone",
+      "misscall",
+      "missed call",
+      "missed calls"
+     ],
+     "weight": 1,
+     "must": true,
+     "slot": false
+    },
+    {
+     "words": [
+      "missed",
+      "miss",
+      "misscall",
+      "missed call",
+      "missed calls",
+      "didnt pick",
+      "didnt pick up",
+      "unanswered",
+      "didnt answer",
+      "not answer",
+      "not answered",
+      "did not answer",
+      "not pick",
+      "never answered"
+     ],
+     "weight": 1,
+     "must": false,
+     "slot": false
+    },
+    {
+     "words": [
+      "how many",
+      "how much",
+      "count",
+      "number of",
+      "total",
+      "tally"
+     ],
+     "weight": 1,
+     "must": false,
+     "slot": false
+    }
+   ],
+   "not": [],
+   "slots": [
+    "TIME",
+    "ACTOR"
+   ],
+   "needs": [],
+   "sql": "SELECT COUNT(*) AS total FROM events WHERE event_type='call' AND status='missed' AND (:since IS NULL OR ts >= :since) AND (:until IS NULL OR ts <= :until) AND (:actor IS NULL OR actor LIKE '%' || :actor || '%')",
+   "count_sql": null,
+   "answer": "You missed {total} calls{time_text}.",
+   "buttons": [
+    "Show them",
+    "Only today"
+   ]
+  },
+  {
+   "id": "calls_missed_list",
+   "kind": "sql",
+   "title": "List missed calls",
+   "examples": [
+    "any missed calls",
+    "who called me and i missed it",
+    "show missed calls in the last 4 hours"
+   ],
+   "groups": [
+    {
+     "words": [
+      "call",
+      "calls",
+      "called",
+      "calling",
+      "phone call",
+      "ring",
+      "rings",
+      "rang",
+      "phone ring",
+      "phoned",
+      "did i phone",
+      "i phone",
+      "misscall",
+      "missed call",
+      "missed calls"
+     ],
+     "weight": 1,
+     "must": true,
+     "slot": false
+    },
+    {
+     "words": [
+      "missed",
+      "miss",
+      "misscall",
+      "missed call",
+      "missed calls",
+      "didnt pick",
+      "didnt pick up",
+      "unanswered",
+      "didnt answer",
+      "not answer",
+      "not answered",
+      "did not answer",
+      "not pick",
+      "never answered"
+     ],
+     "weight": 1,
+     "must": false,
+     "slot": false
+    },
+    {
+     "words": [
+      "show",
+      "list",
+      "display",
+      "read",
+      "check",
+      "any",
+      "did",
+      "have",
+      "what",
+      "which",
+      "who",
+      "tell me",
+      "see",
+      "get"
+     ],
+     "weight": 0.5,
+     "must": false,
+     "slot": false
+    }
+   ],
+   "not": [
+    [
+     "how many",
+     "how much",
+     "count",
+     "number of",
+     "total",
+     "tally"
+    ]
+   ],
+   "slots": [
+    "TIME",
+    "ACTOR"
+   ],
+   "needs": [],
+   "sql": "SELECT ts, actor, duration_s FROM events WHERE event_type='call' AND status='missed' AND (:since IS NULL OR ts >= :since) AND (:until IS NULL OR ts <= :until) AND (:actor IS NULL OR actor LIKE '%' || :actor || '%') ORDER BY ts DESC LIMIT 20",
+   "count_sql": "SELECT COUNT(*) AS total FROM events WHERE event_type='call' AND status='missed' AND (:since IS NULL OR ts >= :since) AND (:until IS NULL OR ts <= :until) AND (:actor IS NULL OR actor LIKE '%' || :actor || '%')",
+   "answer": "You have {total} missed calls{time_text}: {rows}.",
+   "buttons": [
+    "Count only",
+    "Calls from this person"
+   ]
+  },
+  {
+   "id": "calls_by_person",
+   "kind": "sql",
+   "title": "Calls from or to a person",
+   "examples": [
+    "calls from raj",
+    "did mom call me today",
+    "show calls with priya this week"
+   ],
+   "groups": [
+    {
+     "words": [
+      "call",
+      "calls",
+      "called",
+      "calling",
+      "phone call",
+      "ring",
+      "rings",
+      "rang",
+      "phone ring",
+      "phoned",
+      "did i phone",
+      "i phone",
+      "misscall",
+      "missed call",
+      "missed calls"
+     ],
+     "weight": 1,
+     "must": true,
+     "slot": false
+    },
+    {
+     "words": [
+      "from",
+      "by",
+      "with",
+      "did",
+      "sent",
+      "send",
+      "of"
+     ],
+     "weight": 1,
+     "must": false,
+     "slot": true
+    }
+   ],
+   "not": [
+    [
+     "how many",
+     "how much",
+     "count",
+     "number of",
+     "total",
+     "tally"
+    ]
+   ],
+   "slots": [
+    "TIME",
+    "ACTOR"
+   ],
+   "needs": [
+    "ACTOR"
+   ],
+   "sql": "SELECT ts, actor, status, duration_s FROM events WHERE event_type='call' AND (:since IS NULL OR ts >= :since) AND (:until IS NULL OR ts <= :until) AND (:actor IS NULL OR actor LIKE '%' || :actor || '%') ORDER BY ts DESC LIMIT 20",
+   "count_sql": "SELECT COUNT(*) AS total FROM events WHERE event_type='call' AND (:since IS NULL OR ts >= :since) AND (:until IS NULL OR ts <= :until) AND (:actor IS NULL OR actor LIKE '%' || :actor || '%')",
+   "answer": "{total} calls with {actor}{time_text}: {rows}.",
+   "buttons": [
+    "Only missed",
+    "Total talk time"
+   ]
+  },
+  {
+   "id": "calls_last",
+   "kind": "sql",
+   "title": "Latest call",
+   "examples": [
+    "who called me last",
+    "what was my last call",
+    "show my most recent call"
+   ],
+   "groups": [
+    {
+     "words": [
+      "call",
+      "calls",
+      "called",
+      "calling",
+      "phone call",
+      "ring",
+      "rings",
+      "rang",
+      "phone ring",
+      "phoned",
+      "did i phone",
+      "i phone",
+      "misscall",
+      "missed call",
+      "missed calls"
+     ],
+     "weight": 1,
+     "must": true,
+     "slot": false
+    },
+    {
+     "words": [
+      "latest",
+      "last",
+      "most recent",
+      "newest",
+      "recent",
+      "previous"
+     ],
+     "weight": 1,
+     "must": false,
+     "slot": false
+    }
+   ],
+   "not": [
+    [
+     "how many",
+     "how much",
+     "count",
+     "number of",
+     "total",
+     "tally"
+    ],
+    [
+     "missed",
+     "miss",
+     "misscall",
+     "missed call",
+     "missed calls",
+     "didnt pick",
+     "didnt pick up",
+     "unanswered",
+     "didnt answer",
+     "not answer",
+     "not answered",
+     "did not answer",
+     "not pick",
+     "never answered"
+    ]
+   ],
+   "slots": [
+    "ACTOR"
+   ],
+   "needs": [],
+   "sql": "SELECT ts, actor, status, duration_s FROM events WHERE event_type='call' AND (:actor IS NULL OR actor LIKE '%' || :actor || '%') ORDER BY ts DESC LIMIT 1",
+   "count_sql": null,
+   "answer": "Your last call was {status} with {actor}, {time_rel}.",
+   "buttons": [
+    "Last 5 calls",
+    "Last missed call"
+   ]
+  },
+  {
+   "id": "calls_duration",
+   "kind": "sql",
+   "title": "Call duration and talk time",
+   "examples": [
+    "how long did i talk to mom this week",
+    "total call time today",
+    "what was my longest call"
+   ],
+   "groups": [
+    {
+     "words": [
+      "call",
+      "calls",
+      "called",
+      "calling",
+      "phone call",
+      "ring",
+      "rings",
+      "rang",
+      "phone ring",
+      "phoned",
+      "did i phone",
+      "i phone",
+      "misscall",
+      "missed call",
+      "missed calls",
+      "talk",
+      "talked",
+      "spoke"
+     ],
+     "weight": 1,
+     "must": true,
+     "slot": false
+    },
+    {
+     "words": [
+      "how long",
+      "duration",
+      "talk time",
+      "talked",
+      "spoke",
+      "longest",
+      "total time",
+      "call time"
+     ],
+     "weight": 1,
+     "must": false,
+     "slot": false
+    }
+   ],
+   "not": [
+    [
+     "missed",
+     "miss",
+     "misscall",
+     "missed call",
+     "missed calls",
+     "didnt pick",
+     "didnt pick up",
+     "unanswered",
+     "didnt answer",
+     "not answer",
+     "not answered",
+     "did not answer",
+     "not pick",
+     "never answered"
+    ]
+   ],
+   "slots": [
+    "TIME",
+    "ACTOR"
+   ],
+   "needs": [],
+   "sql": "SELECT COUNT(*) AS calls, COALESCE(SUM(duration_s),0) AS seconds, COALESCE(MAX(duration_s),0) AS longest FROM events WHERE event_type='call' AND duration_s > 0 AND (:since IS NULL OR ts >= :since) AND (:until IS NULL OR ts <= :until) AND (:actor IS NULL OR actor LIKE '%' || :actor || '%')",
+   "count_sql": null,
+   "answer": "{calls} answered calls, {seconds} seconds in total{time_text}, longest {longest} seconds.",
+   "buttons": [
+    "Per person",
+    "Only today"
+   ]
+  },
+  {
+   "id": "calls_outgoing",
+   "kind": "sql",
+   "title": "Outgoing calls",
+   "examples": [
+    "who did i call today",
+    "show my outgoing calls",
+    "calls i made this week"
+   ],
+   "groups": [
+    {
+     "words": [
+      "call",
+      "calls",
+      "called",
+      "calling",
+      "phone call",
+      "ring",
+      "rings",
+      "rang",
+      "phone ring",
+      "phoned",
+      "did i phone",
+      "i phone",
+      "misscall",
+      "missed call",
+      "missed calls"
+     ],
+     "weight": 1,
+     "must": true,
+     "slot": false
+    },
+    {
+     "words": [
+      "outgoing",
+      "i called",
+      "i dialed",
+      "i dialled",
+      "did i call",
+      "made",
+      "i rang",
+      "did i phone",
+      "i phoned",
+      "i phone",
+      "who did i phone"
+     ],
+     "weight": 1,
+     "must": false,
+     "slot": false
+    }
+   ],
+   "not": [
+    [
+     "missed",
+     "miss",
+     "misscall",
+     "missed call",
+     "missed calls",
+     "didnt pick",
+     "didnt pick up",
+     "unanswered",
+     "didnt answer",
+     "not answer",
+     "not answered",
+     "did not answer",
+     "not pick",
+     "never answered"
+    ],
+    [
+     "how many",
+     "how much",
+     "count",
+     "number of",
+     "total",
+     "tally"
+    ]
+   ],
+   "slots": [
+    "TIME",
+    "ACTOR"
+   ],
+   "needs": [],
+   "sql": "SELECT ts, actor, duration_s FROM events WHERE event_type='call' AND status='outgoing' AND (:since IS NULL OR ts >= :since) AND (:until IS NULL OR ts <= :until) AND (:actor IS NULL OR actor LIKE '%' || :actor || '%') ORDER BY ts DESC LIMIT 20",
+   "count_sql": "SELECT COUNT(*) AS total FROM events WHERE event_type='call' AND status='outgoing' AND (:since IS NULL OR ts >= :since) AND (:until IS NULL OR ts <= :until) AND (:actor IS NULL OR actor LIKE '%' || :actor || '%')",
+   "answer": "You made {total} calls{time_text}: {rows}.",
+   "buttons": [
+    "Total talk time",
+    "Only today"
+   ]
+  },
+  {
+   "id": "sms_count",
+   "kind": "sql",
+   "title": "Count messages",
+   "examples": [
+    "how many messages do i have",
+    "number of sms today",
+    "total texts this week"
+   ],
+   "groups": [
+    {
+     "words": [
+      "sms",
+      "text",
+      "texts",
+      "message",
+      "messages",
+      "msg",
+      "msgs"
+     ],
+     "weight": 1,
+     "must": true,
+     "slot": false
+    },
+    {
+     "words": [
+      "how many",
+      "how much",
+      "count",
+      "number of",
+      "total",
+      "tally"
+     ],
+     "weight": 1,
+     "must": false,
+     "slot": false
+    }
+   ],
+   "not": [
+    [
+     "unread",
+     "new",
+     "unseen",
+     "not read",
+     "havent read",
+     "havent seen",
+     "not seen",
+     "not checked",
+     "unchecked"
+    ]
+   ],
+   "slots": [
+    "TIME",
+    "ACTOR"
+   ],
+   "needs": [],
+   "sql": "SELECT COUNT(*) AS total FROM events WHERE event_type='sms' AND direction='incoming' AND (:since IS NULL OR ts >= :since) AND (:until IS NULL OR ts <= :until) AND (:actor IS NULL OR actor LIKE '%' || :actor || '%')",
+   "count_sql": null,
+   "answer": "You received {total} messages{time_text}.",
+   "buttons": [
+    "Only unread",
+    "Show the list"
+   ]
+  },
+  {
+   "id": "sms_unread",
+   "kind": "sql",
+   "title": "Unread messages",
+   "examples": [
+    "any unread messages",
+    "how many unread sms do i have",
+    "show my new texts"
+   ],
+   "groups": [
+    {
+     "words": [
+      "sms",
+      "text",
+      "texts",
+      "message",
+      "messages",
+      "msg",
+      "msgs"
+     ],
+     "weight": 1,
+     "must": true,
+     "slot": false
+    },
+    {
+     "words": [
+      "unread",
+      "new",
+      "unseen",
+      "not read",
+      "havent read",
+      "havent seen",
+      "not seen",
+      "not checked",
+      "unchecked"
+     ],
+     "weight": 1,
+     "must": false,
+     "slot": false
+    }
+   ],
+   "not": [],
+   "slots": [
+    "TIME",
+    "ACTOR"
+   ],
+   "needs": [],
+   "sql": "SELECT ts, actor, body FROM events WHERE event_type='sms' AND status='unread' AND direction='incoming' AND (:since IS NULL OR ts >= :since) AND (:until IS NULL OR ts <= :until) AND (:actor IS NULL OR actor LIKE '%' || :actor || '%') ORDER BY ts DESC LIMIT 20",
+   "count_sql": "SELECT COUNT(*) AS total FROM events WHERE event_type='sms' AND status='unread' AND direction='incoming' AND (:since IS NULL OR ts >= :since) AND (:until IS NULL OR ts <= :until) AND (:actor IS NULL OR actor LIKE '%' || :actor || '%')",
+   "answer": "You have {total} unread messages{time_text}: {rows}.",
+   "buttons": [
+    "Count only",
+    "From this person"
+   ]
+  },
+  {
+   "id": "sms_by_person",
+   "kind": "sql",
+   "title": "Messages from a person",
+   "examples": [
+    "messages from mom",
+    "what did raj text me today",
+    "show sms from priya"
+   ],
+   "groups": [
+    {
+     "words": [
+      "sms",
+      "text",
+      "texts",
+      "message",
+      "messages",
+      "msg",
+      "msgs"
+     ],
+     "weight": 1,
+     "must": true,
+     "slot": false
+    },
+    {
+     "words": [
+      "from",
+      "by",
+      "with",
+      "did",
+      "sent",
+      "send",
+      "of"
+     ],
+     "weight": 1,
+     "must": false,
+     "slot": true
+    }
+   ],
+   "not": [
+    [
+     "how many",
+     "how much",
+     "count",
+     "number of",
+     "total",
+     "tally"
+    ],
+    [
+     "unread",
+     "new",
+     "unseen",
+     "not read",
+     "havent read",
+     "havent seen",
+     "not seen",
+     "not checked",
+     "unchecked"
+    ]
+   ],
+   "slots": [
+    "TIME",
+    "ACTOR"
+   ],
+   "needs": [
+    "ACTOR"
+   ],
+   "sql": "SELECT ts, actor, body, status FROM events WHERE event_type='sms' AND direction='incoming' AND (:since IS NULL OR ts >= :since) AND (:until IS NULL OR ts <= :until) AND (:actor IS NULL OR actor LIKE '%' || :actor || '%') ORDER BY ts DESC LIMIT 20",
+   "count_sql": "SELECT COUNT(*) AS total FROM events WHERE event_type='sms' AND direction='incoming' AND (:since IS NULL OR ts >= :since) AND (:until IS NULL OR ts <= :until) AND (:actor IS NULL OR actor LIKE '%' || :actor || '%')",
+   "answer": "{total} messages from {actor}{time_text}: {rows}.",
+   "buttons": [
+    "Only unread",
+    "Latest only"
+   ]
+  },
+  {
+   "id": "sms_last",
+   "kind": "sql",
+   "title": "Latest message",
+   "examples": [
+    "read my latest message",
+    "what was my last sms",
+    "show the most recent text"
+   ],
+   "groups": [
+    {
+     "words": [
+      "sms",
+      "text",
+      "texts",
+      "message",
+      "messages",
+      "msg",
+      "msgs"
+     ],
+     "weight": 1,
+     "must": true,
+     "slot": false
+    },
+    {
+     "words": [
+      "latest",
+      "last",
+      "most recent",
+      "newest",
+      "recent",
+      "previous"
+     ],
+     "weight": 1,
+     "must": false,
+     "slot": false
+    }
+   ],
+   "not": [
+    [
+     "how many",
+     "how much",
+     "count",
+     "number of",
+     "total",
+     "tally"
+    ]
+   ],
+   "slots": [
+    "ACTOR"
+   ],
+   "needs": [],
+   "sql": "SELECT ts, actor, body FROM events WHERE event_type='sms' AND direction='incoming' AND (:actor IS NULL OR actor LIKE '%' || :actor || '%') ORDER BY ts DESC LIMIT 1",
+   "count_sql": null,
+   "answer": "Your latest message is from {actor}, {time_rel}: {body}",
+   "buttons": [
+    "Last 5 messages",
+    "Unread only"
+   ]
+  },
+  {
+   "id": "sms_search",
+   "kind": "sql",
+   "title": "Search messages by words",
+   "examples": [
+    "messages containing delivery",
+    "find sms about invoice",
+    "texts with the word refund"
+   ],
+   "groups": [
+    {
+     "words": [
+      "sms",
+      "text",
+      "texts",
+      "message",
+      "messages",
+      "msg",
+      "msgs"
+     ],
+     "weight": 1,
+     "must": true,
+     "slot": false
+    },
+    {
+     "words": [
+      "containing",
+      "contains",
+      "with the word",
+      "about",
+      "search",
+      "find",
+      "regarding",
+      "mentioning",
+      "mention"
+     ],
+     "weight": 1,
+     "must": false,
+     "slot": false
+    }
+   ],
+   "not": [
+    [
+     "how many",
+     "how much",
+     "count",
+     "number of",
+     "total",
+     "tally"
+    ]
+   ],
+   "slots": [
+    "TIME",
+    "TEXT"
+   ],
+   "needs": [
+    "TEXT"
+   ],
+   "sql": "SELECT ts, actor, body FROM events WHERE event_type='sms' AND (:since IS NULL OR ts >= :since) AND (:until IS NULL OR ts <= :until) AND (:text IS NULL OR title LIKE '%' || :text || '%' OR body LIKE '%' || :text || '%') ORDER BY ts DESC LIMIT 20",
+   "count_sql": "SELECT COUNT(*) AS total FROM events WHERE event_type='sms' AND (:since IS NULL OR ts >= :since) AND (:until IS NULL OR ts <= :until) AND (:text IS NULL OR title LIKE '%' || :text || '%' OR body LIKE '%' || :text || '%')",
+   "answer": "{total} messages mention {text}{time_text}: {rows}.",
+   "buttons": [
+    "Only this week",
+    "Only unread"
+   ]
+  },
+  {
+   "id": "notif_count",
+   "kind": "sql",
+   "title": "Count notifications",
+   "examples": [
+    "how many notifications do i have",
+    "number of notifications today",
+    "total alerts this week"
+   ],
+   "groups": [
+    {
+     "words": [
+      "notification",
+      "notifications",
+      "notif",
+      "notifs",
+      "alert",
+      "alerts",
+      "notified",
+      "notify",
+      "notifies"
+     ],
+     "weight": 1,
+     "must": true,
+     "slot": false
+    },
+    {
+     "words": [
+      "how many",
+      "how much",
+      "count",
+      "number of",
+      "total",
+      "tally"
+     ],
+     "weight": 1,
+     "must": false,
+     "slot": false
+    }
+   ],
+   "not": [
+    [
+     "unread",
+     "new",
+     "unseen",
+     "not read",
+     "havent read",
+     "havent seen",
+     "not seen",
+     "not checked",
+     "unchecked"    ]
+   ],
+   "slots": [
+    "TIME",
+    "SOURCE"
+   ],
+   "needs": [],
+   "sql": "SELECT COUNT(*) AS total FROM events WHERE event_type='notification' AND (:since IS NULL OR ts >= :since) AND (:until IS NULL OR ts <= :until) AND (:source IS NULL OR source LIKE '%' || :source || '%')",
+   "count_sql": null,
+   "answer": "You got {total} notifications{time_text}.",
+   "buttons": [
+    "Only unread",
+    "Per app"
+   ]
+  },
+  {
+   "id": "notif_unread",
+   "kind": "sql",
+   "title": "Unread notifications",
+   "examples": [
+    "any unread notifications",
+    "show my new alerts",
+    "how many unseen notifications"
+   ],
+   "groups": [
+    {
+     "words": [
+      "notification",
+      "notifications",
+      "notif",
+      "notifs",
+      "alert",
+      "alerts",
+      "notified",
+      "notify",
+      "notifies"
+     ],
+     "weight": 1,
+     "must": true,
+     "slot": false
+    },
+    {
+     "words": [
+      "unread",
+      "new",
+      "unseen",
+      "not read",
+      "havent read",
+      "havent seen",
+      "not seen",
+      "not checked",
+      "unchecked"
+     ],
+     "weight": 1,
+     "must": false,
+     "slot": false
+    }
+   ],
+   "not": [],
+   "slots": [
+    "TIME",
+    "SOURCE"
+   ],
+   "needs": [],
+   "sql": "SELECT ts, source, title, body FROM events WHERE event_type='notification' AND status='unread' AND (:since IS NULL OR ts >= :since) AND (:until IS NULL OR ts <= :until) AND (:source IS NULL OR source LIKE '%' || :source || '%') ORDER BY ts DESC LIMIT 20",
+   "count_sql": "SELECT COUNT(*) AS total FROM events WHERE event_type='notification' AND status='unread' AND (:since IS NULL OR ts >= :since) AND (:until IS NULL OR ts <= :until) AND (:source IS NULL OR source LIKE '%' || :source || '%')",
+   "answer": "{total} unread notifications{time_text}: {rows}.",
+   "buttons": [
+    "Per app",
+    "Count only"
+   ]
+  },
+  {
+   "id": "notif_by_app",
+   "kind": "sql",
+   "title": "Notifications from an app",
+   "examples": [
+    "notifications from whatsapp",
+    "what did alive notify me in the last 4 hours",
+    "show gmail alerts today"
+   ],
+   "groups": [
+    {
+     "words": [
+      "notification",
+      "notifications",
+      "notif",
+      "notifs",
+      "alert",
+      "alerts",
+      "notified",
+      "notify",
+      "notifies"
+     ],
+     "weight": 1,
+     "must": true,
+     "slot": false
+    },
+    {
+     "words": [
+      "from",
+      "by",
+      "with",
+      "did",
+      "sent",
+      "send",
+      "of",
+      "on",
+      "in"
+     ],
+     "weight": 1,
+     "must": false,
+     "slot": true
+    }
+   ],
+   "not": [
+    [
+     "how many",
+     "how much",
+     "count",
+     "number of",
+     "total",
+     "tally"
+    ],
+    [
+     "most",
+     "per app",
+     "by app",
+     "which app",
+     "each app",
+     "breakdown",
+     "top"
+    ]
+   ],
+   "slots": [
+    "TIME",
+    "SOURCE"
+   ],
+   "needs": [
+    "SOURCE"
+   ],
+   "sql": "SELECT ts, source, title, body, status FROM events WHERE event_type='notification' AND (:since IS NULL OR ts >= :since) AND (:until IS NULL OR ts <= :until) AND (:source IS NULL OR source LIKE '%' || :source || '%') ORDER BY ts DESC LIMIT 20",
+   "count_sql": "SELECT COUNT(*) AS total FROM events WHERE event_type='notification' AND (:since IS NULL OR ts >= :since) AND (:until IS NULL OR ts <= :until) AND (:source IS NULL OR source LIKE '%' || :source || '%')",
+   "answer": "{total} notifications from {source}{time_text}: {rows}.",
+   "buttons": [
+    "Only unread",
+    "Count only"
+   ]
+  },
+  {
+   "id": "notif_last",
+   "kind": "sql",
+   "title": "Latest notification",
+   "examples": [
+    "what is my last notification",
+    "show the latest alert",
+    "most recent notification"
+   ],
+   "groups": [
+    {
+     "words": [
+      "notification",
+      "notifications",
+      "notif",
+      "notifs",
+      "alert",
+      "alerts",
+      "notified",
+      "notify",
+      "notifies"
+     ],
+     "weight": 1,
+     "must": true,
+     "slot": false
+    },
+    {
+     "words": [
+      "latest",
+      "last",
+      "most recent",
+      "newest",
+      "recent",
+      "previous"
+     ],
+     "weight": 1,
+     "must": false,
+     "slot": false
+    }
+   ],
+   "not": [
+    [
+     "how many",
+     "how much",
+     "count",
+     "number of",
+     "total",
+     "tally"
+    ]
+   ],
+   "slots": [
+    "SOURCE"
+   ],
+   "needs": [],
+   "sql": "SELECT ts, source, title, body FROM events WHERE event_type='notification' AND (:source IS NULL OR source LIKE '%' || :source || '%') ORDER BY ts DESC LIMIT 1",
+   "count_sql": null,
+   "answer": "Your latest notification is from {source}, {time_rel}: {title} {body}",
+   "buttons": [
+    "Last 5",
+    "Unread only"
+   ]
+  },
+  {
+   "id": "notif_group_by_app",
+   "kind": "sql",
+   "title": "Notifications per app",
+   "examples": [
+    "which app notified me the most today",
+    "notifications per app this week",
+    "top apps by alerts"
+   ],
+   "groups": [
+    {
+     "words": [
+      "notification",
+      "notifications",
+      "notif",
+      "notifs",
+      "alert",
+      "alerts",
+      "notified",
+      "notify",
+      "notifies",
+      "notified",
+      "notify"
+     ],
+     "weight": 1,
+     "must": true,
+     "slot": false
+    },
+    {
+     "words": [
+      "most",
+      "per app",
+      "by app",
+      "which app",
+      "each app",
+      "breakdown",
+      "top"
+     ],
+     "weight": 1,
+     "must": false,
+     "slot": false
+    }
+   ],
+   "not": [],
+   "slots": [
+    "TIME"
+   ],
+   "needs": [],
+   "sql": "SELECT source, COUNT(*) AS total FROM events WHERE event_type='notification' AND (:since IS NULL OR ts >= :since) AND (:until IS NULL OR ts <= :until) GROUP BY source ORDER BY total DESC LIMIT 10",
+   "count_sql": null,
+   "answer": "Notifications per app{time_text}: {rows}.",
+   "buttons": [
+    "Only unread",
+    "Last 4 hours"
+   ]
+  },
+  {
+   "id": "notif_search",
+   "kind": "sql",
+   "title": "Search notifications by words",
+   "examples": [
+    "notifications about payment",
+    "find alerts containing delivered",
+    "notifications with the word otp"
+   ],
+   "groups": [
+    {
+     "words": [
+      "notification",
+      "notifications",
+      "notif",
+      "notifs",
+      "alert",
+      "alerts",
+      "notified",
+      "notify",
+      "notifies"
+     ],
+     "weight": 1,
+     "must": true,
+     "slot": false
+    },
+    {
+     "words": [
+      "containing",
+      "contains",
+      "with the word",
+      "about",
+      "search",
+      "find",
+      "regarding",
+      "mentioning",
+      "mention"
+     ],
+     "weight": 1,
+     "must": false,
+     "slot": false
+    }
+   ],
+   "not": [
+    [
+     "how many",
+     "how much",
+     "count",
+     "number of",
+     "total",
+     "tally"
+    ]
+   ],
+   "slots": [
+    "TIME",
+    "TEXT"
+   ],
+   "needs": [
+    "TEXT"
+   ],
+   "sql": "SELECT ts, source, title, body FROM events WHERE event_type='notification' AND (:since IS NULL OR ts >= :since) AND (:until IS NULL OR ts <= :until) AND (:text IS NULL OR title LIKE '%' || :text || '%' OR body LIKE '%' || :text || '%') ORDER BY ts DESC LIMIT 20",
+   "count_sql": "SELECT COUNT(*) AS total FROM events WHERE event_type='notification' AND (:since IS NULL OR ts >= :since) AND (:until IS NULL OR ts <= :until) AND (:text IS NULL OR title LIKE '%' || :text || '%' OR body LIKE '%' || :text || '%')",
+   "answer": "{total} notifications mention {text}{time_text}: {rows}.",
+   "buttons": [
+    "Only today",
+    "Only unread"
+   ]
+  },
+  {
+   "id": "activity_from_person",
+   "kind": "sql",
+   "title": "Everything from a person",
+   "examples": [
+    "everything from raj today",
+    "all activity from mom",
+    "anything from priya this week"
+   ],
+   "groups": [
+    {
+     "words": [
+      "everything",
+      "all activity",
+      "anything",
+      "all",
+      "all messages and calls"
+     ],
+     "weight": 1,
+     "must": true,
+     "slot": false
+    },
+    {
+     "words": [
+      "from",
+      "by",
+      "with",
+      "sent",
+      "send"
+     ],
+     "weight": 1,
+     "must": false,
+     "slot": true
+    }
+   ],
+   "not": [
+    [
+     "how many",
+     "how much",
+     "count",
+     "number of",
+     "total",
+     "tally"
+    ]
+   ],
+   "slots": [
+    "TIME",
+    "ACTOR"
+   ],
+   "needs": [
+    "ACTOR"
+   ],
+   "sql": "SELECT ts, event_type, source, actor, title, body, status FROM events WHERE ((event_type IN ('sms','call') AND actor LIKE '%' || :actor || '%') OR (event_type='notification' AND title LIKE '%' || :actor || '%')) AND (:since IS NULL OR ts >= :since) AND (:until IS NULL OR ts <= :until) ORDER BY ts DESC LIMIT 30",
+   "count_sql": "SELECT COUNT(*) AS total FROM events WHERE ((event_type IN ('sms','call') AND actor LIKE '%' || :actor || '%') OR (event_type='notification' AND title LIKE '%' || :actor || '%')) AND (:since IS NULL OR ts >= :since) AND (:until IS NULL OR ts <= :until)",
+   "answer": "{total} items from {actor}{time_text}: {rows}.",
+   "buttons": [
+    "Only calls",
+    "Only messages"
+   ]
+  },
+  {
+   "id": "activity_timeline",
+   "kind": "sql",
+   "title": "What happened (timeline)",
+   "examples": [
+    "what happened in the last 2 hours",
+    "show my activity today",
+    "timeline of yesterday"
+   ],
+   "groups": [
+    {
+     "words": [
+      "what happened",
+      "timeline",
+      "activity",
+      "events",
+      "happened"
+     ],
+     "weight": 1,
+     "must": true,
+     "slot": false
+    },
+    {
+     "words": [
+      "today",
+      "yesterday",
+      "timewindow",
+      "since",
+      "hours",
+      "hour",
+      "minutes",
+      "this",
+      "morning",
+      "evening",
+      "tonight",
+      "week"
+     ],
+     "weight": 1,
+     "must": false,
+     "slot": false
+    }
+   ],
+   "not": [
+    [
+     "how many",
+     "how much",
+     "count",
+     "number of",
+     "total",
+     "tally"
+    ]
+   ],
+   "slots": [
+    "TIME"
+   ],
+   "needs": [],
+   "sql": "SELECT ts, event_type, source, actor, title, status FROM events WHERE event_type IN ('notification','sms','call') AND (:since IS NULL OR ts >= :since) AND (:until IS NULL OR ts <= :until) ORDER BY ts DESC LIMIT 30",
+   "count_sql": "SELECT COUNT(*) AS total FROM events WHERE event_type IN ('notification','sms','call') AND (:since IS NULL OR ts >= :since) AND (:until IS NULL OR ts <= :until)",
+   "answer": "{total} events{time_text}: {rows}.",
+   "buttons": [
+    "Only calls",
+    "Only messages",
+    "Only notifications"
+   ]
+  },
+  {
+   "id": "inbox_summary",
+   "kind": "sql",
+   "title": "Summary of what came in",
+   "examples": [
+    "give me a summary of today",
+    "what did i miss",
+    "anything new"
+   ],
+   "groups": [
+    {
+     "words": [
+      "summary",
+      "summarize",
+      "overview",
+      "what did i miss",
+      "anything new",
+      "catch me up",
+      "recap",
+      "digest",
+      "whats new",
+      "what is new"
+     ],
+     "weight": 1,
+     "must": true,
+     "slot": false
+    }
+   ],
+   "not": [],
+   "slots": [
+    "TIME"
+   ],
+   "needs": [],
+   "sql": "SELECT event_type, status, COUNT(*) AS total FROM events WHERE event_type IN ('notification','sms','call') AND (:since IS NULL OR ts >= :since) AND (:until IS NULL OR ts <= :until) GROUP BY event_type, status ORDER BY event_type, total DESC",
+   "count_sql": null,
+   "answer": "Summary{time_text}: {rows}.",
+   "buttons": [
+    "Missed calls",
+    "Unread messages",
+    "Per app"
+   ]
+  },
+  {
+   "id": "reminders_pending",
+   "kind": "sql",
+   "title": "My reminders",
+   "examples": [
+    "what reminders do i have",
+    "show my pending tasks",
+    "any upcoming reminders"
+   ],
+   "groups": [
+    {
+     "words": [
+      "reminder",
+      "reminders",
+      "task",
+      "tasks",
+      "todo",
+      "to do"
+     ],
+     "weight": 1,
+     "must": true,
+     "slot": false
+    },
+    {
+     "words": [
+      "show",
+      "list",
+      "display",
+      "read",
+      "check",
+      "any",
+      "did",
+      "have",
+      "what",
+      "which",
+      "who",
+      "tell me",
+      "see",
+      "get",
+      "my",
+      "pending",
+      "upcoming"
+     ],
+     "weight": 1,
+     "must": false,
+     "slot": false
+    }
+   ],
+   "not": [
+    [
+     "remind me",
+     "set a reminder",
+     "create"
+    ]
+   ],
+   "slots": [],
+   "needs": [],
+   "sql": "SELECT ts, title, body FROM events WHERE event_type='reminder' AND status='pending' ORDER BY ts LIMIT 20",
+   "count_sql": null,
+   "answer": "Your pending reminders: {rows}.",
+   "buttons": [
+    "Done reminders",
+    "Add a reminder"
+   ]
+  },
+  {
+   "id": "alarms_enabled",
+   "kind": "sql",
+   "title": "My alarms and timers",
+   "examples": [
+    "what alarms do i have",
+    "any alarm set",
+    "show my timers"
+   ],
+   "groups": [
+    {
+     "words": [
+      "alarm",
+      "alarms",
+      "timer",
+      "timers",
+      "wake up"
+     ],
+     "weight": 1,
+     "must": true,
+     "slot": false
+    },
+    {
+     "words": [
+      "show",
+      "list",
+      "display",
+      "read",
+      "check",
+      "any",
+      "did",
+      "have",
+      "what",
+      "which",
+      "who",
+      "tell me",
+      "see",
+      "get",
+      "my",
+      "set",
+      "running",
+      "active"
+     ],
+     "weight": 1,
+     "must": false,
+     "slot": false
+    }
+   ],
+   "not": [
+    [
+     "set an alarm",
+     "set a timer",
+     "wake me",
+     "timer for"
+    ]
+   ],
+   "slots": [],
+   "needs": [],
+   "sql": "SELECT ts, event_type, title FROM events WHERE event_type IN ('alarm','timer') AND status='enabled' ORDER BY ts LIMIT 20",
+   "count_sql": null,
+   "answer": "Your active alarms and timers: {rows}.",
+   "buttons": [
+    "Disabled ones",
+    "Set a new alarm"
+   ]
+  },
+  {
+   "id": "app_log_recent",
+   "kind": "sql",
+   "title": "PocketMind's own log",
+   "examples": [
+    "show your log",
+    "what did you do today",
+    "what failed today"
+   ],
+   "groups": [
+    {
+     "words": [
+      "log",
+      "logs",
+      "what did you do",
+      "what failed",
+      "errors",
+      "history of questions"
+     ],
+     "weight": 1,
+     "must": true,
+     "slot": false
+    }
+   ],
+   "not": [],
+   "slots": [
+    "TIME"
+   ],
+   "needs": [],
+   "sql": "SELECT ts, title AS question, status AS route, body AS error, duration_s AS ms FROM events WHERE event_type='app_log' AND (:since IS NULL OR ts >= :since) AND (:until IS NULL OR ts <= :until) ORDER BY ts DESC LIMIT 20",
+   "count_sql": null,
+   "answer": "My last actions{time_text}: {rows}.",
+   "buttons": [
+    "Only errors",
+    "Export log"
+   ]
+  },
+  {
+   "id": "calculator",
+   "kind": "tool",
+   "title": "Calculator",
+   "examples": [
+    "what is 15% of 2400",
+    "calculate 12 times 15",
+    "2400 plus 18 percent"
+   ],
+   "groups": [
+    {
+     "words": [
+      "calculate",
+      "what is",
+      "compute",
+      "how much is",
+      "plus",
+      "minus",
+      "times",
+      "divided",
+      "percent",
+      "%"
+     ],
+     "weight": 1,
+     "must": true,
+     "slot": false
+    },
+    {
+     "words": [
+      "<num>"
+     ],
+     "weight": 1,
+     "must": false,
+     "slot": false
+    }
+   ],
+   "not": [],
+   "slots": [],
+   "needs": [],
+   "tool": "calculator",
+   "confirm": false
+  },
+  {
+   "id": "reminder_create",
+   "kind": "tool",
+   "title": "Create a reminder",
+   "examples": [
+    "remind me in 10 minutes to call mom",
+    "set a reminder for the dentist tomorrow at 5",
+    "remind me to pay rent on friday"
+   ],
+   "groups": [
+    {
+     "words": [
+      "remind me",
+      "set a reminder",
+      "create a reminder",
+      "add a reminder"
+     ],
+     "weight": 1,
+     "must": true,
+     "slot": false
+    }
+   ],
+   "not": [],
+   "slots": [
+    "TIME",
+    "TEXT"
+   ],
+   "needs": [],
+   "tool": "set_reminder",
+   "confirm": true
+  },
+  {
+   "id": "alarm_create",
+   "kind": "tool",
+   "title": "Set an alarm",
+   "examples": [
+    "set an alarm for 6 am",
+    "wake me at 7:30",
+    "alarm at 5 tomorrow"
+   ],
+   "groups": [
+    {
+     "words": [
+      "set an alarm",
+      "set alarm",
+      "wake me",
+      "alarm at",
+      "alarm for",
+      "alarm tomorrow"
+     ],
+     "weight": 1,
+     "must": true,
+     "slot": false
+    }
+   ],
+   "not": [],
+   "slots": [
+    "TIME"
+   ],
+   "needs": [],
+   "tool": "set_alarm",
+   "confirm": true
+  },
+  {
+   "id": "timer_create",
+   "kind": "tool",
+   "title": "Start a timer",
+   "examples": [
+    "set a timer for 5 minutes",
+    "timer for 10 mins",
+    "start a 30 second timer"
+   ],
+   "groups": [
+    {
+     "words": [
+      "set a timer",
+      "timer for",
+      "start a timer",
+      "second timer",
+      "minute timer"
+     ],
+     "weight": 1,
+     "must": true,
+     "slot": false
+    }
+   ],
+   "not": [],
+   "slots": [
+    "DURATION"
+   ],
+   "needs": [],
+   "tool": "set_timer",
+   "confirm": true
+  },
+  {
+   "id": "memory_save",
+   "kind": "tool",
+   "title": "Remember something",
+   "examples": [
+    "remember that the wifi password is on the fridge",
+    "save this note rent is due on the 5th",
+    "note that the dentist is dr mehta"
+   ],
+   "groups": [
+    {
+     "words": [
+      "remember that",
+      "save this",
+      "note that",
+      "keep in mind",
+      "make a note"
+     ],
+     "weight": 1,
+     "must": true,
+     "slot": false
+    }
+   ],
+   "not": [],
+   "slots": [
+    "TEXT"
+   ],
+   "needs": [],
+   "tool": "memory_save",
+   "confirm": true
+  },
+  {
+   "id": "memory_recall",
+   "kind": "tool",
+   "title": "Recall a saved note",
+   "examples": [
+    "what did i ask you to remember about the wifi",
+    "do you remember the dentist name",
+    "recall my notes about rent"
+   ],
+   "groups": [
+    {
+     "words": [
+      "remember",
+      "recall",
+      "my notes",
+      "saved note",
+      "what did i save"
+     ],
+     "weight": 1,
+     "must": true,
+     "slot": false
+    },
+    {
+     "words": [
+      "what did i",
+      "do you remember",
+      "recall",
+      "my notes",
+      "about"
+     ],
+     "weight": 1,
+     "must": false,
+     "slot": false
+    }
+   ],
+   "not": [
+    "remember that"
+   ],
+   "slots": [
+    "TEXT"
+   ],
+   "needs": [],
+   "tool": "memory_recall",
+   "confirm": false
+  },
+  {
+   "id": "web_search",
+   "kind": "web",
+   "title": "Search the web",
+   "examples": [
+    "search the web for best budget phones",
+    "latest news about cricket",
+    "who won the match yesterday"
+   ],
+   "groups": [
+    {
+     "words": [
+      "search the web",
+      "search for",
+      "google",
+      "latest news",
+      "news about",
+      "who won",
+      "price of",
+      "weather in",
+      "weather"
+     ],
+     "weight": 1,
+     "must": true,
+     "slot": false
+    }
+   ],
+   "not": [],
+   "slots": [],
+   "needs": [],
+   "confirm": false
+  },
+  {
+   "id": "wikipedia",
+   "kind": "web",
+   "title": "Look up a fact (Wikipedia)",
+   "examples": [
+    "who is the prime minister of india",
+    "what is the capital of france",
+    "tell me about photosynthesis"
+   ],
+   "groups": [
+    {
+     "words": [
+      "who is",
+      "what is the capital",
+      "tell me about",
+      "when was",
+      "who invented",
+      "who was",
+      "capital of"
+     ],
+     "weight": 1,
+     "must": true,
+     "slot": false
+    }
+   ],
+   "not": [
+    [
+     "call",
+     "calls",
+     "called",
+     "calling",
+     "phone call",
+     "ring",
+     "rings",
+     "rang",
+     "phone ring",
+     "phoned",
+     "did i phone",
+     "i phone",
+     "misscall",
+     "missed call",
+     "missed calls"
+    ],
+    [
+     "sms",
+     "text",
+     "texts",
+     "message",
+     "messages",
+     "msg",
+     "msgs"
+    ],
+    [
+     "notification",
+     "notifications",
+     "notif",
+     "notifs",
+     "alert",
+     "alerts",
+     "notified",
+     "notify",
+     "notifies"
+    ]
+   ],
+   "slots": [],
+   "needs": [],
+   "confirm": false
+  }
+ ]
+}
