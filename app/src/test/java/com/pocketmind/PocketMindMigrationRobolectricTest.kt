@@ -79,6 +79,50 @@ class PocketMindMigrationRobolectricTest {
         }
     }
 
+    @Test fun versionThreeToFiveRunsBothMigrationsInOrderWithoutLosingRows() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val name = "pocketmind-migration-v3-v5-test.db"
+        context.deleteDatabase(name)
+        val configuration = SupportSQLiteOpenHelper.Configuration.builder(context).name(name)
+            .callback(object : SupportSQLiteOpenHelper.Callback(3) {
+                override fun onCreate(db: SupportSQLiteDatabase) {
+                    db.execSQL("CREATE TABLE chat_messages (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, role TEXT NOT NULL, content TEXT NOT NULL, createdAt INTEGER NOT NULL)")
+                    db.execSQL("INSERT INTO chat_messages(role, content, createdAt) VALUES('assistant', 'preserve this message', 1)")
+                    db.execSQL("CREATE TABLE notifications (id INTEGER PRIMARY KEY, packageName TEXT NOT NULL, appName TEXT NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL, receivedAt INTEGER NOT NULL, isRead INTEGER NOT NULL)")
+                    db.execSQL("CREATE TABLE sms (id INTEGER PRIMARY KEY, address TEXT NOT NULL, contactName TEXT, body TEXT NOT NULL, receivedAt INTEGER NOT NULL, messageType INTEGER NOT NULL)")
+                    db.execSQL("INSERT INTO sms(id, address, contactName, body, receivedAt, messageType) VALUES(1, '+15550000001', 'Sam', 'legacy message', 10, 1)")
+                    db.execSQL("CREATE TABLE calls (id INTEGER PRIMARY KEY, number TEXT NOT NULL, contactName TEXT, date INTEGER NOT NULL, durationSeconds INTEGER NOT NULL, callType INTEGER NOT NULL)")
+                    db.execSQL("CREATE TABLE reminders (id INTEGER PRIMARY KEY, title TEXT NOT NULL, notes TEXT NOT NULL, triggerAt INTEGER NOT NULL, createdAt INTEGER NOT NULL, completed INTEGER NOT NULL)")
+                    db.execSQL("CREATE TABLE alarms (id INTEGER PRIMARY KEY, label TEXT NOT NULL, triggerAt INTEGER NOT NULL, isTimer INTEGER NOT NULL, enabled INTEGER NOT NULL)")
+                }
+                override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+            }).build()
+        val helper = FrameworkSQLiteOpenHelperFactory().create(configuration)
+        try {
+            val db = helper.writableDatabase
+            PocketMindDatabase.MIGRATION_3_4.migrate(db)
+            PocketMindDatabase.MIGRATION_4_5.migrate(db)
+            val migrated = db.query("SELECT body, isRead FROM sms WHERE id=1").use { cursor ->
+                cursor.moveToFirst()
+                cursor.getString(0) == "legacy message" && cursor.getInt(1) == 0
+            }
+            val source = db.query("SELECT source FROM chat_messages WHERE content='preserve this message'").use { cursor ->
+                cursor.moveToFirst()
+                cursor.getString(0)
+            }
+            val viewRow = db.query("SELECT event_type, actor, status FROM events WHERE event_type='sms' AND ref_id=1").use { cursor ->
+                cursor.moveToFirst()
+                cursor.getString(0) == "sms" && cursor.getString(1) == "Sam" && cursor.getString(2) == "unread"
+            }
+            assertTrue("SMS data survives the 3->4->5 migration chain", migrated)
+            assertEquals("provider", source)
+            assertTrue("events view exposes migrated SMS row", viewRow)
+        } finally {
+            helper.close()
+            context.deleteDatabase(name)
+        }
+    }
+
     @Test fun versionFourToFiveAddsCatalogTablesSourceAndEventsView() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val name = "pocketmind-migration-v5-test.db"
