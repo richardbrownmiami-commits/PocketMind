@@ -584,6 +584,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 if (providerAnswer != null) {
                     dao.insertChatMessage(ChatMessageEntity(role = "user", source = "user", content = text))
                     dao.insertChatMessage(ChatMessageEntity(role = "assistant", source = "provider", content = providerAnswer))
+                    dao.updateLatestAppLogAnswerSource(hashQuestion(text), "provider")
                     lastFailedMessage = null
                     _status.value = "Answered by configured AI provider"
                     return@launch
