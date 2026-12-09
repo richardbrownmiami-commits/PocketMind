@@ -756,3 +756,10 @@ Outstanding items are now limited to:
 - Catalog validation then caught a stale Android runtime asset after source catalog count-query updates. Synced `app/src/main/assets/task_catalog.json` to the canonical source, added an explicit builder check that every SQL task has `count_sql`, and made the checker report/execute all 24 count queries.
 - Commits: `246b19af97a329345d56ece29d450acedf9e16af`, `9c1fee10d3da2f14bf84c43c1131fd4d6ac49e5b`, `b8e307e717148048a9af82fb925aff27363669ee`, `1e5d19445e3bafb3e13f0ed88d544b4be4ca7934`, `9de5b1cabc2894966f42c66bca8654f701e84669`, `95c6856c4645deda0be366013af20580d874414f`, `ccda90046adf161da76d86b4a6169e6eb78ce599`.
 - Current validation is [48294505149](https://github.com/richardbrownmiami-commits/PocketMind/actions/runs/48294505149); status pending.
+
+### Tool-log privacy hardening — 2026-12-09
+
+- Local tool activity records now store argument key names only and bounded result metadata, not raw memory values, SMS/call/notification bodies, web-fetch content, or search-query values. The on-device tools still return their normal result to the caller; only the audit copy is reduced.
+- Added a regression test proving a recalled private memory value and its key are absent from stored tool logs.
+- The previous four cancellation-propagation commits remain in validation; the latest run is [48294900161](https://github.com/richardbrownmiami-commits/PocketMind/actions/runs/48294900161), pending.
+- Tool-log privacy commits: `0ba7ac8c585773c80a4d77f861801276fbc97a40`, `6defc8cde446cda757412978ba52c7f65b5918df`, `d5d0ba06ea250cb7b76b1a5895ed7a626ea3d341`.
