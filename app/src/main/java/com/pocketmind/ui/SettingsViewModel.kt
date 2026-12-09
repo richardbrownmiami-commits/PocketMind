@@ -79,46 +79,51 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     fun exportCatalogExamples() {
         viewModelScope.launch {
-            runCatching {
+            try {
                 val rows = dao.allTaskExamples().filter { it.source == "user" }
-                JSONArray().apply {
+                _catalogExamplesJson.value = JSONArray().apply {
                     rows.forEach { row ->
                         put(JSONObject().put("taskId", row.taskId).put("normalizedText", row.normalizedText)
                             .put("successCount", row.successCount).put("failCount", row.failCount))
                     }
                 }.toString(2)
-            }.onSuccess {
-                _catalogExamplesJson.value = it
-                _catalogStatus.value = "Exported " + dao.allTaskExamples().count { row -> row.source == "user" } + " learned examples."
-            }.onFailure { _catalogStatus.value = "Export failed: " + (it.message ?: "invalid data") }
+                _catalogStatus.value = "Exported " + rows.size + " learned examples."
+            } catch (error: Exception) {
+                _catalogStatus.value = "Export failed: " + (error.message ?: "invalid data")
+            }
         }
     }
 
     fun importCatalogExamples(json: String) {
         viewModelScope.launch {
-            runCatching {
+            try {
                 val catalog = TaskCatalog.fromAssets(getApplication())
                 val known = catalog.tasks.map { it.id }.toSet()
                 val matcher = TaskMatcher(catalog)
                 val rows = JSONArray(json)
                 require(rows.length() <= 1000) { "Import is limited to 1000 examples" }
+                val validated = ArrayList<TaskExampleEntity>(rows.length())
+                val seen = HashSet<String>()
                 for (i in 0 until rows.length()) {
                     val row = rows.getJSONObject(i)
                     val taskId = row.getString("taskId")
                     require(taskId in known) { "Unknown task id: " + taskId }
-                    val text = matcher.normalize(row.getString("normalizedText"))
-                    require(text.isNotBlank() && text.length <= 500) { "Invalid example text" }
+                    val normalized = matcher.normalize(row.getString("normalizedText"))
+                    require(normalized.isNotBlank() && normalized.length <= 500) { "Invalid example text" }
+                    require(seen.add(normalized)) { "Duplicate normalized example: " + normalized }
                     val success = row.optInt("successCount", 0).coerceIn(0, 100000)
                     val failure = row.optInt("failCount", 0).coerceIn(0, 100000)
-                    dao.insertTaskExample(TaskExampleEntity(
-                        taskId = taskId, normalizedText = text, source = "user",
+                    validated += TaskExampleEntity(
+                        taskId = taskId, normalizedText = normalized, source = "user",
                         createdAt = System.currentTimeMillis(), successCount = success, failCount = failure
-                    ))
+                    )
                 }
+                validated.forEach { dao.insertTaskExample(it) }
                 refreshCatalogTasks()
-                "Imported " + rows.length() + " learned examples."
-            }.onSuccess { _catalogStatus.value = it }
-                .onFailure { _catalogStatus.value = "Import rejected: " + (it.message ?: "invalid JSON") }
+                _catalogStatus.value = "Imported " + validated.size + " learned examples."
+            } catch (error: Exception) {
+                _catalogStatus.value = "Import rejected: " + (error.message ?: "invalid JSON")
+            }
         }
     }
 
