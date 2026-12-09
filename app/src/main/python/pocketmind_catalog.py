@@ -544,7 +544,7 @@ def catalog_plan(request):
                     task_id = "notif_last"
             elif event == "reminder":
                 task_id = "reminders_pending"
-            elif event == "alarm":
+            elif event in ("alarm", "timer"):
                 task_id = "alarms_enabled"
             if task_id and task_id not in disabled:
                 task = _PM_TASKS.get(task_id)
