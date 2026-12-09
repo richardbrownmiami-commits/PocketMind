@@ -12,6 +12,40 @@ class CatalogCoreTest {
     }
     private val matcher by lazy { TaskMatcher(catalog) }
 
+
+    @Test fun followUpsMergeTimeActorAndCountChangesWithThePreviousTask() {
+        val time = CatalogFollowUpResolver.expand(
+            "show messages from Sam last 4hours", "sms_by_person", null, "and yesterday?"
+        )
+        assertEquals("sms_by_person", time?.taskId)
+        assertTrue(time?.question?.contains("yesterday") == true)
+        assertTrue(time?.question?.contains("Sam") == true)
+
+        val actor = CatalogFollowUpResolver.expand(
+            "show messages from Sam yesterday", "sms_by_person", null, "only from Raj"
+        )
+        assertEquals("sms_by_person", actor?.taskId)
+        assertTrue(actor?.question?.contains("from Raj") == true)
+        assertTrue(actor?.question?.contains("Sam") == false)
+
+        val count = CatalogFollowUpResolver.expand(
+            "show missed calls last 4 hours", "calls_missed_list", null, "how many?"
+        )
+        assertEquals("calls_missed_count", count?.taskId)
+        assertTrue(count?.question?.contains("missed calls") == true)
+    }
+
+    @Test fun compoundSplitterInheritsTheSameTimeWindowAcrossDifferentEventTypes() {
+        val parts = CatalogCompoundSplitter.split(
+            "read and check what last 4hours notification i have from alive and does it gave any misscall as well"
+        )
+        assertEquals(2, parts.size)
+        assertTrue(parts[0].contains("notification"))
+        assertTrue(parts[0].contains("last 4hours"))
+        assertTrue(parts[1].contains("misscall"))
+        assertTrue(parts[1].contains("last 4hours"))
+    }
+
     @Test fun catalogContainsExpectedTaskKindsAndThreeExamplesEach() {
         assertEquals(32, catalog.tasks.size)
         assertEquals(24, catalog.tasks.count { it.kind == "sql" })
