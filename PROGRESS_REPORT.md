@@ -639,3 +639,13 @@ Run the full build workflow and resolve any Python, MicroPython, Kotlin, or Robo
 
 - Follow-up workflow [48283503773](https://github.com/richardbrownmiami-commits/PocketMind/actions/runs/48283503773) confirmed the group-weight type correction, then found a second compile error: TaskMatcher returned a Kotlin Sequence where its declared API requires List. Materialized the sorted, bounded sequence with toList(); this preserves ordering and the requested result limit.
 - Fix commit: 41e16227144dad0ddb6a9fce9327fca0e291e0a6. Kotlin/KSP, JVM tests and APK validation remain pending the new run.
+
+### First complete green catalog build — 2026-12-09
+
+- Workflow [48283975219](https://github.com/richardbrownmiami-commits/PocketMind/actions/runs/48283975219) passed end-to-end at commit 41e16227144dad0ddb6a9fce9327fca0e291e0a6. The same source was revalidated successfully by [48284026568](https://github.com/richardbrownmiami-commits/PocketMind/actions/runs/48284026568) after the progress-report-only commit.
+- Passed: Python engine tests; catalog SQLite checks and reference freshness; pinned MicroPython host runtime smoke; Kotlin/KSP compile; Room and JVM tests; debug APK assembly; ARMv7a native-library and APK asset checks.
+- JVM result parsed from the uploaded XML reports: 123 tests, 119 passed, 0 failures, 0 errors, 4 skipped.
+- Three existing @Ignore tests remain explicitly documented for Android 11 hardware verification: MainActivityComposeRobolectricTest.emptyChatShowsPromptAndSuggestions; MainActivityComposeRobolectricTest.setupNavigationSelectsSaveableDestinationFour; ReminderAlarmRobolectricTest.reminderReceiverCompletesRoomRowAndPostsNotification. LiveProviderSmokeTest was skipped because repository provider secrets are not configured in ordinary CI; it is only run manually.
+- Catalog report: 32 tasks (24 SQL, 6 tool, 2 web); 24/24 SQL templates and count queries execute; 96/96 built-in examples; 6/6 held-out; 29/30 fresh data/tool; 0/40 chat/advice false auto-runs; committed reference current. The one fresh phrase remains an ask/suggestion at 0.614286 and is within the required 85% threshold.
+- Debug APK artifact: `pocketmind-step1`; APK path inside artifact: `app/build/outputs/apk/debug/app-debug.apk`. Artifact: https://github.com/richardbrownmiami-commits/PocketMind/actions/runs/48283975219/artifacts/16271929563
+- No emulator run and no physical Android 11 ARMv7a phone installation have been performed.
