@@ -47,10 +47,12 @@ def _validate_template(sql, count_sql):
 
 def _build_schema_catalog(schema, event_types):
     event_columns = schema.get("events", [])
-    columns = set()
+    columns = []
     for item in event_columns:
         if isinstance(item, dict) and item.get("name"):
-            columns.add(str(item.get("name")))
+            column_name = str(item.get("name"))
+            if column_name not in columns:
+                columns.append(column_name)
     capabilities = []
     if "event_type" in columns:
         capabilities.append("filter by event category")
@@ -66,12 +68,21 @@ def _build_schema_catalog(schema, event_types):
         capabilities.append("filter by read, missed or pending status")
     if "duration_s" in columns:
         capabilities.append("summarize call duration")
+    unique_event_types = []
+    for item in event_types or []:
+        event_type = str(item)
+        if event_type not in unique_event_types:
+            unique_event_types.append(event_type)
+    columns.sort()
+    unique_event_types.sort()
+    table_names = list(schema.keys())
+    table_names.sort()
     return {
         "view": "events",
-        "columns": sorted(list(columns)),
-        "event_types": sorted(list(set(str(item) for item in (event_types or [])))),
+        "columns": columns,
+        "event_types": unique_event_types,
         "capabilities": capabilities,
-        "tables": sorted(list(schema.keys()))
+        "tables": table_names
     }
 
 def _task_schema_supported(task):
@@ -119,11 +130,22 @@ def _phrase(text, phrase):
 
 def _jaccard(left, right):
     stop = ("the", "a", "an", "i", "me", "my", "do", "does", "did", "you", "is", "are", "to", "of", "in", "on", "for", "have", "what", "show", "please")
-    a = set(x for x in left.split() if len(x) > 1 and x not in stop)
-    b = set(x for x in right.split() if len(x) > 1 and x not in stop)
+    a = []
+    b = []
+    for word in left.split():
+        if len(word) > 1 and word not in stop and word not in a:
+            a.append(word)
+    for word in right.split():
+        if len(word) > 1 and word not in stop and word not in b:
+            b.append(word)
     if not a or not b:
         return 0.0
-    return float(len(a.intersection(b))) / float(len(a.union(b)))
+    intersection = 0
+    for word in a:
+        if word in b:
+            intersection += 1
+    union = len(a) + len(b) - intersection
+    return float(intersection) / float(union)
 
 def _cue(raw, slot):
     text = raw.lower()
