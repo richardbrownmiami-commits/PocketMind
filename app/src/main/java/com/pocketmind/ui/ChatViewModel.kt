@@ -63,7 +63,9 @@ data class CatalogMessageInfo(
 
 class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private val appContext: Application = application
-    private val dao = PocketMindDatabase.get(application).dao()
+    private val database = PocketMindDatabase.get(application)
+    private val dao = database.dao()
+    private val microPythonSqlGateway by lazy { com.pocketmind.MicroPythonSqlGateway(database) }
     private val settings = application.getSharedPreferences("agent_settings", Application.MODE_PRIVATE)
     private val keyStore = EncryptedProviderKeyStore(application.applicationContext)
     private val catalog by lazy { TaskCatalog.fromAssets(appContext) }
@@ -95,6 +97,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private var lastFailedMessage: String? = null
     private var localConversationContext: LocalIntent? = null
     private var microPythonContext: JSONObject? = null
+    private var pythonCatalogPendingQuestion: String? = null
+    private var pythonCatalogPendingTaskId: String? = null
 
     init {
         viewModelScope.launch {
@@ -216,8 +220,41 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     return@launch
                 }
                 if (!bypassCatalog) {
+                    val pythonSqlAnswer = runPythonSqlCatalog(text, selectedTaskId)
+                    if (pythonSqlAnswer != null) {
+                        val plan = pythonSqlAnswer.optJSONObject("plan") ?: JSONObject()
+                        val reply = pythonSqlAnswer.optString("reply")
+                        dao.insertChatMessage(ChatMessageEntity(role = "user", source = "local", content = text))
+                        val assistantId = dao.insertChatMessage(ChatMessageEntity(role = "assistant", source = "local", content = reply))
+                        val taskId = plan.optString("task_id")
+                        if (taskId.isNotBlank()) {
+                            val slots = plan.optJSONObject("slots") ?: JSONObject()
+                            val buttons = plan.optJSONArray("buttons")?.let { array ->
+                                (0 until array.length()).map { array.optString(it) }
+                            }.orEmpty()
+                            _catalogMessages.value = _catalogMessages.value + (assistantId to CatalogMessageInfo(
+                                taskId = taskId,
+                                taskTitle = plan.optString("title", taskId),
+                                question = text,
+                                score = plan.optDouble("confidence", 0.0),
+                                band = if (plan.optString("route") == "ASK") "ask" else "auto",
+                                slotsJson = slots.toString(),
+                                sqlText = plan.optString("sql"),
+                                argCount = plan.optJSONArray("args")?.length() ?: 0,
+                                rowCount = pythonSqlAnswer.optLong("total", 0L),
+                                elapsedMs = pythonSqlAnswer.optLong("elapsed_ms", 0L),
+                                missingSlot = plan.optString("missing_slot").takeIf { it.isNotBlank() },
+                                followUpButtons = buttons
+                            ))
+                        }
+                        lastFailedMessage = null
+                        _status.value = if (plan.optString("route") == "ASK")
+                            "MicroPython needs one more detail"
+                        else "Answered by MicroPython SQL catalogue"
+                        return@launch
+                    }
                     taskMatcher.setDisabledTasks(
-                        catalog.tasks.filterNot { settings.getBoolean("catalog_enabled_" + it.id, true) }
+                        catalog.tasks.filter { it.kind == "sql" || !settings.getBoolean("catalog_enabled_" + it.id, true) }
                             .map { it.id }.toSet()
                     )
                     val followUp = if (selectedTaskId == null) CatalogFollowUpResolver.expand(
@@ -602,6 +639,56 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 settings.edit().putString("last_provider_error", _status.value).apply()
             } finally { _sending.value = false }
         }
+    }
+
+    private suspend fun runPythonSqlCatalog(text: String, selectedTaskId: String?): JSONObject? {
+        val started = System.nanoTime()
+        val routedText = if (selectedTaskId == null && pythonCatalogPendingQuestion != null) {
+            val slot = runCatching { JSONObject(pythonCatalogPendingQuestion!!).optString("missing_slot") }.getOrDefault("")
+            val prefix = when (slot) {
+                "ACTOR" -> " from "
+                "SOURCE" -> " from "
+                "TEXT" -> " containing "
+                "TIME" -> " "
+                else -> " "
+            }
+            val combined = pythonCatalogPendingQuestion!!.let {
+                runCatching { JSONObject(it).optString("question") }.getOrDefault(it)
+            } + prefix + text
+            pythonCatalogPendingQuestion = null
+            combined
+        } else text
+        val forcedTask = selectedTaskId ?: pythonCatalogPendingTaskId
+        val request = microPythonSqlGateway.buildPlannerRequest(routedText, forcedTask)
+        val response = MicroPythonEngine.catalogPlan(appContext, request)
+        val route = response.optString("route")
+        if (route == "NO_MATCH" || route == "SCHEMA_UNAVAILABLE") {
+            pythonCatalogPendingQuestion = null
+            pythonCatalogPendingTaskId = null
+            return null
+        }
+        if (route == "ASK") {
+            pythonCatalogPendingQuestion = JSONObject()
+                .put("question", routedText)
+                .put("missing_slot", response.optString("missing_slot"))
+                .toString()
+            pythonCatalogPendingTaskId = response.optString("task_id")
+            return JSONObject()
+                .put("plan", response)
+                .put("reply", response.optString("answer", "Could you clarify that?"))
+                .put("elapsed_ms", ((System.nanoTime() - started) / 1_000_000L).coerceAtLeast(0))
+        }
+        if (route != "SQL_QUERY") return null
+        val result = microPythonSqlGateway.execute(response)
+        val reply = MicroPythonEngine.catalogAnswer(appContext, response, result)
+        microPythonSqlGateway.saveLearnedTemplate(response)
+        pythonCatalogPendingQuestion = null
+        pythonCatalogPendingTaskId = null
+        return JSONObject()
+            .put("plan", response)
+            .put("reply", reply)
+            .put("total", result.optLong("total", 0L))
+            .put("elapsed_ms", ((System.nanoTime() - started) / 1_000_000L).coerceAtLeast(0))
     }
 
     private fun hasConfiguredProvider(): Boolean {
