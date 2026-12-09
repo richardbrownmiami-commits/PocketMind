@@ -373,6 +373,7 @@ object CatalogToolArguments {
                 val expression = text.replace(Regex("(?i)^(?:please\\s+)?(?:calculate|compute|what is|how much is)\\s+"), "")
                     .replace(Regex("(?i)\\bplus\\b"), "+")
                     .replace(Regex("(?i)\\bminus\\b"), "-")
+                    .replace(Regex("(?i)\\bpercent\\b"), "%")
                     .replace(Regex("(?i)\\b(?:times|multiplied by)\\b"), "*")
                     .replace(Regex("(?i)\\b(?:divided by|over)\\b"), "/")
                     .trim().trimEnd('?', '.', '!')
@@ -389,7 +390,7 @@ object CatalogToolArguments {
                 else JSONObject().put("title", title.take(120)).put("when", whenText) to null
             }
             "alarm_create" -> {
-                val whenText = capture("\\b(?:at|for)\\s+((?:(?:today|tomorrow)\\s+)?\\d{1,2}(?::\\d{2})?\\s*(?:am|pm))\\b")
+                val whenText = capture("\\b((?:(?:today|tomorrow)\\s+)?(?:at|for)\\s+\\d{1,2}(?::\\d{2})?\\s*(?:am|pm))\\b")
                 if (whenText.isNullOrBlank()) JSONObject() to "What time should I set the alarm? Include AM or PM."
                 else JSONObject().put("label", "Alarm").put("when", whenText) to null
             }
