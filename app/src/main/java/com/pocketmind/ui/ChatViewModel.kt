@@ -692,6 +692,15 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             pythonCatalogPendingTaskId = null
             return null
         }
+        if (route == "CATALOG_INFO") {
+            pythonCatalogPendingQuestion = null
+            pythonCatalogPendingTaskId = null
+            return JSONObject()
+                .put("plan", response)
+                .put("reply", response.optString("answer", "I could not describe the local catalogue."))
+                .put("question", routedText)
+                .put("elapsed_ms", ((System.nanoTime() - started) / 1_000_000L).coerceAtLeast(0))
+        }
         if (route == "ASK") {
             pythonCatalogPendingQuestion = JSONObject()
                 .put("question", routedText)
