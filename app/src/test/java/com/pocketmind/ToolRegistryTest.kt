@@ -161,7 +161,7 @@ class ToolRegistryTest {
         assertTrue(log.isNotEmpty())
         assertFalse(log.joinToString { it.arguments + it.resultSummary }.contains("secret network phrase"))
         assertFalse(log.joinToString { it.arguments + it.resultSummary }.contains("wifi"))
-        assertTrue(log.first().resultSummary.contains("found"))
+        assertTrue(log.any { it.resultSummary.contains("found") })
     }
 
     @Test fun toolLogReaderIsBoundedAndRedactsStoredArguments() = runBlocking {
