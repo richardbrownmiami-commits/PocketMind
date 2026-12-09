@@ -1,0 +1,362 @@
+package com.pocketmind.catalog
+
+import android.content.Context
+import android.database.Cursor
+import androidx.sqlite.db.SimpleSQLiteQuery
+import com.pocketmind.LocalTimeParser
+import com.pocketmind.data.PocketMindDao
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.time.Clock
+import java.util.Locale
+import kotlin.math.abs
+
+data class CatalogGroup(val words: List<String>, val weight: Double, val must: Boolean, val slot: Boolean)
+data class CatalogTask(
+    val id: String, val kind: String, val title: String, val examples: List<String>,
+    val groups: List<CatalogGroup>, val notGroups: List<List<String>>, val slots: List<String>,
+    val needs: List<String>, val sql: String?, val countSql: String?, val answer: String,
+    val buttons: List<String>, val tool: String?, val confirm: Boolean
+)
+data class CatalogMatch(val task: CatalogTask, val score: Double, val matchedWeight: Double, val matchedGroups: Int, val band: String)
+data class CatalogSlots(
+    val since: Long? = null, val until: Long? = null, val timeText: String = "",
+    val actor: String? = null, val source: String? = null, val text: String? = null,
+    val durationMinutes: Long? = null, val missing: String? = null, val suggestions: List<String> = emptyList()
+)
+data class CatalogQueryResult(val rows: List<Map<String, Any?>>, val total: Long, val sql: String, val argCount: Int)
+data class CatalogRouteResult(
+    val handled: Boolean, val reply: String? = null, val match: CatalogMatch? = null,
+    val suggestions: List<CatalogMatch> = emptyList(), val slots: CatalogSlots? = null,
+    val query: CatalogQueryResult? = null, val unknown: Boolean = false
+)
+
+class TaskCatalog private constructor(
+    val tasks: List<CatalogTask>, val globalNot: List<String>,
+    val globalNotPenalty: Double, val autoRunThreshold: Double, val askThreshold: Double
+) {
+    private val byId = tasks.associateBy { it.id }
+    fun task(id: String): CatalogTask? = byId[id]
+
+    companion object {
+        fun fromAssets(context: Context): TaskCatalog =
+            context.assets.open("task_catalog.json").bufferedReader().use { fromJson(it.readText()) }
+
+        fun fromJson(json: String): TaskCatalog {
+            val root = JSONObject(json)
+            val array = root.getJSONArray("tasks")
+            val tasks = ArrayList<CatalogTask>(array.length())
+            for (i in 0 until array.length()) {
+                val item = array.getJSONObject(i)
+                val groupArray = item.optJSONArray("groups") ?: JSONArray()
+                val groups = (0 until groupArray.length()).map { g ->
+                    val group = groupArray.getJSONObject(g)
+                    CatalogGroup(group.strings("words"), group.optDouble("weight", 1.0), group.optBoolean("must"), group.optBoolean("slot"))
+                }
+                val notGroups = ArrayList<List<String>>()
+                val not = item.optJSONArray("not") ?: JSONArray()
+                for (n in 0 until not.length()) {
+                    when (val entry = not.opt(n)) {
+                        is JSONArray -> notGroups += entry.strings()
+                        is String -> notGroups += listOf(entry)
+                    }
+                }
+                val task = CatalogTask(
+                    id = item.getString("id"), kind = item.getString("kind"),
+                    title = item.optString("title", item.getString("id")),
+                    examples = item.strings("examples"), groups = groups, notGroups = notGroups,
+                    slots = item.strings("slots"), needs = item.strings("needs"),
+                    sql = item.optString("sql").takeIf { it.isNotBlank() },
+                    countSql = item.optString("count_sql").takeIf { it.isNotBlank() && it != "null" },
+                    answer = item.optString("answer"), buttons = item.strings("buttons"),
+                    tool = item.optString("tool").takeIf { it.isNotBlank() }, confirm = item.optBoolean("confirm")
+                )
+                require(task.id.matches(Regex("[a-z][a-z0-9_]{1,63}")))
+                require(task.kind in setOf("sql", "tool", "web"))
+                require(task.examples.size == 3) { task.id + " must have exactly 3 examples" }
+                if (task.kind == "sql") {
+                    require(!task.sql.isNullOrBlank())
+                    validateSql(task.sql)
+                    task.countSql?.let(::validateSql)
+                }
+                tasks += task
+            }
+            require(tasks.map { it.id }.distinct().size == tasks.size) { "Duplicate catalog task id" }
+            val thresholds = root.optJSONObject("thresholds") ?: JSONObject()
+            return TaskCatalog(tasks, root.strings("global_not"), root.optDouble("global_not_penalty", 0.4),
+                thresholds.optDouble("auto_run", 0.8), thresholds.optDouble("ask", 0.5))
+        }
+
+        private fun JSONObject.strings(key: String): List<String> = optJSONArray(key).strings()
+        private fun JSONObject.strings(key: String, unused: Unit = Unit): List<String> = strings(key)
+        private fun JSONArray?.strings(): List<String> =
+            if (this == null) emptyList() else (0 until length()).mapNotNull { optString(it).takeIf(String::isNotBlank) }
+
+        private fun validateSql(sql: String) {
+            require(!sql.contains(";") && !sql.contains("--") && !sql.contains("/*")) { "Unsafe SQL syntax" }
+            require(Regex("(?is)^\\s*SELECT\\b.*\\bFROM\\s+events\\b").containsMatchIn(sql)) { "Catalog SQL must SELECT from events" }
+            require(!Regex("(?is)\\b(?:INSERT|UPDATE|DELETE|REPLACE|DROP|ALTER|CREATE|PRAGMA|ATTACH|DETACH)\\b").containsMatchIn(sql))
+            val tables = Regex("(?i)\\b(?:FROM|JOIN)\\s+([a-z_][a-z0-9_]*)").findAll(sql).map { it.groupValues[1].lowercase(Locale.ROOT) }
+            require(tables.all { it == "events" }) { "Catalog SQL may read only events" }
+            val params = Regex(":([a-zA-Z][a-zA-Z0-9_]*)").findAll(sql).map { it.groupValues[1] }
+            require(params.all { it in setOf("since", "until", "actor", "source", "text") }) { "Unsupported SQL parameter" }
+        }
+    }
+}
+
+class TaskMatcher(private val catalog: TaskCatalog) {
+    fun normalize(raw: String): String {
+        var value = raw.lowercase(Locale.ROOT).replace('’', '\'')
+            .replace(Regex("\\bmis\\s+call\\b"), "misscall")
+            .replace(Regex("\\bmiss\\s+calls\\b"), "misscalls")
+            .replace(Regex("\\bmsgs?\\b"), "message")
+            .replace(Regex("\\bnotifs?\\b"), "notification")
+            .replace(Regex("\\b(\\d+)\\s*(hours?|hrs?|minutes?|mins?|days?)\\b"), "$1 $2")
+            .replace("'", "").replace(Regex("[^a-z0-9%<> ]"), " ")
+            .replace(Regex("\\s+"), " ").trim()
+        value = value.replace(Regex("\\b(?:last|past)\\s+\\d+\\s+(?:hours?|minutes?|days?)\\b"), "timewindow")
+        return value.replace(Regex("\\b(?:last night|last week|last month|last year)\\b"), "timewindow")
+    }
+
+    fun match(raw: String, limit: Int = 10): List<CatalogMatch> {
+        val normalized = normalize(raw)
+        if (normalized.isBlank()) return emptyList()
+        val tokens = normalized.split(' ').filter(String::isNotBlank)
+        return catalog.tasks.mapNotNull { task ->
+            val hits = task.groups.map { group -> group.words.any { phraseMatches(normalized, tokens, it) } }
+            if (task.groups.indices.any { task.groups[it].must && !hits[it] }) return@mapNotNull null
+            val matchedWeight = task.groups.indices.filter { hits[it] }.sumOf { task.groups[it].weight }
+            val totalWeight = task.groups.sumOf { it.weight }.coerceAtLeast(0.0001)
+            var score = 0.85 * matchedWeight / totalWeight +
+                0.15 * task.examples.maxOf { jaccard(normalized, normalize(it)) }
+            score -= task.notGroups.count { group -> group.any { phraseMatches(normalized, tokens, it) } } * 0.3
+            if (task.kind != "web" && catalog.globalNot.any { phraseMatches(normalized, tokens, it) }) score -= catalog.globalNotPenalty
+            task.needs.forEach { need -> if (!hasCue(raw, need)) score *= 0.6 }
+            val groups = task.groups.indices.count { hits[it] || (task.groups[it].slot && task.slots.any { slot -> hasCue(raw, slot) }) }
+            score = score.coerceIn(0.0, 1.0)
+            CatalogMatch(task, score, matchedWeight, groups,
+                if (score >= catalog.autoRunThreshold) "auto" else if (score >= catalog.askThreshold) "ask" else "unknown")
+        }.sortedWith(compareByDescending<CatalogMatch> { it.score }.thenByDescending { it.matchedWeight }
+            .thenByDescending { it.matchedGroups }.thenBy { it.task.id }).take(limit)
+    }
+
+    private fun hasCue(raw: String, slot: String): Boolean = when (slot) {
+        "TIME" -> Regex("(?i)\\b(today|yesterday|tonight|last|past|since|between|morning|evening|noon)\\b").containsMatchIn(raw)
+        "ACTOR", "SOURCE" -> Regex("(?i)\\b(from|by|with|on|via)\\s+\\w+").containsMatchIn(raw)
+        "TEXT" -> Regex("(?i)\\b(containing|about|with the word|regarding|mention|find|search)\\b").containsMatchIn(raw)
+        "DURATION" -> Regex("(?i)\\b\\d+\\s*(seconds?|secs?|minutes?|mins?|hours?|hrs?)\\b").containsMatchIn(raw)
+        else -> false
+    }
+
+    private fun phraseMatches(text: String, tokens: List<String>, rawPhrase: String): Boolean {
+        val phrase = normalize(rawPhrase)
+        if (phrase == "<num>") return tokens.any { it.toDoubleOrNull() != null }
+        if ((" " + text + " ").contains(" " + phrase + " ")) return true
+        if (phrase.contains(' ') || phrase.length < 7) return false
+        return tokens.any { it.length >= 6 && distanceOne(it, phrase) }
+    }
+
+    private fun jaccard(a: String, b: String): Double {
+        val stop = setOf("the", "a", "an", "i", "me", "my", "do", "does", "did", "you", "is", "are", "to", "of", "in", "on", "for", "have", "what", "show", "please")
+        val left = a.split(' ').filter { it.length > 1 && it !in stop }.toSet()
+        val right = b.split(' ').filter { it.length > 1 && it !in stop }.toSet()
+        return if (left.isEmpty() || right.isEmpty()) 0.0 else left.intersect(right).size.toDouble() / left.union(right).size
+    }
+
+    private fun distanceOne(a: String, b: String): Boolean {
+        if (abs(a.length - b.length) > 1) return false
+        var i = 0; var j = 0; var edits = 0
+        while (i < a.length && j < b.length) {
+            if (a[i] == b[j]) { i++; j++ } else {
+                if (++edits > 1) return false
+                if (a.length > b.length) i++ else if (b.length > a.length) j++ else { i++; j++ }
+            }
+        }
+        if (i < a.length || j < b.length) edits++
+        return edits <= 1
+    }
+}
+
+class SlotExtractor(private val dao: PocketMindDao, private val clock: Clock = Clock.systemDefaultZone()) {
+    suspend fun extract(task: CatalogTask, raw: String): CatalogSlots {
+        val normalized = raw.lowercase(Locale.ROOT).replace('’', '\'').replace(Regex("\\s+"), " ").trim()
+        val time = Regex("(?i)\\b(?:last|past)\\s*\\d+\\s*(?:hours?|hrs?|minutes?|mins?|days?)\\b|\\b(?:today|yesterday|tonight|last night|last week|last month|this week|this month|since morning|since noon|since evening|this morning|yesterday morning)\\b")
+            .find(normalized)?.value?.replace(Regex("(\\d)(hours?|hrs?|minutes?|mins?|days?)", RegexOption.IGNORE_CASE), "$1 $2")
+        val range = if (time != null && "TIME" in task.slots) runCatching { LocalTimeParser.parse(time, clock) }.getOrNull() else null
+        val text = if ("TEXT" in task.slots) {
+            Regex("(?i)\\b(?:containing|contains|about|with the word|regarding|mention(?:ing)?|find|search(?: for)?)\\s+(.+?)(?=\\s+(?:today|yesterday|last|past|this)\\b|[?.!,]|$)")
+                .find(raw)?.groupValues?.get(1)?.trim()?.replace(96.toChar().toString(), "")?.trim('"', '\'')
+                ?.takeIf { it.isNotBlank() && it.length <= 120 }
+        } else null
+        val actors = if ("ACTOR" in task.slots) runCatching { dao.distinctEventActors() }.getOrDefault(emptyList()) else emptyList()
+        val sources = if ("SOURCE" in task.slots) runCatching { dao.distinctEventSources() }.getOrDefault(emptyList()) else emptyList()
+        val sourceCandidate = if ("SOURCE" in task.slots) extractAfter(normalized, listOf("from ", "on ", "via ")) else null
+        val source = resolve(sourceCandidate, sources)
+        val actorCandidate = if ("ACTOR" in task.slots) extractAfter(normalized, listOf("from ", "by ", "with ", "of ")) else null
+        val actor = if (source != null && same(actorCandidate, source)) null else resolve(actorCandidate, actors.filterNot { same(it, source) })
+        val duration = if ("DURATION" in task.slots) {
+            val m = Regex("(?i)\\b(\\d+)\\s*(seconds?|secs?|minutes?|mins?|hours?|hrs?)\\b").find(normalized)
+            val n = m?.groupValues?.get(1)?.toLongOrNull()
+            val unit = m?.groupValues?.get(2)?.lowercase(Locale.ROOT).orEmpty()
+            n?.let { if (unit.startsWith("hour") || unit.startsWith("hr")) it * 60 else if (unit.startsWith("sec")) maxOf(1, it / 60) else it }?.takeIf { it in 1..10080 }
+        } else null
+        val missing = task.needs.firstOrNull { need ->
+            when (need) { "ACTOR" -> actor == null; "SOURCE" -> source == null; "TEXT" -> text == null; "TIME" -> range == null; else -> false }
+        }
+        val candidates = when (missing) { "ACTOR" -> closest(actorCandidate, actors); "SOURCE" -> closest(sourceCandidate, sources); else -> emptyList() }
+        return CatalogSlots(range?.startMillis, range?.endMillis, time?.let { " " + it } ?: "",
+            actor, source, text, duration, missing, candidates)
+    }
+
+    private fun extractAfter(text: String, prefixes: List<String>): String? {
+        val found = prefixes.mapNotNull { prefix -> text.indexOf(prefix).takeIf { it >= 0 }?.let { it to prefix } }.minByOrNull { it.first } ?: return null
+        return text.substring(found.first + found.second.length)
+            .substringBefore(" today").substringBefore(" yesterday").substringBefore(" this week")
+            .substringBefore(" last week").substringBefore(" this month").substringBefore(" last month")
+            .substringBefore(" and ").substringBefore(" as well").trim().trimEnd('?', '.', ',', '!')
+            .takeIf { it.isNotBlank() && it.length <= 60 }
+    }
+
+    private fun resolve(candidate: String?, names: List<String>): String? {
+        if (candidate.isNullOrBlank()) return null
+        names.firstOrNull { norm(it) == norm(candidate) }?.let { return it }
+        names.firstOrNull { norm(it).contains(norm(candidate)) || norm(candidate).contains(norm(it)) }?.let { return it }
+        return names.filter { distance(norm(it), norm(candidate)) <= 1 }.minByOrNull { distance(norm(it), norm(candidate)) }
+    }
+    private fun closest(candidate: String?, names: List<String>): List<String> =
+        if (candidate.isNullOrBlank()) names.take(3) else names.sortedBy { distance(norm(it), norm(candidate)) }.take(3)
+    private fun same(a: String?, b: String?): Boolean = !a.isNullOrBlank() && !b.isNullOrBlank() && norm(a) == norm(b)
+    private fun norm(value: String): String = value.lowercase(Locale.ROOT).replace(Regex("[^a-z0-9]"), "")
+    private fun distance(a: String, b: String): Int {
+        val row = IntArray(b.length + 1) { it }
+        for (i in a.indices) {
+            var previous = row[0]; row[0] = i + 1
+            for (j in b.indices) {
+                val old = row[j + 1]
+                row[j + 1] = minOf(row[j + 1] + 1, row[j] + 1, previous + if (a[i] == b[j]) 0 else 1)
+                previous = old
+            }
+        }
+        return row[b.length]
+    }
+}
+
+class TaskSqlRunner(private val dao: PocketMindDao) {
+    suspend fun run(task: CatalogTask, slots: CatalogSlots): CatalogQueryResult = withContext(Dispatchers.IO) {
+        require(task.kind == "sql" && task.sql != null)
+        val main = execute(task.sql, slots)
+        val total = task.countSql?.let { countSql ->
+            execute(countSql, slots).rows.firstOrNull()?.get("total").asLong() ?: main.rows.size.toLong()
+        } ?: main.rows.firstOrNull()?.get("total").asLong() ?: main.rows.size.toLong()
+        main.copy(total = total)
+    }
+
+    private fun execute(sql: String, slots: CatalogSlots): CatalogQueryResult {
+        validate(sql)
+        val values = mapOf<String, Any?>(
+            "since" to slots.since, "until" to slots.until, "actor" to clean(slots.actor),
+            "source" to clean(slots.source), "text" to clean(slots.text)
+        )
+        val order = LinkedHashMap<String, Int>()
+        val converted = Regex(":([a-zA-Z][a-zA-Z0-9_]*)").replace(sql) { m ->
+            val name = m.groupValues[1]
+            require(values.containsKey(name))
+            "?" + order.getOrPut(name) { order.size + 1 }
+        }
+        val args = arrayOfNulls<Any>(order.size)
+        order.forEach { (name, index) -> args[index - 1] = values[name] }
+        val cursor = dao.executeCatalogQuery(SimpleSQLiteQuery(converted, args))
+        val rows = cursor.use { readRows(it, 50) }
+        return CatalogQueryResult(rows, rows.size.toLong(), sql, args.size)
+    }
+
+    private fun validate(sql: String) {
+        require(!sql.contains(";") && !sql.contains("--") && !sql.contains("/*"))
+        require(Regex("(?is)^\\s*SELECT\\b.*\\bFROM\\s+events\\b").containsMatchIn(sql))
+        require(!Regex("(?is)\\b(?:INSERT|UPDATE|DELETE|REPLACE|DROP|ALTER|CREATE|PRAGMA|ATTACH|DETACH)\\b").containsMatchIn(sql))
+        val tables = Regex("(?i)\\b(?:FROM|JOIN)\\s+([a-z_][a-z0-9_]*)").findAll(sql).map { it.groupValues[1].lowercase(Locale.ROOT) }
+        require(tables.all { it == "events" })
+        require(Regex(":([a-zA-Z][a-zA-Z0-9_]*)").findAll(sql).all { it.groupValues[1] in setOf("since", "until", "actor", "source", "text") })
+    }
+    private fun clean(value: String?): String? =
+        value?.filter { it != '%' && it != '_' && it != '\\' && it != '"' && it != '\'' && it.code != 96 }?.take(120)
+    private fun Any?.asLong(): Long? = (this as? Number)?.toLong()
+
+    private fun readRows(cursor: Cursor, maxRows: Int): List<Map<String, Any?>> {
+        val rows = ArrayList<Map<String, Any?>>(minOf(cursor.count, maxRows))
+        while (cursor.moveToNext() && rows.size < maxRows) {
+            val row = LinkedHashMap<String, Any?>()
+            for (i in 0 until cursor.columnCount) row[cursor.getColumnName(i)] = when (cursor.getType(i)) {
+                Cursor.FIELD_TYPE_NULL -> null
+                Cursor.FIELD_TYPE_INTEGER -> cursor.getLong(i)
+                Cursor.FIELD_TYPE_FLOAT -> cursor.getDouble(i)
+                Cursor.FIELD_TYPE_BLOB -> cursor.getBlob(i)
+                else -> cursor.getString(i)
+            }
+            rows += row
+        }
+        return rows
+    }
+}
+
+class AnswerRenderer(private val clock: Clock = Clock.systemDefaultZone()) {
+    fun render(task: CatalogTask, slots: CatalogSlots, result: CatalogQueryResult): String {
+        if (result.total == 0L && result.rows.isEmpty()) {
+            val target = slots.actor ?: slots.source ?: slots.text
+            return if (target != null) "I found no captured records matching " + target + slots.timeText + "."
+            else "I found no captured " + task.title.lowercase(Locale.ROOT) + " records" + slots.timeText + "."
+        }
+        val first = result.rows.firstOrNull().orEmpty()
+        val values = mapOf(
+            "total" to result.total.toString(), "rows" to formatRows(result.rows.take(5)),
+            "time_text" to slots.timeText, "actor" to (slots.actor ?: "that person"),
+            "source" to (slots.source ?: "that app"), "time_rel" to relative(first["ts"]),
+            "status" to (first["status"]?.toString() ?: ""), "body" to (first["body"]?.toString()?.take(240) ?: ""),
+            "seconds" to (first["seconds"]?.toString() ?: "0"), "calls" to (first["calls"]?.toString() ?: result.total.toString()),
+            "longest" to (first["longest"]?.toString() ?: "0"), "text" to (slots.text ?: "")
+        )
+        var answer = task.answer
+        values.forEach { (key, value) -> answer = answer.replace("{" + key + "}", value) }
+        return answer.replace(Regex("\\s+"), " ").trim()
+    }
+    private fun formatRows(rows: List<Map<String, Any?>>): String =
+        if (rows.isEmpty()) "No rows" else rows.joinToString("; ") { row ->
+            val who = row["actor"] ?: row["source"] ?: "Unknown"
+            listOfNotNull(who.toString(), row["title"]?.toString()?.take(100), row["body"]?.toString()?.take(140),
+                relative(row["ts"]).takeIf(String::isNotBlank)).joinToString(" — ")
+        }
+    private fun relative(value: Any?): String {
+        val millis = (value as? Number)?.toLong() ?: return ""
+        val minutes = abs(clock.millis() - millis) / 60000
+        return when { minutes < 1 -> "just now"; minutes < 60 -> "$minutes min ago"; minutes < 1440 -> (minutes / 60).toString() + " hr ago"; else -> (minutes / 1440).toString() + " days ago" }
+    }
+}
+
+class CatalogRouter(
+    private val catalog: TaskCatalog, private val matcher: TaskMatcher,
+    private val slots: SlotExtractor, private val runner: TaskSqlRunner,
+    private val renderer: AnswerRenderer
+) {
+    suspend fun route(text: String): CatalogRouteResult {
+        val candidates = matcher.match(text, 3)
+        val best = candidates.firstOrNull() ?: return CatalogRouteResult(false, unknown = true)
+        if (best.score < catalog.askThreshold) return CatalogRouteResult(false, unknown = true)
+        if (best.score < catalog.autoRunThreshold) return CatalogRouteResult(false, suggestions = candidates)
+        if (best.task.kind != "sql") return CatalogRouteResult(false, match = best)
+        val extracted = slots.extract(best.task, text)
+        if (extracted.missing != null) {
+            val prompt = when (extracted.missing) {
+                "ACTOR" -> "Which contact do you mean?"
+                "SOURCE" -> "Which app do you mean?"
+                "TEXT" -> "Which word or phrase should I search for?"
+                "TIME" -> "What time range should I use?"
+                else -> "I need one more detail."
+            }
+            return CatalogRouteResult(true, prompt, best, slots = extracted)
+        }
+        val result = runner.run(best.task, extracted)
+        return CatalogRouteResult(true, renderer.render(best.task, extracted, result), best, slots = extracted, query = result)
+    }
+}
