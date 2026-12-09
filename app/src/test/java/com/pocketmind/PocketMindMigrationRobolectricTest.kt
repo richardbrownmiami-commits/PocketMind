@@ -112,6 +112,24 @@ class PocketMindMigrationRobolectricTest {
             assertTrue("task_examples created", tables.contains("task_examples"))
             val viewExists = db.query("SELECT name FROM sqlite_master WHERE type='view' AND name='events'").use { cursor -> cursor.moveToFirst() }
             assertTrue("events view created", viewExists)
+            db.execSQL("INSERT INTO sms(id, address, contactName, body, receivedAt, messageType, isRead) VALUES(1, '+15550000001', 'Sam', 'hello', 100, 1, 0)")
+            db.execSQL("INSERT INTO calls(id, number, contactName, date, durationSeconds, callType) VALUES(1, '+15550000002', 'Lee', 200, 0, 3)")
+            db.execSQL("INSERT INTO app_log(id, timestamp, questionHash, redactedText, route, confidence, reasons, querySpecsJson, sqlText, argCount, resultCount, answerSource, elapsedMs, error) VALUES(1, 300, 'hash', 'question', 'catalog', 0.9, '', '{}', 'SELECT 1', 0, 1, 'local', 12, NULL)")
+            val smsSemantics = db.query("SELECT status, direction FROM events WHERE event_type='sms' AND ref_id=1").use { cursor ->
+                cursor.moveToFirst()
+                cursor.getString(0) == "unread" && cursor.getString(1) == "incoming"
+            }
+            val callSemantics = db.query("SELECT status, direction FROM events WHERE event_type='call' AND ref_id=1").use { cursor ->
+                cursor.moveToFirst()
+                cursor.getString(0) == "missed" && cursor.getString(1) == "incoming"
+            }
+            val logSemantics = db.query("SELECT title, status, duration_s FROM events WHERE event_type='app_log' AND ref_id=1").use { cursor ->
+                cursor.moveToFirst()
+                cursor.getString(0) == "question" && cursor.getString(1) == "catalog" && cursor.getLong(2) == 12L
+            }
+            assertTrue("SMS view exposes incoming and unread filters", smsSemantics)
+            assertTrue("Call view exposes missed status", callSemantics)
+            assertTrue("App log view exposes catalog audit fields", logSemantics)
         } finally {
             helper.close()
             context.deleteDatabase(name)
