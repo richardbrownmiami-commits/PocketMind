@@ -537,3 +537,30 @@ Run the full build workflow and resolve any Python, MicroPython, Kotlin, or Robo
 - Replaced both uses with explicit index-based loops, consistent with the minimal runtime configuration.
 - Correction commit: `e2a68899bfa9c90110feecb8b81268742cfe4aac`.
 - Awaiting the next host-runtime smoke test and subsequent Kotlin/APK stages.
+
+
+## Catalog foundation audit and first database corrections — 2026-12-09
+
+### Branch audit findings
+- Re-read the current `mei-mei` database, chat-message entity, ChatViewModel, settings screen, chat screen, Gradle configuration, and build workflow before editing.
+- The task catalog runtime, asset, catalog router, matcher, slot extractor, fixed-query runner, and catalog UI are still absent. This update does not claim the catalog feature is complete.
+- Room was still schema v4, chat rows had no source marker, and there was no app decision log, learned-example table, events view, or raw-query entry point.
+
+### Changes committed
+- Bumped Room to schema v5 and added the 4-to-5 migration without destructive migration.
+- Added `app_log` with timestamp/route indexes and `task_examples` with task lookup and normalized-example indexes.
+- Added the read-query DAO entry point and distinct event source/actor lookups.
+- Added the shared `events` SQL view for notifications, SMS, calls, reminders, and alarms. It is created during migration and on fresh database creation/open.
+- Added `ChatMessageEntity.source` with a provider default; existing constructor call compatibility is preserved.
+- Marked the current on-device ChatViewModel message inserts as local/user rather than provider-originated.
+
+### Validation
+- Source-level review completed for the edited database and message entity after each edit.
+- CI compilation, Room schema validation, migration tests, and APK build are pending. No passing build or device test is claimed.
+- The exact event-view contract still needs comparison against the supplied canonical `events_view.sql` and catalog test fixtures before the catalog query layer is wired.
+
+### Remaining catalog work
+- Restore/verify the 32-task catalog asset and its generator/checker inputs from the repository/library.
+- Implement the matcher, slot parser, fixed SQL templates and safe parameter binding, answer renderer, router, feedback and task settings UI.
+- Add migration/fresh-install tests, catalog oracle/reference reports, and CI catalog gates.
+- Remove release/emulator/screenshot jobs per the debug-only validation scope after the catalog CI gate is in place.
