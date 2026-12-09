@@ -3,6 +3,12 @@ package com.pocketmind.data
 import com.pocketmind.catalog.CatalogSlots
 import com.pocketmind.catalog.TaskCatalog
 import com.pocketmind.catalog.TaskSqlRunner
+import com.pocketmind.catalog.SlotExtractor
+import com.pocketmind.catalog.AnswerRenderer
+import com.pocketmind.catalog.CatalogQueryResult
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
 import androidx.test.core.app.ApplicationProvider
 import android.content.Context
 import kotlinx.coroutines.runBlocking
@@ -62,6 +68,54 @@ class PocketMindDatabaseTest {
         assertEquals(2L, runner.run(catalog.task("calls_missed_count")!!, slots).total)
         assertEquals(3L, runner.run(catalog.task("sms_count")!!, slots).total)
         assertEquals(4L, runner.run(catalog.task("notif_count")!!, slots).total)
+    }
+
+    @Test fun slotExtractorStopsActorAndAppNamesBeforeRelativeTimeSuffixes() = runBlocking {
+        val now = Instant.parse("2026-12-09T10:00:00Z")
+        val clock = Clock.fixed(now, ZoneOffset.UTC)
+        dao.insertNotification(NotificationEntity(
+            packageName = "com.alive", appName = "Alive", title = "Delivery",
+            body = "Your parcel is arriving", receivedAt = now.toEpochMilli() - 60_000L
+        ))
+        dao.insertSms(SmsEntity(
+            address = "+15550001", contactName = "Sam", body = "Hello",
+            receivedAt = now.toEpochMilli() - 120_000L
+        ))
+        val catalog = TaskCatalog.fromJson(
+            javaClass.getResourceAsStream("/task_catalog.json")!!.bufferedReader().use { it.readText() }
+        )
+        val extractor = SlotExtractor(dao, clock)
+        val appSlots = extractor.extract(
+            catalog.task("notif_by_app")!!,
+            "what last 4hours notification i have from alive"
+        )
+        assertEquals("Alive", appSlots.source)
+        assertEquals(now.minusSeconds(4 * 60 * 60L).toEpochMilli(), appSlots.since)
+        assertEquals(now.toEpochMilli(), appSlots.until)
+
+        val actorSlots = extractor.extract(
+            catalog.task("sms_by_person")!!,
+            "show messages from sam last 4hours"
+        )
+        assertEquals("Sam", actorSlots.actor)
+        assertEquals(now.minusSeconds(4 * 60 * 60L).toEpochMilli(), actorSlots.since)
+        assertEquals(now.toEpochMilli(), actorSlots.until)
+    }
+
+    @Test fun answerRendererUsesDurationSForCallAggregateTemplates() {
+        val catalog = TaskCatalog.fromJson(
+            javaClass.getResourceAsStream("/task_catalog.json")!!.bufferedReader().use { it.readText() }
+        )
+        val task = catalog.task("calls_duration")!!
+        val result = CatalogQueryResult(
+            rows = listOf(mapOf("calls" to 2L, "seconds" to 95L, "longest" to 60L)),
+            total = 1L, sql = task.sql.orEmpty(), argCount = 0
+        )
+        val answer = AnswerRenderer(Clock.fixed(Instant.parse("2026-12-09T10:00:00Z"), ZoneOffset.UTC))
+            .render(task, CatalogSlots(), result)
+        assertTrue(answer.contains("2 answered calls"))
+        assertTrue(answer.contains("95 seconds in total"))
+        assertTrue(answer.contains("longest 60 seconds"))
     }
 
     @Test fun storesAndReadsEveryRequiredDomain() = runBlocking {
