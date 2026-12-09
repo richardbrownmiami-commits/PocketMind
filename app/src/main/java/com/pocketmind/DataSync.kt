@@ -107,7 +107,8 @@ class DataSync(
         val errors = mutableListOf<String>()
         fun granted(permission: String): Boolean = try {
             source.hasPermission(permission)
-        } catch (_: Exception) {
+        } catch (error: Exception) {
+            if (error is kotlinx.coroutines.CancellationException) throw error
             errors += "Permission check failed: $permission"; false
         }
         val permissions = SyncPermissionState(
