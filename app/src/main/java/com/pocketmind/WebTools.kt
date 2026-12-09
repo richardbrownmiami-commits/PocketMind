@@ -52,7 +52,10 @@ class WebToolService(
                     return@withContext JSONObject().put("provider", provider.lowercase())
                         .put("query", q).put("count", results.length()).put("results", results)
                 }
-            } catch (e: Exception) { lastError = e }
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                lastError = e
+            }
         }
         throw lastError ?: IllegalArgumentException("Web search is unavailable. Add a Brave or Tavily key for fallback search.")
     }
