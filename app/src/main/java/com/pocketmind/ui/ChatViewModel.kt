@@ -120,11 +120,9 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         if (safeCandidate.isBlank()) return
         val prefix = if (info.missingSlot == "SOURCE") "from" else "from"
         val replacement = Regex("(?i)\\b(from|by|with|via|on)\\s+[^?.!,]+?(?=\\s+(?:last|past|today|yesterday|tonight|this|between)\\b|[?.!,]|$)")
-        val question = if (replacement.containsMatchIn(info.question)) {
-            replacement.replaceFirst(info.question) { match -> match.groupValues[1] + " " + safeCandidate }
-        } else {
-            info.question.trimEnd('?', '.', '!', ',') + " " + prefix + " " + safeCandidate
-        }
+        val question = replacement.find(info.question)?.let { match ->
+            info.question.replaceRange(match.range, match.groupValues[1] + " " + safeCandidate)
+        } ?: (info.question.trimEnd('?', '.', '!', ',') + " " + prefix + " " + safeCandidate)
         processText(question, selectedTaskId = info.taskId, bypassCatalog = false)
     }
 
