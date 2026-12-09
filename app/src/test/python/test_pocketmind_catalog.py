@@ -1,0 +1,95 @@
+import json
+import pathlib
+import unittest
+
+import pocketmind_catalog as catalog
+
+
+ROOT = pathlib.Path(__file__).resolve().parents[3]
+CATALOG_PATH = ROOT / "src" / "main" / "assets" / "task_catalog.json"
+
+
+class PythonCatalogTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        catalog.load_catalog(CATALOG_PATH.read_text(encoding="utf-8"))
+
+    def request(self, text, **extra):
+        value = {
+            "text": text,
+            "schema": {"events": [{"name": "event_type"}, {"name": "ts"}, {"name": "actor"}]},
+            "actors": ["Alice", "Bob"],
+            "sources": ["WhatsApp", "Gmail"],
+            "now_ms": 1735689600000,
+            "timezone_offset_minutes": 0,
+            "learned_templates": []
+        }
+        value.update(extra)
+        return value
+
+    def test_python_builds_parameterized_sql_for_room_events_view(self):
+        plan = catalog.catalog_plan(self.request(
+            "show missed calls yesterday",
+            selected_task_id="calls_missed_list"
+        ))
+        self.assertEqual(plan["route"], "SQL_QUERY")
+        self.assertIn("FROM events", plan["sql"])
+        self.assertIn("?", plan["sql"])
+        self.assertNotIn("yesterday", plan["sql"].lower())
+        self.assertEqual(len(plan["args"]), len(set(
+            int(value) for value in __import__("re").findall(r"\\?(\\d+)", plan["sql"])
+        )))
+
+    def test_python_asks_for_required_actor(self):
+        plan = catalog.catalog_plan(self.request(
+            "show calls by person",
+            selected_task_id="calls_by_person"
+        ))
+        self.assertEqual(plan["route"], "ASK")
+        self.assertEqual(plan["missing_slot"], "ACTOR")
+        self.assertTrue(plan["answer"])
+
+    def test_schema_must_include_events(self):
+        plan = catalog.catalog_plan({"text": "show calls", "schema": {}})
+        self.assertEqual(plan["route"], "SCHEMA_UNAVAILABLE")
+
+    def test_slot_values_are_bound_not_interpolated_into_sql(self):
+        malicious = "Alice' OR 1=1 --"
+        plan = catalog.catalog_plan(self.request(
+            "show calls from " + malicious,
+            selected_task_id="calls_by_person",
+            actors=[]
+        ))
+        self.assertEqual(plan["route"], "SQL_QUERY")
+        self.assertNotIn(malicious, plan["sql"])
+        self.assertIn(malicious, plan["args"])
+
+    def test_learned_template_routes_exact_question(self):
+        pattern = "show my calls yesterday"
+        plan = catalog.catalog_plan(self.request(
+            pattern,
+            learned_templates=[{
+                "task_id": "calls_last",
+                "normalized_question": pattern
+            }]
+        ))
+        self.assertEqual(plan["route"], "SQL_QUERY")
+        self.assertEqual(plan["task_id"], "calls_last")
+
+    def test_python_renders_rows_returned_by_room(self):
+        plan = catalog.catalog_plan(self.request(
+            "show missed calls yesterday",
+            selected_task_id="calls_missed_list"
+        ))
+        answer = catalog.catalog_answer({
+            "plan": plan,
+            "rows": [{"actor": "Alice", "status": "missed", "ts": 1735689500000}],
+            "total": 1,
+            "now_ms": 1735689600000
+        })
+        self.assertIsInstance(answer, str)
+        self.assertTrue(answer)
+
+
+if __name__ == "__main__":
+    unittest.main()
