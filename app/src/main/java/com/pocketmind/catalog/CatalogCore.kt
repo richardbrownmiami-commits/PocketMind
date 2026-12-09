@@ -256,6 +256,13 @@ class TaskMatcher(private val catalog: TaskCatalog) {
     }
 }
 
+internal fun isExactCatalogSource(candidate: String?, sources: List<String>): Boolean {
+    if (candidate.isNullOrBlank()) return false
+    fun key(value: String) = value.lowercase(Locale.ROOT).replace(Regex("[^a-z0-9]"), "")
+    val normalized = key(candidate)
+    return normalized.isNotBlank() && sources.any { key(it) == normalized }
+}
+
 class SlotExtractor(private val dao: PocketMindDao, private val clock: Clock = Clock.systemDefaultZone()) {
     suspend fun extract(task: CatalogTask, raw: String): CatalogSlots {
         val normalized = raw.lowercase(Locale.ROOT).replace('’', '\'').replace(Regex("\\s+"), " ").trim()
@@ -268,7 +275,9 @@ class SlotExtractor(private val dao: PocketMindDao, private val clock: Clock = C
                 ?.takeIf { it.isNotBlank() && it.length <= 120 }
         } else null
         val actors = if ("ACTOR" in task.slots) runCatching { dao.distinctEventActors() }.getOrDefault(emptyList()) else emptyList()
-        val sources = if ("SOURCE" in task.slots) runCatching { dao.distinctEventSources() }.getOrDefault(emptyList()) else emptyList()
+        // A source name must never be fuzzily resolved as a contact (for example, Alive -> Alice).
+        val sources = if ("SOURCE" in task.slots || "ACTOR" in task.slots)
+            runCatching { dao.distinctEventSources() }.getOrDefault(emptyList()) else emptyList()
         val sourceCandidate = if ("SOURCE" in task.slots) {
             extractAfter(normalized, listOf("from ", "on ", "via "))
                 ?: Regex("(?i)\\b(?:show|check|list|read|any|what did|did)\\s+([a-z][a-z0-9._-]{1,30})\\s+(?:alerts?|notifications?)\\b")
@@ -284,7 +293,8 @@ class SlotExtractor(private val dao: PocketMindDao, private val clock: Clock = C
                 ?: Regex("(?i)\\bwho\\s+did\\s+i\\s+(?:call|phone|text)\\s+(.+?)(?=\\s+(?:today|yesterday|last|past|this)\\b|[?.!,]|$)")
                     .find(normalized)?.groupValues?.get(1)?.trim()
         } else null
-        val actor = if (source != null && same(actorCandidate, source)) null else resolve(actorCandidate, actors.filterNot { same(it, source) })
+        val actor = if (source != null && same(actorCandidate, source) || isExactCatalogSource(actorCandidate, sources)) null
+            else resolve(actorCandidate, actors.filterNot { candidate -> same(candidate, source) || isExactCatalogSource(candidate, sources) })
         val duration = if ("DURATION" in task.slots) {
             val m = Regex("(?i)\\b(\\d+)\\s*(seconds?|secs?|minutes?|mins?|hours?|hrs?)\\b").find(normalized)
             val n = m?.groupValues?.get(1)?.toLongOrNull()
