@@ -16,6 +16,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,6 +31,11 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun SettingsScreen(viewModel: SettingsViewModel, onOpenSetup: () -> Unit) {
     val state by viewModel.state.collectAsState()
+    val catalogTasks by viewModel.catalogTasks.collectAsState()
+    val catalogExamplesJson by viewModel.catalogExamplesJson.collectAsState()
+    val catalogStatus by viewModel.catalogStatus.collectAsState()
+    var examplesText by remember { mutableStateOf("") }
+    LaunchedEffect(catalogExamplesJson) { if (catalogExamplesJson.isNotBlank()) examplesText = catalogExamplesJson }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp).testTag("settings_screen"),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("PocketMind runs locally. No AI provider or model is configured here.", style = androidx.compose.material3.MaterialTheme.typography.bodyLarge)
@@ -51,6 +57,42 @@ fun SettingsScreen(viewModel: SettingsViewModel, onOpenSetup: () -> Unit) {
         Button(onClick = viewModel::save, modifier = Modifier.testTag("settings_save")) { Text("Save web settings") }
         Text(state.status, modifier = Modifier.testTag("settings_status"))
         OutlinedButton(onClick = onOpenSetup, modifier = Modifier.testTag("open_setup_button")) { Text("Permissions and setup") }
+
+        Text("Task catalog", style = androidx.compose.material3.MaterialTheme.typography.titleLarge)
+        Text("Enable or disable local tasks. Usage counts come from the on-device decision log.")
+        catalogTasks.forEach { task ->
+            Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Column(Modifier.weight(1f)) {
+                        Text(task.title, style = androidx.compose.material3.MaterialTheme.typography.titleSmall)
+                        Text(task.id + " · " + task.kind + " · used " + task.usageCount + " times",
+                            style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
+                    }
+                    Switch(
+                        checked = task.enabled,
+                        onCheckedChange = { viewModel.setCatalogTaskEnabled(task.id, it) },
+                        modifier = Modifier.testTag("catalog_enabled_" + task.id)
+                    )
+                }
+                task.examples.forEach { example ->
+                    Text("• " + example, style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = viewModel::exportCatalogExamples, modifier = Modifier.testTag("catalog_export_examples")) {
+                Text("Export examples")
+            }
+            Button(onClick = { viewModel.importCatalogExamples(examplesText) }, modifier = Modifier.testTag("catalog_import_examples")) {
+                Text("Import examples")
+            }
+        }
+        OutlinedTextField(
+            value = examplesText, onValueChange = { examplesText = it },
+            label = { Text("User examples JSON") }, modifier = Modifier.fillMaxWidth().testTag("catalog_examples_json"),
+            minLines = 4, maxLines = 10
+        )
+        Text(catalogStatus, modifier = Modifier.testTag("catalog_status"))
     }
 }
 
