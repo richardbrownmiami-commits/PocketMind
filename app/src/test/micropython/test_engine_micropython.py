@@ -37,7 +37,7 @@ check(p["route"]=="SQL_QUERY" and "status = " in p["sql"] and "unread" in p["arg
 p=catalog_plan(dict(base,text="how many calls today"))
 check(p["route"]=="SQL_QUERY" and p["sql"].startswith("SELECT COUNT(*)") and "ts >= ?" in p["sql"],"dynamic count and time filter")
 p=catalog_plan(dict(base,text="sms"))
-check(p["route"]=="ASK" and p["missing_slot"]=="EVENT_TYPE","low confidence asks before query")
+check(p["route"]=="ASK" and p["missing_slot"]=="QUERY_INTENT","low confidence asks before query")
 p=catalog_plan(dict(base,text="show latest"))
 check(p["route"]=="ASK","missing event category asks before query")
 answer=catalog_answer({"plan":catalog_plan(dict(base,text="show missed calls yesterday")),"rows":[{"sno":9,"actor":"Alice","status":"missed","ts":1735689500000}],"total":1,"now_ms":1735689600000})
