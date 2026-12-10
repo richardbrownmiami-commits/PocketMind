@@ -78,7 +78,7 @@ class TaskCatalog private constructor(
                     tool = item.optString("tool").takeIf { it.isNotBlank() }, confirm = item.optBoolean("confirm")
                 )
                 require(task.id.matches(Regex("[a-z][a-z0-9_]{1,63}")))
-                require(task.kind in setOf("sql", "tool", "web"))
+                require(task.kind in setOf("tool", "web")) { "Fixed SQL tasks are disabled; local queries are planned by MicroPython from the Room schema" }
                 require(task.title.isNotBlank()) { task.id + " must define a title" }
                 require(task.examples.size == 3 && task.examples.all { it.isNotBlank() }) {
                     task.id + " must have exactly 3 non-empty examples"
@@ -93,19 +93,12 @@ class TaskCatalog private constructor(
                 }
                 require(task.needs.all { it in task.slots }) { task.id + " requires a slot it does not declare" }
                 require(task.answer.isNotBlank()) { task.id + " must define an answer template" }
-                if (task.kind == "sql") {
-                    require(!task.sql.isNullOrBlank())
-                    require(!task.countSql.isNullOrBlank()) { task.id + " must define count_sql" }
-                    validateSql(task.sql ?: error("Missing SQL"))
-                    validateSql(task.countSql ?: error("Missing count SQL"))
-                }
                 if (task.kind == "tool") require(!task.tool.isNullOrBlank()) { task.id + " must define a tool" }
                 tasks += task
             }
-            require(tasks.size == 32) { "Catalog must contain exactly 32 tasks" }
+            require(tasks.size == 8) { "Fixed catalogue must contain exactly 8 action/web tasks" }
             require(tasks.map { it.id }.distinct().size == tasks.size) { "Duplicate catalog task id" }
-            require(tasks.count { it.kind == "sql" } == 24 && tasks.count { it.kind == "tool" } == 6 &&
-                tasks.count { it.kind == "web" } == 2) { "Unexpected catalog task-kind counts" }
+            require(tasks.count { it.kind == "tool" } == 6 && tasks.count { it.kind == "web" } == 2) { "Unexpected fixed catalogue task-kind counts" }
             val thresholds = root.optJSONObject("thresholds") ?: error("Catalog thresholds are missing")
             val auto = thresholds.optDouble("auto_run", Double.NaN)
             val ask = thresholds.optDouble("ask", Double.NaN)
@@ -123,15 +116,7 @@ class TaskCatalog private constructor(
         private fun JSONArray?.strings(): List<String> =
             if (this == null) emptyList() else (0 until length()).mapNotNull { optString(it).takeIf(String::isNotBlank) }
 
-        private fun validateSql(sql: String) {
-            require(!sql.contains(";") && !sql.contains("--") && !sql.contains("/*")) { "Unsafe SQL syntax" }
-            require(Regex("(?is)^\\s*SELECT\\b.*\\bFROM\\s+events\\b").containsMatchIn(sql)) { "Catalog SQL must SELECT from events" }
-            require(!Regex("(?is)\\b(?:INSERT|UPDATE|DELETE|REPLACE|DROP|ALTER|CREATE|PRAGMA|ATTACH|DETACH)\\b").containsMatchIn(sql))
-            val tables = Regex("(?i)\\b(?:FROM|JOIN)\\s+([a-z_][a-z0-9_]*)").findAll(sql).map { it.groupValues[1].lowercase(Locale.ROOT) }
-            require(tables.all { it == "events" }) { "Catalog SQL may read only events" }
-            val params = Regex(":([a-zA-Z][a-zA-Z0-9_]*)").findAll(sql).map { it.groupValues[1] }
-            require(params.all { it in setOf("since", "until", "actor", "source", "text") }) { "Unsupported SQL parameter" }
-        }
+
     }
 }
 
