@@ -506,10 +506,13 @@ def catalog_plan(request):
             break
     if status and "status" in columns:
         where.append("status = " + bind(status))
-    elif _phrase(question, "outgoing") and "direction" in columns:
-        where.append("direction = " + bind("outgoing"))
-    elif _phrase(question, "incoming") and "direction" in columns:
-        where.append("direction = " + bind("incoming"))
+    direction = None
+    if _phrase(question, "outgoing"):
+        direction = "outgoing"
+    elif _phrase(question, "incoming"):
+        direction = "incoming"
+    if direction and "direction" in columns:
+        where.append("direction = " + bind(direction))
     if since is not None:
         where.append("ts >= " + bind(since))
     if until is not None:
