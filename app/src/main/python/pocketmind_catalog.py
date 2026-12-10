@@ -552,7 +552,7 @@ def catalog_plan(request):
     return {
         "route": "SQL_QUERY",
         "task_id": "dynamic_events",
-        "title": event.replace("_", " ").title(),
+        "title": event.replace("_", " "),
         "confidence": confidence,
         "reason": "schema_bound_dynamic_query",
         "sql": sql,
