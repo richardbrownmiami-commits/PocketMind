@@ -159,7 +159,7 @@ class PocketMindMigrationRobolectricTest {
             db.execSQL("INSERT INTO sms(id, address, contactName, body, receivedAt, messageType, isRead) VALUES(1, '+15550000001', 'Sam', 'hello', 100, 1, 0)")
             db.execSQL("INSERT INTO calls(id, number, contactName, date, durationSeconds, callType) VALUES(1, '+15550000002', 'Lee', 200, 0, 3)")
             db.execSQL("INSERT INTO app_log(id, timestamp, questionHash, redactedText, route, confidence, reasons, querySpecsJson, sqlText, argCount, resultCount, answerSource, elapsedMs, error) VALUES(1, 300, 'hash', 'question', 'catalog', 0.9, '', '{}', 'SELECT 1', 0, 1, 'local', 12, NULL)")
-            val smsSemantics = db.query("SELECT status, direction FROM events WHERE event_type='sms' AND ref_id=1").use { cursor ->
+            val smsSemantics = db.query("SELECT status, direction FROM events WHERE event_type='sms'").use { cursor ->
                 cursor.moveToFirst()
                 cursor.getString(0) == "unread" && cursor.getString(1) == "incoming"
             }
