@@ -454,6 +454,32 @@ def _build_query(sql, slots):
         i += 1
     return output, [values[name] for name in names]
 
+def _external_search_intent(question):
+    # External/current-information requests must never be reinterpreted as local event queries.
+    cues = ("search the web", "search web", "web search", "webserch", "internet",
+            "latest news", "today news", "todays news", "news about", "current news",
+            "weather", "forecast", "temperature in", "weather in")
+    return _any([_phrase(question, cue) for cue in cues])
+
+def _requested_list_limit(question):
+    # Bound explicit "last N messages/texts" requests to the Room gateway's 10-row cap.
+    words = question.split()
+    for index in range(len(words) - 1):
+        number = words[index]
+        if number in ("last", "latest", "recent"):
+            continue
+        if _is_digit_string(number) and 1 <= int(number) <= 10:
+            tail = " ".join(words[index + 1:index + 4])
+            if _any([_phrase(tail, word) for word in ("message", "messages", "sms", "text", "texts")]):
+                return int(number)
+        if number in ("one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"):
+            values = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5,
+                      "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10}
+            tail = " ".join(words[index + 1:index + 4])
+            if _any([_phrase(tail, word) for word in ("message", "messages", "sms", "text", "texts")]):
+                return values[number]
+    return None
+
 def catalog_plan(request):
     raw = request.get("text", "")
     if not isinstance(raw, str) or not raw.strip() or len(raw) > 4000:
@@ -470,6 +496,8 @@ def catalog_plan(request):
     if "event_type" not in _PM_SCHEMA_CATALOG.get("columns", []) or "ts" not in _PM_SCHEMA_CATALOG.get("columns", []):
         return {"route": "SCHEMA_UNAVAILABLE", "message": "PocketMind's events view is missing required event columns."}
     question = _norm(raw)
+    if _external_search_intent(question):
+        return {"route": "NO_MATCH", "confidence": 1.0, "reason": "external_search_not_local_data"}
     if _any([phrase in question for phrase in ("what data", "what can you see", "what do you have access", "what is stored", "show database schema", "show catalogue", "show catalog")]):
         types = _PM_SCHEMA_CATALOG.get("event_types", [])
         categories = ", ".join(types) if types else "no captured event categories yet"
@@ -494,7 +522,9 @@ def catalog_plan(request):
     else:
         task, score = _match_catalog(raw, learned, disabled)
     thresholds = _PM_CATALOG.get("thresholds", {})
-    if task is None or task.get("kind") != "sql" or score < float(thresholds.get("ask", 0.5)):
+    if task is not None and task.get("kind") != "sql":
+        return {"route": "NO_MATCH", "confidence": score, "reason": "non_sql_task_not_local_data"}
+    if task is None or score < float(thresholds.get("ask", 0.5)):
         try:
             legacy = _plan(_normalise(raw), request.get("context"), _normalise_preserving_case(raw))
         except Exception:
@@ -609,7 +639,13 @@ def catalog_plan(request):
     if missing:
         prompts = {"ACTOR": "Which person should I look for?", "SOURCE": "Which app should I check?", "TEXT": "What word or phrase should I search for?", "TIME": "What time period should I use?"}
         return {"route": "ASK", "task_id": task.get("id"), "title": task.get("title"), "confidence": score, "missing_slot": missing, "answer": prompts.get(missing, "Please clarify the question."), "slots": slots, "slot_schema": task.get("slots", []), "buttons": task.get("buttons", [])}
-    sql, args = _build_query(task.get("sql", ""), slots)
+    sql_template = task.get("sql", "")
+    answer_template = task.get("answer", "")
+    requested_limit = _requested_list_limit(question)
+    if task.get("id") == "sms_last" and requested_limit is not None:
+        sql_template = sql_template.replace("LIMIT 1", "LIMIT " + str(requested_limit))
+        answer_template = str(requested_limit) + " recent messages: {rows}."
+    sql, args = _build_query(sql_template, slots)
     count_sql, count_args = _build_query(task.get("count_sql", ""), slots)
     if len(sql) > 4096 or len(count_sql) > 4096 or len(args) > 16 or len(count_args) > 16:
         raise ValueError("query plan exceeds safety limits")
@@ -617,7 +653,7 @@ def catalog_plan(request):
         "route": "SQL_QUERY", "task_id": task.get("id"), "title": task.get("title"),
         "confidence": score, "sql": sql, "args": args,
         "count_sql": count_sql, "count_args": count_args,
-        "answer_template": task.get("answer", ""), "slots": slots,
+        "answer_template": answer_template, "slots": slots,
         "slot_schema": task.get("slots", []), "buttons": task.get("buttons", []),
         "learn_template": {
             "task_id": task.get("id"), "normalized_question": _learning_pattern(raw, slots),
