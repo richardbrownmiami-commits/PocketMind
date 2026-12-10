@@ -35,5 +35,17 @@ p=catalog_plan({"text":"what data can you see","schema":schema,"event_types":["c
 check(p["route"]=="CATALOG_INFO" and "call" in p["answer"],"Python builds catalogue from live Room schema")
 check(_ascii_json({"value": _u(0x915, 0x932)}) == '{"value": "\\u0915\\u0932"}', "MicroPython-safe BMP JSON escaping")
 check(_ascii_json({"value": _u(0x1f600)}) == '{"value": "\\ud83d\\ude00"}', "MicroPython-safe supplementary Unicode JSON escaping")
+
+p=catalog_plan({"text":"do webserch about today's news","schema":schema,"actors":[],"sources":[],"now_ms":1735689600000,"timezone_offset_minutes":0})
+check(p["route"]=="NO_MATCH" and p.get("reason")=="external_search_not_local_data","news search never queries local events")
+p=catalog_plan({"text":"check today weather of delhi","schema":schema,"actors":[],"sources":[],"now_ms":1735689600000,"timezone_offset_minutes":0})
+check(p["route"]=="NO_MATCH" and p.get("reason")=="external_search_not_local_data","weather request never queries local events")
+p=catalog_plan({"text":"show last 5 messages","schema":schema,"actors":[],"sources":[],"now_ms":1735689600000,"timezone_offset_minutes":0})
+check(p["route"]=="SQL_QUERY" and p["task_id"]=="sms_last" and p["sql"].endswith("LIMIT 5") and "5 recent messages" in p["answer_template"],"last five messages uses five-row SQL limit")
+p=catalog_plan({"text":"check sms","schema":schema,"actors":[],"sources":[],"now_ms":1735689600000,"timezone_offset_minutes":0})
+check(p["route"]=="SQL_QUERY" and p["task_id"]=="sms_last","plain SMS check remains local")
+p=catalog_plan({"text":"show unread notifications","schema":schema,"actors":[],"sources":[],"now_ms":1735689600000,"timezone_offset_minutes":0})
+check(p["route"]=="SQL_QUERY" and p["task_id"]=="notif_unread","unread notifications remain local")
+
 print("MICROPYTHON_SQL_CATALOG_SMOKE_OK")
 print("MICROPYTHON_SMOKE_OK")
