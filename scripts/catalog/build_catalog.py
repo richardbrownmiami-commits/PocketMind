@@ -68,6 +68,6 @@ def main() -> None:
         target.parent.mkdir(parents=True, exist_ok=True)
         if not target.exists() or json.loads(target.read_text(encoding="utf-8")) != data:
             shutil.copyfile(SOURCE, target)
-    print(f"Catalog valid and synced to runtime/test fixtures: {len(data['tasks'])} tasks (24 SQL, 6 tool, 2 web)")
+    print("Catalogue valid: 0 fixed SQL tasks, 6 tools, 2 web intents; SQL is generated from Room schema")
 if __name__ == "__main__":
     main()
