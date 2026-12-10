@@ -145,6 +145,13 @@ class PythonCatalogTests(unittest.TestCase):
         self.assertEqual(plan["route"], "ASK")
         self.assertEqual(plan["missing_slot"], "QUERY_INTENT")
 
+    def test_notification_grouping_is_generated_from_schema(self):
+        plan = catalog.catalog_plan(self.request("which app sent the most alerts"))
+        self.assertEqual(plan["route"], "SQL_QUERY")
+        self.assertIn("GROUP BY source", plan["sql"])
+        self.assertIn("COUNT(*)", plan["sql"])
+        self.assertNotRegex(plan["sql"], r"\b(id|event_id|ref_id)\b")
+
     def test_activity_queries_span_only_the_pocketmind_events_view(self):
         plan = catalog.catalog_plan(self.request("show all activity from Alice yesterday"))
         self.assertEqual(plan["route"], "SQL_QUERY")
