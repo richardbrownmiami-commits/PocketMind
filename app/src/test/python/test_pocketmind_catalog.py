@@ -151,6 +151,11 @@ class PythonCatalogTests(unittest.TestCase):
         self.assertIn("direction = ", plan["sql"])
         self.assertNotIn("status = ", plan["sql"])
 
+    def test_chat_and_device_actions_do_not_become_local_event_queries(self):
+        for question in ("hello", "what is sms", "what is 250 times 18", "set alarm for 5:50am"):
+            plan = catalog.catalog_plan(self.request(question))
+            self.assertEqual(plan["route"], "NO_MATCH", question)
+
     def test_new_since_last_check_requires_a_time_watermark(self):
         plan = catalog.catalog_plan(self.request("show new messages since last check"))
         self.assertEqual(plan["route"], "ASK")
