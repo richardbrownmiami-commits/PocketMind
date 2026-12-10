@@ -191,7 +191,7 @@ def main() -> int:
     fresh_ok=sum(1 for q,expected in fresh if match(q)["task"]==expected and match(q)["band"]=="auto")
     chat_auto=[q for q in chat if match(q)["band"]=="auto"]
     reference=[]
-    for q,expected in examples+held+fresh+[(q,"CHAT") for q in chat]:
+    for q,expected in examples:
         m=match(q)
         reference.append(json.dumps({"question":q,"expected":expected,"task":m["task"],"score":m["score"],"band":m["band"]},ensure_ascii=False,sort_keys=True,separators=(",",":")))
     REFERENCE_PATH.parent.mkdir(parents=True,exist_ok=True)
