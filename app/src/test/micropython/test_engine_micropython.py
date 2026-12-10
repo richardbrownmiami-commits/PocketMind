@@ -35,6 +35,9 @@ check(p["route"]=="SQL_QUERY" and p["sql"].endswith("LIMIT 5") and "ORDER BY sno
 p=catalog_plan(dict(base,text="show all activity from Alice yesterday"))
 check(p["route"]=="SQL_QUERY" and "event_type IN (" in p["sql"] and "Alice" in p["args"],"dynamic cross-event activity query")
 
+p=catalog_plan(dict(base,text="which app sent the most alerts"))
+check(p["route"]=="SQL_QUERY" and "GROUP BY source" in p["sql"],"dynamic notification grouping query")
+
 p=catalog_plan(dict(base,text="show unread notifications"))
 check(p["route"]=="SQL_QUERY" and "status = " in p["sql"] and "unread" in p["args"],"unread notification filter")
 p=catalog_plan(dict(base,text="how many calls today"))
