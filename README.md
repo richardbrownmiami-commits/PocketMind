@@ -72,4 +72,4 @@ Provider requests send the conversation context needed for the request to the se
 
 The single `Build debug APK` workflow only assembles `app-debug.apk` and uploads it as `pocketmind-python-brain-debug`. It does not run tests, emulator jobs, screenshots, release builds, APK inspections, or publishing steps. CI uses Java 17, Python 3.11, Gradle 8.10.2, and the committed personal-use debug key. `versionCode` is set from `GITHUB_RUN_NUMBER`.
 
-The first install of this branch requires uninstalling the previous PocketMind build once because the signing key changes. Android Keystore-encrypted provider settings are removed by uninstall, so re-enter your provider and web-search settings afterward. Subsequent CI APKs use the same debug key and can update in place.
+The first install of this branch requires uninstalling the previous PocketMind build once because the signing key changes. Android Keystore-encrypted optional provider settings are removed by uninstall; you may reconfigure them if you use hosted AI, but **local chat and local features continue to work without any provider key**. Subsequent CI APKs use the same debug key and can update in place.
