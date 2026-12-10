@@ -29,7 +29,7 @@ internal class MicroPythonSqlGateway(
         val now = System.currentTimeMillis()
         val offset = TimeZone.getDefault().getOffset(now) / 60000
         val learned = JSONArray()
-        dao.pythonQueryTemplates().take(20).forEach { item ->
+        dao.pythonQueryTemplates().take(100).forEach { item ->
             learned.put(
                 JSONObject()
                     .put("task_id", item.taskId)
@@ -38,6 +38,7 @@ internal class MicroPythonSqlGateway(
                     .put("count_sql", item.countSql)
                     .put("answer_template", item.answerTemplate)
                     .put("slot_schema", item.slotSchema)
+                    .put("successful_runs", item.successfulRuns)
             )
         }
         JSONObject()
