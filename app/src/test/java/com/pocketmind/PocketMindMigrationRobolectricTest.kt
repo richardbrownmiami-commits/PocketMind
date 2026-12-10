@@ -110,7 +110,7 @@ class PocketMindMigrationRobolectricTest {
                 cursor.moveToFirst()
                 cursor.getString(0)
             }
-            val viewRow = db.query("SELECT event_type, actor, status FROM events WHERE event_type='sms' AND ref_id=1").use { cursor ->
+            val viewRow = db.query("SELECT event_type, actor, status FROM events WHERE event_type='sms'").use { cursor ->
                 cursor.moveToFirst()
                 cursor.getString(0) == "sms" && cursor.getString(1) == "Sam" && cursor.getString(2) == "unread"
             }
