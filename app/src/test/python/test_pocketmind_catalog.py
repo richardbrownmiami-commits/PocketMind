@@ -118,7 +118,7 @@ class PythonCatalogTests(unittest.TestCase):
         self.assertEqual(plan["route"], "SQL_QUERY")
         self.assertIn("ROW_NUMBER() OVER", plan["sql"])
         self.assertIn("ORDER BY sno DESC LIMIT 5", plan["sql"])
-        self.assertNotRegex(plan["sql"], r"\\b(id|event_id|ref_id)\\b")
+        self.assertNotRegex(plan["sql"], r"\b(id|event_id|ref_id)\b")
 
     def test_low_confidence_asks_before_query(self):
         plan = catalog.catalog_plan(self.request("sms"))
