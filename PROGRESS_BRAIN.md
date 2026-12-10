@@ -5,7 +5,9 @@ Branch: `python-brain`, based directly on `main` commit `1318263ce41652c680839a2
 ## Foundation
 - [x] Chaquopy 16.0.0 + Python 3.11; AGP 8.7.3 is within the documented 16.0.0 AGP 7.0–8.8 range; minSdk 24; armeabi-v7a only.
 - [x] Isolated Python standard-library and SQLite ATTACH self-test.
-- [x] Live Doctor baseline: Python/stdlib, brain schema version, read-only capture attachment, and capture row counts; incomplete checks are explicitly NOT_CHECKED.
+- [x] Live Doctor baseline: URI-mode read-only Room attachment, schema/table checks, row counts, and a temporary unified events view; incomplete checks remain explicitly NOT_CHECKED.
+- [x] No-key chat fallback: local chat and local tools do not require a hosted AI provider; provider keys are optional enhancements.
+- [ ] Run the Doctor regression suite under CPython 3.11 and validate the updated Doctor on the physical phone.
 - [x] CI reduced to one build-only debug APK workflow with stable personal debug signing and run-number versionCode.
 - [ ] Build and upload app-debug.apk; CI is not phone verification.
 - [ ] Run Settings > Doctor and Settings > Self-test on the Android 11 ARMv7 phone.
