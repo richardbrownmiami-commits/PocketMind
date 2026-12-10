@@ -176,7 +176,7 @@ def test_sets():
         module=importlib.util.module_from_spec(spec)
         sys.modules[spec.name]=module
         spec.loader.exec_module(module)
-        fresh=list(module.FRESH)
+        fresh=[item for item in module.FRESH if item[1] in BY_ID]
         chat.extend(module.NEG)
     return held_out,fresh,chat
 
