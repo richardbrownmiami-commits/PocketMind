@@ -34,7 +34,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, onOpenSetup: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp).testTag("settings_screen"),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Provider settings", style = androidx.compose.material3.MaterialTheme.typography.headlineMedium)
-        Text("API keys (encrypted on this device; every configured provider is an automatic fallback)")
+        Text("Optional AI provider keys (encrypted on this device). Not required for local chat, calculations, reminders, or phone-data queries.")
         SecretField("Gemini API key", state.geminiApiKey, state.revealKey, "settings_gemini_key", { value -> viewModel.edit { it.copy(geminiApiKey = value, apiKey = if (it.provider == ProviderKind.GEMINI) value else it.apiKey) } }, { viewModel.edit { it.copy(revealKey = !it.revealKey) } }, true)
         SecretField("Groq API key", state.groqApiKey, state.revealKey, "settings_groq_key", { value -> viewModel.edit { it.copy(groqApiKey = value, apiKey = if (it.provider == ProviderKind.GROQ) value else it.apiKey) } }, { viewModel.edit { it.copy(revealKey = !it.revealKey) } }, true)
         SecretField("OpenRouter API key", state.openrouterApiKey, state.revealKey, "settings_openrouter_key", { value -> viewModel.edit { it.copy(openrouterApiKey = value, apiKey = if (it.provider == ProviderKind.OPENROUTER) value else it.apiKey) } }, { viewModel.edit { it.copy(revealKey = !it.revealKey) } }, true)
