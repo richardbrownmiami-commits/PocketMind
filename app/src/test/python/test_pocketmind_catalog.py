@@ -143,7 +143,7 @@ class PythonCatalogTests(unittest.TestCase):
     def test_low_confidence_asks_before_query(self):
         plan = catalog.catalog_plan(self.request("sms"))
         self.assertEqual(plan["route"], "ASK")
-        self.assertEqual(plan["missing_slot"], "EVENT_TYPE")
+        self.assertEqual(plan["missing_slot"], "QUERY_INTENT")
 
     def test_sms_direction_uses_direction_column(self):
         plan = catalog.catalog_plan(self.request("show outgoing sms"))
