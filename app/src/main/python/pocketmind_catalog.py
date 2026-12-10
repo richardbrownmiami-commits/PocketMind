@@ -336,12 +336,15 @@ def _dynamic_event_type(question, selected):
         "reminder": ("reminder", "reminders"),
         "alarm": ("alarm", "alarms"),
         "timer": ("timer", "timers"),
-        "app_log": ("app log", "logs", "errors", "crashes")
+        "app_log": ("app log", "logs", "errors", "crashes"),
+        "activity": ("inbox", "timeline", "all activity", "activity feed", "all events", "all records", "what all happened", "everything from")
     }
     if selected:
         value = str(selected).lower()
         if value.startswith("notif"):
             return "notification", 0.98
+        if value.startswith("activity") or value.startswith("inbox"):
+            return "activity", 0.98
         for event, words in aliases.items():
             if value.startswith(event) or any(value.startswith(word.replace(" ", "_")) for word in words):
                 return event, 0.98
@@ -378,7 +381,7 @@ def _dynamic_action(question):
             "latest", "last", "new", "newest", "recent", "count", "how many",
             "total", "any", "who", "what happened", "did", "have", "do i have",
             "are there", "is there", "received", "got", "unread", "missed",
-            "pending", "outgoing", "incoming", "enabled", "disabled",
+            "pending", "outgoing", "incoming", "enabled", "disabled", "summary", "timeline",
             _u(0x926,0x93f,0x916,0x93e,0x913), _u(0xa26,0xa3f,0xa16,0xa3e,0xa13))
     return _any([_phrase(question, cue) for cue in cues])
 
@@ -525,7 +528,7 @@ def catalog_plan(request):
             break
     actors = request.get("actors", [])
     sources = request.get("sources", [])
-    if "actor" in columns and event in ("sms", "call"):
+    if "actor" in columns and event in ("sms", "call", "activity"):
         actor = None
         for known in actors or []:
             if _phrase(question, str(known)):
@@ -544,7 +547,7 @@ def catalog_plan(request):
             if _phrase(question, str(known)):
                 source = str(known)
                 break
-        if source is None and event == "notification":
+        if source is None and event in ("notification", "activity"):
             source = _extract_after(raw, (" from ", " on ", " via "), sources)
         slots["source"] = source
     if "body" in columns or "title" in columns:
@@ -556,7 +559,12 @@ def catalog_plan(request):
     def bind(value):
         args.append(value)
         return "?" + str(len(args))
-    where.append("event_type = " + bind(event))
+    query_event_types = ["notification", "sms", "call", "reminder", "alarm", "timer", "app_log"] if event == "activity" else [event]
+    if len(query_event_types) == 1:
+        where.append("event_type = " + bind(query_event_types[0]))
+    else:
+        event_parameters = [bind(value) for value in query_event_types]
+        where.append("event_type IN (" + ", ".join(event_parameters) + ")")
     status = None
     for phrase, value in (("missed", "missed"), ("unread", "unread"),
                           ("unread notification", "unread"), ("pending", "pending"),
