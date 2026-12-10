@@ -449,6 +449,11 @@ def catalog_plan(request):
     now_ms = int(request.get("now_ms", 0))
     offset = int(request.get("timezone_offset_minutes", 0))
     since, until = _time_bounds(raw, now_ms, offset)
+    if since is None and _any([_phrase(question, phrase) for phrase in
+            ("since last check", "since i last checked", "since you last checked", "since last time")]):
+        return {"route": "ASK", "confidence": confidence, "missing_slot": "TIME",
+                "answer": "What time should I start checking from?",
+                "reason": "new_since_last_check_needs_time_watermark"}
     slots["since"], slots["until"] = since, until
     slots["time_text"] = ""
     for phrase in ("day before yesterday", "yesterday evening", "yesterday morning",
