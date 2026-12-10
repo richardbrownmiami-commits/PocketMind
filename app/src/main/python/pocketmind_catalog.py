@@ -379,7 +379,7 @@ def _dynamic_limit(raw):
 def _dynamic_action(question):
     cues = ("show", "check", "list", "find", "search", "get", "read",
             "latest", "last", "new", "newest", "recent", "count", "how many",
-            "total", "any", "who", "what happened", "did", "have", "do i have",
+            "total", "any", "who", "what happened", "what all happened", "did", "have", "do i have",
             "are there", "is there", "received", "got", "unread", "missed",
             "pending", "outgoing", "incoming", "enabled", "disabled", "summary", "timeline",
             _u(0x926,0x93f,0x916,0x93e,0x913), _u(0xa26,0xa3f,0xa16,0xa3e,0xa13))
