@@ -685,7 +685,8 @@ def catalog_answer(request):
     for row_index in range(_min_value(5, len(rows))):
         row = rows[row_index]
         who = row.get("actor") or row.get("source") or "Unknown"
-        parts = [str(who)]
+        parts = ["SNo " + str(row.get("sno"))] if row.get("sno") is not None else []
+        parts.append(str(who))
         if row.get("title"): parts.append(_clip(row.get("title"), 100))
         if row.get("body"): parts.append(_clip(row.get("body"), 140))
         rel = relative(row.get("ts"))
@@ -711,3 +712,246 @@ def catalog_answer(request):
         else:
             answer = "I found no captured " + str(plan.get("title", "records")).lower() + " records."
     return " ".join(answer.split())
+
+
+
+# Dynamic, schema-bound local SQL planner. Fixed SQL task templates are intentionally absent.
+_PM_ROOM_SCHEMA_SAMPLE = {
+    "view": "events",
+    "columns": ("event_type", "ts", "source", "actor", "title", "body",
+                "status", "direction", "duration_s")
+}
+
+def _dynamic_event_type(question, selected):
+    aliases = {
+        "sms": ("sms", "message", "messages", "text", "texts"),
+        "call": ("call", "calls", "called", "phone call", "phone calls"),
+        "notification": ("notification", "notifications", "alerts", "alert"),
+        "reminder": ("reminder", "reminders"),
+        "alarm": ("alarm", "alarms"),
+        "timer": ("timer", "timers"),
+        "app_log": ("app log", "logs", "errors", "crashes")
+    }
+    if selected:
+        value = str(selected).lower()
+        for event, words in aliases.items():
+            if value.startswith(event) or any(value.startswith(word.replace(" ", "_")) for word in words):
+                return event, 0.98
+    found = []
+    for event, words in aliases.items():
+        if _any([_phrase(question, word) for word in words]):
+            found.append(event)
+    if len(found) == 1:
+        return found[0], 1.0
+    if len(found) > 1:
+        return None, 0.0
+    return None, 0.0
+
+def _dynamic_limit(raw):
+    words = _norm(raw).split()
+    values = {"one":1,"two":2,"three":3,"four":4,"five":5,
+              "six":6,"seven":7,"eight":8,"nine":9,"ten":10}
+    for index, word in enumerate(words):
+        if word in ("last", "latest", "newest", "recent", "show"):
+            for token in words[index + 1:index + 4]:
+                if _is_digit_string(token) and 1 <= int(token) <= 10:
+                    return int(token)
+                if token in values:
+                    return values[token]
+    return 1 if _any([_phrase(" " + _norm(raw) + " ", cue) for cue in
+                      ("latest", "last", "most recent", "newest", "last message")]) else 10
+
+def _dynamic_confidence(question, event, learned):
+    action = _any([_phrase(question, word) for word in
+                   ("show", "check", "list", "find", "search", "get", "read",
+                    "latest", "last", "newest", "recent", "count", "how many",
+                    "total", "any", "who", "what happened")])
+    example_score = 0.0
+    for item in learned or []:
+        if not isinstance(item, dict):
+            continue
+        example = _norm(item.get("normalized_question", ""))
+        if example:
+            example_score = _max_value([example_score, _jaccard(question, example)])
+            if question == example:
+                example_score = 1.0
+    score = 0.38 + (0.16 if event else 0.0) + (0.20 if action else 0.0) + 0.26 * example_score
+    return _min_value(1.0, score), example_score
+
+def _dynamic_ask(question, confidence, reason):
+    return {
+        "route": "ASK",
+        "confidence": confidence,
+        "reason": reason,
+        "answer": "Which PocketMind records do you mean—SMS/messages, calls, notifications, reminders, alarms, or app logs?",
+        "missing_slot": "EVENT_TYPE"
+    }
+
+def catalog_plan(request):
+    raw = request.get("text", "")
+    if not isinstance(raw, str) or not raw.strip() or len(raw) > 4000:
+        raise ValueError("invalid question")
+    schema = request.get("schema", {})
+    if not isinstance(schema, dict) or "events" not in schema:
+        return {"route": "SCHEMA_UNAVAILABLE", "message": "PocketMind's events view is not available."}
+    global _PM_SCHEMA, _PM_SCHEMA_CATALOG
+    _PM_SCHEMA.clear()
+    _PM_SCHEMA.update(schema)
+    _PM_SCHEMA_CATALOG = _build_schema_catalog(schema, request.get("event_types", []))
+    available = []
+    for item in schema.get("events", []):
+        if isinstance(item, dict) and item.get("name"):
+            available.append(str(item.get("name")))
+    if "event_type" not in available or "ts" not in available:
+        return {"route": "SCHEMA_UNAVAILABLE", "message": "PocketMind's Room events view needs event_type and ts."}
+
+    question = _norm(raw)
+    if _external_search_intent(question):
+        return {"route": "NO_MATCH", "confidence": 1.0, "reason": "external_search_not_local_data"}
+    if _any([phrase in question for phrase in ("what data", "what can you see", "what do you have access", "what is stored", "show database schema", "show catalogue", "show catalog")]):
+        types = _PM_SCHEMA_CATALOG.get("event_types", [])
+        capabilities = ", ".join(_PM_SCHEMA_CATALOG.get("capabilities", []))
+        return {"route": "CATALOG_INFO",
+                "answer": "PocketMind's Room events view contains: " + ", ".join(available) +
+                ". Captured event categories: " + (", ".join(types) if types else "none yet") +
+                ". I can filter by event category and timestamp, search available text, and order matching rows by timestamp with a computed SNo."}
+
+    selected = request.get("selected_task_id")
+    event, event_strength = _dynamic_event_type(question, selected)
+    learned = request.get("learned_templates", [])
+    confidence, example_score = _dynamic_confidence(question, event, learned)
+    if event is None:
+        return _dynamic_ask(question, confidence, "event_type_ambiguous_or_missing")
+    if confidence < 0.58:
+        return _dynamic_ask(question, confidence, "low_example_confidence")
+
+    event_types = request.get("event_types", [])
+    if event_types and event not in event_types:
+        return {"route": "SCHEMA_UNAVAILABLE", "confidence": confidence,
+                "message": "PocketMind has no captured " + event + " category in its current events view."}
+
+    required = ["event_type", "ts"]
+    optional = ["source", "actor", "title", "body", "status", "direction", "duration_s"]
+    columns = [name for name in optional if name in available]
+    for name in required:
+        if name not in available:
+            return {"route": "SCHEMA_UNAVAILABLE", "message": "Required event field is missing: " + name}
+
+    slots = {}
+    now_ms = int(request.get("now_ms", 0))
+    offset = int(request.get("timezone_offset_minutes", 0))
+    since, until = _time_bounds(raw, now_ms, offset)
+    slots["since"], slots["until"] = since, until
+    slots["time_text"] = ""
+    for phrase in ("day before yesterday", "yesterday evening", "yesterday morning",
+                   "yesterday", "today", "last night", "last week", "this week",
+                   "this morning", "this afternoon", "this evening", "tonight"):
+        if phrase in question:
+            slots["time_text"] = " " + phrase
+            break
+    actors = request.get("actors", [])
+    sources = request.get("sources", [])
+    if "actor" in columns:
+        actor = None
+        for known in actors or []:
+            if _phrase(question, str(known)):
+                actor = str(known)
+                break
+        if actor is None:
+            actor = _extract_after(raw, (" from ", " by ", " with ", " of "), actors)
+        slots["actor"] = actor
+    if "source" in columns:
+        source = None
+        for known in sources or []:
+            if _phrase(question, str(known)):
+                source = str(known)
+                break
+        if source is None and event == "notification":
+            source = _extract_after(raw, (" from ", " on ", " via "), sources)
+        slots["source"] = source
+    if "body" in columns or "title" in columns:
+        slots["text"] = _extract_after(raw, (" containing ", " with the word ", " about ",
+                    " regarding ", " mention ", " search for ", " find "), [])
+
+    where = []
+    args = []
+    def bind(value):
+        args.append(value)
+        return "?" + str(len(args))
+    where.append("event_type = " + bind(event))
+    status = None
+    for phrase, value in (("missed", "missed"), ("unread", "unread"),
+                          ("unread notification", "unread"), ("pending", "pending"),
+                          ("completed", "completed"), ("outgoing", "outgoing"),
+                          ("incoming", "incoming"), ("enabled", "enabled"),
+                          ("disabled", "disabled"), ("read", "read")):
+        if _phrase(question, phrase):
+            status = value
+            break
+    if status and "status" in columns:
+        where.append("status = " + bind(status))
+    elif _phrase(question, "outgoing") and "direction" in columns:
+        where.append("direction = " + bind("outgoing"))
+    elif _phrase(question, "incoming") and "direction" in columns:
+        where.append("direction = " + bind("incoming"))
+    if since is not None:
+        where.append("ts >= " + bind(since))
+    if until is not None:
+        where.append("ts <= " + bind(until))
+    if slots.get("actor") and "actor" in columns:
+        where.append("actor LIKE '%' || " + bind(slots["actor"]) + " || '%'")
+    if slots.get("source") and "source" in columns:
+        where.append("source LIKE '%' || " + bind(slots["source"]) + " || '%'")
+    if slots.get("text"):
+        text_fields = [field for field in ("title", "body") if field in columns]
+        if text_fields:
+            parameter = bind(slots["text"])
+            where.append("(" + " OR ".join(field + " LIKE '%' || " + parameter + " || '%'" for field in text_fields) + ")")
+
+    where_sql = " AND ".join(where)
+    count_sql = "SELECT COUNT(*) AS total FROM events WHERE " + where_sql
+    count_args = list(args)
+    is_count = _any([_phrase(question, cue) for cue in ("how many", "count", "total", "number of")])
+    limit = _dynamic_limit(raw)
+    if is_count:
+        sql = count_sql
+        query_args = list(args)
+        answer_template = "There are {total} " + event.replace("_", " ") + " records{time_text}."
+    else:
+        order_fields = ["ts ASC"]
+        for field in ("event_type", "actor", "source", "title", "body"):
+            if field in columns and field != "event_type":
+                order_fields.append("COALESCE(" + field + ", '') ASC")
+        selected_columns = ["event_type", "ts"] + columns
+        projection = ", ".join(selected_columns)
+        sql = ("SELECT ROW_NUMBER() OVER (ORDER BY " + ", ".join(order_fields) +
+               ") AS sno, " + projection + " FROM events WHERE " + where_sql +
+               " ORDER BY sno DESC LIMIT " + str(max(1, min(10, int(limit)))))
+        query_args = list(args)
+        answer_template = ("Latest " if limit == 1 else str(limit) + " latest ") + event.replace("_", " ") + " records: {rows}."
+    if len(sql) > 4096 or len(count_sql) > 4096 or len(query_args) > 16:
+        raise ValueError("dynamic query exceeds safety limits")
+    normalized = _learning_pattern(raw, slots)
+    return {
+        "route": "SQL_QUERY",
+        "task_id": "dynamic_events",
+        "title": event.replace("_", " ").title(),
+        "confidence": confidence,
+        "reason": "schema_bound_dynamic_query",
+        "sql": sql,
+        "args": query_args,
+        "count_sql": count_sql,
+        "count_args": count_args,
+        "answer_template": answer_template,
+        "slots": slots,
+        "slot_schema": ["TIME", "ACTOR", "SOURCE", "TEXT"],
+        "learn_template": {
+            "task_id": "dynamic_events",
+            "normalized_question": normalized,
+            "sql": sql,
+            "count_sql": count_sql,
+            "answer_template": answer_template,
+            "slot_schema": json.dumps(["TIME", "ACTOR", "SOURCE", "TEXT"])
+        }
+    }
+
