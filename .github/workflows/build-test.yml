@@ -105,6 +105,10 @@ jobs:
         with:
           name: catalog-validation
           path: catalog-validation
+      - name: Restore generated catalogue reference for JVM tests
+        run: |
+          test -s catalog-validation/catalog_reference.jsonl
+          cp catalog-validation/catalog_reference.jsonl app/src/test/resources/catalog_reference.jsonl
       - name: Download Room schema
         uses: actions/download-artifact@v4
         with:
