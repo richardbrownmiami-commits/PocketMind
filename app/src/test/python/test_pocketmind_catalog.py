@@ -145,6 +145,11 @@ class PythonCatalogTests(unittest.TestCase):
         self.assertEqual(plan["route"], "ASK")
         self.assertEqual(plan["missing_slot"], "EVENT_TYPE")
 
+    def test_new_since_last_check_requires_a_time_watermark(self):
+        plan = catalog.catalog_plan(self.request("show new messages since last check"))
+        self.assertEqual(plan["route"], "ASK")
+        self.assertEqual(plan["missing_slot"], "TIME")
+
     def test_empty_event_type_is_still_queryable(self):
         plan = catalog.catalog_plan(self.request("check sms", event_types=["call", "notification"]))
         self.assertEqual(plan["route"], "SQL_QUERY")
