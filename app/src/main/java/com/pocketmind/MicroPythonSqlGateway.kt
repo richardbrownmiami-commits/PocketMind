@@ -114,6 +114,8 @@ internal class MicroPythonSqlGateway(
      * It must not inspect or query unrelated Room tables.
      */
     private fun discoverSchema(): JSONObject {
+        // MicroPython receives one public schema sample only: PocketMind's events view.
+        // Individual Room tables and their internal primary keys are never exposed.
         val databaseHandle = database.openHelper.readableDatabase
         val columns = JSONArray()
         databaseHandle.query("PRAGMA table_info(\"events\")").use { cursor ->
@@ -123,6 +125,7 @@ internal class MicroPythonSqlGateway(
                         .put("name", cursor.getString(cursor.getColumnIndexOrThrow("name")))
                         .put("type", cursor.getString(cursor.getColumnIndexOrThrow("type")))
                         .put("not_null", cursor.getInt(cursor.getColumnIndexOrThrow("notnull")) != 0)
+                        .put("primary_key", cursor.getInt(cursor.getColumnIndexOrThrow("pk")) != 0)
                 )
             }
         }
