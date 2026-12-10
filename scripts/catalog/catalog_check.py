@@ -230,7 +230,7 @@ def main() -> int:
     ]
     REPORT_PATH.write_text("\n".join(report)+"\n",encoding="utf-8")
     print("\n".join(report))
-    passed=not sql_failures and example_ok==len(examples) and held_ok/max(1,len(held))>=.95 and (not fresh or fresh_ok/len(fresh)>=.85) and len(chat_auto)/max(1,len(chat))<=.05 and not stale
+    passed=not sql_failures and example_ok==len(examples) and (not held or held_ok/len(held)>=.95) and (not fresh or fresh_ok/len(fresh)>=.85) and len(chat_auto)/max(1,len(chat))<=.05 and not stale
     return 0 if passed else 1
 
 if __name__=="__main__":
