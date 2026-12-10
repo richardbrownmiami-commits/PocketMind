@@ -108,35 +108,24 @@ internal class MicroPythonSqlGateway(
         return values
     }
 
+    /**
+     * Python receives one canonical PocketMind schema sample: the public events view.
+     * It must not inspect or query unrelated Room tables.
+     */
     private fun discoverSchema(): JSONObject {
         val databaseHandle = database.openHelper.readableDatabase
-        val schema = JSONObject()
-        val objects = databaseHandle.query(
-            "SELECT name, type FROM sqlite_master " +
-                "WHERE type IN ('table','view') AND name NOT LIKE 'sqlite_%' " +
-                "AND name NOT LIKE 'room_%' ORDER BY type, name"
-        )
-        objects.use { cursor ->
+        val columns = JSONArray()
+        databaseHandle.query("PRAGMA table_info(\"events\")").use { cursor ->
             while (cursor.moveToNext()) {
-                val name = cursor.getString(cursor.getColumnIndexOrThrow("name"))
-                if (!name.matches(Regex("[A-Za-z_][A-Za-z0-9_]{0,63}"))) continue
-                val quoted = name.replace("\"", "\"\"")
-                val columns = JSONArray()
-                databaseHandle.query("PRAGMA table_info(\"$quoted\")").use { columnCursor ->
-                    while (columnCursor.moveToNext()) {
-                        columns.put(
-                            JSONObject()
-                                .put("name", columnCursor.getString(columnCursor.getColumnIndexOrThrow("name")))
-                                .put("type", columnCursor.getString(columnCursor.getColumnIndexOrThrow("type")))
-                                .put("not_null", columnCursor.getInt(columnCursor.getColumnIndexOrThrow("notnull")) != 0)
-                                .put("primary_key", columnCursor.getInt(columnCursor.getColumnIndexOrThrow("pk")) != 0)
-                        )
-                    }
-                }
-                schema.put(name, columns)
+                columns.put(
+                    JSONObject()
+                        .put("name", cursor.getString(cursor.getColumnIndexOrThrow("name")))
+                        .put("type", cursor.getString(cursor.getColumnIndexOrThrow("type")))
+                        .put("not_null", cursor.getInt(cursor.getColumnIndexOrThrow("notnull")) != 0)
+                )
             }
         }
-        return schema
+        return JSONObject().put("events", columns)
     }
 
     private fun executeRows(sql: String, args: Array<Any?>, maxRows: Int): List<JSONObject> {
@@ -188,6 +177,9 @@ internal class MicroPythonSqlGateway(
         val tables = Regex("(?i)\\b(?:FROM|JOIN)\\s+([a-z_][a-z0-9_]*)")
             .findAll(sql).map { it.groupValues[1].lowercase() }.toList()
         require(tables.isNotEmpty() && tables.all { it == "events" }) { "SQL may reference only events" }
+        require(!Regex("(?i)\\b(id|event_id|ref_id|ref_table)\\b").containsMatchIn(sql)) {
+            "Row identity columns are not available to Python SQL"
+        }
         val indices = Regex("\\?(\\d+)").findAll(sql).map { it.groupValues[1].toInt() }.toSet()
         require(indices.size == argumentCount && (indices.isEmpty() || indices == (1..argumentCount).toSet())) {
             "SQL parameter bindings do not match the query"
@@ -201,6 +193,7 @@ internal class MicroPythonSqlGateway(
         val tables = Regex("(?i)\\b(?:FROM|JOIN)\\s+([a-z_][a-z0-9_]*)")
             .findAll(sql).map { it.groupValues[1].lowercase() }.toList()
         require(tables.isNotEmpty() && tables.all { it == "events" })
+        require(!Regex("(?i)\\b(id|event_id|ref_id|ref_table)\\b").containsMatchIn(sql))
         require(Regex(":([a-zA-Z][a-zA-Z0-9_]*)").findAll(sql).all {
             it.groupValues[1] in setOf("since", "until", "actor", "source", "text")
         })
