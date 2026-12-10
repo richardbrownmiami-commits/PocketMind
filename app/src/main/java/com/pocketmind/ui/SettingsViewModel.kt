@@ -3,6 +3,7 @@ package com.pocketmind.ui
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.pocketmind.ChaquopyRuntime
 import com.pocketmind.EncryptedProviderKeyStore
 import com.pocketmind.ProviderClient
 import com.pocketmind.ProviderConfig
@@ -27,10 +28,12 @@ data class SettingsUiState(
     val webSearchProvider: String = "DUCKDUCKGO", val webSearchKey: String = "", val braveSearchKey: String = "", val tavilySearchKey: String = "",
     val blockPrivateData: Boolean = true, val redactPersonalData: Boolean = true,
     val status: String = "Settings are stored on this device.",
-    val models: List<String> = emptyList(), val loadingModels: Boolean = false
+    val models: List<String> = emptyList(), val loadingModels: Boolean = false,
+    val pythonStatus: String = "Python self-test has not run."
 )
 
 class SettingsViewModel(application: Application) : AndroidViewModel(application) {
+    private val appContext = application.applicationContext
     private val prefs = application.getSharedPreferences("agent_settings", Application.MODE_PRIVATE)
     private val keyStore = EncryptedProviderKeyStore(application.applicationContext)
     private val http = OkHttpClient()
@@ -130,6 +133,24 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             } catch (e: Exception) {
                 _state.value = _state.value.copy(status = "Connection failed: " + (e.message ?: e.javaClass.simpleName))
                 prefs.edit().putString("last_provider_error", e.message ?: e.javaClass.simpleName).apply()
+            }
+        }
+    }
+
+    fun runPythonSelfTest() {
+        val before = _state.value
+        viewModelScope.launch {
+            _state.value = before.copy(pythonStatus = "Starting Chaquopy Python 3.11 and testing SQLite ATTACH…")
+            try {
+                val result = ChaquopyRuntime.sqliteProbe(appContext)
+                _state.value = _state.value.copy(pythonStatus = if (result.optBoolean("ok")) {
+                    "PASS — Python " + result.optString("python_version") + "; sqlite " + result.optString("sqlite_version") +
+                        "; standard-library imports passed; ATTACH read " + result.optInt("attached_rows") +
+                        " row; capture.db read-only=" + result.optBoolean("capture_read_only") +
+                        "; query_only=" + result.optBoolean("query_only")
+                } else "FAIL — " + result.optString("error", "SQLite self-test failed"))
+            } catch (error: Throwable) {
+                _state.value = _state.value.copy(pythonStatus = "FAIL — " + (error.message ?: error.javaClass.name))
             }
         }
     }

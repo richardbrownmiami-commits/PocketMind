@@ -1,16 +1,13 @@
-plugins { alias(libs.plugins.android.application); alias(libs.plugins.kotlin.android); alias(libs.plugins.kotlin.compose); alias(libs.plugins.ksp) }
+plugins { alias(libs.plugins.android.application); alias(libs.plugins.kotlin.android); alias(libs.plugins.kotlin.compose); alias(libs.plugins.ksp); alias(libs.plugins.chaquopy) }
 android {
     namespace = "com.pocketmind"
     compileSdk = 35
-    ndkVersion = "27.2.12479018"
-    defaultConfig { applicationId = "com.pocketmind"; minSdk = 30; targetSdk = 30; versionCode = 2; versionName = "0.1.1"; testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    defaultConfig { applicationId = "com.pocketmind"; minSdk = 24; targetSdk = 30; versionCode = 2; versionName = "0.1.1"; testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk { abiFilters += setOf("armeabi-v7a") }
     }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true }
-    sourceSets.getByName("main").assets.srcDir("src/main/python")
-    externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt"); version = "3.22.1" } }
     signingConfigs {
         create("release") {
             val keystorePath = System.getenv("ANDROID_SIGNING_KEYSTORE_PATH")
@@ -33,7 +30,13 @@ android {
     testOptions { unitTests { isIncludeAndroidResources = true } }
 }
 configurations.configureEach { exclude(group = "androidx.graphics", module = "graphics-path") }
-ksp { arg("room.schemaLocation", "$buildDir/room-schemas") }
+ksp { arg("room.schemaLocation", "$projectDir/schemas") }
+chaquopy {
+    defaultConfig {
+        version = "3.11"
+        buildPython("python3.11")
+    }
+}
 dependencies {
     implementation(platform(libs.compose.bom))
     implementation(libs.activity.compose)
@@ -70,11 +73,3 @@ tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
     systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
 }
 
-val prepareMicroPythonEmbed by tasks.registering(Exec::class) {
-    workingDir(rootProject.projectDir)
-    commandLine("bash", "scripts/prepare_micropython.sh")
-    outputs.dir(layout.projectDirectory.dir("src/main/cpp/micropython_embed"))
-}
-tasks.configureEach {
-    if (name == "preBuild" || name.startsWith("configureCMake")) dependsOn(prepareMicroPythonEmbed)
-}

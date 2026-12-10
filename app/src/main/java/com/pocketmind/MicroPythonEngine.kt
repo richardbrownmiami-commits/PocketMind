@@ -1,42 +1,13 @@
 package com.pocketmind
 
 import android.content.Context
-import kotlinx.coroutines.suspendCancellableCoroutine
 import org.json.JSONObject
-import java.util.concurrent.Executors
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
 
 internal object MicroPythonEngine {
-    private val executor = Executors.newSingleThreadExecutor { Thread(it, "PocketMind-MicroPython").apply { isDaemon = true } }
-    private val runtime = MicroPythonRuntime()
-    private var initialized = false
     suspend fun plan(context: Context, text: String, previous: JSONObject?): JSONObject =
-        suspendCancellableCoroutine { continuation ->
-            executor.execute {
-                try {
-                    if (!initialized) {
-                        val source = context.applicationContext.assets.open("pocketmind_engine.py").bufferedReader(Charsets.UTF_8).use { it.readText() }
-                        check(runtime.nativeInit(source)) { "Embedded MicroPython could not load the engine" }
-                        initialized = true
-                    }
-                    val request = JSONObject().put("text", text).put("context", previous ?: JSONObject.NULL)
-                    val raw = runtime.nativePlan(request.toString()) ?: error("MicroPython returned no plan")
-                    val response = JSONObject(raw)
-                    check(response.optBoolean("ok")) { response.optString("error", "Invalid Python response") }
-                    if (continuation.isActive) continuation.resume(response)
-                } catch (error: Throwable) {
-                    if (continuation.isActive) continuation.resumeWithException(error)
-                }
-            }
-        }
+        ChaquopyRuntime.plan(context, text, previous)
 }
-private class MicroPythonRuntime {
-    external fun nativeInit(source: String): Boolean
-    external fun nativePlan(requestJson: String): String?
-    external fun nativeShutdown()
-    companion object { init { System.loadLibrary("pocketmind_micropython") } }
-}
+
 internal sealed class MicroPythonRoute {
     data class DeviceData(val intent: LocalIntent, val plan: JSONObject) : MicroPythonRoute()
     data class Calculation(val expression: String) : MicroPythonRoute()
