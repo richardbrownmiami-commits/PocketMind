@@ -460,8 +460,10 @@ def catalog_plan(request):
 
     question = _norm(raw)
     selected = request.get("selected_task_id")
-    if _external_search_intent(question) or _nonlocal_task_match(question, selected):
-        return {"route": "NO_MATCH", "confidence": 1.0, "reason": "non_local_task_or_external_search"}
+    if _external_search_intent(question):
+        return {"route": "NO_MATCH", "confidence": 1.0, "reason": "external_search_not_local_data"}
+    if selected and selected in _PM_TASKS and _PM_TASKS[selected].get("kind") in ("tool", "web"):
+        return {"route": "NO_MATCH", "confidence": 1.0, "reason": "selected_non_local_task"}
     if _any([phrase in question for phrase in ("what data", "what can you see", "what do you have access", "what is stored", "show database schema", "show catalogue", "show catalog")]):
         types = _PM_SCHEMA_CATALOG.get("event_types", [])
         capabilities = ", ".join(_PM_SCHEMA_CATALOG.get("capabilities", []))
@@ -471,6 +473,8 @@ def catalog_plan(request):
                 ". I can filter by event category and timestamp, search available text, and order matching rows by timestamp with a computed SNo."}
 
     event, event_strength = _dynamic_event_type(question, selected)
+    if event is None and _nonlocal_task_match(question, None):
+        return {"route": "NO_MATCH", "confidence": 1.0, "reason": "non_local_task"}
     learned = request.get("learned_templates", [])
     confidence, example_score = _dynamic_confidence(question, event, learned)
     action = _dynamic_action(question)
