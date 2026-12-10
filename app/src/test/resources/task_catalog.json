@@ -30,7 +30,6 @@
     "ask": 0.5,
     "pick_highest_when_two_pass": true
   },
-  "time_clause": "(:since IS NULL OR ts >= :since) AND (:until IS NULL OR ts <= :until)",
   "tasks": [
     {
       "id": "calculator",
