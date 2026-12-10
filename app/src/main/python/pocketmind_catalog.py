@@ -293,6 +293,7 @@ def catalog_answer(request):
         who = row.get("actor") or row.get("source") or "Unknown"
         parts = ["SNo " + str(row.get("sno"))] if row.get("sno") is not None else []
         parts.append(str(who))
+        if row.get("event_type"): parts.append(str(row.get("event_type")))
         if row.get("title"): parts.append(_clip(row.get("title"), 100))
         if row.get("body"): parts.append(_clip(row.get("body"), 140))
         rel = relative(row.get("ts"))
