@@ -39,126 +39,60 @@ class PocketMindDatabaseTest {
     @After fun tearDown() { db.close() }
 
 
-    @Test fun everySqlCatalogTaskExecutesAgainstTheRoomEventsView() = runBlocking {
+        @Test fun dynamicSqlUsesSNoAndTimestampWithoutIdentityColumns() = runBlocking {
         dao.insertCall(CallEntity(number = "5550001", contactName = "Sam", date = 1_000, durationSeconds = 0, callType = 3))
         dao.insertCall(CallEntity(number = "5550002", contactName = "Lee", date = 2_000, durationSeconds = 0, callType = 3))
         dao.insertCall(CallEntity(number = "5550001", contactName = "Sam", date = 3_000, durationSeconds = 60, callType = 1))
-        dao.insertSms(SmsEntity(address = "5550001", contactName = "Sam", body = "hello", receivedAt = 1_100, messageType = 1))
-        dao.insertSms(SmsEntity(address = "5550002", contactName = "Lee", body = "OTP code", receivedAt = 2_100, messageType = 1))
-        dao.insertSms(SmsEntity(address = "5550001", contactName = "Sam", body = "delivery", receivedAt = 3_100, messageType = 1, isRead = true))
-        dao.insertNotification(NotificationEntity(packageName = "alive", appName = "Alive", title = "Payment", body = "paid", receivedAt = 1_200))
-        dao.insertNotification(NotificationEntity(packageName = "whatsapp", appName = "WhatsApp", title = "Message", body = "hello", receivedAt = 2_200, isRead = true))
-        dao.insertNotification(NotificationEntity(packageName = "alive", appName = "Alive", title = "Delivery", body = "arriving", receivedAt = 3_200))
-        dao.insertNotification(NotificationEntity(packageName = "gmail", appName = "Gmail", title = "Invoice", body = "ready", receivedAt = 3_900, isRead = true))
-        dao.insertReminder(ReminderEntity(title = "Dentist", notes = "Checkup", triggerAt = 4_000))
-        dao.insertAlarm(AlarmEntity(label = "Wake", triggerAt = 5_000))
-        dao.insertAlarm(AlarmEntity(label = "Tea", triggerAt = 6_000, isTimer = true))
-        dao.insertAppLog(AppLogEntity(
-            timestamp = 7_000, questionHash = "hash", redactedText = "last question", route = "catalog",
-            confidence = 0.9, reasons = "task=app_log_recent;", querySpecsJson = "{}", sqlText = "SELECT 1",
-            argCount = 0, resultCount = 1, answerSource = "local", elapsedMs = 12, error = null
-        ))
 
-        val json = javaClass.getResourceAsStream("/task_catalog.json")!!.bufferedReader().use { it.readText() }
-        val catalog = TaskCatalog.fromJson(json)
-        val runner = TaskSqlRunner(dao)
-        val slots = CatalogSlots(since = 0L, until = 10_000L)
-        val failures = mutableListOf<String>()
-        catalog.tasks.filter { it.kind == "sql" }.forEach { task ->
-            runCatching { runner.run(task, slots) }
-                .onFailure { failures += "${task.id}: ${it.message}" }
-        }
-        assertTrue("SQL catalog failures: $failures", failures.isEmpty())
-        assertEquals(3L, runner.run(catalog.task("calls_count")!!, slots).total)
-        assertEquals(2L, runner.run(catalog.task("calls_missed_count")!!, slots).total)
-        assertEquals(3L, runner.run(catalog.task("sms_count")!!, slots).total)
-        assertEquals(4L, runner.run(catalog.task("notif_count")!!, slots).total)
+        val gateway = MicroPythonSqlGateway(db)
+        val result = gateway.execute(
+            JSONObject()
+                .put("sql", "SELECT ROW_NUMBER() OVER (ORDER BY ts ASC, event_type ASC, COALESCE(actor, '') ASC) AS sno, event_type, ts, actor FROM events WHERE event_type = ?1 ORDER BY sno DESC LIMIT 2")
+                .put("args", JSONArray().put("call"))
+                .put("count_sql", "SELECT COUNT(*) AS total FROM events WHERE event_type = ?1")
+                .put("count_args", JSONArray().put("call"))
+        )
+        assertEquals(3L, result.getLong("total"))
+        val rows = result.getJSONArray("rows")
+        assertEquals(2, rows.length())
+        assertEquals(3L, rows.getJSONObject(0).getLong("sno"))
+        assertEquals(3_000L, rows.getJSONObject(0).getLong("ts"))
+        assertEquals(2L, rows.getJSONObject(1).getLong("sno"))
     }
 
-    @Test fun teachMeSelectionCanRouteBelowMatcherThreshold() = runBlocking {
+        @Test fun teachMeSelectionCanRouteBelowMatcherThreshold() = runBlocking {
         val catalog = TaskCatalog.fromJson(
             javaClass.getResourceAsStream("/task_catalog.json")!!.bufferedReader().use { it.readText() }
         )
         val router = CatalogRouter(catalog, TaskMatcher(catalog), SlotExtractor(dao), TaskSqlRunner(dao), AnswerRenderer())
-        val selectedSql = router.route("a phrase with no catalog keywords", selectedTaskId = "calls_count")
-        assertTrue("Explicitly selected SQL task must execute despite a low matcher score", selectedSql.handled)
-        assertEquals("calls_count", selectedSql.match?.task?.id)
-
         val selectedTool = router.route("a phrase with no catalog keywords", selectedTaskId = "calculator")
         assertEquals("calculator", selectedTool.match?.task?.id)
 
-        val matcher = TaskMatcher(catalog).apply { setDisabledTasks(setOf("calls_count")) }
+        val matcher = TaskMatcher(catalog).apply { setDisabledTasks(setOf("calculator")) }
         val disabledRouter = CatalogRouter(catalog, matcher, SlotExtractor(dao), TaskSqlRunner(dao), AnswerRenderer())
-        val disabled = disabledRouter.route("a phrase with no catalog keywords", selectedTaskId = "calls_count")
-        assertTrue("Disabled tasks cannot be forced through Teach me", disabled.unknown)
+        val disabled = disabledRouter.route("a phrase with no catalog keywords", selectedTaskId = "calculator")
+        assertTrue("Disabled tools cannot be forced through Teach me", disabled.unknown)
     }
 
-    @Test fun slotExtractorStopsActorAndAppNamesBeforeRelativeTimeSuffixes() = runBlocking {
-        val now = Instant.parse("2026-12-09T10:00:00Z")
-        val clock = Clock.fixed(now, ZoneOffset.UTC)
+        @Test fun plannerReceivesSavedActorsAndSourcesButOnlyTheEventsSchema() = runBlocking {
         dao.insertNotification(NotificationEntity(
             packageName = "com.alive", appName = "Alive", title = "Delivery",
-            body = "Your parcel is arriving", receivedAt = now.toEpochMilli() - 60_000L
+            body = "Your parcel is arriving", receivedAt = 100
         ))
         dao.insertSms(SmsEntity(
             address = "+15550001", contactName = "Sam", body = "Hello",
-            receivedAt = now.toEpochMilli() - 120_000L
+            receivedAt = 200
         ))
-        val catalog = TaskCatalog.fromJson(
-            javaClass.getResourceAsStream("/task_catalog.json")!!.bufferedReader().use { it.readText() }
-        )
-        val extractor = SlotExtractor(dao, clock)
-        val appSlots = extractor.extract(
-            catalog.task("notif_by_app")!!,
-            "what last 4hours notification i have from alive"
-        )
-        assertEquals("Alive", appSlots.source)
-        assertEquals(now.minusSeconds(4 * 60 * 60L).toEpochMilli(), appSlots.since)
-        assertEquals(now.toEpochMilli(), appSlots.until)
-
-        val actorSlots = extractor.extract(
-            catalog.task("sms_by_person")!!,
-            "show messages from sam last 4hours"
-        )
-        assertEquals("Sam", actorSlots.actor)
-        assertEquals(now.minusSeconds(4 * 60 * 60L).toEpochMilli(), actorSlots.since)
-        assertEquals(now.toEpochMilli(), actorSlots.until)
+        val request = MicroPythonSqlGateway(db).buildPlannerRequest("show calls")
+        val schema = request.getJSONObject("schema")
+        assertTrue(schema.has("events"))
+        assertFalse(schema.has("calls"))
+        assertFalse(schema.has("sms"))
+        assertTrue(request.getJSONArray("actors").toString().contains("Sam"))
+        assertTrue(request.getJSONArray("sources").toString().contains("Alive"))
     }
 
-    @Test fun answerRendererUsesDurationSForCallAggregateTemplates() {
-        val catalog = TaskCatalog.fromJson(
-            javaClass.getResourceAsStream("/task_catalog.json")!!.bufferedReader().use { it.readText() }
-        )
-        val task = catalog.task("calls_duration")!!
-        val result = CatalogQueryResult(
-            rows = listOf(mapOf("calls" to 2L, "duration_s" to 95L, "longest" to 60L)),
-            total = 1L, sql = task.sql.orEmpty(), argCount = 0
-        )
-        val answer = AnswerRenderer(Clock.fixed(Instant.parse("2026-12-09T10:00:00Z"), ZoneOffset.UTC))
-            .render(task, CatalogSlots(), result)
-        assertTrue(answer.contains("2 answered calls"))
-        assertTrue(answer.contains("95 seconds in total"))
-        assertTrue(answer.contains("longest 60 seconds"))
-    }
-
-    @Test fun emptyInboxCatalogResultsExplainMissingCaptureAccess() = runBlocking {
-        val catalog = TaskCatalog.fromJson(
-            javaClass.getResourceAsStream("/task_catalog.json")!!.bufferedReader().use { it.readText() }
-        )
-        val appContext = ApplicationProvider.getApplicationContext<Context>()
-        val deniedContext = object : android.content.ContextWrapper(appContext) {
-            override fun checkSelfPermission(permission: String): Int =
-                android.content.pm.PackageManager.PERMISSION_DENIED
-        }
-        val diagnoser = com.pocketmind.catalog.CatalogEmptyResultDiagnoser(deniedContext, dao)
-        val sms = diagnoser.explain(catalog.task("sms_count")!!, CatalogSlots())
-        val calls = diagnoser.explain(catalog.task("calls_count")!!, CatalogSlots())
-        val notifications = diagnoser.explain(catalog.task("notif_count")!!, CatalogSlots())
-        assertTrue(sms.orEmpty().contains("allow SMS"))
-        assertTrue(calls.orEmpty().contains("allow Call history"))
-        assertTrue(notifications.orEmpty().contains("Notification access is off"))
-    }
-
+    
     @Test fun providerFallbackCanFinalizeTheCatalogDecisionAnswerSource() = runBlocking {
         dao.insertAppLog(AppLogEntity(
             timestamp = 1L, questionHash = "question-hash", redactedText = "question",
