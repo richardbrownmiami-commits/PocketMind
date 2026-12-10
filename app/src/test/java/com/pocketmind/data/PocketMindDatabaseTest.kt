@@ -116,23 +116,30 @@ class PocketMindDatabaseTest {
         assertTrue("Disabled example remains exportable", dao.allTaskExamples().any { it.id == id })
     }
 
-    @Test fun pythonSqlGatewayDiscoversRoomSchemaAndExecutesBoundSql() = runBlocking {
+        @Test fun pythonSqlGatewayDiscoversOnlyEventsSchemaAndExecutesBoundSql() = runBlocking {
         dao.insertCall(CallEntity(number = "5550001", contactName = "Alice", date = 1000, durationSeconds = 30, callType = 1))
         val gateway = MicroPythonSqlGateway(db)
         val request = gateway.buildPlannerRequest("show calls")
-        assertTrue(request.getJSONObject("schema").has("events"))
-        assertTrue(request.getJSONObject("schema").has("calls"))
+        val schema = request.getJSONObject("schema")
+        assertTrue(schema.has("events"))
+        assertFalse(schema.has("calls"))
+        assertFalse(schema.has("sms"))
+        val columns = schema.getJSONArray("events")
+        val names = (0 until columns.length()).map { columns.getJSONObject(it).getString("name") }
+        assertTrue(names.containsAll(listOf("event_type", "ts", "actor", "source")))
+        assertFalse(names.any { it in setOf("id", "event_id", "ref_id", "ref_table") })
         assertTrue(request.getJSONArray("actors").length() > 0)
 
         val result = gateway.execute(
             JSONObject()
-                .put("sql", "SELECT event_type, actor FROM events WHERE event_type = ?1")
+                .put("sql", "SELECT ROW_NUMBER() OVER (ORDER BY ts ASC) AS sno, event_type, actor FROM events WHERE event_type = ?1 ORDER BY sno DESC LIMIT 10")
                 .put("args", JSONArray().put("call"))
                 .put("count_sql", "SELECT COUNT(*) AS total FROM events WHERE event_type = ?1")
                 .put("count_args", JSONArray().put("call"))
         )
         assertEquals(1L, result.getLong("total"))
         assertEquals("Alice", result.getJSONArray("rows").getJSONObject(0).getString("actor"))
+        assertEquals(1L, result.getJSONArray("rows").getJSONObject(0).getLong("sno"))
     }
 
     @Test fun pythonLearnedSqlTemplatePersistsInRoom() = runBlocking {
@@ -140,16 +147,16 @@ class PocketMindDatabaseTest {
         val plan = JSONObject().put(
             "learn_template",
             JSONObject()
-                .put("task_id", "calls_by_person")
+                .put("task_id", "dynamic_events")
                 .put("normalized_question", "show calls from <actor> <time>")
-                .put("sql", "SELECT ts, actor FROM events WHERE event_type='call' AND (:actor IS NULL OR actor LIKE '%' || :actor || '%')")
-                .put("count_sql", "SELECT COUNT(*) AS total FROM events WHERE event_type='call' AND (:actor IS NULL OR actor LIKE '%' || :actor || '%')")
+                .put("sql", "SELECT ROW_NUMBER() OVER (ORDER BY ts ASC) AS sno, ts, actor FROM events WHERE event_type = ?1 AND actor LIKE '%' || ?2 || '%' ORDER BY sno DESC LIMIT 10")
+                .put("count_sql", "SELECT COUNT(*) AS total FROM events WHERE event_type = ?1 AND actor LIKE '%' || ?2 || '%'")
                 .put("answer_template", "{total} calls from {actor}: {rows}")
                 .put("slot_schema", "[]")
         )
         gateway.saveLearnedTemplate(plan)
         val stored = dao.pythonQueryTemplates().single()
-        assertEquals("calls_by_person", stored.taskId)
+        assertEquals("dynamic_events", stored.taskId)
         assertEquals("show calls from <actor> <time>", stored.normalizedQuestion)
         assertTrue(stored.sql.contains("FROM events"))
     }
