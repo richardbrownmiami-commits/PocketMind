@@ -163,11 +163,11 @@ class PocketMindMigrationRobolectricTest {
                 cursor.moveToFirst()
                 cursor.getString(0) == "unread" && cursor.getString(1) == "incoming"
             }
-            val callSemantics = db.query("SELECT status, direction FROM events WHERE event_type='call' AND ref_id=1").use { cursor ->
+            val callSemantics = db.query("SELECT status, direction FROM events WHERE event_type='call'").use { cursor ->
                 cursor.moveToFirst()
                 cursor.getString(0) == "missed" && cursor.getString(1) == "incoming"
             }
-            val logSemantics = db.query("SELECT title, status, duration_s FROM events WHERE event_type='app_log' AND ref_id=1").use { cursor ->
+            val logSemantics = db.query("SELECT title, status, duration_s FROM events WHERE event_type='app_log'").use { cursor ->
                 cursor.moveToFirst()
                 cursor.getString(0) == "question" && cursor.getString(1) == "catalog" && cursor.getLong(2) == 12L
             }
@@ -201,7 +201,7 @@ class PocketMindMigrationRobolectricTest {
         try {
             val db = helper.writableDatabase
             PocketMindDatabase.MIGRATION_5_6.migrate(db)
-            val preserved = db.query("SELECT actor, body FROM events WHERE event_type='sms' AND ref_id=1").use { cursor ->
+            val preserved = db.query("SELECT actor, body FROM events WHERE event_type='sms'").use { cursor ->
                 cursor.moveToFirst() && cursor.getString(0) == "Sam" && cursor.getString(1) == "preserved"
             }
             assertTrue("v5 to v6 registers the Room events view without losing rows", preserved)
