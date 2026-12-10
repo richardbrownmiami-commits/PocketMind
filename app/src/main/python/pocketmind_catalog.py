@@ -294,6 +294,7 @@ def catalog_answer(request):
         parts = ["SNo " + str(row.get("sno"))] if row.get("sno") is not None else []
         parts.append(str(who))
         if row.get("event_type"): parts.append(str(row.get("event_type")))
+        if row.get("total") is not None: parts.append(str(row.get("total")) + " records")
         if row.get("title"): parts.append(_clip(row.get("title"), 100))
         if row.get("body"): parts.append(_clip(row.get("body"), 140))
         rel = relative(row.get("ts"))
@@ -383,6 +384,7 @@ def _dynamic_action(question):
             "total", "any", "who", "what happened", "what all happened", "did", "have", "do i have",
             "are there", "is there", "received", "got", "unread", "missed",
             "pending", "outgoing", "incoming", "enabled", "disabled", "summary", "timeline",
+            "which", "most", "from", "by", "with", "today", "yesterday", "since",
             _u(0x926,0x93f,0x916,0x93e,0x913), _u(0xa26,0xa3f,0xa16,0xa3e,0xa13))
     return _any([_phrase(question, cue) for cue in cues])
 
@@ -602,6 +604,8 @@ def catalog_plan(request):
     count_sql = "SELECT COUNT(*) AS total FROM events WHERE " + where_sql
     count_args = list(args)
     is_count = _any([_phrase(question, cue) for cue in ("how many", "count", "total", "number of")])
+    group_by_source = event == "notification" and _any([_phrase(question, cue) for cue in
+                       ("which app", "most", "by app", "group by app", "top apps")])
     limit = _dynamic_limit(raw)
     bounded_limit = int(limit)
     if bounded_limit < 1:
@@ -612,6 +616,12 @@ def catalog_plan(request):
         sql = count_sql
         query_args = list(args)
         answer_template = "There are {total} " + event.replace("_", " ") + " records{time_text}."
+    elif group_by_source:
+        sql = ("SELECT ROW_NUMBER() OVER (ORDER BY COUNT(*) DESC, source ASC) AS sno, " +
+               "source, COUNT(*) AS total FROM events WHERE " + where_sql +
+               " AND source IS NOT NULL GROUP BY source ORDER BY sno ASC LIMIT " + str(bounded_limit))
+        query_args = list(args)
+        answer_template = "Notification counts by app: {rows}."
     else:
         order_fields = ["ts ASC"]
         for field in ("event_type", "actor", "source", "title", "body"):
