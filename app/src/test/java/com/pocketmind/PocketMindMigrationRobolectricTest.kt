@@ -211,6 +211,47 @@ class PocketMindMigrationRobolectricTest {
         }
     }
 
+    @Test fun versionSevenToEightRemovesIdentityFromEventsViewAndPreservesRows() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val name = "pocketmind-migration-v8-test.db"
+        context.deleteDatabase(name)
+        val configuration = SupportSQLiteOpenHelper.Configuration.builder(context).name(name)
+            .callback(object : SupportSQLiteOpenHelper.Callback(7) {
+                override fun onCreate(db: SupportSQLiteDatabase) {
+                    db.execSQL("CREATE TABLE notifications (id INTEGER PRIMARY KEY, packageName TEXT NOT NULL, appName TEXT NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL, receivedAt INTEGER NOT NULL, isRead INTEGER NOT NULL)")
+                    db.execSQL("CREATE TABLE sms (id INTEGER PRIMARY KEY, address TEXT NOT NULL, contactName TEXT, body TEXT NOT NULL, receivedAt INTEGER NOT NULL, messageType INTEGER NOT NULL, isRead INTEGER NOT NULL)")
+                    db.execSQL("CREATE TABLE calls (id INTEGER PRIMARY KEY, number TEXT NOT NULL, contactName TEXT, date INTEGER NOT NULL, durationSeconds INTEGER NOT NULL, callType INTEGER NOT NULL)")
+                    db.execSQL("CREATE TABLE reminders (id INTEGER PRIMARY KEY, title TEXT NOT NULL, notes TEXT NOT NULL, triggerAt INTEGER NOT NULL, createdAt INTEGER NOT NULL, completed INTEGER NOT NULL)")
+                    db.execSQL("CREATE TABLE alarms (id INTEGER PRIMARY KEY, label TEXT NOT NULL, triggerAt INTEGER NOT NULL, isTimer INTEGER NOT NULL, enabled INTEGER NOT NULL)")
+                    db.execSQL("CREATE TABLE app_log (id INTEGER PRIMARY KEY, timestamp INTEGER NOT NULL, redactedText TEXT NOT NULL, error TEXT, route TEXT NOT NULL, elapsedMs INTEGER NOT NULL)")
+                    db.execSQL("INSERT INTO sms(id, address, contactName, body, receivedAt, messageType, isRead) VALUES(42, '+15550000001', 'Sam', 'preserve me', 100, 1, 0)")
+                    db.execSQL("CREATE VIEW events AS SELECT id AS event_id, 'sms' AS event_type, receivedAt AS ts, NULL AS source, contactName AS actor, NULL AS title, body, 'unread' AS status, 'incoming' AS direction, NULL AS duration_s, 'sms' AS ref_table, id AS ref_id FROM sms")
+                }
+                override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+            }).build()
+        val helper = FrameworkSQLiteOpenHelperFactory().create(configuration)
+        try {
+            val db = helper.writableDatabase
+            PocketMindDatabase.MIGRATION_7_8.migrate(db)
+            val columns = db.query("PRAGMA table_info('events')").use { cursor ->
+                val index = cursor.getColumnIndex("name")
+                buildList { while (cursor.moveToNext()) if (index >= 0) add(cursor.getString(index)) }
+            }
+            assertEquals(
+                listOf("event_type", "ts", "source", "actor", "title", "body", "status", "direction", "duration_s"),
+                columns
+            )
+            val preserved = db.query("SELECT event_type, actor, body FROM events WHERE event_type='sms'").use { cursor ->
+                cursor.moveToFirst() && cursor.getString(0) == "sms" &&
+                    cursor.getString(1) == "Sam" && cursor.getString(2) == "preserve me"
+            }
+            assertTrue("v7 to v8 preserves event data without exposing row identity", preserved)
+        } finally {
+            helper.close()
+            context.deleteDatabase(name)
+        }
+    }
+
     @Test fun freshDatabaseCreatesEventsView() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val database = PocketMindDatabase.inMemory(context)
