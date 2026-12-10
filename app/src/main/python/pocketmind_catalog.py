@@ -857,6 +857,10 @@ def catalog_plan(request):
         if actor is None:
             actor = _extract_after(raw, (" from ", " by ", " with ", " of "), actors)
         slots["actor"] = actor
+        if actor is None and _any([_phrase(question, phrase) for phrase in
+                ("by person", "from person", "with person", "from someone", "by someone")]):
+            return {"route": "ASK", "confidence": confidence, "missing_slot": "ACTOR",
+                    "answer": "Which person should I look for?", "reason": "person_filter_missing"}
     if "source" in columns:
         source = None
         for known in sources or []:
