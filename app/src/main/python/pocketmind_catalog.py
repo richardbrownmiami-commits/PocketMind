@@ -499,8 +499,7 @@ def catalog_plan(request):
     status = None
     for phrase, value in (("missed", "missed"), ("unread", "unread"),
                           ("unread notification", "unread"), ("pending", "pending"),
-                          ("completed", "completed"), ("outgoing", "outgoing"),
-                          ("incoming", "incoming"), ("enabled", "enabled"),
+                          ("completed", "completed"), ("enabled", "enabled"),
                           ("disabled", "disabled"), ("read", "read")):
         if _phrase(question, phrase):
             status = value
