@@ -145,6 +145,12 @@ class PythonCatalogTests(unittest.TestCase):
         self.assertEqual(plan["route"], "ASK")
         self.assertEqual(plan["missing_slot"], "EVENT_TYPE")
 
+    def test_sms_direction_uses_direction_column(self):
+        plan = catalog.catalog_plan(self.request("show outgoing sms"))
+        self.assertEqual(plan["route"], "SQL_QUERY")
+        self.assertIn("direction = ", plan["sql"])
+        self.assertNotIn("status = ", plan["sql"])
+
     def test_new_since_last_check_requires_a_time_watermark(self):
         plan = catalog.catalog_plan(self.request("show new messages since last check"))
         self.assertEqual(plan["route"], "ASK")
