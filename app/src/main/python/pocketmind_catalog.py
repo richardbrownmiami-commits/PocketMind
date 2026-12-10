@@ -265,7 +265,7 @@ def _learning_pattern(raw, slots):
 def _external_search_intent(question):
     # External/current-information requests must never be reinterpreted as local event queries.
     cues = ("search the web", "search web", "web search", "webserch", "internet",
-            "latest news", "today news", "todays news", "news about", "current news",
+            "latest news", "today news", "todays news", "news about", "news from", "headlines", "current news",
             "weather", "forecast", "temperature in", "weather in")
     return _any([_phrase(question, cue) for cue in cues])
 
