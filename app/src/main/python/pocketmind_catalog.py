@@ -340,6 +340,8 @@ def _dynamic_event_type(question, selected):
     }
     if selected:
         value = str(selected).lower()
+        if value.startswith("notif"):
+            return "notification", 0.98
         for event, words in aliases.items():
             if value.startswith(event) or any(value.startswith(word.replace(" ", "_")) for word in words):
                 return event, 0.98
