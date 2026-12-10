@@ -16,7 +16,7 @@ jobs:
           python-version: '3.11'
       - name: Test local Python orchestration engine
         run: PYTHONPATH=app/src/main/python python -m unittest discover -s app/src/test/python -p 'test_*.py' -v
-      - name: Validate task catalog and execute every fixed SQL template
+      - name: Validate fixed action/web catalogue; dynamic SQL is tested separately
         run: |
           python scripts/catalog/build_catalog.py
           git diff --exit-code -- app/src/main/assets/task_catalog.json app/src/test/resources/task_catalog.json
