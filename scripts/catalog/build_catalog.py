@@ -14,8 +14,8 @@ ALLOWED_PARAMS = {"since", "until", "actor", "source", "text"}
 
 def validate(data: dict) -> None:
     tasks = data.get("tasks")
-    if not isinstance(tasks, list) or len(tasks) != 32:
-        raise ValueError("Catalog must contain exactly 32 tasks")
+    if not isinstance(tasks, list) or len(tasks) != 8:
+        raise ValueError("Catalogue must contain exactly 8 action/web tasks; local SQL is schema-driven")
     ids = set()
     kinds = {"sql": 0, "tool": 0, "web": 0}
     for task in tasks:
@@ -55,8 +55,8 @@ def validate(data: dict) -> None:
                 params = set(re.findall(r":([a-zA-Z][a-zA-Z0-9_]*)", sql))
                 if not params <= ALLOWED_PARAMS:
                     raise ValueError(f"{task_id}.{key} has unsupported parameters: {params - ALLOWED_PARAMS}")
-    if kinds != {"sql": 24, "tool": 6, "web": 2}:
-        raise ValueError(f"Unexpected task-kind counts: {kinds}")
+    if kinds != {"sql": 0, "tool": 6, "web": 2}:
+        raise ValueError(f"Fixed SQL templates are forbidden; expected 6 tools and 2 web tasks, got {kinds}")
     thresholds = data.get("thresholds", {})
     if thresholds.get("auto_run") != 0.8 or thresholds.get("ask") != 0.5:
         raise ValueError("Expected auto_run=0.80 and ask=0.50")
