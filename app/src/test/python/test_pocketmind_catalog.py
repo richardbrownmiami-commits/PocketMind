@@ -145,6 +145,14 @@ class PythonCatalogTests(unittest.TestCase):
         self.assertEqual(plan["route"], "ASK")
         self.assertEqual(plan["missing_slot"], "QUERY_INTENT")
 
+    def test_activity_queries_span_only_the_pocketmind_events_view(self):
+        plan = catalog.catalog_plan(self.request("show all activity from Alice yesterday"))
+        self.assertEqual(plan["route"], "SQL_QUERY")
+        self.assertIn("event_type IN (", plan["sql"])
+        self.assertIn("Alice", plan["args"])
+        self.assertIn("ts >= ?", plan["sql"])
+        self.assertNotRegex(plan["sql"], r"\b(id|event_id|ref_id)\b")
+
     def test_local_sms_search_is_not_routed_to_web_search(self):
         plan = catalog.catalog_plan(self.request("search for messages containing otp"))
         self.assertEqual(plan["route"], "SQL_QUERY")
