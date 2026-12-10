@@ -178,6 +178,9 @@ internal class MicroPythonSqlGateway(
         require(!Regex("(?is)\\b(?:INSERT|UPDATE|DELETE|REPLACE|DROP|ALTER|CREATE|PRAGMA|ATTACH|DETACH|VACUUM)\\b").containsMatchIn(sql)) {
             "Only read-only SQL is allowed"
         }
+        require(!Regex("(?i)\\b(?:id|event_id|ref_id|ref_table)\\b").containsMatchIn(sql)) {
+            "Row identity columns are unavailable; use SNo for sequence and ts for time"
+        }
         val tables = Regex("(?i)\\b(?:FROM|JOIN)\\s+([a-z_][a-z0-9_]*)")
             .findAll(sql).map { it.groupValues[1].lowercase() }.toList()
         require(tables.isNotEmpty() && tables.all { it == "events" }) { "SQL may reference only events" }
@@ -194,6 +197,7 @@ internal class MicroPythonSqlGateway(
         require(sql.length in 1..4096 && !sql.contains(";") && !sql.contains("--") && !sql.contains("/*"))
         require(Regex("(?is)^\\s*SELECT\\b.*\\bFROM\\s+events\\b").containsMatchIn(sql))
         require(!Regex("(?is)\\b(?:INSERT|UPDATE|DELETE|REPLACE|DROP|ALTER|CREATE|PRAGMA|ATTACH|DETACH|VACUUM)\\b").containsMatchIn(sql))
+        require(!Regex("(?i)\\b(?:id|event_id|ref_id|ref_table)\\b").containsMatchIn(sql))
         val tables = Regex("(?i)\\b(?:FROM|JOIN)\\s+([a-z_][a-z0-9_]*)")
             .findAll(sql).map { it.groupValues[1].lowercase() }.toList()
         require(tables.isNotEmpty() && tables.all { it == "events" })
