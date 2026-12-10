@@ -764,7 +764,7 @@ def _dynamic_limit(raw):
 def _dynamic_confidence(question, event, learned):
     action = _any([_phrase(question, word) for word in
                    ("show", "check", "list", "find", "search", "get", "read",
-                    "latest", "last", "newest", "recent", "count", "how many",
+                    "latest", "last", "new", "newest", "recent", "count", "how many",
                     "total", "any", "who", "what happened", _u(0x926,0x93f,0x916,0x93e,0x913), _u(0xa26,0xa3f,0xa16,0xa3e,0xa13))])
     example_score = 0.0
     for item in learned or []:
@@ -848,7 +848,7 @@ def catalog_plan(request):
             break
     actors = request.get("actors", [])
     sources = request.get("sources", [])
-    if "actor" in columns:
+    if "actor" in columns and event in ("sms", "call"):
         actor = None
         for known in actors or []:
             if _phrase(question, str(known)):
