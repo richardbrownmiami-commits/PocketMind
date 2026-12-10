@@ -736,13 +736,17 @@ def _dynamic_limit(raw):
     words = _norm(raw).split()
     values = {"one":1,"two":2,"three":3,"four":4,"five":5,
               "six":6,"seven":7,"eight":8,"nine":9,"ten":10}
-    for index, word in enumerate(words):
+    for index in range(len(words)):
+        word = words[index]
         if word in ("last", "latest", "newest", "recent", "show"):
-            for token in words[index + 1:index + 4]:
+            token_index = index + 1
+            while token_index < len(words) and token_index < index + 4:
+                token = words[token_index]
                 if _is_digit_string(token) and 1 <= int(token) <= 10:
                     return int(token)
                 if token in values:
                     return values[token]
+                token_index += 1
     return 1 if _any([_phrase(" " + _norm(raw) + " ", cue) for cue in
                       ("latest", "last", "most recent", "newest", "last message")]) else 10
 
