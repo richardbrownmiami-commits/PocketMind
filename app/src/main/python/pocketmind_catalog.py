@@ -420,7 +420,13 @@ def _dynamic_confidence(question, event, learned):
             continue
         example = _norm(item.get("normalized_question", ""))
         if example:
-            example_score = _max_value([example_score, _jaccard(question, example)])
+            runs = int(item.get("successful_runs", 1))
+            if runs < 1:
+                runs = 1
+            if runs > 4:
+                runs = 4
+            reliability = 0.6 + 0.1 * runs
+            example_score = _max_value([example_score, _jaccard(question, example) * reliability])
             if question == example:
                 example_score = 1.0
     score = 0.38 + (0.16 if event else 0.0) + (0.20 if action else 0.0) + 0.26 * example_score
