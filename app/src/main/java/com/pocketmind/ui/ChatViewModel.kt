@@ -194,7 +194,17 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 }
                 val config = configured.firstOrNull()?.validated()
-                    ?: throw IllegalStateException("Add at least one Gemini, Groq, OpenRouter or OpenAI API key in Settings.")
+                if (config == null) {
+                    // A provider is an optional enhancement, never a prerequisite
+                    // for using PocketMind's local chat and on-device tools.
+                    val localReply = LocalConversationResponder.reply(text)
+                        ?: "I can help with local calculations, reminders, and questions about your captured calls, SMS, and notifications. I don't have an offline generative model for that open-ended question, but you can still use those local features without setting up an AI key."
+                    dao.insertChatMessage(ChatMessageEntity(role = "user", content = text))
+                    dao.insertChatMessage(ChatMessageEntity(role = "assistant", content = localReply))
+                    lastFailedMessage = null
+                    _status.value = "Answered locally — no AI key required"
+                    return@launch
+                }
                 val fallback = configured.drop(1).map { it.validated() }
                 val prior = JSONArray()
                 dao.recentChatMessages(40).asReversed().forEach { item -> prior.put(JSONObject().put("role", item.role).put("content", item.content)) }
