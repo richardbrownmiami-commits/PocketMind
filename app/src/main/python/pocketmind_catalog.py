@@ -373,11 +373,47 @@ def _dynamic_limit(raw):
     return 1 if _any([_phrase(" " + _norm(raw) + " ", cue) for cue in
                       ("latest", "last", "most recent", "newest", "last message")]) else 10
 
+def _dynamic_action(question):
+    cues = ("show", "check", "list", "find", "search", "get", "read",
+            "latest", "last", "new", "newest", "recent", "count", "how many",
+            "total", "any", "who", "what happened", "did", "have", "do i have",
+            "are there", "is there", "received", "got", "unread", "missed",
+            "pending", "outgoing", "incoming", "enabled", "disabled")
+    return _any([_phrase(question, cue) for cue in cues])
+
+def _nonlocal_task_match(question, selected):
+    if selected and selected in _PM_TASKS:
+        if _PM_TASKS[selected].get("kind") in ("tool", "web"):
+            return True
+    for task in _PM_TASKS.values():
+        if task.get("kind") not in ("tool", "web"):
+            continue
+        groups = task.get("groups", [])
+        total = 0.0
+        matched = 0.0
+        valid = True
+        for group in groups:
+            if group.get("slot"):
+                continue
+            weight = float(group.get("weight", 1))
+            total += weight
+            hit = _any([_phrase(question, word) for word in group.get("words", [])])
+            if group.get("must") and not hit:
+                valid = False
+            if hit:
+                matched += weight
+        if not valid or total <= 0:
+            continue
+        example_score = 0.0
+        for example in task.get("examples", []):
+            example_score = _max_value([example_score, _jaccard(question, _norm(example))])
+        score = 0.85 * matched / total + 0.15 * example_score
+        if score >= 0.58:
+            return True
+    return False
+
 def _dynamic_confidence(question, event, learned):
-    action = _any([_phrase(question, word) for word in
-                   ("show", "check", "list", "find", "search", "get", "read",
-                    "latest", "last", "new", "newest", "recent", "count", "how many",
-                    "total", "any", "who", "what happened", _u(0x926,0x93f,0x916,0x93e,0x913), _u(0xa26,0xa3f,0xa16,0xa3e,0xa13))])
+    action = _dynamic_action(question) or _any([_phrase(question, word) for word in (_u(0x926,0x93f,0x916,0x93e,0x913), _u(0xa26,0xa3f,0xa16,0xa3e,0xa13))])
     example_score = 0.0
     for item in learned or []:
         if not isinstance(item, dict):
@@ -390,11 +426,15 @@ def _dynamic_confidence(question, event, learned):
     score = 0.38 + (0.16 if event else 0.0) + (0.20 if action else 0.0) + 0.26 * example_score
     return _min_value(1.0, score), example_score
 
-def _dynamic_ask(question, confidence, reason):
+def _dynamic_ask(question, confidence, reason, event=None):
+    if event:
+        return {
+            "route": "ASK", "confidence": confidence, "reason": reason,
+            "answer": "What would you like me to check in PocketMind's " + event.replace("_", " ") + " records?",
+            "missing_slot": "QUERY_INTENT"
+        }
     return {
-        "route": "ASK",
-        "confidence": confidence,
-        "reason": reason,
+        "route": "ASK", "confidence": confidence, "reason": reason,
         "answer": "Which PocketMind records do you mean—SMS/messages, calls, notifications, reminders, alarms, or app logs?",
         "missing_slot": "EVENT_TYPE"
     }
@@ -419,8 +459,9 @@ def catalog_plan(request):
         return {"route": "SCHEMA_UNAVAILABLE", "message": "PocketMind's Room events view needs event_type and ts."}
 
     question = _norm(raw)
-    if _external_search_intent(question):
-        return {"route": "NO_MATCH", "confidence": 1.0, "reason": "external_search_not_local_data"}
+    selected = request.get("selected_task_id")
+    if _external_search_intent(question) or _nonlocal_task_match(question, selected):
+        return {"route": "NO_MATCH", "confidence": 1.0, "reason": "non_local_task_or_external_search"}
     if _any([phrase in question for phrase in ("what data", "what can you see", "what do you have access", "what is stored", "show database schema", "show catalogue", "show catalog")]):
         types = _PM_SCHEMA_CATALOG.get("event_types", [])
         capabilities = ", ".join(_PM_SCHEMA_CATALOG.get("capabilities", []))
@@ -429,14 +470,21 @@ def catalog_plan(request):
                 ". Captured event categories: " + (", ".join(types) if types else "none yet") +
                 ". I can filter by event category and timestamp, search available text, and order matching rows by timestamp with a computed SNo."}
 
-    selected = request.get("selected_task_id")
     event, event_strength = _dynamic_event_type(question, selected)
     learned = request.get("learned_templates", [])
     confidence, example_score = _dynamic_confidence(question, event, learned)
+    action = _dynamic_action(question)
     if event is None:
-        return _dynamic_ask(question, confidence, "event_type_ambiguous_or_missing")
+        if action:
+            return _dynamic_ask(question, confidence, "event_type_ambiguous_or_missing")
+        return {"route": "NO_MATCH", "confidence": confidence, "reason": "not_a_local_retrieval_question"}
+    if not action and example_score < 0.45:
+        if question in ("sms", "message", "messages", "text", "texts", "call", "calls",
+                        "notification", "notifications", "reminder", "reminders", "alarm", "alarms"):
+            return _dynamic_ask(question, confidence, "low_example_confidence", event)
+        return {"route": "NO_MATCH", "confidence": confidence, "reason": "not_a_local_retrieval_question"}
     if confidence < 0.58:
-        return _dynamic_ask(question, confidence, "low_example_confidence")
+        return _dynamic_ask(question, confidence, "low_example_confidence", event)
 
     # Empty event categories are still queryable: the events view defines the schema,
     # while event_types only reports categories that currently have stored rows.
