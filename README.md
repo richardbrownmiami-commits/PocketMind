@@ -59,11 +59,11 @@ The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
 ## Configure and use
 
 1. Install the debug APK on an Android 11 or newer test device.
-2. Open PocketMind and choose a provider (`OPENROUTER`, `GEMINI`, `GROQ`, `OPENAI`, or `CUSTOM`), enter its model ID and API key, and save settings.
+2. **No AI provider key is required.** Open PocketMind and use Chat for supported local questions, calculations, reminders, and captured phone-data queries immediately.
 3. Open Setup and grant SMS, RECEIVE_SMS, call-log, and contacts access as desired. Open Notification access settings and enable PocketMind.
 4. Allow unrestricted battery use if reliable background imports are desired. Tap **Import now** and confirm the Inbox status card reports the expected counts.
-5. Optionally choose `BRAVE` or `TAVILY` and enter its search API key.
-6. Select **Save provider settings**. Provider keys are encrypted using Android Keystore on the device.
+5. Optionally configure an AI provider and key only if you want hosted open-ended generative chat. Web search uses DuckDuckGo by default and does not require a key; Brave/Tavily keys are optional fallbacks.
+6. Select **Save settings** if you changed any options. Any provider keys are encrypted using Android Keystore on the device.
 7. Use Chat. Try “any missed calls today?”, “read my latest SMS”, “what notifications did I get?”, “remind me in 2 minutes”, and “what is 15% of 2400?”. Use Inbox → **Copy diagnostics** if any count remains 0. Notification access is enabled separately in Android Settings.
 
 Provider requests send the conversation context needed for the request to the selected third-party provider. Review that provider's terms and privacy policy before using personal data. Never commit API keys or signing credentials.
