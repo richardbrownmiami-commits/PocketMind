@@ -1,5 +1,6 @@
 import json
 import pathlib
+import sqlite3
 import unittest
 
 import pocketmind_catalog as catalog
@@ -114,11 +115,30 @@ class PythonCatalogTests(unittest.TestCase):
         self.assertIn("SNo 9", answer)
 
     def test_latest_and_last_n_use_computed_sno_and_timestamp(self):
-        plan = catalog.catalog_plan(self.request("show last 5 calls"))
+        plan = catalog.catalog_plan(self.request("show last 2 calls"))
         self.assertEqual(plan["route"], "SQL_QUERY")
         self.assertIn("ROW_NUMBER() OVER", plan["sql"])
-        self.assertIn("ORDER BY sno DESC LIMIT 5", plan["sql"])
+        self.assertIn("ORDER BY sno DESC LIMIT 2", plan["sql"])
         self.assertNotRegex(plan["sql"], r"\b(id|event_id|ref_id)\b")
+        db = sqlite3.connect(":memory:")
+        db.execute("""CREATE TABLE events (
+            event_type TEXT, ts INTEGER, source TEXT, actor TEXT, title TEXT,
+            body TEXT, status TEXT, direction TEXT, duration_s INTEGER
+        )""")
+        db.executemany(
+            "INSERT INTO events VALUES (?,?,?,?,?,?,?,?,?)",
+            [
+                ("call", 100, None, "A", None, None, "missed", "incoming", 0),
+                ("call", 200, None, "B", None, None, "answered", "incoming", 30),
+                ("call", 300, None, "C", None, None, "answered", "incoming", 60),
+            ],
+        )
+        rows = db.execute(plan["sql"], plan["args"]).fetchall()
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(rows[0][0], 3)
+        self.assertEqual(rows[0][2], 300)
+        self.assertEqual(rows[1][0], 2)
+        db.close()
 
     def test_low_confidence_asks_before_query(self):
         plan = catalog.catalog_plan(self.request("sms"))
