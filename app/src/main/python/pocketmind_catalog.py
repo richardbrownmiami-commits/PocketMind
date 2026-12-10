@@ -26,24 +26,11 @@ def load_catalog(raw_json):
         if not isinstance(task_id, str) or not task_id or task_id in by_id:
             raise ValueError("invalid task id")
         if task.get("kind") == "sql":
-            _validate_template(task.get("sql", ""), task.get("count_sql", ""))
+            raise ValueError("fixed SQL templates are disabled; use the Room schema planner")
         by_id[task_id] = task
     _PM_CATALOG = root
     _PM_TASKS = by_id
     return len(by_id)
-
-def _validate_template(sql, count_sql):
-    for statement in (sql, count_sql):
-        upper = statement.upper()
-        if not statement or ";" in statement or "--" in statement or "/*" in statement:
-            raise ValueError("unsafe catalogue SQL")
-        if not upper.lstrip().startswith("SELECT ") or " FROM EVENTS" not in upper:
-            raise ValueError("catalogue SQL must read events")
-        for word in (" INSERT ", " UPDATE ", " DELETE ", " DROP ", " ALTER ", " CREATE ", " PRAGMA ", " ATTACH ", " DETACH "):
-            if word in " " + upper + " ":
-                raise ValueError("catalogue SQL is read-only")
-        if "FROM " not in upper:
-            raise ValueError("catalogue SQL has no source")
 
 def _build_schema_catalog(schema, event_types):
     event_columns = schema.get("events", [])
@@ -81,23 +68,6 @@ def _build_schema_catalog(schema, event_types):
         "capabilities": capabilities,
         "tables": table_names
     }
-
-def _task_schema_supported(task):
-    profile = _PM_SCHEMA_CATALOG
-    columns = profile.get("columns", [])
-    sql = (task.get("sql", "") + " " + task.get("count_sql", "")).lower()
-    if ":actor" in sql and "actor" not in columns:
-        return False
-    if ":source" in sql and "source" not in columns:
-        return False
-    if ":text" in sql and "body" not in columns and "title" not in columns:
-        return False
-    if (":since" in sql or ":until" in sql) and "ts" not in columns:
-        return False
-    for field in ("event_type", "status", "direction", "duration_s", "title", "body", "source", "actor", "ts"):
-        if field in sql and field not in columns:
-            return False
-    return True
 
 def _min_value(left, right):
     if left < right:
@@ -199,7 +169,7 @@ def _match_catalog(raw, learned, disabled):
     tokens = text.split()
     candidates = []
     for task in _PM_CATALOG.get("tasks", []):
-        if task.get("id") in disabled or (task.get("kind") == "sql" and not _task_schema_supported(task)):
+        if task.get("id") in disabled or task.get("kind") == "sql":
             continue
         for item in learned or []:
             if not isinstance(item, dict) or item.get("task_id") != task.get("id"):
@@ -423,230 +393,12 @@ def _learning_pattern(raw, slots):
         value = " ".join(abstracted)
     return " ".join(value.split())
 
-def _build_query(sql, slots):
-    values = {
-        "since": slots.get("since"), "until": slots.get("until"),
-        "actor": slots.get("actor"), "source": slots.get("source"),
-        "text": slots.get("text")
-    }
-    names = []
-    output = ""
-    i = 0
-    while i < len(sql):
-        if sql[i] == ":":
-            j = i + 1
-            while j < len(sql) and (_is_alnum(sql[j]) or sql[j] == "_"):
-                j += 1
-            name = ""
-            name_index = i + 1
-            while name_index < j:
-                name += sql[name_index]
-                name_index += 1
-            if name:
-                if name not in values:
-                    raise ValueError("unsupported SQL parameter")
-                if name not in names:
-                    names.append(name)
-                output += "?" + str(names.index(name) + 1)
-                i = j
-                continue
-        output += sql[i]
-        i += 1
-    return output, [values[name] for name in names]
-
 def _external_search_intent(question):
     # External/current-information requests must never be reinterpreted as local event queries.
     cues = ("search the web", "search web", "web search", "webserch", "internet",
             "latest news", "today news", "todays news", "news about", "current news",
             "weather", "forecast", "temperature in", "weather in")
     return _any([_phrase(question, cue) for cue in cues])
-
-def _requested_list_limit(question):
-    # Legacy compatibility only; the dynamic planner computes bounded limits.
-    return None
-
-def catalog_plan(request):
-    raw = request.get("text", "")
-    if not isinstance(raw, str) or not raw.strip() or len(raw) > 4000:
-        raise ValueError("invalid question")
-    schema = request.get("schema", {})
-    if not isinstance(schema, dict):
-        raise ValueError("schema snapshot is invalid")
-    _PM_SCHEMA.clear()
-    _PM_SCHEMA.update(schema)
-    if "events" not in schema:
-        return {"route": "SCHEMA_UNAVAILABLE", "message": "PocketMind's events view is not available."}
-    global _PM_SCHEMA_CATALOG
-    _PM_SCHEMA_CATALOG = _build_schema_catalog(schema, request.get("event_types", []))
-    if "event_type" not in _PM_SCHEMA_CATALOG.get("columns", []) or "ts" not in _PM_SCHEMA_CATALOG.get("columns", []):
-        return {"route": "SCHEMA_UNAVAILABLE", "message": "PocketMind's events view is missing required event columns."}
-    question = _norm(raw)
-    if _external_search_intent(question):
-        return {"route": "NO_MATCH", "confidence": 1.0, "reason": "external_search_not_local_data"}
-    if _any([phrase in question for phrase in ("what data", "what can you see", "what do you have access", "what is stored", "show database schema", "show catalogue", "show catalog")]):
-        types = _PM_SCHEMA_CATALOG.get("event_types", [])
-        categories = ", ".join(types) if types else "no captured event categories yet"
-        capabilities = ", ".join(_PM_SCHEMA_CATALOG.get("capabilities", []))
-        tables = ", ".join(_PM_SCHEMA_CATALOG.get("tables", []))
-        return {"route": "CATALOG_INFO", "answer": "I inspected PocketMind's Room schema. Its local tables and views include: " + tables + ". I query captured records through the events view. Available event categories: " + categories + ". Event fields: " + ", ".join(_PM_SCHEMA_CATALOG.get("columns", [])) + ". I can " + capabilities + "."}
-    learned = request.get("learned_templates", [])
-    disabled = request.get("disabled_task_ids", [])
-    if not isinstance(disabled, list):
-        disabled = []
-    selected = request.get("selected_task_id")
-    legacy_query = None
-    if selected:
-        if selected not in _PM_TASKS or selected in disabled:
-            return {"route": "NO_MATCH", "confidence": 0.0}
-        task = _PM_TASKS[selected]
-        if task.get("kind") != "sql":
-            return {"route": "NO_MATCH", "confidence": 1.0}
-        if not _task_schema_supported(task):
-            return {"route": "SCHEMA_UNAVAILABLE", "message": "This query template needs columns that are not present in the Room events view."}
-        score = 1.0
-    else:
-        task, score = _match_catalog(raw, learned, disabled)
-    thresholds = _PM_CATALOG.get("thresholds", {})
-    if task is not None and task.get("kind") != "sql":
-        return {"route": "NO_MATCH", "confidence": score, "reason": "non_sql_task_not_local_data"}
-    if task is None or score < float(thresholds.get("ask", 0.5)):
-        try:
-            legacy = _plan(_normalise(raw), request.get("context"), _normalise_preserving_case(raw))
-        except Exception:
-            legacy = None
-        if isinstance(legacy, dict) and legacy.get("route") == "DEVICE_DATA":
-            query = legacy.get("query") or {}
-            event_types = query.get("event_types") or []
-            event = event_types[0] if event_types else None
-            aggregation = query.get("aggregation", "LIST")
-            status = query.get("status")
-            actor = query.get("actor")
-            source = query.get("source")
-            search_text = query.get("text")
-            if isinstance(actor, str) and actor.lower() in ("person", "someone", "somebody", "anyone", "anybody", "contact"):
-                actor = None
-            if isinstance(source, str) and source.lower() in ("app", "application", "phone", "device"):
-                source = None
-            task_id = None
-            if len(event_types) > 1:
-                if "inbox" in raw.lower() or "summary" in raw.lower():
-                    task_id = "inbox_summary"
-                elif actor:
-                    task_id = "activity_from_person"
-                else:
-                    task_id = "activity_timeline"
-            elif event == "call":
-                if status == "MISSED":
-                    task_id = "calls_missed_count" if aggregation == "COUNT" else "calls_missed_list"
-                elif "outgoing" in raw.lower() or "outbound" in raw.lower():
-                    task_id = "calls_outgoing"
-                elif "duration" in raw.lower() or "longest" in raw.lower():
-                    task_id = "calls_duration"
-                elif aggregation == "COUNT":
-                    task_id = "calls_count"
-                elif actor:
-                    task_id = "calls_by_person"
-                else:
-                    task_id = "calls_last"
-            elif event == "sms":
-                if aggregation == "COUNT":
-                    task_id = "sms_count"
-                elif aggregation == "SEARCH":
-                    task_id = "sms_search"
-                elif actor:
-                    task_id = "sms_by_person"
-                elif "unread" in raw.lower():
-                    task_id = "sms_unread"
-                else:
-                    task_id = "sms_last"
-            elif event == "notification":
-                if status == "UNREAD":
-                    task_id = "notif_unread"
-                elif aggregation == "COUNT":
-                    task_id = "notif_count"
-                elif aggregation == "SEARCH":
-                    task_id = "notif_search"
-                elif source:
-                    task_id = "notif_by_app"
-                else:
-                    task_id = "notif_last"
-            elif event == "reminder":
-                task_id = "reminders_pending"
-            elif event in ("alarm", "timer"):
-                task_id = "alarms_enabled"
-            if task_id and task_id not in disabled:
-                task = _PM_TASKS.get(task_id)
-                score = _max_value([score, 0.78])
-                legacy_query = query
-    if task is None or task.get("kind") != "sql" or score < float(thresholds.get("ask", 0.5)) or not _task_schema_supported(task):
-        return {"route": "NO_MATCH", "confidence": score}
-    known_actors = request.get("actors", [])
-    known_sources = request.get("sources", [])
-    slots = {}
-    time_hint = legacy_query.get("time_hint") if isinstance(legacy_query, dict) else None
-    if "TIME" in task.get("slots", []):
-        since, until = _time_bounds(raw, request.get("now_ms", 0), request.get("timezone_offset_minutes", 0), time_hint)
-        slots["since"], slots["until"] = since, until
-        for phrase in ("day before yesterday", "yesterday evening", "yesterday morning", "yesterday", "today", "last night", "last week", "this week", "last month", "this month", "tonight", "this morning", "this afternoon", "this evening", _u(0x906, 0x91c, 0x20, 0x938, 0x941, 0x92c, 0x939), _u(0x906, 0x91c, 0x20, 0x926, 0x94b, 0x92a, 0x939, 0x930), _u(0x915, 0x932, 0x20, 0x930, 0x93e, 0x924), _u(0x92a, 0x930, 0x938, 0x94b, 0x902), _u(0x906, 0x91c), _u(0x915, 0x932), _u(0xa05, 0xa71, 0xa1c, 0x20, 0xa38, 0xa35, 0xa47, 0xa30, 0xa47), _u(0xa15, 0xa71, 0xa32, 0xa4d, 0xa39, 0x20, 0xa30, 0xa3e, 0xa24), _u(0xa05, 0xa71, 0xa1c), _u(0xa15, 0xa71, 0xa32, 0xa4d, 0xa39)):
-            if phrase in raw.lower():
-                slots["time_text"] = " " + phrase
-                break
-        if not slots.get("time_text") and time_hint:
-            slots["time_text"] = " " + str(time_hint)
-    else:
-        slots["since"], slots["until"], slots["time_text"] = None, None, ""
-    if "time_text" not in slots:
-        slots["time_text"] = ""
-    if "ACTOR" in task.get("slots", []):
-        resolved_actor = _extract_after(raw, (" from ", " by ", " with ", " of "), known_actors)
-        if resolved_actor is None and not known_actors and isinstance(legacy_query, dict):
-            resolved_actor = legacy_query.get("actor")
-        slots["actor"] = resolved_actor
-    if "SOURCE" in task.get("slots", []):
-        resolved_source = _extract_after(raw, (" from ", " on ", " via "), known_sources)
-        if resolved_source is None and not known_sources and isinstance(legacy_query, dict):
-            resolved_source = legacy_query.get("source")
-        slots["source"] = resolved_source
-    if "TEXT" in task.get("slots", []):
-        slots["text"] = (legacy_query.get("text") if isinstance(legacy_query, dict) else None) or _extract_after(raw, (" containing ", " with the word ", " about ", " regarding ", " mention ", " search for ", " find "), [])
-    missing = None
-    for need in task.get("needs", []):
-        if need == "ACTOR" and not slots.get("actor"):
-            missing = need
-        elif need == "SOURCE" and not slots.get("source"):
-            missing = need
-        elif need == "TEXT" and not slots.get("text"):
-            missing = need
-        elif need == "TIME" and since is None and until is None:
-            missing = need
-        if missing:
-            break
-    if missing:
-        prompts = {"ACTOR": "Which person should I look for?", "SOURCE": "Which app should I check?", "TEXT": "What word or phrase should I search for?", "TIME": "What time period should I use?"}
-        return {"route": "ASK", "task_id": task.get("id"), "title": task.get("title"), "confidence": score, "missing_slot": missing, "answer": prompts.get(missing, "Please clarify the question."), "slots": slots, "slot_schema": task.get("slots", []), "buttons": task.get("buttons", [])}
-    sql_template = task.get("sql", "")
-    answer_template = task.get("answer", "")
-    requested_limit = _requested_list_limit(question)
-    if task.get("id") == "sms_last" and requested_limit is not None:
-        sql_template = sql_template.replace("LIMIT 1", "LIMIT " + str(requested_limit))
-        answer_template = str(requested_limit) + " recent messages: {rows}."
-    sql, args = _build_query(sql_template, slots)
-    count_sql, count_args = _build_query(task.get("count_sql", ""), slots)
-    if len(sql) > 4096 or len(count_sql) > 4096 or len(args) > 16 or len(count_args) > 16:
-        raise ValueError("query plan exceeds safety limits")
-    return {
-        "route": "SQL_QUERY", "task_id": task.get("id"), "title": task.get("title"),
-        "confidence": score, "sql": sql, "args": args,
-        "count_sql": count_sql, "count_args": count_args,
-        "answer_template": answer_template, "slots": slots,
-        "slot_schema": task.get("slots", []), "buttons": task.get("buttons", []),
-        "learn_template": {
-            "task_id": task.get("id"), "normalized_question": _learning_pattern(raw, slots),
-            "sql": task.get("sql", ""), "count_sql": task.get("count_sql", ""),
-            "answer_template": task.get("answer", ""),
-            "slot_schema": json.dumps(task.get("slots", []))
-        }
-    }
 
 def catalog_answer(request):
     plan = request.get("plan", {})
