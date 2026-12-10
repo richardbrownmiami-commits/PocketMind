@@ -47,37 +47,19 @@ class CatalogCoreTest {
     }
 
     @Test fun catalogContainsExpectedTaskKindsAndThreeExamplesEach() {
-        assertEquals(32, catalog.tasks.size)
-        assertEquals(24, catalog.tasks.count { it.kind == "sql" })
-        assertTrue("Every SQL task needs an exact count query",
-            catalog.tasks.filter { it.kind == "sql" }.all { !it.countSql.isNullOrBlank() })
+        assertEquals(8, catalog.tasks.size)
+        assertEquals(0, catalog.tasks.count { it.kind == "sql" })
+        assertTrue("Local SQL is generated dynamically, never stored in the fixed catalogue",
+            catalog.tasks.none { it.kind == "sql" || !it.sql.isNullOrBlank() || !it.countSql.isNullOrBlank() })
         assertEquals(6, catalog.tasks.count { it.kind == "tool" })
         assertEquals(2, catalog.tasks.count { it.kind == "web" })
         assertTrue(catalog.tasks.all { it.examples.size == 3 })
     }
 
-    @Test fun learnedExamplesReplaceEntityTextAndTimeWithStablePlaceholders() {
-        val actor = matcher.normalizeForLearning(
-            "sms_by_person", "show messages from Alice last 4 hours",
-            """{"actor":"Alice","timeText":"last 4 hours"}"""
-        )
-        assertEquals("show messages from <actor> <time>", actor)
-
-        val source = matcher.normalizeForLearning(
-            "notif_by_app", "show notifications from Gmail yesterday",
-            """{"source":"Gmail","timeText":"yesterday"}"""
-        )
-        assertEquals("show notifications from <source> <time>", source)
-
-        val text = matcher.normalizeForLearning(
-            "sms_search", "search my SMS for package delivery",
-            """{"text":"package delivery"}"""
-        )
-        assertEquals("search my sms for <text>", text)
-
-        matcher.setLearnedExamples(mapOf("sms_by_person" to listOf(actor)))
-        val learnedMatch = matcher.match("show messages from Bob last 4 hours")
-            .first { it.task.id == "sms_by_person" }
+    @Test fun savedExamplesIncreaseConfidenceForFixedActionIntents() {
+        val example = matcher.normalizeForLearning("calculator", "calculate 12 times 15")
+        matcher.setLearnedExamples(mapOf("calculator" to listOf(example)))
+        val learnedMatch = matcher.match("calculate 12 times 15").first { it.task.id == "calculator" }
         assertEquals(1.0, learnedMatch.score, 0.000001)
     }
 
@@ -147,23 +129,6 @@ class CatalogCoreTest {
         assertTrue(!isExactCatalogSource(null, listOf("Alive")))
     }
 
-    @Test fun slotGroupsRequireTheEntitySlotTheyDescribe() {
-        val noActor = matcher.match("show calls last 4 hours", 32)
-            .first { it.task.id == "calls_by_person" }
-        assertEquals(1.0, noActor.matchedWeight, 0.0)
-
-        val withActor = matcher.match("show calls from Sam last 4 hours", 32)
-            .first { it.task.id == "calls_by_person" }
-        assertEquals(2.0, withActor.matchedWeight, 0.0)
-
-        val noSource = matcher.match("show notifications today", 32)
-            .first { it.task.id == "notif_by_app" }
-        assertEquals(1.0, noSource.matchedWeight, 0.0)
-
-        val withSource = matcher.match("show notifications from Alive today", 32)
-            .first { it.task.id == "notif_by_app" }
-        assertEquals(2.0, withSource.matchedWeight, 0.0)
-    }
 
     @Test fun catalogLoaderRejectsUnsupportedJsonVersionAndMissingIntentGroups() {
         val original = javaClass.getResourceAsStream("/task_catalog.json")!!.bufferedReader().use { it.readText() }
@@ -179,16 +144,18 @@ class CatalogCoreTest {
         assertTrue("Task without intent groups must be rejected", groupsRejected)
     }
 
-    @Test fun catalogLoaderRejectsMissingCountSqlAndToolNames() {
+    @Test fun catalogLoaderRejectsFixedSqlTasksAndMissingToolNames() {
         val original = javaClass.getResourceAsStream("/task_catalog.json")!!.bufferedReader().use { it.readText() }
-        val noCount = JSONObject(original)
-        noCount.getJSONArray("tasks").getJSONObject(0).remove("count_sql")
-        var countRejected = false
-        try { TaskCatalog.fromJson(noCount.toString()) } catch (_: IllegalArgumentException) { countRejected = true }
-        assertTrue("SQL task without count_sql must be rejected", countRejected)
+        val sqlTask = JSONObject(original)
+        sqlTask.getJSONArray("tasks").getJSONObject(0).put("kind", "sql")
+        var sqlRejected = false
+        try { TaskCatalog.fromJson(sqlTask.toString()) } catch (_: IllegalArgumentException) { sqlRejected = true }
+        assertTrue("Fixed SQL tasks must be rejected", sqlRejected)
 
         val noTool = JSONObject(original)
-        noTool.getJSONArray("tasks").getJSONObject(24).remove("tool")
+        val tasks = noTool.getJSONArray("tasks")
+        val toolIndex = (0 until tasks.length()).first { tasks.getJSONObject(it).optString("kind") == "tool" }
+        tasks.getJSONObject(toolIndex).remove("tool")
         var toolRejected = false
         try { TaskCatalog.fromJson(noTool.toString()) } catch (_: IllegalArgumentException) { toolRejected = true }
         assertTrue("Tool task without tool name must be rejected", toolRejected)
