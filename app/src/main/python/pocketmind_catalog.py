@@ -288,7 +288,7 @@ def catalog_answer(request):
         if minutes < 1440: return str(minutes // 60) + " hr ago"
         return str(minutes // 1440) + " days ago"
     formatted = []
-    for row_index in range(_min_value(5, len(rows))):
+    for row_index in range(_min_value(10, len(rows))):
         row = rows[row_index]
         who = row.get("actor") or row.get("source") or "Unknown"
         parts = ["SNo " + str(row.get("sno"))] if row.get("sno") is not None else []
