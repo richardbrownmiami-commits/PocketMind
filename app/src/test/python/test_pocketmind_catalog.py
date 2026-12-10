@@ -17,7 +17,7 @@ class PythonCatalogTests(unittest.TestCase):
     def request(self, text, **extra):
         value = {
             "text": text,
-            "schema": {"events": [{"name": name} for name in ("event_id", "event_type", "ts", "source", "actor", "title", "body", "status", "direction", "duration_s", "ref_table", "ref_id")]},
+            "schema": {"events": [{"name": name} for name in ("event_type", "ts", "source", "actor", "title", "body", "status", "direction", "duration_s")]},
             "event_types": ["call", "sms", "notification", "reminder", "alarm"],
             "actors": ["Alice", "Bob"],
             "sources": ["WhatsApp", "Gmail"],
@@ -81,7 +81,7 @@ class PythonCatalogTests(unittest.TestCase):
             }]
         ))
         self.assertEqual(plan["route"], "SQL_QUERY")
-        self.assertEqual(plan["task_id"], "calls_last")
+        self.assertEqual(plan["task_id"], "dynamic_events")
 
     def test_saved_template_reuses_sql_for_new_actor_and_time_slots(self):
         first = catalog.catalog_plan(self.request(
@@ -94,9 +94,9 @@ class PythonCatalogTests(unittest.TestCase):
             learned_templates=[learned]
         ))
         self.assertEqual(second["route"], "SQL_QUERY")
-        self.assertEqual(second["task_id"], "calls_by_person")
+        self.assertEqual(second["task_id"], "dynamic_events")
         self.assertEqual(second["slots"]["actor"], "Bob")
-        self.assertEqual(second["confidence"], 1.0)
+        self.assertGreaterEqual(second["confidence"], 0.58)
 
     def test_python_renders_rows_returned_by_room(self):
         plan = catalog.catalog_plan(self.request(
@@ -105,12 +105,29 @@ class PythonCatalogTests(unittest.TestCase):
         ))
         answer = catalog.catalog_answer({
             "plan": plan,
-            "rows": [{"actor": "Alice", "status": "missed", "ts": 1735689500000}],
+            "rows": [{"sno": 9, "actor": "Alice", "status": "missed", "ts": 1735689500000}],
             "total": 1,
             "now_ms": 1735689600000
         })
         self.assertIsInstance(answer, str)
         self.assertTrue(answer)
+        self.assertIn("SNo 9", answer)
+
+    def test_latest_and_last_n_use_computed_sno_and_timestamp(self):
+        plan = catalog.catalog_plan(self.request("show last 5 calls"))
+        self.assertEqual(plan["route"], "SQL_QUERY")
+        self.assertIn("ROW_NUMBER() OVER", plan["sql"])
+        self.assertIn("ORDER BY sno DESC LIMIT 5", plan["sql"])
+        self.assertNotRegex(plan["sql"], r"\\b(id|event_id|ref_id)\\b")
+
+    def test_low_confidence_asks_before_query(self):
+        plan = catalog.catalog_plan(self.request("sms"))
+        self.assertEqual(plan["route"], "ASK")
+        self.assertEqual(plan["missing_slot"], "EVENT_TYPE")
+
+    def test_empty_event_type_is_still_queryable(self):
+        plan = catalog.catalog_plan(self.request("check sms", event_types=["call", "notification"]))
+        self.assertEqual(plan["route"], "SQL_QUERY")
 
 
 if __name__ == "__main__":
