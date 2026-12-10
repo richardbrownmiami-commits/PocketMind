@@ -107,7 +107,7 @@ class PocketMindDatabaseTest {
     @Test fun threeIncorrectCatalogVerdictsRetainButDisableTheLearnedExample() = runBlocking {
         val normalized = "show messages from sam yesterday"
         val id = dao.insertTaskExample(TaskExampleEntity(
-            taskId = "sms_by_person", normalizedText = normalized, source = "user",
+            taskId = "dynamic_events", normalizedText = normalized, source = "user",
             createdAt = 1L, successCount = 0, failCount = 2
         ))
         dao.incrementTaskExampleFailure(id)
