@@ -145,6 +145,11 @@ class PythonCatalogTests(unittest.TestCase):
         self.assertEqual(plan["route"], "ASK")
         self.assertEqual(plan["missing_slot"], "QUERY_INTENT")
 
+    def test_local_sms_search_is_not_routed_to_web_search(self):
+        plan = catalog.catalog_plan(self.request("search for messages containing otp"))
+        self.assertEqual(plan["route"], "SQL_QUERY")
+        self.assertIn("body LIKE", plan["sql"])
+
     def test_sms_direction_uses_direction_column(self):
         plan = catalog.catalog_plan(self.request("show outgoing sms"))
         self.assertEqual(plan["route"], "SQL_QUERY")
