@@ -825,11 +825,8 @@ def catalog_plan(request):
     if confidence < 0.58:
         return _dynamic_ask(question, confidence, "low_example_confidence")
 
-    event_types = request.get("event_types", [])
-    if event_types and event not in event_types:
-        return {"route": "SCHEMA_UNAVAILABLE", "confidence": confidence,
-                "message": "PocketMind has no captured " + event + " category in its current events view."}
-
+    # Empty event categories are still queryable: the events view defines the schema,
+    # while event_types only reports categories that currently have stored rows.
     required = ["event_type", "ts"]
     optional = ["source", "actor", "title", "body", "status", "direction", "duration_s"]
     columns = [name for name in optional if name in available]
