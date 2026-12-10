@@ -462,22 +462,7 @@ def _external_search_intent(question):
     return _any([_phrase(question, cue) for cue in cues])
 
 def _requested_list_limit(question):
-    # Bound explicit "last N messages/texts" requests to the Room gateway's 10-row cap.
-    words = question.split()
-    for index in range(len(words) - 1):
-        number = words[index]
-        if number in ("last", "latest", "recent"):
-            continue
-        if _is_digit_string(number) and 1 <= int(number) <= 10:
-            tail = " ".join(words[index + 1:index + 4])
-            if _any([_phrase(tail, word) for word in ("message", "messages", "sms", "text", "texts")]):
-                return int(number)
-        if number in ("one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"):
-            values = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5,
-                      "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10}
-            tail = " ".join(words[index + 1:index + 4])
-            if _any([_phrase(tail, word) for word in ("message", "messages", "sms", "text", "texts")]):
-                return values[number]
+    # Legacy compatibility only; the dynamic planner computes bounded limits.
     return None
 
 def catalog_plan(request):
