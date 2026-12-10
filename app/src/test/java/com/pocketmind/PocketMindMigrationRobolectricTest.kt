@@ -256,10 +256,17 @@ class PocketMindMigrationRobolectricTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val database = PocketMindDatabase.inMemory(context)
         try {
-            val exists = database.openHelper.writableDatabase.query(
+            val sqlDb = database.openHelper.writableDatabase
+            val exists = sqlDb.query(
                 "SELECT name FROM sqlite_master WHERE type='view' AND name='events'"
             ).use { cursor -> cursor.moveToFirst() }
+            val columns = sqlDb.query("PRAGMA table_info('events')").use { cursor ->
+                val index = cursor.getColumnIndex("name")
+                buildList { while (cursor.moveToNext()) if (index >= 0) add(cursor.getString(index)) }
+            }
             assertTrue("fresh install events view exists", exists)
+            assertTrue(columns.containsAll(listOf("event_type", "ts", "actor", "source")))
+            assertTrue(columns.none { it == "id" || it == "event_id" || it == "ref_id" || it == "ref_table" })
         } finally {
             database.close()
         }
