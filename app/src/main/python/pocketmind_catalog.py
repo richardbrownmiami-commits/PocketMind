@@ -904,6 +904,11 @@ def catalog_plan(request):
     count_args = list(args)
     is_count = _any([_phrase(question, cue) for cue in ("how many", "count", "total", "number of")])
     limit = _dynamic_limit(raw)
+    bounded_limit = int(limit)
+    if bounded_limit < 1:
+        bounded_limit = 1
+    if bounded_limit > 10:
+        bounded_limit = 10
     if is_count:
         sql = count_sql
         query_args = list(args)
@@ -917,7 +922,7 @@ def catalog_plan(request):
         projection = ", ".join(selected_columns)
         sql = ("SELECT ROW_NUMBER() OVER (ORDER BY " + ", ".join(order_fields) +
                ") AS sno, " + projection + " FROM events WHERE " + where_sql +
-               " ORDER BY sno DESC LIMIT " + str(max(1, min(10, int(limit)))))
+               " ORDER BY sno DESC LIMIT " + str(bounded_limit))
         query_args = list(args)
         answer_template = ("Latest " if limit == 1 else str(limit) + " latest ") + event.replace("_", " ") + " records: {rows}."
     if len(sql) > 4096 or len(count_sql) > 4096 or len(query_args) > 16:
