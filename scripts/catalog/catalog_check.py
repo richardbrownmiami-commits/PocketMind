@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""SQLite and intent-matcher validation for the shipped task catalog."""
+"""Validate fixed action/web intents; local SQL is generated from the Room schema."""
 from __future__ import annotations
 import json
 import pathlib
