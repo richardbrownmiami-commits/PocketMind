@@ -111,7 +111,21 @@ class PocketMindDatabaseTest {
         assertTrue("Disabled example remains exportable", dao.allTaskExamples().any { it.id == id })
     }
 
-        @Test fun pythonSqlGatewayDiscoversOnlyEventsSchemaAndExecutesBoundSql() = runBlocking {
+        @Test fun pythonSqlGatewayRejectsIdentityColumnQueries() = runBlocking {
+        val gateway = MicroPythonSqlGateway(db)
+        val error = runCatching {
+            gateway.execute(
+                JSONObject()
+                    .put("sql", "SELECT id, ts FROM events ORDER BY id DESC LIMIT 1")
+                    .put("args", JSONArray())
+                    .put("count_sql", "SELECT COUNT(*) AS total FROM events")
+                    .put("count_args", JSONArray())
+            )
+        }.exceptionOrNull()
+        assertTrue(error?.message?.contains("Row identity columns are unavailable") == true)
+    }
+
+    @Test fun pythonSqlGatewayDiscoversOnlyEventsSchemaAndExecutesBoundSql() = runBlocking {
         dao.insertCall(CallEntity(number = "5550001", contactName = "Alice", date = 1000, durationSeconds = 30, callType = 1))
         val gateway = MicroPythonSqlGateway(db)
         val request = gateway.buildPlannerRequest("show calls")
