@@ -724,7 +724,7 @@ _PM_ROOM_SCHEMA_SAMPLE = {
 
 def _dynamic_event_type(question, selected):
     aliases = {
-        "sms": ("sms", "message", "messages", "text", "texts"),
+        "sms": ("sms", "message", "messages", "text", "texts", _u(0x90f,0x938,0x90f,0x92e,0x90f,0x938), _u(0x938,0x902,0x926,0x947,0x936), _u(0xa38,0xa41,0xa28,0xa47,0xa39,0xa47)),
         "call": ("call", "calls", "called", "phone call", "phone calls"),
         "notification": ("notification", "notifications", "alerts", "alert"),
         "reminder": ("reminder", "reminders"),
@@ -765,7 +765,7 @@ def _dynamic_confidence(question, event, learned):
     action = _any([_phrase(question, word) for word in
                    ("show", "check", "list", "find", "search", "get", "read",
                     "latest", "last", "newest", "recent", "count", "how many",
-                    "total", "any", "who", "what happened")])
+                    "total", "any", "who", "what happened", _u(0x926,0x93f,0x916,0x93e,0x913), _u(0xa26,0xa3f,0xa16,0xa3e,0xa13))])
     example_score = 0.0
     for item in learned or []:
         if not isinstance(item, dict):
