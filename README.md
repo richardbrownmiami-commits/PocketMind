@@ -13,9 +13,10 @@ PocketMind is an Android assistant with a Compose chat UI, hosted LLM providers,
 | Android Gradle Plugin | 8.7.3 |
 | Gradle used by CI | 8.10.2 |
 | Primary device goal | ARMv7 32-bit, 2–3 GB RAM |
-| Native libraries | Pinned MicroPython runtime for `armeabi-v7a` |
+| Python runtime | Chaquopy 16.0.0 / Python 3.11 |
+| ABI | `armeabi-v7a` only |
 
-The Android execution, UI, storage, permissions, and safety layers are Kotlin. The local intent planner is Python executed by a pinned MicroPython 1.24.1 runtime embedded as `lib/armeabi-v7a/libpocketmind_micropython.so`. APK packaging checks verify that this is the only native library ABI payload and that `pocketmind_engine.py` is present. **Successful packaging does not replace runtime testing on a physical 32-bit ARMv7 device.**
+Chaquopy 16.0.0 embeds CPython 3.11 for the `armeabi-v7a` target. The Settings screen contains a live Doctor and an isolated SQLite compatibility self-test. **A successful build is not proof that the APK works on the physical Android 11 ARMv7 phone.**
 
 ### Prerequisites
 
@@ -27,7 +28,7 @@ There is no Gradle wrapper in this repository. From the repository root:
 
 ```bash
 gradle --version
-gradle assembleDebug testDebugUnitTest
+gradle assembleDebug
 ```
 
 The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
@@ -52,7 +53,7 @@ The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
 - The foreground service is a simple user-started service; it is not an autonomous scheduler or guaranteed persistent agent.
 - Chat conversation history is persisted locally in Room; relevant context is sent to the selected hosted provider when you chat.
 - Device capture depends on explicit Android permissions/settings access. The user must separately enable Notification access. SMS and call-log access is restricted by Android and distribution policies; verify real provider behavior on the target handset.
-- No on-device LLM inference is included. The embedded Python/MicroPython engine performs bounded deterministic intent planning; it is not a generative LLM. Open-ended chat uses the configured hosted provider.
+- No on-device generative LLM is included. The Python brain migration is in progress; this branch's Doctor currently verifies the Python/SQLite foundation, while remaining routing and storage migration work is tracked in PROGRESS_BRAIN.md.
 - OEM process-kill behavior, real-world ARMv7 performance, and 2–3 GB low-memory behavior still require physical-device validation.
 
 ## Configure and use
@@ -67,19 +68,8 @@ The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
 
 Provider requests send the conversation context needed for the request to the selected third-party provider. Review that provider's terms and privacy policy before using personal data. Never commit API keys or signing credentials.
 
-## CI and release APKs
+## Build
 
-The required `Build and test` workflow runs CPython tests, the pinned MicroPython 1.24.1 host-runtime smoke test, Kotlin compilation, JVM/Robolectric tests, and debug/unsigned-release APK assembly. It verifies that both APKs contain `lib/armeabi-v7a/libpocketmind_micropython.so` and `assets/pocketmind_engine.py`, with no unexpected native libraries. APKs, build logs, and test reports are uploaded. The `ui-screenshots` artifact contains a deferral note, not images; Robolectric screenshot capture was removed after three failed attempts.
+The single `Build debug APK` workflow only assembles `app-debug.apk` and uploads it as `pocketmind-python-brain-debug`. It does not run tests, emulator jobs, screenshots, release builds, APK inspections, or publishing steps. CI uses Java 17, Python 3.11, Gradle 8.10.2, and the committed personal-use debug key. `versionCode` is set from `GITHUB_RUN_NUMBER`.
 
-A manually dispatched run also attempts the optional Android 11 API 30 x86_64 emulator instrumentation job. That job is marked continue-on-error and is not a required build gate; it uploads instrumentation reports, a screenshot, and logcat diagnostics.
-
-A tag matching `v*` triggers the release workflow. It installs the pinned Android SDK/NDK/CMake toolchain, prepares the pinned MicroPython sources, and verifies the ARMv7a runtime library and Python asset in the resulting APK. With signing secrets configured, it builds a minified release APK, verifies the signature, and attaches the APK to a GitHub Release. If any signing secret is missing, it lists the missing names and uploads a verified debug APK artifact instead. Configure these repository Actions secrets to publish a signed release:
-
-- `ANDROID_SIGNING_KEYSTORE_BASE64`
-- `ANDROID_SIGNING_STORE_PASSWORD`
-- `ANDROID_SIGNING_KEY_ALIAS`
-- `ANDROID_SIGNING_KEY_PASSWORD`
-
-Keep the same release keystore and key alias backed up securely for every update. **Do not generate a replacement keystore for an existing app identity**: Android will reject an update signed by a different key. The release workflow publishes a debug APK artifact when signing secrets are missing.
-
-See [TESTING.md](TESTING.md), [PHONE-CHECKLIST.md](PHONE-CHECKLIST.md), and [PLATFORM_MANUAL.md](PLATFORM_MANUAL.md) for verification and security details.
+The first install of this branch requires uninstalling the previous PocketMind build once because the signing key changes. Android Keystore-encrypted provider settings are removed by uninstall, so re-enter your provider and web-search settings afterward. Subsequent CI APKs use the same debug key and can update in place.

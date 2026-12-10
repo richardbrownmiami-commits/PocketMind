@@ -8,6 +8,7 @@ import kotlinx.coroutines.withTimeout
 import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.Executors
+import com.pocketmind.data.PocketMindDatabase
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
@@ -50,6 +51,20 @@ internal object ChaquopyRuntime {
             }
             response
         }
+
+    /** Run live data diagnostics; Python returns counts and never message content. */
+    suspend fun doctorRun(context: Context): JSONObject = invoke(context) { python ->
+        val app = context.applicationContext
+        PocketMindDatabase.get(app).openHelper.writableDatabase
+        val brainDirectory = File(app.filesDir, "pocketmind-brain")
+        check(brainDirectory.exists() || brainDirectory.mkdirs()) { "Cannot create private brain database directory" }
+        val capture = app.getDatabasePath("pocketmind.db")
+        check(capture.isFile) { "Room capture database is not available yet" }
+        val brain = File(brainDirectory, "brain.db")
+        val raw = python.getModule("chaquopy_probe")
+            .callAttr("doctor", capture.absolutePath, brain.absolutePath).toString()
+        JSONObject(raw)
+    }
 
     /**
      * On-device first-gate test: import the required standard modules, ATTACH a

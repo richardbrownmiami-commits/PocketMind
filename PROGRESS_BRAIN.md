@@ -1,28 +1,22 @@
 # Python brain migration progress
 
-Branch: `python-brain` (created from `main`).
+Branch: `python-brain`, based directly on `main` commit `1318263ce41652c680839a2e31f32404398376c9`.
 
-## Gate 0 — Chaquopy runtime proof
+## Foundation
+- [x] Chaquopy 16.0.0 + Python 3.11; AGP 8.7.3 is within the documented 16.0.0 AGP 7.0–8.8 range; minSdk 24; armeabi-v7a only.
+- [x] Isolated Python standard-library and SQLite ATTACH self-test.
+- [x] Live Doctor baseline: Python/stdlib, brain schema version, read-only capture attachment, and capture row counts; incomplete checks are explicitly NOT_CHECKED.
+- [x] CI reduced to one build-only debug APK workflow with stable personal debug signing and run-number versionCode.
+- [ ] Build and upload app-debug.apk; CI is not phone verification.
+- [ ] Run Settings > Doctor and Settings > Self-test on the Android 11 ARMv7 phone.
 
-- [x] Configure Chaquopy 16.0.0, Python 3.11, minSdk 24, and armeabi-v7a only.
-- [x] Add an on-device Settings > Python + SQLite self-test for standard-library imports, read-only ATTACH, and PRAGMA query_only.
-- [x] Add CPython regression coverage for the same probe.
-- [ ] Build and inspect app-debug.apk; verify the Python probe is packaged and no non-ARMv7 ABI is present.
-- [ ] Run Settings > Python + SQLite self-test on the Android 11 ARMv7 phone. Do not proceed with the database/brain migration unless sqlite3 ATTACH passes on-device.
-
-## Migration checklist
-
-- [ ] Implement brain_api.py and the Python-only skill package.
-- [ ] Move capture.db to Room-owned notifications, sms, calls only; create Python-owned brain.db and versioned migrations.
-- [ ] Port the task catalog/checker, schema introspection, parameterized SQL builder, event view, and conversation follow-ups.
-- [ ] Implement Python confirmation state machine, reminders, alarms, timers, notes, calculator, feedback, learning, privacy/redaction, and knowledge routing.
-- [ ] Replace Kotlin chat routing with the JSON-only Chaquopy UI API; keep Android shell effects behind DeviceGateway.
-- [ ] Add the 300+ question bank, independent oracle, hard invariants, schema coverage, import guard, migration tests, and brain-report.md.
-- [ ] Add Room export/migration and shell contract tests; verify capture.db schema parity.
-- [ ] Add on-device Settings > Self-test using the same bank and isolated fake databases.
-- [ ] Re-read every changed file and verify Chaquopy/Kotlin/Room signatures before each push.
-- [ ] Build job green; inspect the debug APK and publish the CI artifact.
+## Remaining migration
+- [ ] Implement brain_api.py, Python skills, the 32-task catalog, schema_roles.json, SQL builder, and all UI API methods.
+- [ ] Split capture.db (Room: notifications/SMS/calls only) from Python-owned brain.db; export/import legacy Room data with Python migrations.
+- [ ] Replace Kotlin routing and SQL with the JSON-only Python API and narrow DeviceGateway.
+- [ ] Implement confirmation, feedback, learning, privacy/redaction, reminders, alarms, timers, notes, calculator, and web knowledge in Python.
+- [ ] Add the independent question bank/oracle, dry-run self-test fixtures, import guard, crash diagnostics, full Doctor checks, and report export.
+- [ ] Re-read changed files and run sandbox Python checks before each change set.
 
 ## CI failure checklist
-
-(One checklist line will be added for each distinct CI failure.)
+- No CI failures recorded for the build-only workflow yet.

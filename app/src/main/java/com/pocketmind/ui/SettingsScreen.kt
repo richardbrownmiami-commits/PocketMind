@@ -108,9 +108,14 @@ fun SettingsScreen(viewModel: SettingsViewModel, onOpenSetup: () -> Unit) {
         SettingSwitch("Redact personal data before sending", state.redactPersonalData, "settings_redact_personal_data") { value ->
             viewModel.edit { it.copy(redactPersonalData = value) }
         }
+        Text("Doctor", style = androidx.compose.material3.MaterialTheme.typography.titleLarge)
+        OutlinedButton(onClick = viewModel::runDoctor, modifier = Modifier.testTag("settings_doctor_run")) {
+            Text("Run live Doctor")
+        }
+        Text(state.doctorStatus, modifier = Modifier.testTag("settings_doctor_status"))
         Text("Python runtime self-test")
         OutlinedButton(onClick = viewModel::runPythonSelfTest, modifier = Modifier.testTag("settings_python_selftest")) {
-            Text("Run Python + SQLite self-test")
+            Text("Run isolated Python + SQLite self-test")
         }
         Text(state.pythonStatus, modifier = Modifier.testTag("settings_python_status"))
         Text(state.status, modifier = Modifier.testTag("settings_status"))

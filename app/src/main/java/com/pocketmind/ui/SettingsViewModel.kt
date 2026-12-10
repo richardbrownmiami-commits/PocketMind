@@ -29,7 +29,8 @@ data class SettingsUiState(
     val blockPrivateData: Boolean = true, val redactPersonalData: Boolean = true,
     val status: String = "Settings are stored on this device.",
     val models: List<String> = emptyList(), val loadingModels: Boolean = false,
-    val pythonStatus: String = "Python self-test has not run."
+    val pythonStatus: String = "Python self-test has not run.",
+    val doctorStatus: String = "Doctor has not run."
 )
 
 class SettingsViewModel(application: Application) : AndroidViewModel(application) {
@@ -133,6 +134,18 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             } catch (e: Exception) {
                 _state.value = _state.value.copy(status = "Connection failed: " + (e.message ?: e.javaClass.simpleName))
                 prefs.edit().putString("last_provider_error", e.message ?: e.javaClass.simpleName).apply()
+            }
+        }
+    }
+
+    fun runDoctor() {
+        viewModelScope.launch {
+            _state.value = _state.value.copy(doctorStatus = "Running live Python and database checks…")
+            try {
+                val report = ChaquopyRuntime.doctorRun(appContext)
+                _state.value = _state.value.copy(doctorStatus = report.toString(2))
+            } catch (error: Throwable) {
+                _state.value = _state.value.copy(doctorStatus = "FAIL — " + (error.message ?: error.javaClass.name))
             }
         }
     }

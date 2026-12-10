@@ -10,3 +10,9 @@ These are implementation choices not explicitly fixed by the request. Review and
 6. Treat the SQLite probe as a hard migration gate: no brain.db migration or deletion of the existing Kotlin database/router until the real ARMv7 device self-test proves sqlite3 ATTACH and read-only behavior.
 7. The user requested debug APK only; CI will stop assembling release APKs and will not run emulator, screenshot, store, or publication-signing jobs for this branch.
 8. Preserve other branches and use their catalog/question-pipeline files only as read-only references; do not merge or update those branches.
+
+9. Keep compileSdk 35, targetSdk 30, Java/Kotlin 17, and the existing application ID; minSdk is 24 for Chaquopy.
+10. Use a personal debug-only JKS with fixed local-development passwords and commit its base64 encoding so CI APKs update the same installation. This key is not for publication or release signing.
+11. Set versionCode from GITHUB_RUN_NUMBER in CI and use 2 for local builds.
+12. The live Doctor opens the existing Room database read-only from Python as a temporary migration bridge. Dedicated capture.db separation and brain.db ownership remain pending.
+13. Until DeviceGateway, permissions/importers, skills/catalog, and sample questions are connected, Doctor reports those checks as NOT_CHECKED and overall INCOMPLETE, never PASS.

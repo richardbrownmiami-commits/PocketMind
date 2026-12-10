@@ -2,28 +2,24 @@ plugins { alias(libs.plugins.android.application); alias(libs.plugins.kotlin.and
 android {
     namespace = "com.pocketmind"
     compileSdk = 35
-    defaultConfig { applicationId = "com.pocketmind"; minSdk = 24; targetSdk = 30; versionCode = 2; versionName = "0.1.1"; testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    defaultConfig { applicationId = "com.pocketmind"; minSdk = 24; targetSdk = 30; versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 2; versionName = "0.1.1"; testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk { abiFilters += setOf("armeabi-v7a") }
     }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true }
     signingConfigs {
-        create("release") {
-            val keystorePath = System.getenv("ANDROID_SIGNING_KEYSTORE_PATH")
-            if (!keystorePath.isNullOrBlank()) {
-                storeFile = file(keystorePath)
-                storePassword = System.getenv("ANDROID_SIGNING_STORE_PASSWORD")
-                keyAlias = System.getenv("ANDROID_SIGNING_KEY_ALIAS")
-                keyPassword = System.getenv("ANDROID_SIGNING_KEY_PASSWORD")
-            }
+        create("pocketmindDebug") {
+            storeFile = file("signing/pocketmind-debug.jks")
+            storePassword = "android"
+            keyAlias = "pocketmind"
+            keyPassword = "android"
         }
     }
     buildTypes {
-        release {
-            isMinifyEnabled = true
-            signingConfig = if (System.getenv("ANDROID_SIGNING_KEYSTORE_PATH").isNullOrBlank()) null else signingConfigs.getByName("release")
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        getByName("debug") {
+            val fixedDebugKey = file("signing/pocketmind-debug.jks")
+            if (fixedDebugKey.exists()) signingConfig = signingConfigs.getByName("pocketmindDebug")
         }
     }
     lint { disable += "ExpiredTargetSdkVersion" }
