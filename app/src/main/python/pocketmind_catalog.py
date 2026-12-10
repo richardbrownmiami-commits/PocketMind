@@ -378,7 +378,8 @@ def _dynamic_action(question):
             "latest", "last", "new", "newest", "recent", "count", "how many",
             "total", "any", "who", "what happened", "did", "have", "do i have",
             "are there", "is there", "received", "got", "unread", "missed",
-            "pending", "outgoing", "incoming", "enabled", "disabled")
+            "pending", "outgoing", "incoming", "enabled", "disabled",
+            _u(0x926,0x93f,0x916,0x93e,0x913), _u(0xa26,0xa3f,0xa16,0xa3e,0xa13))
     return _any([_phrase(question, cue) for cue in cues])
 
 def _nonlocal_task_match(question, selected):
