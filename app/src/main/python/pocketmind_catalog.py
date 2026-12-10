@@ -528,13 +528,14 @@ def catalog_plan(request):
             break
     actors = request.get("actors", [])
     sources = request.get("sources", [])
+    source_name_present = _any([_phrase(question, str(known)) for known in sources or []])
     if "actor" in columns and event in ("sms", "call", "activity"):
         actor = None
         for known in actors or []:
             if _phrase(question, str(known)):
                 actor = str(known)
                 break
-        if actor is None:
+        if actor is None and not (event == "activity" and source_name_present):
             actor = _extract_after(raw, (" from ", " by ", " with ", " of "), actors)
         slots["actor"] = actor
         if actor is None and _any([_phrase(question, phrase) for phrase in
@@ -547,7 +548,7 @@ def catalog_plan(request):
             if _phrase(question, str(known)):
                 source = str(known)
                 break
-        if source is None and event in ("notification", "activity"):
+        if source is None and event == "notification":
             source = _extract_after(raw, (" from ", " on ", " via "), sources)
         slots["source"] = source
     if "body" in columns or "title" in columns:
