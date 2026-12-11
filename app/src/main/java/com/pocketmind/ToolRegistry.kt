@@ -55,6 +55,7 @@ class ToolRegistry(
         TimerTool(dao, clock, scheduleAlarm),
         RecentNotificationsTool(dao, context),
         RecentSmsTool(dao, context),
+        SmsDailyCountsTool(dao),
         RecentCallsTool(dao, context),
         InboxSummaryTool(dao, context),
         ToolLogReadTool(dao),
@@ -90,7 +91,7 @@ class ToolRegistry(
             require(tool.permission != ToolPermission.LOCAL_WRITE || confirmed) {
                 "Confirmation required before this tool can change local data"
             }
-            if (canonicalName in setOf("recent_notifications", "recent_sms", "recent_calls", "inbox_summary")) beforeInboxRead()
+            if (canonicalName in setOf("recent_notifications", "recent_sms", "sms_daily_counts", "recent_calls", "inbox_summary")) beforeInboxRead()
             result = ToolResult.success(tool.execute(arguments))
         } catch (error: Exception) {
             result = ToolResult.failure(error.message ?: "Invalid tool arguments")
@@ -274,6 +275,21 @@ private class RecentSmsTool(private val dao: PocketMindDao, private val context:
         val result = JSONObject().put("count", items.size).put("total_count", total).put("items", rows)
         if (items.isEmpty()) addEmptyReason(result, context, "sms")
         return result
+    }
+}
+
+private class SmsDailyCountsTool(private val dao: PocketMindDao) : PocketTool {
+    override val name = "sms_daily_counts"
+    override val description = "Count locally captured SMS rows by local calendar day for a sender and optional date range."
+    override val permission = ToolPermission.LOCAL_READ
+    override suspend fun execute(arguments: JSONObject): JSONObject {
+        val sender = arguments.optString("sender").takeIf { it.isNotBlank() }
+        val since = arguments.optionalLong("since")
+        val until = arguments.optionalLong("until")
+        val daily = dao.smsDailyCounts(sender, since, until)
+        val rows = org.json.JSONArray()
+        daily.forEach { rows.put(JSONObject().put("day", it.day).put("count", it.count)) }
+        return JSONObject().put("days", rows).put("total_count", daily.sumOf { it.count })
     }
 }
 
