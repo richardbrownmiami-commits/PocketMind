@@ -52,6 +52,33 @@ class OfflineKeywordMatcherTest {
         assertEquals("today", result.duration)
     }
 
+    @Test fun followUpAnswersFillMissingCallFields() {
+        val first = matcher.match("Check calls")
+        assertEquals(OfflineMatchStatus.CLARIFY, first.status)
+        val completed = matcher.match("Missed calls today", first)
+        assertEquals(OfflineMatchStatus.READY, completed.status)
+        assertEquals("MISSED", completed.callStatus)
+        assertEquals("today", completed.duration)
+    }
+
+    @Test fun followUpDurationCompletesBankNotificationQuery() {
+        val first = matcher.match("Show bank notifications")
+        assertEquals(OfflineMatchStatus.CLARIFY, first.status)
+        val completed = matcher.match("last 4 hours", first)
+        assertEquals(OfflineMatchStatus.READY, completed.status)
+        assertEquals("bank", completed.source)
+        assertEquals("last 4 hours", completed.duration)
+    }
+
+    @Test fun followUpChoosesSourceForGenericMessages() {
+        val first = matcher.match("Show Rahul messages")
+        val source = matcher.match("WhatsApp", first)
+        assertEquals(OfflineMatchStatus.CLARIFY, source.status)
+        assertEquals("NOTIFICATIONS", source.category)
+        assertEquals("whatsapp", source.source)
+        assertEquals("rahul", source.sender)
+    }
+
     @Test fun negatedRequestIsBlocked() {
         val result = matcher.match("Don't show my WhatsApp notifications")
         assertEquals(OfflineMatchStatus.BLOCKED, result.status)
