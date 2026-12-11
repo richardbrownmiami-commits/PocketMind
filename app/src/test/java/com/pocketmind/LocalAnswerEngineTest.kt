@@ -159,6 +159,9 @@ class LocalAnswerEngineTest {
         val previous = LocalIntent(LocalIntentKind.SMS, contact = "Mona")
         assertEquals("last 6 days", parser.parse("6 days", previous)?.datePhrase)
         assertEquals("all time", parser.parse("all time", previous)?.datePhrase)
+        val directRange = parser.parse("Check text from Mona 6 days")
+        assertEquals("mona", directRange?.contact)
+        assertEquals("last 6 days", directRange?.datePhrase)
     }
 
     @Test fun arithmeticQuestionIsAnsweredLocally() = runBlocking {
