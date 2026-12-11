@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "minimum_meaningful_matches": 3,
+  "activation_score": 80,
+  "points_per_match": 30,
+  "action_phrases": ["show", "check", "chk", "find", "search", "list", "read", "get", "display", "retrieve", "count", "how many", "give me"],
+  "stop_phrases": ["stop", "don't", "do not", "dont", "never", "cancel", "no need", "not now"],
+  "data_types": {
+    "CALLS": ["call", "calls", "call log", "call logs", "call history", "phone call", "phone calls", "cal", "cals"],
+    "SMS": ["sms", "text", "texts", "text message", "text messages", "sms message", "sms messages"],
+    "NOTIFICATIONS": ["notification", "notifications", "alert", "alerts"],
+    "GENERIC_MESSAGES": ["message", "messages", "msg", "msgs"],
+    "REMINDERS": ["reminder", "reminders"],
+    "ALARMS": ["alarm", "alarms", "alarm clock"],
+    "TASKS": ["task", "tasks", "todo", "to do", "todos"],
+    "CONTACTS": ["contact", "contacts", "phone number", "phone numbers"]
+  },
+  "source_aliases": {
+    "whatsapp": ["whatsapp", "what's app", "wa"],
+    "telegram": ["telegram", "tg"],
+    "hdfc bank": ["hdfc", "hdfc bank"],
+    "indusind bank": ["indusind", "indusind bank"],
+    "gmail": ["gmail", "google mail"],
+    "messages app": ["messages app", "messaging app"]
+  },
+  "call_status_aliases": {
+    "MISSED": ["missed", "not answered", "unanswered"],
+    "RECEIVED": ["received", "incoming", "got a call"],
+    "ANSWERED": ["answered", "picked up", "accepted"]
+  },
+  "duration_phrases": ["today", "yesterday", "this morning", "this afternoon", "this evening", "last night", "last hour", "past hour", "this week", "last week", "this month", "last month"],
+  "clarifications": {
+    "call_type_and_duration": "Do you want missed, received or answered calls, and for what duration?",
+    "call_type": "Do you want missed, received or answered calls?",
+    "duration": "For what duration should I check?",
+    "message_source": "Which source should I check: Notifications, SMS, WhatsApp or Telegram?",
+    "multiple_categories": "Which type of data should I check?"
+  }
+}
