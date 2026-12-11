@@ -70,6 +70,13 @@ class OfflineKeywordMatcherTest {
         assertEquals("last 4 hours", completed.duration)
     }
 
+    @Test fun durationAnswerIsNormalizedToPastRange() {
+        val first = matcher.match("Show bank notifications")
+        val completed = matcher.match("in 4 hours", first)
+        assertEquals(OfflineMatchStatus.READY, completed.status)
+        assertEquals("last 4 hours", completed.duration)
+    }
+
     @Test fun followUpChoosesSourceForGenericMessages() {
         val first = matcher.match("Show Rahul messages")
         val source = matcher.match("WhatsApp", first)
