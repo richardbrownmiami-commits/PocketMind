@@ -130,14 +130,21 @@ class OfflineKeywordMatcher(indexJson: String) {
     private fun findDuration(text: String): String? {
         phrases("duration_phrases").sortedByDescending { it.length }
             .firstOrNull { containsPhrase(text, it) }?.let { return it }
-        return Regex("\\b(?:(?:last|past|in|for|within)\\s+)?\\d{1,5}\\s+(?:minutes?|mins?|hours?|hrs?|days?|weeks?)\\b")
-            .find(text)?.value
+        val relative = Regex("\\b(?:(last|past|in|for|within)\\s+)?(\\d{1,5})\\s+(minutes?|mins?|hours?|hrs?|days?|weeks?)\\b")
+            .find(text) ?: return null
+        val prefix = relative.groupValues[1]
+        val amount = relative.groupValues[2]
+        val unit = relative.groupValues[3]
+        return if (prefix.isBlank() || prefix in setOf("in", "for", "within")) "last $amount $unit"
+        else "$prefix $amount $unit"
     }
 
     private fun extractSender(text: String): String? {
         val explicit = Regex("\\b(?:from|by|sender)\\s+([\\p{L}][\\p{L}\\p{N}'_-]*(?:\\s+[\\p{L}][\\p{L}\\p{N}'_-]*){0,2})\\b")
             .find(text)?.groupValues?.getOrNull(1)
-        if (!explicit.isNullOrBlank() && explicit !in setOf("me", "my", "the", "another", "this", "last", "past")) return explicit
+        if (!explicit.isNullOrBlank() && explicit !in setOf("me", "my", "the", "another", "this", "last", "past") &&
+            !explicit.startsWith("last ") && !explicit.startsWith("past ") &&
+            !explicit.startsWith("in ") && !explicit.startsWith("for ") && !explicit.startsWith("within ")) return explicit
 
         val messageIndex = text.indexOf(" messages")
         if (messageIndex < 0) return null
