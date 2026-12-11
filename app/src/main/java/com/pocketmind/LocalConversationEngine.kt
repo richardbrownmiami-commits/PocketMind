@@ -151,7 +151,7 @@ class LocalQuestionParser {
     private fun extractPerson(text: String, kind: LocalIntentKind): String? {
         if (kind == LocalIntentKind.NOTIFICATIONS || kind == LocalIntentKind.INBOX_SUMMARY) return null
         val patterns = listOf(
-            Regex("\\b(?:from|by|with)\\s+([a-z][a-z0-9_' -]{1,35}?)(?=\\s+(?:today|yesterday|this|last|on|at|in)\\b|[?.!,]|$)"),
+            Regex("\\b(?:from|by|with)\\s+([a-z][a-z0-9_' -]{1,35}?)(?=\\s+(?:today|yesterday|this|last|past|for|within|over|during|on|at|in)\\b|\\s+\\d{1,5}\\s+(?:days?|hours?|minutes?)\\b|[?.!,]|$)"),
             Regex("\\b(?:did|does|has|have)\\s+([a-z][a-z'-]{1,25})\\s+(?:try to )?(?:call|ring|text|message|send)\\b")
         )
         return patterns.firstNotNullOfOrNull { pattern ->
@@ -245,6 +245,7 @@ class LocalAnswerEngine(
             val days = daily.optJSONArray("days") ?: org.json.JSONArray()
             val total = daily.optInt("total_count", 0)
             if (total == 0) return "I couldn't find captured text messages from ${query.contact} for ${query.datePhrase}."
+            val senderLabel = query.contact.replaceFirstChar { it.uppercase(Locale.ROOT) }
             val breakdown = (0 until days.length()).map { index ->
                 val row = days.getJSONObject(index)
                 "${row.optString("day")}: ${row.optInt("count")}"
