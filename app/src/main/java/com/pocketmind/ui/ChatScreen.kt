@@ -104,6 +104,19 @@ fun ChatScreen(viewModel: ChatViewModel) {
                             Column(Modifier.padding(12.dp)) {
                                 Text(if (isUser) "You" else "PocketMind", style = MaterialTheme.typography.labelMedium)
                                 SelectionContainer { Text(message.content, style = MaterialTheme.typography.bodyLarge) }
+                                if (!isUser && message.content.contains("Which time period should I check?")) {
+                                    listOf("Today", "Yesterday", "Last 3 days", "Last 6 days", "This week", "All time")
+                                        .chunked(2).forEach { optionRow ->
+                                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                optionRow.forEach { option ->
+                                                    AssistChip(
+                                                        onClick = { viewModel.send(option) },
+                                                        label = { Text(option) }
+                                                    )
+                                                }
+                                            }
+                                        }
+                                }
                             }
                         }
                     }
