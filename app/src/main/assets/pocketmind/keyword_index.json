@@ -3,7 +3,7 @@
   "minimum_meaningful_matches": 3,
   "activation_score": 80,
   "points_per_match": 30,
-  "action_phrases": ["show", "check", "chk", "find", "search", "list", "read", "get", "display", "retrieve", "count", "how many", "give me"],
+  "action_phrases": ["show", "check", "checked", "chk", "find", "search", "list", "read", "get", "display", "retrieve", "count", "how many", "give me"],
   "stop_phrases": ["stop", "don't", "do not", "dont", "never", "cancel", "no need", "not now"],
   "data_types": {
     "CALLS": ["call", "calls", "call log", "call logs", "call history", "phone call", "phone calls", "cal", "cals"],
@@ -19,6 +19,7 @@
     "whatsapp": ["whatsapp", "what's app", "wa"],
     "telegram": ["telegram", "tg"],
     "hdfc bank": ["hdfc", "hdfc bank"],
+    "bank": ["bank", "banking", "finance", "financial"],
     "indusind bank": ["indusind", "indusind bank"],
     "gmail": ["gmail", "google mail"],
     "messages app": ["messages app", "messaging app"]
