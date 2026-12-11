@@ -129,6 +129,38 @@ class LocalAnswerEngineTest {
         assertTrue(org.json.JSONObject(log.arguments).optString("q").contains("package"))
     }
 
+    @Test fun senderLookupAsksForDateBeforeExecutingAndThenReturnsDailyCounts() = runBlocking {
+        val now = clock.millis()
+        database.dao().insertSms(SmsEntity(address = "+15550011", contactName = "Mona", body = "Today", receivedAt = now))
+        database.dao().insertSms(SmsEntity(address = "+15550011", contactName = "Mona", body = "Yesterday", receivedAt = now - 24 * 60 * 60 * 1000L))
+        database.dao().insertSms(SmsEntity(address = "+15550011", contactName = "Mona", body = "Earlier", receivedAt = now - 2 * 24 * 60 * 60 * 1000L))
+        database.dao().insertSms(SmsEntity(address = "+15550012", contactName = "Nora", body = "Other sender", receivedAt = now))
+
+        val question = engine.answer("Check text from Mona")
+        assertTrue(question.handled)
+        assertTrue(question.response!!.contains("Last 6 days"))
+        assertTrue("Clarification must not query the database", database.dao().recentToolLog().isEmpty())
+
+        val sixDays = engine.answer("last 6 days", question.nextContext)
+        assertTrue(sixDays.handled)
+        assertTrue(sixDays.response!!.contains("Total: 3"))
+        assertTrue(sixDays.response!!.contains("Daily counts:"))
+        assertTrue(sixDays.response!!.contains("Mona"))
+        assertEquals("sms_daily_counts", database.dao().recentToolLog(1).single().toolName)
+
+        val yesterday = engine.answer("yesterday", sixDays.nextContext)
+        assertTrue(yesterday.handled)
+        assertTrue(yesterday.response!!.contains("Total: 1"))
+        assertTrue(yesterday.response!!.contains("yesterday"))
+    }
+
+    @Test fun parserAcceptsBareDayCountAsLastDaysAndAllTime() {
+        val parser = LocalQuestionParser()
+        val previous = LocalIntent(LocalIntentKind.SMS, contact = "Mona")
+        assertEquals("last 6 days", parser.parse("6 days", previous)?.datePhrase)
+        assertEquals("all time", parser.parse("all time", previous)?.datePhrase)
+    }
+
     @Test fun arithmeticQuestionIsAnsweredLocally() = runBlocking {
         val result = engine.answer("What is 15% of 2400?")
         assertTrue(result.handled)
