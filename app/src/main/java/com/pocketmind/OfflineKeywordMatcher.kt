@@ -20,10 +20,8 @@ data class OfflineMatchResult(
 )
 
 /**
- * Small deterministic first gate for PocketMind's local-data requests.
- *
- * A match can only select a candidate. It never executes a database query or Android action.
- * Queries require three distinct semantic groups and the configured score threshold.
+ * Deterministic first gate for PocketMind's local-data requests.
+ * A match selects a candidate only; it never executes SQL or an Android operation.
  */
 class OfflineKeywordMatcher(indexJson: String) {
     private val index = JSONObject(indexJson)
@@ -31,41 +29,51 @@ class OfflineKeywordMatcher(indexJson: String) {
     private val activationScore = index.optInt("activation_score", 80)
     private val pointsPerGroup = index.optInt("points_per_match", 30)
 
-    fun match(rawText: String): OfflineMatchResult {
+    fun match(rawText: String, previous: OfflineMatchResult? = null): OfflineMatchResult {
         if (rawText.isBlank() || rawText.length > 4000) return noMatch()
         val text = normalize(rawText)
-
         if (matchesAny(text, phrases("stop_phrases"))) {
-            return OfflineMatchResult(OfflineMatchStatus.BLOCKED, 0, 0, clarification = null)
+            return OfflineMatchResult(OfflineMatchStatus.BLOCKED, 0, 0)
+        }
+
+        val activePrevious = previous?.takeIf {
+            it.status == OfflineMatchStatus.CLARIFY && "ACTION" in it.matchedGroups
         }
 
         val groups = linkedSetOf<String>()
-        val action = matchesAny(text, phrases("action_phrases"))
-        if (action) groups += "ACTION"
+        val actionNow = matchesAny(text, phrases("action_phrases"))
+        if (actionNow || activePrevious != null) groups += "ACTION"
 
-        val categoryMatches = mutableListOf<String>()
-        val dataTypes = index.optJSONObject("data_types") ?: JSONObject()
-        val categoryKeys = dataTypes.keys()
-        while (categoryKeys.hasNext()) {
-            val key = categoryKeys.next()
-            val values = stringList(dataTypes.optJSONArray(key))
-            if (matchesAny(text, values)) categoryMatches += key
+        val categoryMatches = findCategories(text)
+        val currentCategory = categoryMatches.singleOrNull()
+        val sourceNow = findAlias(text, index.optJSONObject("source_aliases"))
+        val senderNow = if (sourceNow == null) extractSender(text) else null
+        val durationNow = findDuration(text)
+        val statusNow = findAlias(text, index.optJSONObject("call_status_aliases"))
+
+        val hasFollowUpValue = categoryMatches.isNotEmpty() || sourceNow != null ||
+            senderNow != null || durationNow != null || statusNow != null
+        if (activePrevious != null && !actionNow && !hasFollowUpValue) return noMatch()
+
+        var category = currentCategory ?: activePrevious?.category
+        val source = sourceNow ?: activePrevious?.source
+        val sender = senderNow ?: activePrevious?.sender
+        val duration = durationNow ?: activePrevious?.duration
+        val callStatus = statusNow ?: activePrevious?.callStatus
+
+        // If the user answers "WhatsApp" to a generic-message clarification, treat it as
+        // an app notification source. SMS and the Notifications page can be named directly.
+        if (category == "GENERIC_MESSAGES" && source != null) category = "NOTIFICATIONS"
+        if (activePrevious?.category == "GENERIC_MESSAGES" && categoryMatches.isEmpty() && sourceNow != null) {
+            category = "NOTIFICATIONS"
         }
-        val category = categoryMatches.singleOrNull()
+
+        activePrevious?.matchedGroups?.let(groups::addAll)
         if (categoryMatches.isNotEmpty()) groups += "DATA_TYPE"
-
-        val source = findAlias(text, index.optJSONObject("source_aliases"))
-        if (source != null) groups += "SOURCE"
-
-        val sender = if (source == null) extractSender(text) else null
-        if (sender != null) groups += "SENDER"
-
-        val duration = findDuration(text)
-        // A time expression only contributes when the sentence already identifies a PocketMind data type.
-        if (duration != null && categoryMatches.isNotEmpty()) groups += "DURATION"
-
-        val callStatus = findAlias(text, index.optJSONObject("call_status_aliases"))
-        if (callStatus != null && categoryMatches.contains("CALLS")) groups += "CALL_STATUS"
+        if (sourceNow != null) groups += "SOURCE"
+        if (senderNow != null) groups += "SENDER"
+        if (duration != null && category != null) groups += "DURATION"
+        if (callStatus != null && category == "CALLS") groups += "CALL_STATUS"
 
         val score = (groups.size * pointsPerGroup).coerceAtMost(100)
         val resultBase = OfflineMatchResult(
@@ -80,65 +88,57 @@ class OfflineKeywordMatcher(indexJson: String) {
             callStatus = callStatus
         )
 
-        if (!action) return resultBase
+        if ("ACTION" !in groups) return resultBase
         if (categoryMatches.size > 1) {
-            return resultBase.copy(status = OfflineMatchStatus.CLARIFY,
-                clarification = index.optJSONObject("clarifications")?.optString("multiple_categories"))
+            return clarify(resultBase, "multiple_categories")
         }
-
-        // Generic "messages" is intentionally not mapped to a specific table.
-        if (category == "GENERIC_MESSAGES") {
-            return resultBase.copy(status = OfflineMatchStatus.CLARIFY,
-                clarification = index.optJSONObject("clarifications")?.optString("message_source"))
-        }
-
-        // A source/app without a data type is not enough to start a query.
+        if (category == "GENERIC_MESSAGES") return clarify(resultBase, "message_source")
         if (category == null) return resultBase
 
         val hasMinimum = groups.size >= minimumMatches
         val hasScore = score >= activationScore
-
-        // A two-part request can receive a clarification, but never executes a query.
         if (!hasMinimum || !hasScore) {
-            val question = when (category) {
-                "CALLS" -> index.optJSONObject("clarifications")?.optString("call_type_and_duration")
-                else -> index.optJSONObject("clarifications")?.optString("duration")
-            }
-            return resultBase.copy(status = OfflineMatchStatus.CLARIFY, clarification = question)
+            val question = if (category == "CALLS") "call_type_and_duration" else "duration"
+            return clarify(resultBase, question)
         }
 
-        // All query fields needed by the current category must be explicit.
-        val missing = when (category) {
+        val missingQuestion = when (category) {
             "CALLS" -> when {
-                callStatus == null -> index.optJSONObject("clarifications")?.optString("call_type")
-                duration == null -> index.optJSONObject("clarifications")?.optString("duration")
+                callStatus == null -> "call_type"
+                duration == null -> "duration"
                 else -> null
             }
-            "NOTIFICATIONS", "SMS" -> if (duration == null)
-                index.optJSONObject("clarifications")?.optString("duration") else null
+            "NOTIFICATIONS", "SMS" -> if (duration == null) "duration" else null
             "REMINDERS", "ALARMS", "TASKS", "CONTACTS" -> null
-            else -> index.optJSONObject("clarifications")?.optString("message_source")
+            else -> "message_source"
         }
-        if (missing != null) {
-            return resultBase.copy(status = OfflineMatchStatus.CLARIFY, clarification = missing)
-        }
-
+        if (missingQuestion != null) return clarify(resultBase, missingQuestion)
         return resultBase.copy(status = OfflineMatchStatus.READY)
     }
 
+    private fun findCategories(text: String): List<String> {
+        val result = mutableListOf<String>()
+        val types = index.optJSONObject("data_types") ?: return result
+        val keys = types.keys()
+        while (keys.hasNext()) {
+            val key = keys.next()
+            if (matchesAny(text, stringList(types.optJSONArray(key)))) result += key
+        }
+        return result
+    }
+
     private fun findDuration(text: String): String? {
-        val phrases = phrases("duration_phrases")
-        phrases.sortedByDescending { it.length }.firstOrNull { containsPhrase(text, it) }?.let { return it }
-        val relative = Regex("\\b(?:last|past)\\s+\\d{1,5}\\s+(?:minutes?|mins?|hours?|hrs?|days?|weeks?)\\b")
-        return relative.find(text)?.value
+        phrases("duration_phrases").sortedByDescending { it.length }
+            .firstOrNull { containsPhrase(text, it) }?.let { return it }
+        return Regex("\\b(?:(?:last|past|in|for|within)\\s+)?\\d{1,5}\\s+(?:minutes?|mins?|hours?|hrs?|days?|weeks?)\\b")
+            .find(text)?.value
     }
 
     private fun extractSender(text: String): String? {
         val explicit = Regex("\\b(?:from|by|sender)\\s+([\\p{L}][\\p{L}\\p{N}'_-]*(?:\\s+[\\p{L}][\\p{L}\\p{N}'_-]*){0,2})\\b")
             .find(text)?.groupValues?.getOrNull(1)
-        if (!explicit.isNullOrBlank() && explicit !in setOf("me", "my", "the", "another", "this")) return explicit
+        if (!explicit.isNullOrBlank() && explicit !in setOf("me", "my", "the", "another", "this", "last", "past")) return explicit
 
-        // Supports natural phrasing such as "show Rahul messages" without requiring "from".
         val messageIndex = text.indexOf(" messages")
         if (messageIndex < 0) return null
         val prefix = text.substring(0, messageIndex).trim()
@@ -160,11 +160,15 @@ class OfflineKeywordMatcher(indexJson: String) {
         return null
     }
 
+    private fun clarify(base: OfflineMatchResult, key: String): OfflineMatchResult =
+        base.copy(status = OfflineMatchStatus.CLARIFY,
+            clarification = index.optJSONObject("clarifications")?.optString(key))
+
     private fun phrases(key: String): List<String> = stringList(index.optJSONArray(key))
 
     private fun stringList(array: JSONArray?): List<String> {
         if (array == null) return emptyList()
-        return (0 until array.length()).mapNotNull { array.optString(it).takeIf(String::isNotBlank) }
+        return (0 until array.length()).mapNotNull { array.optString(it).takeIf { value -> value.isNotBlank() } }
     }
 
     private fun matchesAny(text: String, values: List<String>): Boolean =
@@ -172,8 +176,8 @@ class OfflineKeywordMatcher(indexJson: String) {
 
     private fun containsPhrase(text: String, phrase: String): Boolean {
         if (phrase.isBlank()) return false
-        val pattern = Regex("(?<![\\p{L}\\p{N}])" + Regex.escape(phrase) + "(?![\\p{L}\\p{N}])")
-        return pattern.containsMatchIn(text)
+        return Regex("(?<![\\p{L}\\p{N}])" + Regex.escape(phrase) + "(?![\\p{L}\\p{N}])")
+            .containsMatchIn(text)
     }
 
     private fun normalize(value: String): String = value
