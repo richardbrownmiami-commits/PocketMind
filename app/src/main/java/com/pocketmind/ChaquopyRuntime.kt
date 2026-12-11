@@ -8,6 +8,7 @@ import kotlinx.coroutines.withTimeout
 import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.Executors
+import java.util.concurrent.Future
 import com.pocketmind.data.PocketMindDatabase
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -24,7 +25,7 @@ internal object ChaquopyRuntime {
     private suspend fun <T> invoke(context: Context, action: (Python) -> T): T =
         withTimeout(3_000L) {
             suspendCancellableCoroutine { continuation ->
-                executor.execute {
+                val task: Future<*> = executor.submit {
                     try {
                         if (!Python.isStarted()) {
                             Python.start(AndroidPlatform(context.applicationContext))
@@ -34,6 +35,11 @@ internal object ChaquopyRuntime {
                     } catch (error: Throwable) {
                         if (continuation.isActive) continuation.resumeWithException(error)
                     }
+                }
+                // withTimeout cancels this continuation at the deadline. Interrupt
+                // queued/running work so an expired request does not execute later.
+                continuation.invokeOnCancellation {
+                    task.cancel(true)
                 }
             }
         }
