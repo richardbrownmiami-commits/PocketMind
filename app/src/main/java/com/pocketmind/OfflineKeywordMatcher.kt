@@ -57,7 +57,7 @@ class OfflineKeywordMatcher(indexJson: String) {
         val source = findAlias(text, index.optJSONObject("source_aliases"))
         if (source != null) groups += "SOURCE"
 
-        val sender = extractSender(text)
+        val sender = if (source == null) extractSender(text) else null
         if (sender != null) groups += "SENDER"
 
         val duration = findDuration(text)
