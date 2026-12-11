@@ -59,6 +59,18 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             _status.value = "Preparing request…"
             try {
                 val toolRegistry = createToolRegistry()
+                // Route recognized local-data questions through the step-by-step Kotlin
+                // column/filter flow before any planner can execute a device-data lookup.
+                val localFirst = LocalAnswerEngine(toolRegistry).answer(text, localConversationContext)
+                if (localFirst.handled) {
+                    localConversationContext = localFirst.nextContext
+                    microPythonContext = null
+                    dao.insertChatMessage(ChatMessageEntity(role = "user", content = text))
+                    dao.insertChatMessage(ChatMessageEntity(role = "assistant", content = localFirst.response.orEmpty()))
+                    lastFailedMessage = null
+                    _status.value = "Answered on this device (step-by-step local lookup)"
+                    return@launch
+                }
                 _status.value = "Running on-device MicroPython planner…"
                 val pythonResponse = runCatching { MicroPythonEngine.plan(appContext, text, microPythonContext) }.getOrNull()
                 if (pythonResponse == null) {
