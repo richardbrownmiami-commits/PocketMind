@@ -118,6 +118,8 @@ data class MemoryFtsEntity(
     val value: String
 )
 
+data class SmsDailyCount(val day: String, val count: Int)
+
 @Dao
 interface PocketMindDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertNotification(item: NotificationEntity): Long
@@ -178,6 +180,18 @@ interface PocketMindDao {
     suspend fun findMemory(key: String): MemoryEntity?
     @Query("SELECT * FROM tool_log ORDER BY createdAt DESC LIMIT MIN(:limit, 50)")
     suspend fun recentToolLog(limit: Int = 50): List<ToolLogEntity>
+
+    @Query("""
+        SELECT strftime('%Y-%m-%d', receivedAt / 1000, 'unixepoch', 'localtime') AS day,
+               COUNT(*) AS count
+        FROM sms
+        WHERE (:sender IS NULL OR address LIKE '%' || :sender || '%' OR COALESCE(contactName, '') LIKE '%' || :sender || '%')
+          AND (:since IS NULL OR receivedAt >= :since)
+          AND (:until IS NULL OR receivedAt <= :until)
+        GROUP BY day
+        ORDER BY day DESC
+    """)
+    suspend fun smsDailyCounts(sender: String?, since: Long?, until: Long?): List<SmsDailyCount>
 
     @Query("""
         SELECT s.* FROM sms s
