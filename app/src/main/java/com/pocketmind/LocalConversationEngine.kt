@@ -52,10 +52,17 @@ class LocalQuestionParser {
             return LocalIntent(LocalIntentKind.CALCULATION, expression = it)
         }
 
-        val followUp = Regex("^(?:and |what about |how about |since )?(day before yesterday|yesterday evening|yesterday morning|today|yesterday|this morning|this afternoon|this evening|last night|last week|this week|last month|this month|since morning|since noon|since evening)\\??$")
+        val followUp = Regex("^(?:and |what about |how about |since )?(day before yesterday|yesterday evening|yesterday morning|today|yesterday|this morning|this afternoon|this evening|last night|last week|this week|last month|this month|since morning|since noon|since evening|all time|(?:(?:last|past|for)\\s+)?\\d{1,5}\\s+(?:days?|hours?|minutes?))\\??$")
             .matchEntire(normalized)
         if (previous != null && previous.kind != LocalIntentKind.CALCULATION && followUp != null) {
-            return previous.copy(datePhrase = followUp.groupValues[1])
+            val selectedRange = followUp.groupValues[1].trim()
+            val canonicalRange = when {
+                selectedRange == "all time" -> "all time"
+                Regex("^\\d").containsMatchIn(selectedRange) -> "last $selectedRange"
+                selectedRange.startsWith("for ") -> "last " + selectedRange.removePrefix("for ")
+                else -> selectedRange
+            }
+            return previous.copy(datePhrase = canonicalRange)
         }
 
         // Prefer the combined Inbox entity before matching its component words.
@@ -104,7 +111,12 @@ class LocalQuestionParser {
             Regex("\\b(?:my|me|i|mine)\\b").containsMatchIn(normalized)
         if (!explicitAction && !questionIntent && !latestIntent) return null
 
-        val durationPhrase = Regex("\\b(?:last|past)\\s+\\d{1,5}\\s+(?:hours?|minutes?|days?)\\b").find(normalized)?.value
+        val durationMatch = Regex("\\b(?:(last|past|for)\\s+)?(\\d{1,5})\\s+(hours?|minutes?|days?)\\b").find(normalized)
+        val durationPhrase = durationMatch?.let { match ->
+            val prefix = match.groupValues[1]
+            val amountAndUnit = "${match.groupValues[2]} ${match.groupValues[3]}"
+            if (prefix.isBlank() || prefix == "for") "last $amountAndUnit" else "$prefix $amountAndUnit"
+        }
         val date = durationPhrase ?: datePhrases.firstOrNull {
             Regex("\\b" + Regex.escape(it) + "\\b").containsMatchIn(normalized)
         }
@@ -183,6 +195,11 @@ class LocalAnswerEngine(
 
     /** Execute only a validated intent produced by the embedded Python planner. */
     suspend fun answerPlanned(query: LocalIntent): LocalEngineResult {
+        if (query.kind == LocalIntentKind.SMS && query.contact != null && query.datePhrase == null && query.searchText == null) {
+            val prompt = "I found the SMS page and sender ‘${query.contact}’. Which time period should I check?\n\n" +
+                "• Today\n• Yesterday\n• Last 3 days\n• Last 6 days\n• This week\n• All time\n\nYou can also say a number of days, such as ‘last 10 days’."
+            return LocalEngineResult(true, prompt, query)
+        }
         return try {
             val response = when (query.kind) {
                 LocalIntentKind.CALCULATION -> "The answer is ${Calculator.evaluate(query.expression!!)}."
@@ -221,6 +238,19 @@ class LocalAnswerEngine(
     }
 
     private suspend fun answerSms(query: LocalIntent): String {
+        if (query.contact != null && query.datePhrase != null) {
+            val args = JSONObject().put("sender", query.contact)
+            if (query.datePhrase != "all time") addDateRange(args, query.datePhrase)
+            val daily = toolData("sms_daily_counts", args)
+            val days = daily.optJSONArray("days") ?: org.json.JSONArray()
+            val total = daily.optInt("total_count", 0)
+            if (total == 0) return "I couldn't find captured text messages from ${query.contact} for ${query.datePhrase}."
+            val breakdown = (0 until days.length()).map { index ->
+                val row = days.getJSONObject(index)
+                "${row.optString("day")}: ${row.optInt("count")}"
+            }.joinToString("\n")
+            return "I found $total text message${if (total == 1) "" else "s"} from ${query.contact} for ${query.datePhrase}.\n\nDaily counts:\n$breakdown\n\nTotal: $total"
+        }
         val args = JSONObject().put("limit", 20)
         query.contact?.let { args.put("sender", it) }
         if (query.unreadOnly) args.put("unread", true)
@@ -276,7 +306,7 @@ class LocalAnswerEngine(
     }
 
     private fun addDateRange(args: JSONObject, phrase: String?) {
-        if (phrase == null) return
+        if (phrase == null || phrase == "all time") return
         val range = LocalTimeParser.parse(phrase, clock)
         args.put("since", range.startMillis).put("until", range.endMillis)
     }
