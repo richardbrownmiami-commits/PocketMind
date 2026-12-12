@@ -19,8 +19,6 @@ data class InboxUiState(
     val notificationCount: Int = 0,
     val smsCount: Int = 0,
     val callCount: Int = 0,
-    val lastSync: SyncResult? = null,
-    val lastSyncAt: Long = 0L,
     val readSms: Boolean = false,
     val receiveSms: Boolean = false,
     val readCalls: Boolean = false,
