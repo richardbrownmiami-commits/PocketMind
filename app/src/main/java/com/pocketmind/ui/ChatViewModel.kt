@@ -40,6 +40,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private val _confirmation = MutableStateFlow<String?>(null)
     val confirmation: StateFlow<String?> = _confirmation.asStateFlow()
     private var confirmationResult: CompletableDeferred<Boolean>? = null
+    private var nextMessageId = 1L
     private var lastFailedMessage: String? = null
     private var localConversationContext: LocalIntent? = null
     private var microPythonContext: JSONObject? = null
@@ -254,7 +255,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     )
 
 
-    private fun appendMessage(item: ChatMessageEntity) { _messages.value = _messages.value + item }
+    private fun appendMessage(item: ChatMessageEntity) { _messages.value = _messages.value + item.copy(id = nextMessageId++) }
 
     fun retry() { lastFailedMessage?.let(::send) }
     fun resolveConfirmation(approved: Boolean) { confirmationResult?.takeIf { it.isActive }?.complete(approved); _confirmation.value = null }
