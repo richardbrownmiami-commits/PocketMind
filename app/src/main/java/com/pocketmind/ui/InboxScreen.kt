@@ -1,5 +1,7 @@
 package com.pocketmind.ui
 
+import android.text.format.DateUtils
+
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
