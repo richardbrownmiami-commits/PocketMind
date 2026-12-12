@@ -14,9 +14,5 @@
             </intent-filter>
         </activity>
 
-<service
-            android:name=".PocketMindForegroundService"
-            android:exported="false"
-            android:stopWithTask="false" />
-    </application>
+</application>
 </manifest>
