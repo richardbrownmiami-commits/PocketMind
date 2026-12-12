@@ -9,13 +9,13 @@ import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
-import com.pocketmind.data.PocketMindDatabase
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
 /**
  * The single serialized entry point to Chaquopy. Python starts lazily and every
- * invocation is bounded by the three-second API deadline.
+ * invocation is bounded. Workbook operations share this executor so concurrent
+ * captures and reads cannot race the XLSX file.
  */
 internal object ChaquopyRuntime {
     private val executor = Executors.newSingleThreadExecutor { task ->
@@ -23,7 +23,7 @@ internal object ChaquopyRuntime {
     }
 
     private suspend fun <T> invoke(context: Context, action: (Python) -> T): T =
-        withTimeout(3_000L) {
+        withTimeout(15_000L) {
             suspendCancellableCoroutine { continuation ->
                 val task: Future<*> = executor.submit {
                     try {
@@ -36,11 +36,7 @@ internal object ChaquopyRuntime {
                         if (continuation.isActive) continuation.resumeWithException(error)
                     }
                 }
-                // withTimeout cancels this continuation at the deadline. Interrupt
-                // queued/running work so an expired request does not execute later.
-                continuation.invokeOnCancellation {
-                    task.cancel(true)
-                }
+                continuation.invokeOnCancellation { task.cancel(true) }
             }
         }
 
@@ -58,23 +54,21 @@ internal object ChaquopyRuntime {
             response
         }
 
-    /** Run live data diagnostics; Python returns counts and never message content. */
+    /** Inspect the live XLSX event store; diagnostics return counts, never event content. */
     suspend fun doctorRun(context: Context): JSONObject = invoke(context) { python ->
         val app = context.applicationContext
-        PocketMindDatabase.get(app).openHelper.writableDatabase
-        val brainDirectory = File(app.filesDir, "pocketmind-brain")
-        check(brainDirectory.exists() || brainDirectory.mkdirs()) { "Cannot create private brain database directory" }
-        val capture = app.getDatabasePath("pocketmind.db")
-        check(capture.isFile) { "Room capture database is not available yet" }
-        val brain = File(brainDirectory, "brain.db")
+        val workbook = File(app.filesDir, "pocketmind.xlsx")
+        val store = python.getModule("workbook_store")
+        val initialized = JSONObject(store.callAttr("initialize", workbook.absolutePath).toString())
+        check(initialized.optBoolean("ok")) { "Workbook initialization failed" }
         val raw = python.getModule("chaquopy_probe")
-            .callAttr("doctor", capture.absolutePath, brain.absolutePath).toString()
+            .callAttr("doctor", workbook.absolutePath).toString()
         JSONObject(raw)
     }
 
     /**
-     * On-device first-gate test: import the required standard modules, ATTACH a
-     * read-only capture database to brain.db, and verify query_only semantics.
+     * On-device first-gate test for the Python SQLite runtime used by the separate
+     * reasoning/brain database. This temporary probe is not the event store.
      */
     suspend fun sqliteProbe(context: Context): JSONObject {
         val directory = File(context.cacheDir, "pocketmind-chaquopy-probe")
