@@ -4,7 +4,6 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.pocketmind.AgentRunner
-import com.pocketmind.DataSync
 import com.pocketmind.EncryptedProviderKeyStore
 import com.pocketmind.LocalAnswerEngine
 import com.pocketmind.LocalConversationResponder
@@ -15,11 +14,9 @@ import com.pocketmind.MicroPythonRoute
 import com.pocketmind.ProviderClient
 import com.pocketmind.ProviderConfig
 import com.pocketmind.ProviderKind
-import com.pocketmind.ReminderAlarmScheduler
 import com.pocketmind.ToolRegistry
 import com.pocketmind.WebToolService
 import com.pocketmind.data.ChatMessageEntity
-import com.pocketmind.data.PocketMindDatabase
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -30,7 +27,6 @@ import org.json.JSONObject
 
 class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private val appContext: Application = application
-    private val dao = PocketMindDatabase.get(application).dao()
     private val settings = application.getSharedPreferences("agent_settings", Application.MODE_PRIVATE)
     private val keyStore = EncryptedProviderKeyStore(application.applicationContext)
     private val _messages = MutableStateFlow<List<ChatMessageEntity>>(emptyList())
@@ -48,7 +44,6 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private var localConversationContext: LocalIntent? = null
     private var microPythonContext: JSONObject? = null
 
-    init { viewModelScope.launch { dao.observeChatMessages().collect { _messages.value = it } } }
 
     fun send(rawText: String) {
         val text = rawText.trim()
@@ -65,7 +60,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 if (localFirst.handled) {
                     localConversationContext = localFirst.nextContext
                     microPythonContext = null
-                    dao.insertChatMessage(ChatMessageEntity(role = "user", content = text))
+                    appendMessage(ChatMessageEntity(role = "user", content = text))
                     dao.insertChatMessage(ChatMessageEntity(role = "assistant", content = localFirst.response.orEmpty()))
                     lastFailedMessage = null
                     _status.value = "Answered on this device (step-by-step local lookup)"
@@ -219,7 +214,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 val fallback = configured.drop(1).map { it.validated() }
                 val prior = JSONArray()
-                dao.recentChatMessages(40).asReversed().forEach { item -> prior.put(JSONObject().put("role", item.role).put("content", item.content)) }
+                _messages.value.forEach { item -> prior.put(JSONObject().put("role", item.role).put("content", item.content)) }
                 dao.insertChatMessage(ChatMessageEntity(role = "user", content = text))
                 _status.value = "Thinking…"
                 val runner = AgentRunner(
@@ -249,28 +244,23 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun createToolRegistry(): ToolRegistry = ToolRegistry(
-        dao,
         context = appContext,
-        beforeInboxRead = { DataSync(appContext, dao).sync("before_inbox_tool") },
         webTools = WebToolService(
             apiKeyProvider = { runCatching { keyStore.read("web_search") }.getOrNull() },
             providerProvider = { settings.getString("web_search_provider", "DUCKDUCKGO") ?: "DUCKDUCKGO" },
             fallbackApiKeyProvider = { provider -> runCatching { keyStore.read("web_" + provider.lowercase()) ?: keyStore.read("web_search") }.getOrNull() }
         ),
-        scheduleReminder = { id, triggerAt, title ->
-            ReminderAlarmScheduler.schedule(appContext, ReminderAlarmScheduler.KIND_REMINDER, id, triggerAt, title)
-        },
-        scheduleAlarm = { id, triggerAt, label, isTimer ->
-            ReminderAlarmScheduler.schedule(appContext, if (isTimer) ReminderAlarmScheduler.KIND_TIMER else ReminderAlarmScheduler.KIND_ALARM, id, triggerAt, label)
-            ReminderAlarmScheduler.launchClockIntent(appContext, triggerAt, label, isTimer)
-        }
+        
     )
+
+
+    private fun appendMessage(item: ChatMessageEntity) { _messages.value = _messages.value + item }
 
     fun retry() { lastFailedMessage?.let(::send) }
     fun resolveConfirmation(approved: Boolean) { confirmationResult?.takeIf { it.isActive }?.complete(approved); _confirmation.value = null }
     fun clearConversation() {
         if (_sending.value) return
-        viewModelScope.launch { dao.clearChatMessages(); lastFailedMessage = null; localConversationContext = null; microPythonContext = null; _error.value = false; _status.value = "Conversation cleared" }
+        viewModelScope.launch { _messages.value = emptyList(); lastFailedMessage = null; localConversationContext = null; microPythonContext = null; _error.value = false; _status.value = "Conversation cleared" }
     }
     override fun onCleared() { confirmationResult?.cancel(); super.onCleared() }
 }
