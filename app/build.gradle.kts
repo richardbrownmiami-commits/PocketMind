@@ -31,6 +31,10 @@ chaquopy {
     defaultConfig {
         version = "3.11"
         buildPython("python3.11")
+        pip {
+            // Pure-Python XLSX engine; compatible with Chaquopy's Python 3.11 runtime.
+            install("openpyxl==3.1.5")
+        }
     }
 }
 dependencies {
@@ -68,4 +72,3 @@ dependencies {
 tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
     systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
 }
-
