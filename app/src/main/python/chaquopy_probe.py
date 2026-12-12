@@ -80,101 +80,28 @@ def run(capture_path, brain_path):
             capture_db.close()
 
 
-def doctor(capture_path, brain_path):
-    """Inspect the live Room database read-only; never return captured content."""
-    brain_db = None
-    started = __import__("time").perf_counter()
+
+def doctor(workbook_path):
+    """Inspect the live XLSX event store and return counts, never event content."""
+    import time
+    started = time.perf_counter()
     try:
-        # URI mode must be enabled on the connection for ATTACH DATABASE to
-        # interpret file:...?mode=ro as a SQLite URI rather than a literal name.
-        from urllib.parse import quote
-        brain_db = sqlite3.connect(brain_path, timeout=2.0, uri=True)
-        brain_db.execute(
-            "CREATE TABLE IF NOT EXISTS schema_version(version INTEGER NOT NULL)"
-        )
-        if brain_db.execute("SELECT 1 FROM schema_version LIMIT 1").fetchone() is None:
-            brain_db.execute("INSERT INTO schema_version(version) VALUES (1)")
-        capture_uri = "file:" + quote(capture_path, safe="/") + "?mode=ro"
-        brain_db.execute("ATTACH DATABASE ? AS capture", (capture_uri,))
-        names = {
-            row[0] for row in brain_db.execute(
-                "SELECT name FROM capture.sqlite_master WHERE type='table'"
-            )
-        }
-        required = ("notifications", "sms", "calls")
-        counts = {
-            table: (
-                int(brain_db.execute("SELECT COUNT(*) FROM capture." + table).fetchone()[0])
-                if table in names else None
-            )
-            for table in required
-        }
-
-        # Build a read-only unified view only when all required Room tables exist.
-        view_created = False
-        if all(table in names for table in required):
-            brain_db.execute("""
-                CREATE TEMP VIEW events AS
-                SELECT 'notification' AS event_type, receivedAt AS ts,
-                       appName AS source, NULL AS actor, title, body
-                FROM capture.notifications
-                UNION ALL
-                SELECT 'sms', receivedAt, NULL, COALESCE(contactName, address),
-                       NULL, body
-                FROM capture.sms
-                UNION ALL
-                SELECT 'call', date, NULL, COALESCE(contactName, number),
-                       NULL, NULL
-                FROM capture.calls
-            """)
-            view_created = True
-        brain_db.commit()
-
-        imports = {
-            "sqlite3": bool(sqlite3.sqlite_version),
-            "json": bool(json.loads(json.dumps({"ok": True}))["ok"]),
-            "re": re.fullmatch(r"pm+", "pmm") is not None,
-            "math": math.isclose(math.sqrt(81), 9.0),
-            "datetime": datetime.datetime(2020, 1, 2).isoformat(),
-        }
-        attached = any(
-            row[1] == "capture" for row in brain_db.execute("PRAGMA database_list")
-        )
-        brain_db.execute("PRAGMA query_only=ON")
-        query_only = brain_db.execute("PRAGMA query_only").fetchone()[0] == 1
-
-        # Verify the attached Room database rejects writes independently of
-        # query_only. Toggle query_only off only for this no-op write probe.
-        brain_db.execute("PRAGMA query_only=OFF")
-        capture_read_only = False
-        try:
-            brain_db.execute("DELETE FROM capture.notifications WHERE 0")
-        except sqlite3.OperationalError as error:
-            capture_read_only = "readonly" in str(error).lower()
-        finally:
-            brain_db.execute("PRAGMA query_only=ON")
-
+        import workbook_store
+        initialized = json.loads(workbook_store.initialize(workbook_path))
+        snapshot = json.loads(workbook_store.snapshot(workbook_path))
+        tables = snapshot.get("tables", {})
+        expected = ("notifications", "sms", "calls", "reminders", "alarms",
+                    "calc_history", "memory", "tool_log", "chat_messages")
+        counts = {name: len(tables.get(name, [])) for name in expected}
+        present = all(name in tables for name in expected)
         checks = [
             {"name": "python_started", "status": "PASS",
              "detail": sys.version.split()[0]},
-            {"name": "stdlib_sqlite_attach",
-             "status": "PASS" if all(imports.values()) and attached and query_only and capture_read_only else "FAIL",
-             "detail": {"imports": imports, "sqlite_version": sqlite3.sqlite_version,
-                        "attached": attached, "query_only": query_only,
-                        "capture_read_only": capture_read_only}},
-            {"name": "brain_db", "status": "PASS",
-             "detail": {"schema_version": int(brain_db.execute(
-                 "SELECT version FROM schema_version LIMIT 1").fetchone()[0])}},
-            {"name": "capture_schema",
-             "status": "PASS" if all(table in names for table in required) else "FAIL",
-             "detail": {"tables_present": sorted(names.intersection(required)),
-                        "required_tables": list(required)}},
-            {"name": "capture_rows",
-             "status": "PASS" if all(value is not None for value in counts.values()) else "FAIL",
+            {"name": "xlsx_store", "status": "PASS" if initialized.get("ok") and present else "FAIL",
+             "detail": {"schema_version": initialized.get("schema_version"),
+                        "worksheets": initialized.get("worksheets", [])}},
+            {"name": "capture_rows", "status": "PASS" if present else "FAIL",
              "detail": counts},
-            {"name": "events_view",
-             "status": "PASS" if view_created else "FAIL",
-             "detail": "Temporary unified view created" if view_created else "Required Room tables unavailable"},
         ]
         for name in ("skills_and_catalog", "schema_roles_coverage", "permissions",
                      "importers", "gateway_round_trip", "provider",
@@ -184,7 +111,7 @@ def doctor(capture_path, brain_path):
         status = "FAIL" if any(item["status"] == "FAIL" for item in checks) else "INCOMPLETE"
         return json.dumps({
             "status": status, "checks": checks,
-            "elapsed_ms": round((__import__("time").perf_counter() - started) * 1000, 2)
+            "elapsed_ms": round((time.perf_counter() - started) * 1000, 2)
         })
     except Exception:
         return json.dumps({
@@ -192,6 +119,3 @@ def doctor(capture_path, brain_path):
             "checks": [{"name": "doctor", "status": "FAIL",
                         "detail": traceback.format_exc()}]
         })
-    finally:
-        if brain_db is not None:
-            brain_db.close()
