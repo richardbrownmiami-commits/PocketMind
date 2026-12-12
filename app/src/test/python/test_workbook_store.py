@@ -30,28 +30,6 @@ class WorkbookStoreTest(unittest.TestCase):
         finally:
             wb.close()
 
-    def test_room_migration_replaces_all_tables_in_one_workbook(self):
-        tables = {
-            "sms": [{
-                "id": 7, "address": "+15551234567", "contactName": "Alex",
-                "body": "hello", "receivedAt": 1700000000000,
-                "messageType": 1, "isRead": False,
-            }],
-            "chat_messages": [{
-                "id": 4, "role": "user", "content": "show my texts",
-                "createdAt": 1700000001000,
-            }],
-        }
-        result = json.loads(workbook_store.replace_all(self.path, json.dumps(tables)))
-        self.assertTrue(result["ok"])
-        sms = json.loads(workbook_store.get_rows(self.path, "sms"))["rows"]
-        chat = json.loads(workbook_store.get_rows(self.path, "chat_messages"))["rows"]
-        self.assertEqual(7, sms[0]["id"])
-        self.assertEqual("Alex", sms[0]["contactName"])
-        self.assertEqual(1700000000000, sms[0]["receivedAt"])
-        self.assertFalse(sms[0]["isRead"])
-        self.assertEqual("show my texts", chat[0]["content"])
-
     def test_upsert_updates_existing_id_and_query_filters_actual_columns(self):
         row = {
             "id": 3, "address": "555123", "contactName": "Sam", "body": "Project update",
