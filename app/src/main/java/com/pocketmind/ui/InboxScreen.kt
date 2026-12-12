@@ -4,7 +4,6 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.os.Build
-import android.text.format.DateUtils
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -50,16 +49,7 @@ fun InboxScreen(viewModel: InboxViewModel, onFixPermissions: () -> Unit) {
                         StatusDot("Contacts", state.readContacts)
                         StatusDot("Notification access", state.notificationAccess)
                     }
-                    Text("In database: ${state.notificationCount} notifications, ${state.smsCount} SMS, ${state.callCount} calls")
-                    val last = state.lastSync
-                    val lastText = when {
-                        last == null -> "Never imported"
-                        last.errors.isNotEmpty() -> "Last import error: " + last.errors.joinToString("; ")
-                        else -> "Last import: " + DateUtils.getRelativeTimeSpanString(last.finishedAt, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS) +
-                            ", ${last.smsImported} SMS, ${last.callsImported} calls"
-                    }
-                    Text(lastText, color = if (last?.errors?.isNotEmpty() == true) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.testTag("inbox_last_import"))
+                    Text("Local database storage is disabled.")
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = viewModel::importNow, enabled = !state.syncing, modifier = Modifier.testTag("inbox_import_now")) { Text("Import now") }
                         OutlinedButton(onClick = onFixPermissions, modifier = Modifier.testTag("inbox_fix_permissions")) { Text("Fix permissions") }
@@ -154,8 +144,7 @@ private fun copyDiagnostics(context: Context, state: InboxUiState) {
         appendLine("Notification access: ${state.notificationAccess}")
         appendLine("Battery unrestricted: ${power?.isIgnoringBatteryOptimizations(context.packageName) == true}")
         appendLine("Rows: notifications=${state.notificationCount}, sms=${state.smsCount}, calls=${state.callCount}")
-        appendLine("Last sync: ${state.lastSync?.toJson() ?: "never"}")
-        val providerStatus = context.getSharedPreferences("agent_settings", Context.MODE_PRIVATE).getString("last_provider_error", null)
+                val providerStatus = context.getSharedPreferences("agent_settings", Context.MODE_PRIVATE).getString("last_provider_error", null)
         val safeProviderStatus = providerStatus
             ?.replace(Regex("(?i)bearer\\s+[^\\s,]+"), "Bearer [REDACTED]")
             ?.replace(Regex("(?i)(AIza[0-9A-Za-z_-]{20,}|gsk_[0-9A-Za-z_-]{20,}|sk-or-v1-[0-9A-Za-z_-]{20,}|sk-[0-9A-Za-z_-]{20,})"), "[REDACTED KEY]")
