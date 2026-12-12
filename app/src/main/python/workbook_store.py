@@ -190,8 +190,8 @@ def upsert(path, table, row_json):
     if table not in TABLE_TO_SHEET:
         raise ValueError("Unknown PocketMind table: " + str(table))
     row = json.loads(row_json)
-    if not isinstance(row, dict) or not isinstance(row.get("id"), int) or row["id"] < 1:
-        raise ValueError("A positive integer row id is required")
+    if not isinstance(row, dict) or not isinstance(row.get("id", 0), int) or row.get("id", 0) < 0:
+        raise ValueError("Row id must be a non-negative integer")
     sheet = TABLE_TO_SHEET[table]
     headers = SHEETS[sheet]
     if set(row) - set(headers):
@@ -202,6 +202,11 @@ def upsert(path, table, row_json):
         try:
             ws = wb[sheet]
             target = None
+            if row.get("id", 0) == 0:
+                row["id"] = max(
+                    (ws.cell(index, 1).value or 0 for index in range(2, ws.max_row + 1)),
+                    default=0,
+                ) + 1
             for index in range(2, ws.max_row + 1):
                 if ws.cell(index, 1).value == row["id"]:
                     target = index
