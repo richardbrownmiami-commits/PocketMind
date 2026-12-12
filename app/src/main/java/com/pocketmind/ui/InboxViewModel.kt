@@ -6,16 +6,11 @@ import android.content.pm.PackageManager
 import android.os.PowerManager
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.AndroidViewModel
-import androidx.lifecycle.viewModelScope
-import com.pocketmind.DataSync
-import com.pocketmind.SyncResult
 import com.pocketmind.data.CallEntity
 import com.pocketmind.data.NotificationEntity
-import com.pocketmind.data.PocketMindDatabase
 import com.pocketmind.data.SmsEntity
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
 
 data class InboxUiState(
     val notifications: List<NotificationEntity> = emptyList(),
@@ -36,26 +31,15 @@ data class InboxUiState(
 )
 
 class InboxViewModel(application: Application) : AndroidViewModel(application) {
-    private val dao = PocketMindDatabase.get(application).dao()
-    private val sync = DataSync(application, dao)
     private val _state = MutableStateFlow(InboxUiState())
     val state = _state.asStateFlow()
 
-    init {
-        viewModelScope.launch { dao.observeInboxNotifications().collect { _state.value = _state.value.copy(notifications = it) } }
-        viewModelScope.launch { dao.observeInboxSms().collect { _state.value = _state.value.copy(messages = it) } }
-        viewModelScope.launch { dao.observeInboxCalls().collect { _state.value = _state.value.copy(calls = it) } }
-        viewModelScope.launch { dao.observeNotificationCount().collect { _state.value = _state.value.copy(notificationCount = it) } }
-        viewModelScope.launch { dao.observeSmsCount().collect { _state.value = _state.value.copy(smsCount = it) } }
-        viewModelScope.launch { dao.observeCallCount().collect { _state.value = _state.value.copy(callCount = it) } }
-        refreshStatus()
-    }
+    init { refreshStatus() }
 
     fun refreshStatus() {
         val app = getApplication<Application>()
         val power = app.getSystemService(PowerManager::class.java)
         _state.value = _state.value.copy(
-            lastSync = sync.lastResult(), lastSyncAt = sync.lastSyncAt(),
             readSms = app.checkSelfPermission(Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED,
             receiveSms = app.checkSelfPermission(Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED,
             readCalls = app.checkSelfPermission(Manifest.permission.READ_CALL_LOG) == PackageManager.PERMISSION_GRANTED,
@@ -65,13 +49,5 @@ class InboxViewModel(application: Application) : AndroidViewModel(application) {
         )
     }
 
-    fun importNow() {
-        if (_state.value.syncing) return
-        viewModelScope.launch {
-            _state.value = _state.value.copy(syncing = true)
-            runCatching { sync.sync("inbox_manual_import", force = true) }
-            refreshStatus()
-            _state.value = _state.value.copy(syncing = false)
-        }
-    }
+    fun importNow() { refreshStatus() }
 }
