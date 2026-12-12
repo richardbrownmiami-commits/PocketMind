@@ -74,8 +74,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     val localResult = LocalAnswerEngine(toolRegistry).answer(text, localConversationContext)
                     if (localResult.handled) {
                         localConversationContext = localResult.nextContext
-                        dao.insertChatMessage(ChatMessageEntity(role = "user", content = text))
-                        dao.insertChatMessage(ChatMessageEntity(role = "assistant", content = localResult.response.orEmpty()))
+                        appendMessage(ChatMessageEntity(role = "user", content = text))
+                        appendMessage(ChatMessageEntity(role = "assistant", content = localResult.response.orEmpty()))
                         lastFailedMessage = null
                         _status.value = "Answered on this device (Kotlin fallback)"
                         return@launch
@@ -83,8 +83,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     localConversationContext = null
                     val casualReply = LocalConversationResponder.reply(text)
                     if (casualReply != null) {
-                        dao.insertChatMessage(ChatMessageEntity(role = "user", content = text))
-                        dao.insertChatMessage(ChatMessageEntity(role = "assistant", content = casualReply))
+                        appendMessage(ChatMessageEntity(role = "user", content = text))
+                        appendMessage(ChatMessageEntity(role = "assistant", content = casualReply))
                         lastFailedMessage = null
                         _status.value = "Answered locally (Kotlin fallback)"
                         return@launch
@@ -96,8 +96,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                             localConversationContext = route.intent
                             val localResult = LocalAnswerEngine(toolRegistry).answerPlanned(route.intent)
                             if (localResult.handled) {
-                                dao.insertChatMessage(ChatMessageEntity(role = "user", content = text))
-                                dao.insertChatMessage(ChatMessageEntity(role = "assistant", content = localResult.response.orEmpty()))
+                                appendMessage(ChatMessageEntity(role = "user", content = text))
+                                appendMessage(ChatMessageEntity(role = "assistant", content = localResult.response.orEmpty()))
                                 lastFailedMessage = null
                                 _status.value = "Answered on this device (MicroPython plan)"
                                 return@launch
@@ -112,8 +112,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                                 LocalIntent(kind = com.pocketmind.LocalIntentKind.CALCULATION, expression = route.expression)
                             )
                             if (result.handled) {
-                                dao.insertChatMessage(ChatMessageEntity(role = "user", content = text))
-                                dao.insertChatMessage(ChatMessageEntity(role = "assistant", content = result.response.orEmpty()))
+                                appendMessage(ChatMessageEntity(role = "user", content = text))
+                                appendMessage(ChatMessageEntity(role = "assistant", content = result.response.orEmpty()))
                                 lastFailedMessage = null
                                 _status.value = "Calculated on this device (MicroPython plan)"
                                 return@launch
@@ -131,8 +131,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                             } else {
                                 "I couldn't read that saved memory."
                             }
-                            dao.insertChatMessage(ChatMessageEntity(role = "user", content = text))
-                            dao.insertChatMessage(ChatMessageEntity(role = "assistant", content = reply))
+                            appendMessage(ChatMessageEntity(role = "user", content = text))
+                            appendMessage(ChatMessageEntity(role = "assistant", content = reply))
                             lastFailedMessage = null
                             _status.value = "Recalled local memory"
                             return@launch
@@ -140,7 +140,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                         is MicroPythonRoute.DeviceAction -> {
                             microPythonContext = null
                             localConversationContext = null
-                            dao.insertChatMessage(ChatMessageEntity(role = "user", content = text))
+                            appendMessage(ChatMessageEntity(role = "user", content = text))
                             val deferred = CompletableDeferred<Boolean>()
                             confirmationResult = deferred
                             _confirmation.value = "PocketMind wants to make this change:\n\n" + route.confirmationText
@@ -160,7 +160,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                                     "I couldn't schedule that: " + JSONObject(result.json).optString("error", "invalid time or details")
                                 }
                             }
-                            dao.insertChatMessage(ChatMessageEntity(role = "assistant", content = reply))
+                            appendMessage(ChatMessageEntity(role = "assistant", content = reply))
                             lastFailedMessage = null
                             _status.value = if (approved) "Change saved locally after confirmation" else "Action cancelled"
                             return@launch
@@ -170,8 +170,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                             localConversationContext = null
                             val casualReply = LocalConversationResponder.reply(text)
                             if (casualReply != null) {
-                                dao.insertChatMessage(ChatMessageEntity(role = "user", content = text))
-                                dao.insertChatMessage(ChatMessageEntity(role = "assistant", content = casualReply))
+                                appendMessage(ChatMessageEntity(role = "user", content = text))
+                                appendMessage(ChatMessageEntity(role = "assistant", content = casualReply))
                                 lastFailedMessage = null
                                 _status.value = "Answered locally (MicroPython route)"
                                 return@launch
@@ -206,8 +206,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     // for using PocketMind's local chat and on-device tools.
                     val localReply = LocalConversationResponder.reply(text)
                         ?: "I can help with local calculations and public web searches. I don't have an offline generative model for that open-ended question."
-                    dao.insertChatMessage(ChatMessageEntity(role = "user", content = text))
-                    dao.insertChatMessage(ChatMessageEntity(role = "assistant", content = localReply))
+                    appendMessage(ChatMessageEntity(role = "user", content = text))
+                    appendMessage(ChatMessageEntity(role = "assistant", content = localReply))
                     lastFailedMessage = null
                     _status.value = "Answered locally — no AI key required"
                     return@launch
@@ -215,7 +215,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 val fallback = configured.drop(1).map { it.validated() }
                 val prior = JSONArray()
                 _messages.value.forEach { item -> prior.put(JSONObject().put("role", item.role).put("content", item.content)) }
-                dao.insertChatMessage(ChatMessageEntity(role = "user", content = text))
+                appendMessage(ChatMessageEntity(role = "user", content = text))
                 _status.value = "Thinking…"
                 val runner = AgentRunner(
                     ProviderClient(), toolRegistry,
@@ -231,7 +231,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                         _confirmation.value = null
                     }
                 }, fallback = fallback, onToolStatus = { toolStatus -> _status.value = toolStatus })
-                dao.insertChatMessage(ChatMessageEntity(role = "assistant", content = result.response))
+                appendMessage(ChatMessageEntity(role = "assistant", content = result.response))
                 lastFailedMessage = null
                 _status.value = "Ready"
             } catch (e: Exception) {
