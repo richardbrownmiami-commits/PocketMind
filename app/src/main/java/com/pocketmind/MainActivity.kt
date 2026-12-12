@@ -1,10 +1,6 @@
 package com.pocketmind
 
 import android.os.Bundle
-import androidx.lifecycle.lifecycleScope
-import androidx.core.content.ContextCompat
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
@@ -30,7 +26,6 @@ import com.pocketmind.ui.SetupScreen
 
 class MainActivity : ComponentActivity() {
     private var resumeRefresh by mutableIntStateOf(0)
-    private var dataObservers: DeviceDataObservers? = null
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val keyStore = EncryptedProviderKeyStore(applicationContext)
@@ -39,12 +34,6 @@ class MainActivity : ComponentActivity() {
         val chatViewModel = ViewModelProvider(this)[ChatViewModel::class.java]
         val settingsViewModel = ViewModelProvider(this)[SettingsViewModel::class.java]
         val inboxViewModel = ViewModelProvider(this)[InboxViewModel::class.java]
-        lifecycleScope.launch(Dispatchers.IO) {
-            DataSync(applicationContext, com.pocketmind.data.PocketMindDatabase.get(applicationContext).dao()).sync("app_start")
-        }
-        if (getSharedPreferences("device_sync", MODE_PRIVATE).getBoolean("service_enabled", false)) {
-            runCatching { ContextCompat.startForegroundService(this, android.content.Intent(this, PocketMindForegroundService::class.java).setAction(PocketMindForegroundService.ACTION_START)) }
-        }
         setContent {
             PocketMindTheme {
                 // Tab 4 is a saveable setup destination; normal navigation remains tabs 0..3.
@@ -81,20 +70,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         resumeRefresh++
         ViewModelProvider(this)[InboxViewModel::class.java].refreshStatus()
-        dataObservers?.unregister()
-        dataObservers = DeviceDataObservers(this) {
-            lifecycleScope.launch(Dispatchers.IO) {
-                DataSync(applicationContext, com.pocketmind.data.PocketMindDatabase.get(applicationContext).dao()).sync("activity_content_observer")
-            }
-        }.also { it.register() }
-        lifecycleScope.launch(Dispatchers.IO) {
-            DataSync(applicationContext, com.pocketmind.data.PocketMindDatabase.get(applicationContext).dao()).sync("activity_resume")
-        }
+
     }
 
-    override fun onPause() {
-        dataObservers?.unregister()
-        dataObservers = null
-        super.onPause()
-    }
 }
