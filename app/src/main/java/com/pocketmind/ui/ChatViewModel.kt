@@ -61,7 +61,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     localConversationContext = localFirst.nextContext
                     microPythonContext = null
                     appendMessage(ChatMessageEntity(role = "user", content = text))
-                    dao.insertChatMessage(ChatMessageEntity(role = "assistant", content = localFirst.response.orEmpty()))
+                    appendMessage(ChatMessageEntity(role = "assistant", content = localFirst.response.orEmpty()))
                     lastFailedMessage = null
                     _status.value = "Answered on this device (step-by-step local lookup)"
                     return@launch
@@ -205,7 +205,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     // A provider is an optional enhancement, never a prerequisite
                     // for using PocketMind's local chat and on-device tools.
                     val localReply = LocalConversationResponder.reply(text)
-                        ?: "I can help with local calculations, reminders, and questions about your captured calls, SMS, and notifications. I don't have an offline generative model for that open-ended question, but you can still use those local features without setting up an AI key."
+                        ?: "I can help with local calculations and public web searches. I don't have an offline generative model for that open-ended question."
                     dao.insertChatMessage(ChatMessageEntity(role = "user", content = text))
                     dao.insertChatMessage(ChatMessageEntity(role = "assistant", content = localReply))
                     lastFailedMessage = null
