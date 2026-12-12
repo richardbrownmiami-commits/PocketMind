@@ -1,7 +1,7 @@
 name: Build debug APK
 on:
   push:
-    branches: [python-brain]
+    branches: [python-brain, offline-intelligence-kotlin]
   pull_request:
     branches: [python-brain]
   workflow_dispatch:
@@ -35,6 +35,6 @@ jobs:
         run: gradle --stacktrace assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: pocketmind-python-brain-debug
+          name: pocketmind-offline-intelligence-debug
           if-no-files-found: error
           path: app/build/outputs/apk/debug/app-debug.apk
