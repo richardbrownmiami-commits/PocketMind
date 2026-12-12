@@ -14,8 +14,7 @@ import kotlin.coroutines.resumeWithException
 
 /**
  * The single serialized entry point to Chaquopy. Python starts lazily and every
- * invocation is bounded. Workbook operations share this executor so concurrent
- * captures and reads cannot race the XLSX file.
+ * invocation is bounded.
  */
 internal object ChaquopyRuntime {
     private val executor = Executors.newSingleThreadExecutor { task ->
@@ -52,20 +51,6 @@ internal object ChaquopyRuntime {
                 response.optString("error", "Python planner returned an invalid response")
             }
             response
-        }
-
-    /**
-     * Invoke a workbook_store operation on the same serialized Python executor used by
-     * the planner. Initialization is guaranteed before every operation, so capture,
-     * queries, and chat persistence all address the same app-private XLSX file.
-     */
-    suspend fun workbookCall(context: Context, operation: String, vararg arguments: Any): String =
-        invoke(context) { python ->
-            val workbook = File(context.applicationContext.filesDir, "pocketmind.xlsx")
-            val store = python.getModule("workbook_store")
-            val initialized = JSONObject(store.callAttr("initialize", workbook.absolutePath).toString())
-            check(initialized.optBoolean("ok")) { "Workbook initialization failed" }
-            store.callAttr(operation, workbook.absolutePath, *arguments).toString()
         }
 
     /** Inspect the live XLSX event store; diagnostics return counts, never event content. */
