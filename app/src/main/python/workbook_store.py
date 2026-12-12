@@ -154,38 +154,6 @@ def get_rows(path, table):
     return json.dumps({"ok": True, "rows": data["tables"][table]}, ensure_ascii=False)
 
 
-def replace_all(path, tables_json):
-    """Replace all event sheets in one atomic workbook commit (used for Room migration)."""
-    path = _validate_path(path)
-    tables = json.loads(tables_json)
-    if not isinstance(tables, dict):
-        raise ValueError("Migration payload must be an object")
-    with _LOCK:
-        wb = _new_workbook()
-        try:
-            for table, sheet in TABLE_TO_SHEET.items():
-                rows = tables.get(table, [])
-                if not isinstance(rows, list):
-                    raise ValueError("Migration rows must be arrays: " + table)
-                headers = SHEETS[sheet]
-                ws = wb[sheet]
-                for row in rows:
-                    if not isinstance(row, dict):
-                        raise ValueError("Invalid migration row in " + table)
-                    unknown = set(row.keys()) - set(headers)
-                    if unknown:
-                        raise ValueError("Unknown fields in " + table + ": " + ", ".join(sorted(unknown)))
-                    values = [_cell_value(row.get(header)) for header in headers]
-                    ws.append(values)
-                    for cell in ws[ws.max_row]:
-                        if isinstance(cell.value, str):
-                            cell.data_type = "s"
-            _atomic_save(wb, path)
-        finally:
-            wb.close()
-    return json.dumps({"ok": True, "migrated_tables": len(TABLE_TO_SHEET)})
-
-
 def upsert(path, table, row_json):
     if table not in TABLE_TO_SHEET:
         raise ValueError("Unknown PocketMind table: " + str(table))
