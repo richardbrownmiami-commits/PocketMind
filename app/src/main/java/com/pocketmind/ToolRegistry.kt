@@ -37,7 +37,7 @@ class ToolRegistry(
             override val name = "parse_time"
             override val description = "Parse a local natural-language time range into epoch milliseconds."
             override val permission = ToolPermission.LOCAL_READ
-            override suspend fun execute(arguments: JSONObject) {
+            override suspend fun execute(arguments: JSONObject): JSONObject {
                 val range = LocalTimeParser.parse(arguments.requiredString("expression", 128), Clock.systemDefaultZone())
                 return JSONObject().put("start_ms", range.startMillis).put("end_ms", range.endMillis)
             }
