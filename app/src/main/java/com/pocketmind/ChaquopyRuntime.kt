@@ -54,6 +54,20 @@ internal object ChaquopyRuntime {
             response
         }
 
+    /**
+     * Invoke a workbook_store operation on the same serialized Python executor used by
+     * the planner. Initialization is guaranteed before every operation, so capture,
+     * queries, and chat persistence all address the same app-private XLSX file.
+     */
+    suspend fun workbookCall(context: Context, operation: String, vararg arguments: Any): String =
+        invoke(context) { python ->
+            val workbook = File(context.applicationContext.filesDir, "pocketmind.xlsx")
+            val store = python.getModule("workbook_store")
+            val initialized = JSONObject(store.callAttr("initialize", workbook.absolutePath).toString())
+            check(initialized.optBoolean("ok")) { "Workbook initialization failed" }
+            store.callAttr(operation, workbook.absolutePath, *arguments).toString()
+        }
+
     /** Inspect the live XLSX event store; diagnostics return counts, never event content. */
     suspend fun doctorRun(context: Context): JSONObject = invoke(context) { python ->
         val app = context.applicationContext
