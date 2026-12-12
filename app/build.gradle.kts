@@ -1,4 +1,4 @@
-plugins { alias(libs.plugins.android.application); alias(libs.plugins.kotlin.android); alias(libs.plugins.kotlin.compose); alias(libs.plugins.ksp); alias(libs.plugins.chaquopy) }
+plugins { alias(libs.plugins.android.application); alias(libs.plugins.kotlin.android); alias(libs.plugins.kotlin.compose); alias(libs.plugins.chaquopy) }
 android {
     namespace = "com.pocketmind"
     compileSdk = 35
@@ -26,7 +26,6 @@ android {
     testOptions { unitTests { isIncludeAndroidResources = true } }
 }
 configurations.configureEach { exclude(group = "androidx.graphics", module = "graphics-path") }
-ksp { arg("room.schemaLocation", "$projectDir/schemas") }
 chaquopy {
     defaultConfig {
         version = "3.11"
@@ -43,16 +42,12 @@ dependencies {
     implementation(libs.compose.ui)
     implementation(libs.material3)
     implementation(libs.lifecycle.viewmodel.ktx)
-    implementation(libs.room.runtime)
-    implementation(libs.room.ktx)
     implementation(libs.okhttp)
-    ksp(libs.room.compiler)
     testImplementation(platform(libs.compose.bom))
     testImplementation(libs.junit)
     // Use a real org.json implementation in local JVM tests instead of Android stub methods.
     testImplementation("org.json:json:20240303")
     testImplementation(libs.robolectric)
-    testImplementation(libs.room.testing)
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.mockwebserver)
     testImplementation(libs.okhttp.tls)
