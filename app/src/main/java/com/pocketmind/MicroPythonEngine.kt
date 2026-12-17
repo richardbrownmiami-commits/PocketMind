@@ -70,16 +70,18 @@ internal object MicroPythonEngine {
             "CALCULATION" -> "calculation"
             else -> null
         } ?: return
+        val safeText = CaptureSanitizer.safeText(text, 240)
+        if (safeText.isBlank()) return
         val examples = runCatching {
             org.json.JSONArray(preferences.getString("examples", "[]"))
         }.getOrDefault(org.json.JSONArray())
-        val normalized = text.trim().lowercase()
+        val normalized = safeText.trim().lowercase()
         val next = org.json.JSONArray()
         for (index in 0 until examples.length()) {
             val item = examples.optJSONObject(index) ?: continue
             if (item.optString("text").trim().lowercase() != normalized) next.put(item)
         }
-        next.put(JSONObject().put("text", text.take(240)).put("label", label))
+        next.put(JSONObject().put("text", safeText).put("label", label))
         val bounded = org.json.JSONArray()
         val start = (next.length() - 80).coerceAtLeast(0)
         for (index in start until next.length()) bounded.put(next.get(index))
