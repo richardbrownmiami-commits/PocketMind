@@ -41,6 +41,16 @@ check(anomaly["anomaly"] is True, "large notification-count spike should be flag
 check(namespace["_pm_ml_detect_anomaly"](2, [1, 2])["anomaly"] is False,
       "short history must not trigger an anomaly")
 
+activity_plan = namespace["handle"]({
+    "text": "show sms messages",
+    "ml_activity": {
+        "notification_count": 20,
+        "notification_history": [1, 1, 2, 1, 1, 1],
+    },
+})
+check(activity_plan["ml_anomaly"]["anomaly"] is True,
+      "notification activity supplied by Android should be attached to the planner result")
+
 # The ML path is deliberately incapable of creating an Android write/action.
 unsafe = namespace["handle"]({
     "text": "set alarm",
