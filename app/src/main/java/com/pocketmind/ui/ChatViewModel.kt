@@ -49,7 +49,16 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private var localConversationContext: LocalIntent? = null
     private var microPythonContext: JSONObject? = null
 
-    init { viewModelScope.launch { dao.observeChatMessages().collect { _messages.value = it } } }
+    init {
+        viewModelScope.launch {
+            // Clean previously stored rows as well as new messages; bound the startup work.
+            dao.recentChatMessages(100).forEach { item ->
+                val safe = CaptureSanitizer.safeText(item.content, 4000)
+                if (safe != item.content) dao.updateChatMessageContent(item.id, safe)
+            }
+            dao.observeChatMessages().collect { _messages.value = it }
+        }
+    }
 
     fun send(rawText: String) {
         val text = rawText.trim()
