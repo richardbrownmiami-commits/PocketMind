@@ -14,6 +14,12 @@ def check(condition, message):
         raise AssertionError(message)
 
 
+baseline = namespace["handle"]({"text": "show sms messages"})
+check(baseline["route"] == "DEVICE_DATA", "deterministic SMS routing must remain intact")
+incomplete_action = namespace["handle"]({"text": "set alarm"})
+check(incomplete_action["route"] == "AI_REQUIRED",
+      "incomplete device actions must continue to require AI/clarification")
+
 examples = [{"text": "show sms", "label": "device_data:sms"}]
 prediction = namespace["_pm_ml_predict"]("sms", examples)
 check(prediction is not None and prediction["label"] == "device_data:sms",
