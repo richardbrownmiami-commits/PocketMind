@@ -11,6 +11,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.net.InetAddress
+import java.net.Inet4Address
+import java.net.Inet6Address
 import java.util.concurrent.TimeUnit
 
 /** Bounded public-web access. Returned page/search text is untrusted and guarded by AgentRunner. */
@@ -128,7 +130,10 @@ class WebToolService(
     }
 
     private fun executeBounded(request: Request, maxBytes: Int): BoundedResponse {
-        val safeClient = http.newBuilder().followRedirects(false).followSslRedirects(false).build()
+        // Pin validated DNS answers so OkHttp cannot resolve the hostname again to a private IP.
+        val safeClient = http.newBuilder()
+            .dns { hostname -> PublicHostPolicy.resolvePublic(hostname) }
+            .followRedirects(false).followSslRedirects(false).build()
         safeClient.newCall(request).execute().use { response ->
             require(response.code in 200..299) { "Web request failed with HTTP ${response.code}" }
             val contentType = response.header("Content-Type").orEmpty()
@@ -158,16 +163,34 @@ class WebToolService(
 }
 
 private object PublicHostPolicy {
-fun isPublicHost(host: String): Boolean {
-        if (host.equals("localhost", true) || host.endsWith(".localhost", true) ||
-            host.endsWith(".local", true)) return false
-        return runCatching {
-            val addresses = InetAddress.getAllByName(host)
-            addresses.isNotEmpty() && addresses.all { address ->
-                !address.isAnyLocalAddress && !address.isLoopbackAddress &&
-                    !address.isLinkLocalAddress && !address.isSiteLocalAddress &&
-                    !address.isMulticastAddress
+    fun isPublicHost(host: String): Boolean = runCatching { resolvePublic(host); true }.getOrDefault(false)
+
+    fun resolvePublic(host: String): List<InetAddress> {
+        require(!host.equals("localhost", true) && !host.endsWith(".localhost", true) && !host.endsWith(".local", true))
+        val addresses = InetAddress.getAllByName(host).toList()
+        require(addresses.isNotEmpty() && addresses.all(::isPublicAddress)) { "Host resolves to a non-public address" }
+        return addresses
+    }
+
+    private fun isPublicAddress(address: InetAddress): Boolean {
+        if (address.isAnyLocalAddress || address.isLoopbackAddress || address.isLinkLocalAddress ||
+            address.isSiteLocalAddress || address.isMulticastAddress) return false
+        val bytes = address.address.map { it.toInt() and 0xff }
+        return when (address) {
+            is Inet4Address -> {
+                val a = bytes[0]; val b = bytes[1]; val c = bytes[2]
+                !(a == 0 || a == 10 || a == 127 || a >= 224 ||
+                    (a == 100 && b in 64..127) || (a == 169 && b == 254) ||
+                    (a == 172 && b in 16..31) || (a == 192 && (b == 168 || (b == 0 && c in 0..2))) ||
+                    (a == 198 && (b == 18 || b == 19 || (b == 51 && c == 100))) ||
+                    (a == 203 && b == 0 && c == 113))
             }
-        }.getOrDefault(false)
+            is Inet6Address -> {
+                val first = bytes[0]; val second = bytes[1]
+                !(first and 0xfe == 0xfc || first == 0xff ||
+                    (first == 0x20 && second == 0x01 && bytes[2] == 0x0d && bytes[3] == 0xb8))
+            }
+            else -> false
+        }
     }
 }
