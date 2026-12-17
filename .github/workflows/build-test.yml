@@ -16,7 +16,7 @@ jobs:
         with:
           python-version: '3.11'
       - name: Test local Python orchestration engine
-        run: python3 scripts/test_pocketmind_ml.py
+        run: python3 -m py_compile app/src/main/python/pocketmind_engine.py app/src/main/python/pocketmind_ml.py scripts/test_pocketmind_ml.py && python3 scripts/test_pocketmind_ml.py
       - name: Prepare pinned MicroPython embed sources
         run: ./scripts/prepare_micropython.sh
       - name: Test orchestration engine in the actual MicroPython runtime
