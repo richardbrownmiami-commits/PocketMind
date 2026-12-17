@@ -31,7 +31,8 @@ internal object MicroPythonEngine {
                     val today = LocalDate.now()
                     val notificationHistory = JSONArray()
                     for (offset in 7L downTo 1L) {
-                        notificationHistory.put(activity.getInt(today.minusDays(offset).toString(), 0))
+                        val dayKey = today.minusDays(offset).toString()
+                        if (activity.contains(dayKey)) notificationHistory.put(activity.getInt(dayKey, 0))
                     }
                     val mlActivity = JSONObject()
                         .put("notification_count", activity.getInt(today.toString(), 0))
