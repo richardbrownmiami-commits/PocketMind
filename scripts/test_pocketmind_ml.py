@@ -46,7 +46,7 @@ unsafe = namespace["handle"]({
     "text": "set alarm",
     "ml_examples": [{"text": "set alarm", "label": "device_data:sms"}],
 })
-check(unsafe["route"] == "AI_REQUIRED" and unsafe["reason"] == "incomplete_device_action",
+check(unsafe["route"] == "AI_REQUIRED" and unsafe["reason"] == "action_parameters_missing",
       "ML must not override an incomplete device action")
 
 print("PocketMind ML host tests passed")
