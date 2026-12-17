@@ -87,13 +87,13 @@ class AuditRegressionTest {
         dao.markSmsRead(id)
         assertTrue(dao.recentSms(1).single().isRead)
     }
-    @Test fun notificationDismissalCanMarkCapturedRowRead() = runBlocking {
+    @Test fun notificationCanBeMarkedReadFromInbox() = runBlocking {
         val row = NotificationEntity(
             packageName = "com.example.app", appName = "Example",
             title = "Update", body = "Ready", receivedAt = 1234L
         )
-        dao.insertNotification(row)
-        dao.markNotificationRead(row.packageName, row.receivedAt, row.title, row.body)
+        val id = dao.insertNotification(row)
+        dao.markNotificationRead(id)
         assertTrue(dao.recentNotifications(1).single().isRead)
     }
 
