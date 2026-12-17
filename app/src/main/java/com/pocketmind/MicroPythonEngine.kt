@@ -26,7 +26,23 @@ internal object MicroPythonEngine {
                     }
                     val app = context.applicationContext
                     val learning = app.getSharedPreferences("pocketmind_ml", Context.MODE_PRIVATE)
-                    val examples = runCatching { org.json.JSONArray(learning.getString("examples", "[]")) }.getOrDefault(org.json.JSONArray())
+                    val storedExamples = runCatching {
+                        org.json.JSONArray(learning.getString("examples", "[]"))
+                    }.getOrDefault(org.json.JSONArray())
+                    val examples = org.json.JSONArray()
+                    val firstExample = (storedExamples.length() - 80).coerceAtLeast(0)
+                    for (index in firstExample until storedExamples.length()) {
+                        val item = storedExamples.optJSONObject(index) ?: continue
+                        val label = item.optString("label")
+                        if (label !in setOf("device_data:sms", "device_data:call", "device_data:notification", "conversation", "calculation")) continue
+                        val safeText = CaptureSanitizer.safeText(item.optString("text"), 240)
+                        if (safeText.isNotBlank()) {
+                            examples.put(JSONObject().put("text", safeText).put("label", label))
+                        }
+                    }
+                    if (examples.toString() != storedExamples.toString()) {
+                        learning.edit().putString("examples", examples.toString()).apply()
+                    }
                     val activity = app.getSharedPreferences("pocketmind_ml_activity", Context.MODE_PRIVATE)
                     val today = LocalDate.now()
                     val notificationHistory = JSONArray()
