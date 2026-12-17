@@ -8,6 +8,7 @@ import android.os.Bundle
 import android.provider.Telephony
 import androidx.test.core.app.ApplicationProvider
 import com.pocketmind.data.NotificationEntity
+import com.pocketmind.data.SmsEntity
 import com.pocketmind.data.PocketMindDatabase
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
@@ -65,6 +66,19 @@ class AuditRegressionTest {
         assertTrue(safe.contains("[REDACTED EMAIL]"))
     }
 
+    @Test fun capturedTextSanitizerMasksPersonalIdentifiers() {
+        val safe = CaptureSanitizer.safeText("Phone +1 202 555 0147; email alice@example.com")
+        assertFalse(safe.contains("+1 202 555 0147"))
+        assertFalse(safe.contains("alice@example.com"))
+    }
+
+    @Test fun smsCanBeMarkedReadLocally() = runBlocking {
+        val id = dao.insertSms(
+            SmsEntity(address = "+12025550147", contactName = null, body = "Hello", receivedAt = 1000L)
+        )
+        dao.markSmsRead(id)
+        assertTrue(dao.recentSms(1).single().isRead)
+    }
     @Test fun notificationDismissalCanMarkCapturedRowRead() = runBlocking {
         val row = NotificationEntity(
             packageName = "com.example.app", appName = "Example",
