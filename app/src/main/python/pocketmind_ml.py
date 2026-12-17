@@ -120,7 +120,10 @@ def _pm_ml_detect_anomaly(current_value, history):
     median = ordered[len(ordered) // 2]
     deviations = sorted([abs(value - median) for value in values])
     mad = deviations[len(deviations) // 2]
-    threshold = median + max(3, 4 * mad)
+    spread = 4 * mad
+    if spread < 3:
+        spread = 3
+    threshold = median + spread
     return {"anomaly": current_value > threshold,
             "baseline": median, "threshold": threshold,
             "current": current_value}
