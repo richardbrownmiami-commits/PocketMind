@@ -249,7 +249,7 @@ interface PocketMindDao {
         CallFtsEntity::class, MemoryFtsEntity::class
     ],
     version = 4,
-    exportSchema = true
+    exportSchema = false
 )
 abstract class PocketMindDatabase : RoomDatabase() {
     abstract fun dao(): PocketMindDao
