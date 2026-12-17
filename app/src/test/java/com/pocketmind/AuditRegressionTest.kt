@@ -56,6 +56,14 @@ class AuditRegressionTest {
         }
     }
 
+    @Test fun webHostPolicyRejectsPrivateAndReservedAddresses() {
+        assertFalse(PublicHostPolicy.isPublicAddress(java.net.InetAddress.getByName("127.0.0.1")))
+        assertFalse(PublicHostPolicy.isPublicAddress(java.net.InetAddress.getByName("10.0.0.1")))
+        assertFalse(PublicHostPolicy.isPublicAddress(java.net.InetAddress.getByName("100.64.0.1")))
+        assertFalse(PublicHostPolicy.isPublicAddress(java.net.InetAddress.getByName("192.168.1.1")))
+        assertFalse(PublicHostPolicy.isPublicHost("localhost"))
+        assertTrue(PublicHostPolicy.isPublicAddress(java.net.InetAddress.getByName("8.8.8.8")))
+    }
     @Test fun privacyRedactorMasksPhoneNumbersAndEmailAddresses() {
         val safe = PrivacyRedactor.redactPrivateData(
             "Call me at +1 202 555 0147 or write alice@example.com"
