@@ -131,7 +131,9 @@ interface PocketMindDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertChatMessage(item: ChatMessageEntity): Long
     @Query("SELECT * FROM chat_messages ORDER BY createdAt ASC, id ASC") fun observeChatMessages(): Flow<List<ChatMessageEntity>>
     @Query("SELECT * FROM chat_messages ORDER BY createdAt DESC, id DESC LIMIT MIN(:limit, 100)") suspend fun recentChatMessages(limit: Int = 40): List<ChatMessageEntity>
+    @Query("SELECT * FROM chat_messages WHERE id < :beforeId ORDER BY id DESC LIMIT MIN(:limit, 100)") suspend fun chatMessagesBefore(beforeId: Long, limit: Int = 100): List<ChatMessageEntity>
     @Query("DELETE FROM chat_messages") suspend fun clearChatMessages()
+    @Query("UPDATE chat_messages SET content = :content WHERE id = :id") suspend fun updateChatMessageContent(id: Long, content: String)
     @Update suspend fun updateNotification(item: NotificationEntity)
     @Update suspend fun updateSms(item: SmsEntity)
     @Update suspend fun updateCall(item: CallEntity)
@@ -155,6 +157,8 @@ interface PocketMindDao {
     @Query("SELECT * FROM sms WHERE address = :address AND receivedAt = :date LIMIT 1") suspend fun findSmsByAddressAndDate(address: String, date: Long): SmsEntity?
     @Query("SELECT * FROM calls WHERE number = :number AND date = :date LIMIT 1") suspend fun findCallByNumberAndDate(number: String, date: Long): CallEntity?
     @Query("SELECT EXISTS(SELECT 1 FROM notifications WHERE packageName = :packageName AND receivedAt = :receivedAt AND title = :title AND body = :body)") suspend fun hasNotification(packageName: String, receivedAt: Long, title: String, body: String): Boolean
+    @Query("UPDATE notifications SET isRead = 1 WHERE id = :id") suspend fun markNotificationRead(id: Long)
+    @Query("UPDATE sms SET isRead = 1 WHERE id = :id") suspend fun markSmsRead(id: Long)
 
     @Query("SELECT * FROM notifications ORDER BY receivedAt DESC LIMIT MIN(:limit, 20)")
     suspend fun recentNotifications(limit: Int = 20): List<NotificationEntity>
@@ -166,6 +170,16 @@ interface PocketMindDao {
     suspend fun hasCall(number: String, date: Long): Boolean
     @Query("SELECT * FROM calls ORDER BY date DESC LIMIT MIN(:limit, 20)")
     suspend fun recentCalls(limit: Int = 20): List<CallEntity>
+    @Query("SELECT * FROM reminders ORDER BY triggerAt ASC, id ASC") fun observeReminders(): Flow<List<ReminderEntity>>
+    @Query("SELECT * FROM alarms ORDER BY triggerAt ASC, id ASC") fun observeAlarms(): Flow<List<AlarmEntity>>
+    @Query("SELECT * FROM memory ORDER BY updatedAt DESC, id DESC") fun observeMemories(): Flow<List<MemoryEntity>>
+    @Query("UPDATE reminders SET completed = :completed WHERE id = :id") suspend fun setReminderCompleted(id: Long, completed: Boolean)
+    @Query("DELETE FROM reminders WHERE id = :id") suspend fun deleteReminder(id: Long)
+    @Query("UPDATE alarms SET enabled = :enabled WHERE id = :id") suspend fun setAlarmEnabled(id: Long, enabled: Boolean)
+    @Query("DELETE FROM alarms WHERE id = :id") suspend fun deleteAlarm(id: Long)
+    @Query("DELETE FROM memory WHERE id = :id") suspend fun deleteMemoryById(id: Long)
+    @Query("DELETE FROM memory") suspend fun clearMemories()
+
     @Query("SELECT * FROM reminders WHERE completed = 0 ORDER BY triggerAt LIMIT 20")
     suspend fun pendingReminders(): List<ReminderEntity>
     @Query("UPDATE reminders SET completed = 1 WHERE id = :id") suspend fun completeReminder(id: Long)
@@ -245,7 +259,7 @@ interface PocketMindDao {
         CallFtsEntity::class, MemoryFtsEntity::class
     ],
     version = 4,
-    exportSchema = true
+    exportSchema = false
 )
 abstract class PocketMindDatabase : RoomDatabase() {
     abstract fun dao(): PocketMindDao

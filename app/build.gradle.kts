@@ -33,7 +33,6 @@ android {
     testOptions { unitTests { isIncludeAndroidResources = true } }
 }
 configurations.configureEach { exclude(group = "androidx.graphics", module = "graphics-path") }
-ksp { arg("room.schemaLocation", "$buildDir/room-schemas") }
 dependencies {
     implementation(platform(libs.compose.bom))
     implementation(libs.activity.compose)

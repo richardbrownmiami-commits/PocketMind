@@ -27,6 +27,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.ZoneId
 
 /** Privacy filter shared by every OS capture path. Limits are applied after redaction too. */
 object CaptureSanitizer {
@@ -34,13 +36,14 @@ object CaptureSanitizer {
         require(maxChars in 1..8000)
         val raw = value?.toString().orEmpty().take(maxChars)
         if (raw.isBlank()) return ""
-        return PrivacyRedactor.redact(raw).take(maxChars)
+        return PrivacyRedactor.redactPrivateData(PrivacyRedactor.redact(raw)).take(maxChars)
     }
 }
 
 /** Persists already-extracted notification fields; independent of Android callback classes. */
 object NotificationIngestor {
     suspend fun ingest(
+        context: Context,
         dao: PocketMindDao,
         packageName: String,
         appName: String,
@@ -52,7 +55,7 @@ object NotificationIngestor {
         val safeBody = CaptureSanitizer.safeText(text, 2000)
         if (safeTitle.isBlank() && safeBody.isBlank()) return
         if (dao.hasNotification(packageName.take(200), postTime, safeTitle, safeBody)) return
-        dao.insertNotification(
+        val insertedId = dao.insertNotification(
             NotificationEntity(
                 packageName = packageName.take(200),
                 appName = CaptureSanitizer.safeText(appName, 120),
@@ -61,6 +64,15 @@ object NotificationIngestor {
                 receivedAt = postTime
             )
         )
+        if (insertedId > 0L) {
+            // Store only per-day totals; notification text and app identities never enter ML history.
+            val day = Instant.ofEpochMilli(postTime).atZone(ZoneId.systemDefault()).toLocalDate()
+            val activity = context.getSharedPreferences("pocketmind_ml_activity", Context.MODE_PRIVATE)
+            val key = day.toString()
+            val editor = activity.edit().putInt(key, activity.getInt(key, 0) + 1)
+            for (offset in 31L..60L) editor.remove(day.minusDays(offset).toString())
+            editor.apply()
+        }
     }
 }
 
@@ -98,6 +110,7 @@ class PocketMindNotificationListener : NotificationListenerService() {
         scope.launch {
             runCatching {
                 NotificationIngestor.ingest(
+                    context = applicationContext,
                     dao = PocketMindDatabase.get(applicationContext).dao(),
                     packageName = packageName,
                     appName = appName,

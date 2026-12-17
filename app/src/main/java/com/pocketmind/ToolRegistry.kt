@@ -99,8 +99,8 @@ class ToolRegistry(
             dao.insertToolLog(
                 ToolLogEntity(
                     toolName = name.take(64),
-                    arguments = PrivacyRedactor.redact(arguments.toString()).take(1000),
-                    resultSummary = PrivacyRedactor.redact(result.json).take(500),
+                    arguments = CaptureSanitizer.safeText(arguments.toString(), 1000),
+                    resultSummary = CaptureSanitizer.safeText(result.json, 500),
                     createdAt = clock.millis(),
                     succeeded = result.succeeded
                 )
@@ -308,15 +308,37 @@ private class InboxSummaryTool(private val dao: PocketMindDao, private val conte
     override val name = "inbox_summary"
     override val description = "Return bounded counts and newest-item timestamps for captured notifications, SMS, and calls."
     override val permission = ToolPermission.LOCAL_READ
-    override suspend fun execute(arguments: JSONObject): JSONObject = JSONObject()
-        .put("notifications", dao.countNotifications())
-        .put("unread_notifications", dao.countUnreadNotifications())
-        .put("sms", dao.countSms())
-        .put("unread_sms", dao.countUnreadSms())
-        .put("calls", dao.countCalls())
-        .put("latest_notification_at", dao.recentNotifications(1).firstOrNull()?.receivedAt ?: JSONObject.NULL)
-        .put("latest_sms_at", dao.recentSms(1).firstOrNull()?.receivedAt ?: JSONObject.NULL)
-        .put("latest_call_at", dao.recentCalls(1).firstOrNull()?.date ?: JSONObject.NULL).also { result -> if (dao.countNotifications() == 0 && dao.countSms() == 0 && dao.countCalls() == 0) addEmptyReason(result, context, "all") }
+    override suspend fun execute(arguments: JSONObject): JSONObject {
+        val notificationCount = dao.countNotifications()
+        val smsCount = dao.countSms()
+        val callCount = dao.countCalls()
+        val result = JSONObject()
+            .put("notifications", notificationCount)
+            .put("unread_notifications", dao.countUnreadNotifications())
+            .put("sms", smsCount)
+            .put("unread_sms", dao.countUnreadSms())
+            .put("calls", callCount)
+            .put("latest_notification_at", dao.recentNotifications(1).firstOrNull()?.receivedAt ?: JSONObject.NULL)
+            .put("latest_sms_at", dao.recentSms(1).firstOrNull()?.receivedAt ?: JSONObject.NULL)
+            .put("latest_call_at", dao.recentCalls(1).firstOrNull()?.date ?: JSONObject.NULL)
+
+        val fixes = mutableListOf<String>()
+        if (context == null || context.checkSelfPermission(Manifest.permission.READ_SMS) != PackageManager.PERMISSION_GRANTED) {
+            fixes += "Allow SMS access in Inbox > Fix permissions."
+        }
+        if (context == null || context.checkSelfPermission(Manifest.permission.READ_CALL_LOG) != PackageManager.PERMISSION_GRANTED) {
+            fixes += "Allow call-history access in Inbox > Fix permissions."
+        }
+        if (context == null || !NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)) {
+            fixes += "Enable PocketMind under Setup > Notification access."
+        }
+        if (fixes.isNotEmpty()) {
+            result.put("fix", "Some inbox sources are unavailable. " + fixes.joinToString(" "))
+        } else if (notificationCount == 0 && smsCount == 0 && callCount == 0) {
+            addEmptyReason(result, context, "all")
+        }
+        return result
+    }
 }
 
 private class ToolLogReadTool(private val dao: PocketMindDao) : PocketTool {
@@ -330,8 +352,8 @@ private class ToolLogReadTool(private val dao: PocketMindDao) : PocketTool {
         items.forEach { item ->
             rows.put(JSONObject()
                 .put("tool", item.toolName.take(64))
-                .put("arguments", PrivacyRedactor.redact(item.arguments).take(300))
-                .put("result", PrivacyRedactor.redact(item.resultSummary).take(300))
+                .put("arguments", CaptureSanitizer.safeText(item.arguments, 300))
+                .put("result", CaptureSanitizer.safeText(item.resultSummary, 300))
                 .put("created_at", item.createdAt)
                 .put("succeeded", item.succeeded))
         }

@@ -3,6 +3,8 @@ package com.pocketmind
 import android.content.Context
 import kotlinx.coroutines.suspendCancellableCoroutine
 import org.json.JSONObject
+import org.json.JSONArray
+import java.time.LocalDate
 import java.util.concurrent.Executors
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -16,20 +18,91 @@ internal object MicroPythonEngine {
             executor.execute {
                 try {
                     if (!initialized) {
-                        val source = context.applicationContext.assets.open("pocketmind_engine.py").bufferedReader(Charsets.UTF_8).use { it.readText() }
-                        check(runtime.nativeInit(source)) { "Embedded MicroPython could not load the engine" }
+                        val assets = context.applicationContext.assets
+                        val engineSource = assets.open("pocketmind_engine.py").bufferedReader(Charsets.UTF_8).use { it.readText() }
+                        val mlSource = assets.open("pocketmind_ml.py").bufferedReader(Charsets.UTF_8).use { it.readText() }
+                        check(runtime.nativeInit(engineSource + "\n\n" + mlSource)) { "Embedded MicroPython could not load the engine and ML helpers" }
                         initialized = true
                     }
-                    val request = JSONObject().put("text", text).put("context", previous ?: JSONObject.NULL)
+                    val app = context.applicationContext
+                    val learning = app.getSharedPreferences("pocketmind_ml", Context.MODE_PRIVATE)
+                    val storedExamples = runCatching {
+                        org.json.JSONArray(learning.getString("examples", "[]"))
+                    }.getOrDefault(org.json.JSONArray())
+                    val examples = org.json.JSONArray()
+                    val firstExample = (storedExamples.length() - 80).coerceAtLeast(0)
+                    for (index in firstExample until storedExamples.length()) {
+                        val item = storedExamples.optJSONObject(index) ?: continue
+                        val label = item.optString("label")
+                        if (label !in setOf("device_data:sms", "device_data:call", "device_data:notification", "conversation", "calculation")) continue
+                        val safeText = CaptureSanitizer.safeText(item.optString("text"), 240)
+                        if (safeText.isNotBlank()) {
+                            examples.put(JSONObject().put("text", safeText).put("label", label))
+                        }
+                    }
+                    if (examples.toString() != storedExamples.toString()) {
+                        learning.edit().putString("examples", examples.toString()).apply()
+                    }
+                    val activity = app.getSharedPreferences("pocketmind_ml_activity", Context.MODE_PRIVATE)
+                    val today = LocalDate.now()
+                    val notificationHistory = JSONArray()
+                    for (offset in 7L downTo 1L) {
+                        val dayKey = today.minusDays(offset).toString()
+                        if (activity.contains(dayKey)) notificationHistory.put(activity.getInt(dayKey, 0))
+                    }
+                    val mlActivity = JSONObject()
+                        .put("notification_count", activity.getInt(today.toString(), 0))
+                        .put("notification_history", notificationHistory)
+                    val request = JSONObject()
+                        .put("text", text)
+                        .put("context", previous ?: JSONObject.NULL)
+                        .put("ml_examples", examples)
+                        .put("ml_activity", mlActivity)
                     val raw = runtime.nativePlan(request.toString()) ?: error("MicroPython returned no plan")
                     val response = JSONObject(raw)
                     check(response.optBoolean("ok")) { response.optString("error", "Invalid Python response") }
+                    response.optJSONObject("plan")?.let { recordLearningExample(learning, text, it) }
                     if (continuation.isActive) continuation.resume(response)
                 } catch (error: Throwable) {
                     if (continuation.isActive) continuation.resumeWithException(error)
                 }
             }
         }
+
+    private fun recordLearningExample(
+        preferences: android.content.SharedPreferences,
+        text: String,
+        plan: JSONObject
+    ) {
+        // Do not train on the classifier's own guesses; only deterministic planner outcomes.
+        if (plan.optString("reason") == "on_device_knn_generalization") return
+        val label = when (plan.optString("route")) {
+            "DEVICE_DATA" -> {
+                val types = plan.optJSONObject("query")?.optJSONArray("event_types")
+                val kind = types?.optString(0).orEmpty()
+                if (kind in setOf("sms", "call", "notification")) "device_data:$kind" else null
+            }
+            "CONVERSATION" -> "conversation"
+            "CALCULATION" -> "calculation"
+            else -> null
+        } ?: return
+        val safeText = CaptureSanitizer.safeText(text, 240)
+        if (safeText.isBlank()) return
+        val examples = runCatching {
+            org.json.JSONArray(preferences.getString("examples", "[]"))
+        }.getOrDefault(org.json.JSONArray())
+        val normalized = safeText.trim().lowercase()
+        val next = org.json.JSONArray()
+        for (index in 0 until examples.length()) {
+            val item = examples.optJSONObject(index) ?: continue
+            if (item.optString("text").trim().lowercase() != normalized) next.put(item)
+        }
+        next.put(JSONObject().put("text", safeText).put("label", label))
+        val bounded = org.json.JSONArray()
+        val start = (next.length() - 80).coerceAtLeast(0)
+        for (index in start until next.length()) bounded.put(next.get(index))
+        preferences.edit().putString("examples", bounded.toString()).apply()
+    }
 }
 private class MicroPythonRuntime {
     external fun nativeInit(source: String): Boolean

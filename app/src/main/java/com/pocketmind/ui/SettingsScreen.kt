@@ -29,7 +29,7 @@ import androidx.compose.ui.unit.dp
 import com.pocketmind.ProviderKind
 
 @Composable
-fun SettingsScreen(viewModel: SettingsViewModel, onOpenSetup: () -> Unit) {
+fun SettingsScreen(viewModel: SettingsViewModel, onOpenSetup: () -> Unit, onOpenManagement: () -> Unit) {
     val state by viewModel.state.collectAsState()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp).testTag("settings_screen"),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -45,7 +45,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, onOpenSetup: () -> Unit) {
         }
         if (state.provider == ProviderKind.CUSTOM) {
             SecretField("Custom provider API key", state.apiKey, state.revealKey, "settings_api_key",
-                { value -> viewModel.edit { it.copy(apiKey = value) } },
+                { value -> viewModel.edit { it.copy(apiKey = value, customApiKey = value) } },
                 { viewModel.edit { it.copy(revealKey = !it.revealKey) } }, true)
         }
         OutlinedTextField(state.model, { value -> viewModel.edit { it.copy(model = value) } },
@@ -76,7 +76,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, onOpenSetup: () -> Unit) {
             Text("Free-provider notice: OpenRouter free model availability and rate limits vary.")
         }
         if (state.provider == ProviderKind.CUSTOM) {
-            OutlinedTextField(state.baseUrl, { value -> viewModel.edit { it.copy(baseUrl = value) } },
+            OutlinedTextField(state.baseUrl, { value -> viewModel.edit { it.copy(baseUrl = value, customBaseUrl = value) } },
                 label = { Text("HTTPS base URL") }, modifier = Modifier.fillMaxWidth().testTag("settings_base_url"))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -109,6 +109,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, onOpenSetup: () -> Unit) {
             viewModel.edit { it.copy(redactPersonalData = value) }
         }
         Text(state.status, modifier = Modifier.testTag("settings_status"))
+        OutlinedButton(onClick = onOpenManagement, modifier = Modifier.fillMaxWidth().testTag("open_management_button")) { Text("Manage reminders, alarms and memories") }
         OutlinedButton(onClick = onOpenSetup, modifier = Modifier.testTag("open_setup_button")) { Text("Permissions and setup") }
     }
 }
