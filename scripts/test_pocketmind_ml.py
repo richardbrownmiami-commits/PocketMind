@@ -36,8 +36,11 @@ check(namespace["_pm_ml_detect_anomaly"](2, [1, 2])["anomaly"] is False,
       "short history must not trigger an anomaly")
 
 # The ML path is deliberately incapable of creating an Android write/action.
-unsafe = namespace["_pm_ml_predict"](
-    "set alarm", [{"text": "set alarm", "label": "device_data:sms"}])
-check(unsafe is None, "ML must not generalize into an action")
+unsafe = namespace["handle"]({
+    "text": "set alarm",
+    "ml_examples": [{"text": "set alarm", "label": "device_data:sms"}],
+})
+check(unsafe["route"] == "AI_REQUIRED" and unsafe["reason"] == "incomplete_device_action",
+      "ML must not override an incomplete device action")
 
 print("PocketMind ML host tests passed")
