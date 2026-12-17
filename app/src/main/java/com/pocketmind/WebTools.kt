@@ -187,7 +187,7 @@ private object PublicHostPolicy {
             }
             is Inet6Address -> {
                 val first = bytes[0]; val second = bytes[1]
-                !(first and 0xfe == 0xfc || first == 0xff ||
+                !((first and 0xfe) == 0xfc || first == 0xff ||
                     (first == 0x20 && second == 0x01 && bytes[2] == 0x0d && bytes[3] == 0xb8))
             }
             else -> false
