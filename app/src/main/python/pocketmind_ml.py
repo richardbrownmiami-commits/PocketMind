@@ -62,7 +62,7 @@ def _pm_ml_predict(text, examples):
     # Only generalize device-data reads. Never infer a write, alarm, or reminder.
     if not best_label.startswith("device_data:"):
         return None
-    if best_score < 0.70 or best_score - second_score < 0.12:
+    if best_score < 0.50 or best_score - second_score < 0.15:
         return None
     return {"label": best_label, "confidence": best_score,
             "support": support.get(best_label, 0)}
@@ -130,7 +130,7 @@ def handle(request):
                 },
                 "action": None, "requires_ai": False,
                 "reason": "on_device_knn_generalization",
-                "version": PM_ML_VERSION.replace("1.0", "0.2.0"),
+                "version": "0.2.0",
                 "input_language": "unicode"
             }
     insights = _pm_ml_repeated_patterns(examples)
