@@ -35,7 +35,11 @@ def _pm_ml_predict(text, examples):
     support = {}
     if not isinstance(examples, list):
         return None
-    for item in examples[-80:]:
+    start = len(examples) - 80
+    if start < 0:
+        start = 0
+    for index in range(start, len(examples)):
+        item = examples[index]
         if not isinstance(item, dict):
             continue
         sample = item.get("text")
@@ -70,7 +74,11 @@ def _pm_ml_repeated_patterns(examples):
     counts = {}
     if not isinstance(examples, list):
         return []
-    for item in examples[-80:]:
+    start = len(examples) - 80
+    if start < 0:
+        start = 0
+    for index in range(start, len(examples)):
+        item = examples[index]
         if not isinstance(item, dict):
             continue
         label = item.get("label")
@@ -89,7 +97,11 @@ def _pm_ml_detect_anomaly(current_value, history):
         return {"anomaly": False, "reason": "invalid_current"}
     values = []
     if isinstance(history, list):
-        for value in history[-30:]:
+        start = len(history) - 30
+        if start < 0:
+            start = 0
+        for index in range(start, len(history)):
+            value = history[index]
             if isinstance(value, int) and value >= 0:
                 values.append(value)
     if len(values) < 5:
