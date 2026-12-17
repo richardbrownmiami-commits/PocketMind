@@ -89,8 +89,43 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                             localConversationContext = route.intent
                             val localResult = LocalAnswerEngine(toolRegistry).answerPlanned(route.intent)
                             if (localResult.handled) {
+                                val reply = StringBuilder(localResult.response.orEmpty())
+                                val mlPreferences = appContext.getSharedPreferences("pocketmind_ml", android.content.Context.MODE_PRIVATE)
+                                val anomaly = route.plan.optJSONObject("ml_anomaly")
+                                val todayKey = java.time.LocalDate.now().toString()
+                                val anomalyKey = "notification_anomaly_shown_$todayKey"
+                                if (anomaly?.optBoolean("anomaly") == true && !mlPreferences.getBoolean(anomalyKey, false)) {
+                                    reply.append("\n\nPocketMind noticed an unusually high notification count today: ")
+                                        .append(anomaly.optInt("current"))
+                                        .append(" compared with your typical baseline of ")
+                                        .append(anomaly.optInt("baseline"))
+                                        .append(".")
+                                    mlPreferences.edit().putBoolean(anomalyKey, true).apply()
+                                }
+                                val insights = route.plan.optJSONArray("ml_insights")
+                                if (insights != null) {
+                                    for (index in 0 until insights.length()) {
+                                        val insight = insights.optJSONObject(index) ?: continue
+                                        val intent = insight.optString("intent")
+                                        val insightKey = "insight_shown_" + intent.replace(':', '_')
+                                        if (insight.optInt("observations") < 3 || mlPreferences.getBoolean(insightKey, false)) continue
+                                        val category = when (intent.substringAfter(':')) {
+                                            "sms" -> "SMS"
+                                            "call" -> "call"
+                                            "notification" -> "notification"
+                                            else -> ""
+                                        }
+                                        if (category.isNotEmpty()) {
+                                            reply.append("\n\nI noticed you often ask about ")
+                                                .append(category)
+                                                .append(" records. I'll use that pattern to improve future local suggestions.")
+                                            mlPreferences.edit().putBoolean(insightKey, true).apply()
+                                        }
+                                        break
+                                    }
+                                }
                                 dao.insertChatMessage(ChatMessageEntity(role = "user", content = text))
-                                dao.insertChatMessage(ChatMessageEntity(role = "assistant", content = localResult.response.orEmpty()))
+                                dao.insertChatMessage(ChatMessageEntity(role = "assistant", content = reply.toString()))
                                 lastFailedMessage = null
                                 _status.value = "Answered on this device (MicroPython plan)"
                                 return@launch
