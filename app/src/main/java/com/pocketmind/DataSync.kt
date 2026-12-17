@@ -159,7 +159,7 @@ class DataSync(
                         } else if (number.isNotBlank() && received > 0L) {
                             val stored = dao.findSmsByAddressAndDate(number, received)
                             if (stored != null) {
-                                var updated = stored
+                                var updated: SmsEntity = stored
                                 // Android can promote an unread message to read. Preserve a local
                                 // read action rather than reverting it when Android still reports unread.
                                 if (providerRead == true && !stored.isRead) {
