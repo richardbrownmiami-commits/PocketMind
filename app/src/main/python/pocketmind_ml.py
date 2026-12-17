@@ -1,8 +1,6 @@
-"""Small, offline ML helpers for PocketMind's embedded MicroPython runtime.
-
-The classifier is instance-based: it learns from locally stored, successful user
-requests. No pretrained weights, network access, or third-party package is needed.
-"""
+# Small offline ML helpers for PocketMind's embedded MicroPython runtime.
+# The classifier learns from local successful requests; no pretrained weights,
+# network access, or third-party package is needed.
 PM_ML_VERSION = "1.0"
 
 
