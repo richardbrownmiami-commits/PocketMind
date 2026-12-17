@@ -36,7 +36,7 @@ object CaptureSanitizer {
         require(maxChars in 1..8000)
         val raw = value?.toString().orEmpty().take(maxChars)
         if (raw.isBlank()) return ""
-        return PrivacyRedactor.redact(raw).take(maxChars)
+        return PrivacyRedactor.redactPrivateData(PrivacyRedactor.redact(raw)).take(maxChars)
     }
 }
 
@@ -90,6 +90,24 @@ class PocketMindNotificationListener : NotificationListenerService() {
     override fun onListenerDisconnected() {
         super.onListenerDisconnected()
         runCatching { requestRebind(ComponentName(this, PocketMindNotificationListener::class.java)) }
+    }
+
+    override fun onNotificationRemoved(sbn: StatusBarNotification?) {
+        if (sbn == null || sbn.packageName == packageName) return
+        val extras = sbn.notification.extras
+        val title = CaptureSanitizer.safeText(extras.getCharSequence(Notification.EXTRA_TITLE), 300)
+        val body = CaptureSanitizer.safeText(
+            extras.getCharSequence(Notification.EXTRA_BIG_TEXT)
+                ?: extras.getCharSequence(Notification.EXTRA_TEXT), 2000
+        )
+        val removedPackage = sbn.packageName
+        val postTime = sbn.postTime
+        scope.launch {
+            runCatching {
+                PocketMindDatabase.get(applicationContext).dao()
+                    .markNotificationRead(removedPackage, postTime, title, body)
+            }
+        }
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
