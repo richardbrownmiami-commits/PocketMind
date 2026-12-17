@@ -9,6 +9,8 @@ import android.provider.Telephony
 import androidx.test.core.app.ApplicationProvider
 import com.pocketmind.data.NotificationEntity
 import com.pocketmind.data.SmsEntity
+import com.pocketmind.ui.SettingsUiState
+import com.pocketmind.ui.selectProviderState
 import com.pocketmind.data.PocketMindDatabase
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
@@ -39,6 +41,21 @@ class AuditRegressionTest {
 
     @After fun tearDown() {
         database.close()
+    }
+
+    @Test fun switchingProvidersPreservesCustomEndpointAndKey() {
+        val configured = SettingsUiState(
+            provider = ProviderKind.CUSTOM,
+            apiKey = "custom-secret",
+            customApiKey = "custom-secret",
+            baseUrl = "https://llm.example/v1",
+            customBaseUrl = "https://llm.example/v1"
+        )
+        val switchedAway = selectProviderState(configured, ProviderKind.GROQ)
+        assertEquals(ProviderKind.GROQ.endpoint, switchedAway.baseUrl)
+        val switchedBack = selectProviderState(switchedAway, ProviderKind.CUSTOM)
+        assertEquals("https://llm.example/v1", switchedBack.baseUrl)
+        assertEquals("custom-secret", switchedBack.apiKey)
     }
 
     @Test fun parsesFutureDurationsInHoursAndMinutes() {
