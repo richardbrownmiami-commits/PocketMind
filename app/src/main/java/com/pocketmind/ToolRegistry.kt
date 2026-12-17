@@ -99,8 +99,8 @@ class ToolRegistry(
             dao.insertToolLog(
                 ToolLogEntity(
                     toolName = name.take(64),
-                    arguments = PrivacyRedactor.redact(arguments.toString()).take(1000),
-                    resultSummary = PrivacyRedactor.redact(result.json).take(500),
+                    arguments = CaptureSanitizer.safeText(arguments.toString(), 1000),
+                    resultSummary = CaptureSanitizer.safeText(result.json, 500),
                     createdAt = clock.millis(),
                     succeeded = result.succeeded
                 )
