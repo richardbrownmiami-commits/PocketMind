@@ -19,7 +19,7 @@ jobs:
         run: python3 -m py_compile app/src/main/python/pocketmind_engine.py app/src/main/python/pocketmind_ml.py scripts/test_pocketmind_ml.py && python3 scripts/test_pocketmind_ml.py
       - name: Prepare pinned MicroPython embed sources
         run: ./scripts/prepare_micropython.sh
-      - name: Test orchestration engine in the actual MicroPython runtime
+      - name: Test orchestration engine and ML helpers in the actual MicroPython runtime
         run: |
           cmake -S app/src/main/cpp -B build/micropython-host
           cmake --build build/micropython-host --parallel 2
