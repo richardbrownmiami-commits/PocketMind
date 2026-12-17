@@ -133,7 +133,10 @@ class WebToolService(
     private fun executeBounded(request: Request, maxBytes: Int): BoundedResponse {
         // Pin validated DNS answers so OkHttp cannot resolve the hostname again to a private IP.
         val safeClient = http.newBuilder()
-            .dns(Dns { hostname: String -> PublicHostPolicy.resolvePublic(hostname) })
+            .dns(object : Dns {
+                override fun lookup(hostname: String): List<InetAddress> =
+                    PublicHostPolicy.resolvePublic(hostname)
+            })
             .followRedirects(false).followSslRedirects(false).build()
         safeClient.newCall(request).execute().use { response ->
             require(response.code in 200..299) { "Web request failed with HTTP ${response.code}" }
