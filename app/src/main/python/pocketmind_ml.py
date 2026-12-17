@@ -129,7 +129,9 @@ def handle(request):
                     "text": None, "status": None, "limit": 20
                 },
                 "action": None, "requires_ai": False,
-                "reason": "on_device_knn_generalization"
+                "reason": "on_device_knn_generalization",
+                "version": PM_ML_VERSION.replace("1.0", "0.2.0"),
+                "input_language": "unicode"
             }
     insights = _pm_ml_repeated_patterns(examples)
     if insights:
