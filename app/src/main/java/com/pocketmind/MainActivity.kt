@@ -20,6 +20,8 @@ import com.pocketmind.ui.ActivityScreen
 import com.pocketmind.ui.ChatScreen
 import com.pocketmind.ui.ChatViewModel
 import com.pocketmind.ui.InboxScreen
+import com.pocketmind.ui.ManagementScreen
+import com.pocketmind.ui.ManagementViewModel
 import com.pocketmind.ui.InboxViewModel
 import com.pocketmind.ui.PocketMindNavigationBar
 import com.pocketmind.ui.PocketMindTheme
@@ -39,6 +41,7 @@ class MainActivity : ComponentActivity() {
         val chatViewModel = ViewModelProvider(this)[ChatViewModel::class.java]
         val settingsViewModel = ViewModelProvider(this)[SettingsViewModel::class.java]
         val inboxViewModel = ViewModelProvider(this)[InboxViewModel::class.java]
+        val managementViewModel = ViewModelProvider(this)[ManagementViewModel::class.java]
         lifecycleScope.launch(Dispatchers.IO) {
             DataSync(applicationContext, com.pocketmind.data.PocketMindDatabase.get(applicationContext).dao()).sync("app_start")
         }
@@ -52,8 +55,11 @@ class MainActivity : ComponentActivity() {
                 Scaffold(
                     topBar = {
                         PocketMindTopBar(
-                            title = if (selectedTab == 4) "Set up PocketMind"
-                            else listOf("Chat", "Inbox", "Activity", "Settings")[selectedTab]
+                            title = when (selectedTab) {
+                                4 -> "Set up PocketMind"
+                                5 -> "Manage saved items"
+                                else -> listOf("Chat", "Inbox", "Activity", "Settings")[selectedTab]
+                            }
                         )
                     },
                     bottomBar = {
@@ -68,7 +74,8 @@ class MainActivity : ComponentActivity() {
                             0 -> ChatScreen(chatViewModel)
                             1 -> InboxScreen(inboxViewModel, onFixPermissions = { selectedTab = 4 })
                             2 -> ActivityScreen()
-                            3 -> SettingsScreen(settingsViewModel, onOpenSetup = { selectedTab = 4 })
+                            3 -> SettingsScreen(settingsViewModel, onOpenSetup = { selectedTab = 4 }, onOpenManagement = { selectedTab = 5 })
+                            5 -> ManagementScreen(managementViewModel, onBack = { selectedTab = 3 })
                             else -> SetupScreen(onContinue = { selectedTab = 0 }, refreshKey = resumeRefresh)
                         }
                     }
