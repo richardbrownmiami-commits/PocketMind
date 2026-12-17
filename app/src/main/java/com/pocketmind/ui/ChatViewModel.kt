@@ -51,10 +51,17 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         viewModelScope.launch {
-            // Clean previously stored rows as well as new messages; bound the startup work.
-            dao.recentChatMessages(100).forEach { item ->
-                val safe = CaptureSanitizer.safeText(item.content, 4000)
-                if (safe != item.content) dao.updateChatMessageContent(item.id, safe)
+            // Scrub all legacy history in bounded pages before exposing it to the UI or providers.
+            var beforeId = Long.MAX_VALUE
+            while (true) {
+                val batch = dao.chatMessagesBefore(beforeId, 100)
+                if (batch.isEmpty()) break
+                batch.forEach { item ->
+                    val safe = CaptureSanitizer.safeText(item.content, 4000)
+                    if (safe != item.content) dao.updateChatMessageContent(item.id, safe)
+                }
+                beforeId = batch.minOf { it.id }
+                if (batch.size < 100) break
             }
             dao.observeChatMessages().collect { _messages.value = it }
         }
