@@ -132,6 +132,7 @@ interface PocketMindDao {
     @Query("SELECT * FROM chat_messages ORDER BY createdAt ASC, id ASC") fun observeChatMessages(): Flow<List<ChatMessageEntity>>
     @Query("SELECT * FROM chat_messages ORDER BY createdAt DESC, id DESC LIMIT MIN(:limit, 100)") suspend fun recentChatMessages(limit: Int = 40): List<ChatMessageEntity>
     @Query("DELETE FROM chat_messages") suspend fun clearChatMessages()
+    @Query("UPDATE chat_messages SET content = :content WHERE id = :id") suspend fun updateChatMessageContent(id: Long, content: String)
     @Update suspend fun updateNotification(item: NotificationEntity)
     @Update suspend fun updateSms(item: SmsEntity)
     @Update suspend fun updateCall(item: CallEntity)
