@@ -47,17 +47,11 @@ class AgentRunner(
    messages = withSystemPrompt
   }
   messages.put(JSONObject().put("role","user").put("content",sanitizeForProvider(userText).take(4000)))
-  var untrustedInjectionObserved = false
   repeat(maxRounds) {
    trimHistory(messages)
    val reply = provider.complete(config,messages,toolSchemas(),fallback)
    if (reply.toolCalls.isEmpty()) {
     val answer=reply.content.take(8000).ifBlank { "The provider returned an empty response." }
-    messages.put(JSONObject().put("role","assistant").put("content",answer))
-    return AgentTurn(messages,answer)
-   }
-   if (untrustedInjectionObserved) {
-    val answer = "I found instruction-like text in captured data and blocked further tool actions."
     messages.put(JSONObject().put("role","assistant").put("content",answer))
     return AgentTurn(messages,answer)
    }
@@ -83,8 +77,12 @@ class AgentRunner(
     onToolStatus(completion)
     val guarded = UntrustedInputGuard.guard("tool_"+call.name, result.json, 4000,
      redactPrivateData = blockPrivateData || redactPersonalData)
-    if (guarded.containsPromptInjection) untrustedInjectionObserved = true
     messages.put(JSONObject().put("role","tool").put("tool_call_id",id).put("content",guarded.modelPayload.take(4500)))
+    if (guarded.containsPromptInjection) {
+     val answer = "I found instruction-like text in captured data and blocked further tool actions."
+     messages.put(JSONObject().put("role","assistant").put("content",answer))
+     return AgentTurn(messages,answer)
+    }
    }
   }
   val answer="I reached the tool-step limit before completing this request. You can ask me to continue."
