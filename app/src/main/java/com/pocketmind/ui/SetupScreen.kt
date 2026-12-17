@@ -1,6 +1,7 @@
 package com.pocketmind.ui
 
 import android.Manifest
+import android.app.AlarmManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -138,6 +139,24 @@ fun SetupScreen(onContinue: () -> Unit, refreshKey: Int = 0) {
                             modifier = Modifier.testTag("setup_permission_post_notifications"))
                         Button(onClick = { launcher.launch(arrayOf(Manifest.permission.POST_NOTIFICATIONS)) },
                             modifier = Modifier.testTag("setup_allow_post_notifications")) { Text("Allow notifications") }
+                    }
+                }
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                Card(Modifier.fillMaxWidth().testTag("setup_card_exact_alarms")) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("Exact reminders and alarms", style = MaterialTheme.typography.titleMedium)
+                        val exactAlarmsAllowed = remember(refresh, refreshKey) {
+                            context.getSystemService(AlarmManager::class.java)?.canScheduleExactAlarms() == true
+                        }
+                        Text(if (exactAlarmsAllowed) "Allowed" else "Not allowed — reminders may be delayed",
+                            modifier = Modifier.testTag("setup_permission_exact_alarms"))
+                        Text("Android 12 and later require special access for exact alarm delivery.")
+                        Button(onClick = {
+                            launchSettings(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Settings.ACTION_SETTINGS)
+                        }, modifier = Modifier.testTag("setup_exact_alarms_settings")) {
+                            Text("Open exact alarm access settings")
+                        }
                     }
                 }
             }
