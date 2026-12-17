@@ -84,6 +84,7 @@ jobs:
             entries="$(unzip -Z1 "$apk")"
             grep -Fxq "$expected" <<< "$entries"
             grep -Fxq 'assets/pocketmind_engine.py' <<< "$entries"
+            grep -Fxq 'assets/pocketmind_ml.py' <<< "$entries"
             unexpected="$(grep -E '^lib/' <<< "$entries" | grep -Fvx "$expected" || true)"
             if [[ -n "$unexpected" ]]; then
               echo "Unexpected native library entries in $apk: $unexpected"
