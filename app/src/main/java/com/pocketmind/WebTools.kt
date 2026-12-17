@@ -162,7 +162,7 @@ class WebToolService(
 
 }
 
-private object PublicHostPolicy {
+internal object PublicHostPolicy {
     fun isPublicHost(host: String): Boolean = runCatching { resolvePublic(host); true }.getOrDefault(false)
 
     fun resolvePublic(host: String): List<InetAddress> {
@@ -172,7 +172,7 @@ private object PublicHostPolicy {
         return addresses
     }
 
-    private fun isPublicAddress(address: InetAddress): Boolean {
+    fun isPublicAddress(address: InetAddress): Boolean {
         if (address.isAnyLocalAddress || address.isLoopbackAddress || address.isLinkLocalAddress ||
             address.isSiteLocalAddress || address.isMulticastAddress) return false
         val bytes = address.address.map { it.toInt() and 0xff }
