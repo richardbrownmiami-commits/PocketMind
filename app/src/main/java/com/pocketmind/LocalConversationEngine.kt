@@ -266,7 +266,9 @@ class LocalAnswerEngine(
 
     private suspend fun answerSummary(): String {
         val data = toolData("inbox_summary", JSONObject())
-        return "Your PocketMind Inbox has ${data.optInt("calls")} calls, ${data.optInt("sms")} text messages (${data.optInt("unread_sms")} unread), and ${data.optInt("notifications")} notifications (${data.optInt("unread_notifications")} unread)."
+        val summary = "Your PocketMind Inbox has ${data.optInt("calls")} calls, ${data.optInt("sms")} text messages (${data.optInt("unread_sms")} unread), and ${data.optInt("notifications")} notifications (${data.optInt("unread_notifications")} unread)."
+        val fix = data.optString("fix").takeIf { it.isNotBlank() }
+        return if (fix != null) "$summary $fix" else summary
     }
 
     private suspend fun toolData(name: String, args: JSONObject): JSONObject {
