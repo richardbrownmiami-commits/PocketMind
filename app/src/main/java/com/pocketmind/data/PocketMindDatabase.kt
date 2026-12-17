@@ -170,6 +170,16 @@ interface PocketMindDao {
     suspend fun hasCall(number: String, date: Long): Boolean
     @Query("SELECT * FROM calls ORDER BY date DESC LIMIT MIN(:limit, 20)")
     suspend fun recentCalls(limit: Int = 20): List<CallEntity>
+    @Query("SELECT * FROM reminders ORDER BY triggerAt ASC, id ASC") fun observeReminders(): Flow<List<ReminderEntity>>
+    @Query("SELECT * FROM alarms ORDER BY triggerAt ASC, id ASC") fun observeAlarms(): Flow<List<AlarmEntity>>
+    @Query("SELECT * FROM memory ORDER BY updatedAt DESC, id DESC") fun observeMemories(): Flow<List<MemoryEntity>>
+    @Query("UPDATE reminders SET completed = :completed WHERE id = :id") suspend fun setReminderCompleted(id: Long, completed: Boolean)
+    @Query("DELETE FROM reminders WHERE id = :id") suspend fun deleteReminder(id: Long)
+    @Query("UPDATE alarms SET enabled = :enabled WHERE id = :id") suspend fun setAlarmEnabled(id: Long, enabled: Boolean)
+    @Query("DELETE FROM alarms WHERE id = :id") suspend fun deleteAlarm(id: Long)
+    @Query("DELETE FROM memory WHERE id = :id") suspend fun deleteMemoryById(id: Long)
+    @Query("DELETE FROM memory") suspend fun clearMemories()
+
     @Query("SELECT * FROM reminders WHERE completed = 0 ORDER BY triggerAt LIMIT 20")
     suspend fun pendingReminders(): List<ReminderEntity>
     @Query("UPDATE reminders SET completed = 1 WHERE id = :id") suspend fun completeReminder(id: Long)
