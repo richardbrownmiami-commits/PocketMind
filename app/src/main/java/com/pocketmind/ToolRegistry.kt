@@ -352,8 +352,8 @@ private class ToolLogReadTool(private val dao: PocketMindDao) : PocketTool {
         items.forEach { item ->
             rows.put(JSONObject()
                 .put("tool", item.toolName.take(64))
-                .put("arguments", PrivacyRedactor.redact(item.arguments).take(300))
-                .put("result", PrivacyRedactor.redact(item.resultSummary).take(300))
+                .put("arguments", CaptureSanitizer.safeText(item.arguments, 300))
+                .put("result", CaptureSanitizer.safeText(item.resultSummary, 300))
                 .put("created_at", item.createdAt)
                 .put("succeeded", item.succeeded))
         }
