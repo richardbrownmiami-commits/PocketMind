@@ -114,7 +114,7 @@ def handle(request):
     examples = request.get("ml_examples", [])
     if not isinstance(examples, list):
         examples = []
-    if result.get("route") == "AI_REQUIRED":
+    if result.get("route") == "AI_REQUIRED" and result.get("reason") == "open_ended_or_unmatched":
         prediction = _pm_ml_predict(request.get("text", ""), examples)
         if prediction is not None:
             kind = prediction["label"].split(":", 1)[1]
