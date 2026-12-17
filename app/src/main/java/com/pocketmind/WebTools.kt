@@ -3,6 +3,7 @@ package com.pocketmind
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.Dns
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -132,7 +133,7 @@ class WebToolService(
     private fun executeBounded(request: Request, maxBytes: Int): BoundedResponse {
         // Pin validated DNS answers so OkHttp cannot resolve the hostname again to a private IP.
         val safeClient = http.newBuilder()
-            .dns { hostname -> PublicHostPolicy.resolvePublic(hostname) }
+            .dns(Dns { hostname: String -> PublicHostPolicy.resolvePublic(hostname) })
             .followRedirects(false).followSslRedirects(false).build()
         safeClient.newCall(request).execute().use { response ->
             require(response.code in 200..299) { "Web request failed with HTTP ${response.code}" }
