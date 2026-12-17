@@ -45,6 +45,8 @@ internal object MicroPythonEngine {
         text: String,
         plan: JSONObject
     ) {
+        // Do not train on the classifier's own guesses; only deterministic planner outcomes.
+        if (plan.optString("reason") == "on_device_knn_generalization") return
         val label = when (plan.optString("route")) {
             "DEVICE_DATA" -> {
                 val types = plan.optJSONObject("query")?.optJSONArray("event_types")
