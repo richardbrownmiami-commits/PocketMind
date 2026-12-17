@@ -21,13 +21,23 @@ def _pm_ml_tokens(value):
 
 
 def _pm_ml_similarity(left, right):
-    a = set(_pm_ml_tokens(left))
-    b = set(_pm_ml_tokens(right))
+    a = []
+    b = []
+    for token in _pm_ml_tokens(left):
+        if token not in a:
+            a.append(token)
+    for token in _pm_ml_tokens(right):
+        if token not in b:
+            b.append(token)
     if not a or not b:
         return 0.0
-    common = len(a.intersection(b))
-    # Jaccard similarity is cheap, deterministic, and suitable for short commands.
-    return float(common) / float(len(a.union(b)))
+    common = 0
+    for token in a:
+        if token in b:
+            common += 1
+    union_count = len(a) + len(b) - common
+    # List-based Jaccard avoids MicroPython builds without the set builtin.
+    return float(common) / float(union_count)
 
 
 def _pm_ml_predict(text, examples):
