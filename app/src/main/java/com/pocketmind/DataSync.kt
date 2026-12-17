@@ -160,8 +160,10 @@ class DataSync(
                             val stored = dao.findSmsByAddressAndDate(number, received)
                             if (stored != null) {
                                 var updated = stored
-                                if (providerRead != null && stored.isRead != providerRead) {
-                                    updated = updated.copy(isRead = providerRead)
+                                // Android can promote an unread message to read. Preserve a local
+                                // read action rather than reverting it when Android still reports unread.
+                                if (providerRead == true && !stored.isRead) {
+                                    updated = updated.copy(isRead = true)
                                 }
                                 if (updated.contactName == null) {
                                     contact(number)?.let { resolved ->
