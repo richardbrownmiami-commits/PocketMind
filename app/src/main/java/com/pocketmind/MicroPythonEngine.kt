@@ -3,6 +3,8 @@ package com.pocketmind
 import android.content.Context
 import kotlinx.coroutines.suspendCancellableCoroutine
 import org.json.JSONObject
+import org.json.JSONArray
+import java.time.LocalDate
 import java.util.concurrent.Executors
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -25,10 +27,20 @@ internal object MicroPythonEngine {
                     val app = context.applicationContext
                     val learning = app.getSharedPreferences("pocketmind_ml", Context.MODE_PRIVATE)
                     val examples = runCatching { org.json.JSONArray(learning.getString("examples", "[]")) }.getOrDefault(org.json.JSONArray())
+                    val activity = app.getSharedPreferences("pocketmind_ml_activity", Context.MODE_PRIVATE)
+                    val today = LocalDate.now()
+                    val notificationHistory = JSONArray()
+                    for (offset in 7L downTo 1L) {
+                        notificationHistory.put(activity.getInt(today.minusDays(offset).toString(), 0))
+                    }
+                    val mlActivity = JSONObject()
+                        .put("notification_count", activity.getInt(today.toString(), 0))
+                        .put("notification_history", notificationHistory)
                     val request = JSONObject()
                         .put("text", text)
                         .put("context", previous ?: JSONObject.NULL)
                         .put("ml_examples", examples)
+                        .put("ml_activity", mlActivity)
                     val raw = runtime.nativePlan(request.toString()) ?: error("MicroPython returned no plan")
                     val response = JSONObject(raw)
                     check(response.optBoolean("ok")) { response.optString("error", "Invalid Python response") }
