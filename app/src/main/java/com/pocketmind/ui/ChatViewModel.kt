@@ -57,7 +57,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 val batch = dao.chatMessagesBefore(beforeId, 100)
                 if (batch.isEmpty()) break
                 batch.forEach { item ->
-                    val safe = CaptureSanitizer.safeText(item.content, 4000)
+                    val safe = CaptureSanitizer.safeText(item.content, 8000)
                     if (safe != item.content) dao.updateChatMessageContent(item.id, safe)
                 }
                 beforeId = batch.minOf { it.id }
@@ -280,7 +280,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     private suspend fun saveChatMessage(role: String, content: String) {
         dao.insertChatMessage(
-            ChatMessageEntity(role = role, content = CaptureSanitizer.safeText(content, 4000))
+            ChatMessageEntity(role = role, content = CaptureSanitizer.safeText(content, 8000))
         )
     }
 
