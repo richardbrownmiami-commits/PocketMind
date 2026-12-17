@@ -16,20 +16,60 @@ internal object MicroPythonEngine {
             executor.execute {
                 try {
                     if (!initialized) {
-                        val source = context.applicationContext.assets.open("pocketmind_engine.py").bufferedReader(Charsets.UTF_8).use { it.readText() }
-                        check(runtime.nativeInit(source)) { "Embedded MicroPython could not load the engine" }
+                        val assets = context.applicationContext.assets
+                        val engineSource = assets.open("pocketmind_engine.py").bufferedReader(Charsets.UTF_8).use { it.readText() }
+                        val mlSource = assets.open("pocketmind_ml.py").bufferedReader(Charsets.UTF_8).use { it.readText() }
+                        check(runtime.nativeInit(engineSource + "\n\n" + mlSource)) { "Embedded MicroPython could not load the engine and ML helpers" }
                         initialized = true
                     }
-                    val request = JSONObject().put("text", text).put("context", previous ?: JSONObject.NULL)
+                    val app = context.applicationContext
+                    val learning = app.getSharedPreferences("pocketmind_ml", Context.MODE_PRIVATE)
+                    val examples = runCatching { org.json.JSONArray(learning.getString("examples", "[]")) }.getOrDefault(org.json.JSONArray())
+                    val request = JSONObject()
+                        .put("text", text)
+                        .put("context", previous ?: JSONObject.NULL)
+                        .put("ml_examples", examples)
                     val raw = runtime.nativePlan(request.toString()) ?: error("MicroPython returned no plan")
                     val response = JSONObject(raw)
                     check(response.optBoolean("ok")) { response.optString("error", "Invalid Python response") }
+                    response.optJSONObject("plan")?.let { recordLearningExample(learning, text, it) }
                     if (continuation.isActive) continuation.resume(response)
                 } catch (error: Throwable) {
                     if (continuation.isActive) continuation.resumeWithException(error)
                 }
             }
         }
+
+    private fun recordLearningExample(
+        preferences: android.content.SharedPreferences,
+        text: String,
+        plan: JSONObject
+    ) {
+        val label = when (plan.optString("route")) {
+            "DEVICE_DATA" -> {
+                val types = plan.optJSONObject("query")?.optJSONArray("event_types")
+                val kind = types?.optString(0).orEmpty()
+                if (kind in setOf("sms", "call", "notification")) "device_data:$kind" else null
+            }
+            "CONVERSATION" -> "conversation"
+            "CALCULATION" -> "calculation"
+            else -> null
+        } ?: return
+        val examples = runCatching {
+            org.json.JSONArray(preferences.getString("examples", "[]"))
+        }.getOrDefault(org.json.JSONArray())
+        val normalized = text.trim().lowercase()
+        val next = org.json.JSONArray()
+        for (index in 0 until examples.length()) {
+            val item = examples.optJSONObject(index) ?: continue
+            if (item.optString("text").trim().lowercase() != normalized) next.put(item)
+        }
+        next.put(JSONObject().put("text", text.take(240)).put("label", label))
+        val bounded = org.json.JSONArray()
+        val start = (next.length() - 80).coerceAtLeast(0)
+        for (index in start until next.length()) bounded.put(next.get(index))
+        preferences.edit().putString("examples", bounded.toString()).apply()
+    }
 }
 private class MicroPythonRuntime {
     external fun nativeInit(source: String): Boolean
