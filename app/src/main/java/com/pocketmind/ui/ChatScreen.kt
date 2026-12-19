@@ -232,13 +232,20 @@ fun ChatScreen(viewModel: ChatViewModel) {
                     Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        SummaryPeriod.values().forEach { period ->
-                            TextButton(
-                                onClick = { viewModel.loadSummary(period) },
-                                modifier = Modifier.testTag("summary_period_${period.name.lowercase()}")
-                            ) {
-                                Text(if (summaryPeriod == period) "• ${period.title}" else period.title)
+                    Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
+                        listOf(
+                            listOf(SummaryPeriod.LAST_2_HOURS, SummaryPeriod.LAST_5_HOURS),
+                            listOf(SummaryPeriod.TODAY, SummaryPeriod.YESTERDAY)
+                        ).forEach { rowPeriods ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                rowPeriods.forEach { period ->
+                                    TextButton(
+                                        onClick = { viewModel.loadSummary(period) },
+                                        modifier = Modifier.testTag("summary_period_${period.name.lowercase()}")
+                                    ) {
+                                        Text(if (summaryPeriod == period) "• ${period.title}" else period.title)
+                                    }
+                                }
                             }
                         }
                     }
