@@ -44,6 +44,12 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private var confirmationResult: CompletableDeferred<Boolean>? = null
     private var lastFailedMessage: String? = null
     private var localConversationContext: LocalIntent? = null
+    private val _dbSessionActive = MutableStateFlow(false)
+    val dbSessionActive: StateFlow<Boolean> = _dbSessionActive.asStateFlow()
+    fun setDbSessionActive(active: Boolean) {
+        _dbSessionActive.value = active
+        if (!active) localConversationContext = null
+    }
 
     init {
         viewModelScope.launch {
@@ -71,7 +77,15 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             _error.value = false
             _status.value = "Preparing request…"
             try {
-                val toolRegistry = createToolRegistry()
+                val toolRegistry = createToolRegistry(_dbSessionActive.value)
+                val parsedQuery = LocalQuestionParser().parse(text, localConversationContext)
+                if (parsedQuery != null && parsedQuery.kind != LocalIntentKind.CALCULATION && !_dbSessionActive.value) {
+                    saveChatMessage("user", text)
+                    saveChatMessage("assistant", "Your phone-data DB session is stopped. Activate DB ACTIVE to ask about notifications, SMS, calls or Inbox data.")
+                    localConversationContext = null
+                    _status.value = "DB session is stopped"
+                    return@launch
+                }
                 val localResult = LocalAnswerEngine(toolRegistry).answer(text, localConversationContext)
                 if (localResult.handled) {
                     localConversationContext = localResult.nextContext
@@ -146,10 +160,11 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         )
     }
 
-    private fun createToolRegistry(): ToolRegistry = ToolRegistry(
+    private fun createToolRegistry(allowInboxReads: Boolean): ToolRegistry = ToolRegistry(
         dao,
         context = appContext,
         beforeInboxRead = { DataSync(appContext, dao).sync("before_inbox_tool") },
+        inboxReadsEnabled = allowInboxReads,
         webTools = WebToolService(
             apiKeyProvider = { runCatching { keyStore.read("web_search") }.getOrNull() },
             providerProvider = { settings.getString("web_search_provider", "DUCKDUCKGO") ?: "DUCKDUCKGO" },
