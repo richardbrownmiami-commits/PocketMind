@@ -36,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -49,6 +50,7 @@ fun ChatScreen(viewModel: ChatViewModel) {
     val clipboard = LocalClipboardManager.current
     var draft by remember { mutableStateOf("") }
     var menuExpanded by remember { mutableStateOf(false) }
+    var dbSessionActive by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
 
     LaunchedEffect(messages.size, sending) {
@@ -118,6 +120,61 @@ fun ChatScreen(viewModel: ChatViewModel) {
                 TextButton(onClick = viewModel::retry, modifier = Modifier.testTag("chat_retry")) { Text("Retry") }
             }
         }
+        Column(Modifier.fillMaxWidth()) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Surface(
+                    color = if (dbSessionActive) Color(0xFF238636) else Color(0xFFB42318),
+                    shape = RoundedCornerShape(50),
+                    modifier = Modifier.testTag(if (dbSessionActive) "db_session_active" else "db_session_stopped")
+                ) {
+                    Text(
+                        if (dbSessionActive) "DB ACTIVE" else "DB STOPPED",
+                        color = Color.White,
+                        style = MaterialTheme.typography.labelMedium,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                    )
+                }
+                if (dbSessionActive) {
+                    TextButton(
+                        onClick = { dbSessionActive = false },
+                        modifier = Modifier.testTag("db_session_stop")
+                    ) { Text("Stop") }
+                }
+            }
+            Text(
+                "Session test phrases — tap to load, then Send:",
+                style = MaterialTheme.typography.labelSmall,
+                modifier = Modifier.padding(start = 12.dp, top = 2.dp)
+            )
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                listOf("Show me notifications", "Tell me last calls").forEachIndexed { index, sample ->
+                    AssistChip(
+                        onClick = { draft = sample },
+                        label = { Text(sample) },
+                        modifier = Modifier.testTag("db_session_sample_$index")
+                    )
+                }
+            }
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
+                AssistChip(
+                    onClick = { draft = "Check the latest text I received" },
+                    label = { Text("Check latest text") },
+                    modifier = Modifier.testTag("db_session_sample_2")
+                )
+                AssistChip(
+                    onClick = { draft = "Stop DB session" },
+                    label = { Text("Stop DB session") },
+                    modifier = Modifier.testTag("db_session_stop_sample")
+                )
+            }
+        }
         Surface(tonalElevation = 2.dp) {
             Row(
                 Modifier.fillMaxWidth().padding(10.dp),
@@ -134,7 +191,18 @@ fun ChatScreen(viewModel: ChatViewModel) {
                     enabled = !sending
                 )
                 Button(
-                    onClick = { val text = draft; draft = ""; viewModel.send(text) },
+                    onClick = {
+                        val text = draft.trim()
+                        draft = ""
+                        when {
+                            isDbSessionStopPhrase(text) -> dbSessionActive = false
+                            isDbSessionStartPhrase(text) -> {
+                                dbSessionActive = true
+                                viewModel.send(text)
+                            }
+                            else -> viewModel.send(text)
+                        }
+                    },
                     enabled = !sending && draft.isNotBlank(),
                     modifier = Modifier.testTag("chat_send")
                 ) { Text("Send") }
@@ -151,4 +219,17 @@ fun ChatScreen(viewModel: ChatViewModel) {
             dismissButton = { TextButton(onClick = { viewModel.resolveConfirmation(false) }) { Text("Deny") } }
         )
     }
+}
+
+private fun isDbSessionStartPhrase(text: String): Boolean {
+    val normalized = text.lowercase().replace(Regex("\\s+"), " ").trim()
+    val actionAtStart = Regex("^(?:please\\s+)?(?:check|tell\\s+me|show(?:\\s+me)?|find|list|read)\\b")
+    val localDataEvent = Regex("\\b(?:notifications?|sms|texts?|text\\s+messages?|messages?|calls?|call\\s+history|call\\s+log|reminders?|alarms?)\\b")
+    return actionAtStart.containsMatchIn(normalized) && localDataEvent.containsMatchIn(normalized)
+}
+
+private fun isDbSessionStopPhrase(text: String): Boolean {
+    val normalized = text.lowercase().replace(Regex("\\s+"), " ").trim()
+    return normalized.matches(Regex("(?:stop|end|deactivate)(?: the)? (?:db|database)(?: query)? session[.!?]*")) ||
+        normalized.matches(Regex("stop (?:db|database)[.!?]*"))
 }
