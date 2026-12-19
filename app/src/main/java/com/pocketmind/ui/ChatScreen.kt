@@ -9,6 +9,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -38,6 +41,7 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.pocketmind.data.SummaryPeriod
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -51,6 +55,11 @@ fun ChatScreen(viewModel: ChatViewModel) {
     var draft by remember { mutableStateOf("") }
     var menuExpanded by remember { mutableStateOf(false) }
     val dbSessionActive by viewModel.dbSessionActive.collectAsState()
+    val summary by viewModel.summary.collectAsState()
+    val summaryLoading by viewModel.summaryLoading.collectAsState()
+    val summaryError by viewModel.summaryError.collectAsState()
+    val summaryPeriod by viewModel.summaryPeriod.collectAsState()
+    var summaryOpen by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
 
     LaunchedEffect(messages.size, sending) {
@@ -144,6 +153,10 @@ fun ChatScreen(viewModel: ChatViewModel) {
                         modifier = Modifier.testTag("db_session_stop")
                     ) { Text("Stop") }
                 }
+                TextButton(
+                    onClick = { summaryOpen = true; viewModel.loadSummary(summaryPeriod) },
+                    modifier = Modifier.testTag("activity_summary_button")
+                ) { Text("Summary") }
             }
             Text(
                 "Session test phrases — tap to load, then Send:",
@@ -208,6 +221,56 @@ fun ChatScreen(viewModel: ChatViewModel) {
                 ) { Text("Send") }
             }
         }
+    }
+
+    if (summaryOpen) {
+        AlertDialog(
+            onDismissRequest = { summaryOpen = false },
+            title = { Text("Activity summary") },
+            text = {
+                Column(
+                    Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        SummaryPeriod.values().forEach { period ->
+                            TextButton(
+                                onClick = { viewModel.loadSummary(period) },
+                                modifier = Modifier.testTag("summary_period_${period.name.lowercase()}")
+                            ) {
+                                Text(if (summaryPeriod == period) "• ${period.title}" else period.title)
+                            }
+                        }
+                    }
+                    if (summaryLoading) Text("Loading summary…")
+                    summaryError?.let { Text("Summary unavailable: $it", color = MaterialTheme.colorScheme.error) }
+                    summary?.let { data ->
+                        Text("Notifications — ${data.notificationTotal}", style = MaterialTheme.typography.titleSmall)
+                        if (data.notificationsByApp.isEmpty()) Text("No notifications")
+                        data.notificationsByApp.forEach { Text("• ${it.label}: ${it.count}") }
+
+                        Text("SMS — ${data.smsTotal}", style = MaterialTheme.typography.titleSmall)
+                        if (data.smsByCategoryAndSender.isEmpty()) Text("No SMS")
+                        data.smsByCategoryAndSender.groupBy { it.category }.forEach { (category, rows) ->
+                            Text("$category")
+                            rows.forEach { Text("• ${it.sender}: ${it.count}") }
+                        }
+
+                        Text("Calls — ${data.callsTotal}", style = MaterialTheme.typography.titleSmall)
+                        if (data.callsByTypeAndCaller.isEmpty()) Text("No calls")
+                        data.callsByTypeAndCaller.groupBy { it.category }.forEach { (category, rows) ->
+                            Text("$category")
+                            rows.forEach { Text("• ${it.caller}: ${it.count}") }
+                        }
+
+                        Text("Alarms: ${data.alarms}")
+                        Text("Reminders: ${data.reminders}")
+                        Text("Notes / Memory: ${data.memories}")
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { summaryOpen = false }) { Text("Close") } }
+        )
     }
 
     confirmation?.let { prompt ->
