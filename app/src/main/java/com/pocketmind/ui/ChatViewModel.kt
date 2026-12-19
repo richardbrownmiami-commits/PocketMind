@@ -19,6 +19,9 @@ import com.pocketmind.ReminderAlarmScheduler
 import com.pocketmind.ToolRegistry
 import com.pocketmind.WebToolService
 import com.pocketmind.data.ChatMessageEntity
+import com.pocketmind.data.ActivitySummary
+import com.pocketmind.data.SummaryPeriod
+import java.util.Calendar
 import com.pocketmind.data.PocketMindDatabase
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -48,6 +51,62 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private var localConversationContext: LocalIntent? = null
     private val _dbSessionActive = MutableStateFlow(false)
     val dbSessionActive: StateFlow<Boolean> = _dbSessionActive.asStateFlow()
+    private val _summary = MutableStateFlow<ActivitySummary?>(null)
+    val summary: StateFlow<ActivitySummary?> = _summary.asStateFlow()
+    private val _summaryLoading = MutableStateFlow(false)
+    val summaryLoading: StateFlow<Boolean> = _summaryLoading.asStateFlow()
+    private val _summaryError = MutableStateFlow<String?>(null)
+    val summaryError: StateFlow<String?> = _summaryError.asStateFlow()
+    private val _summaryPeriod = MutableStateFlow(SummaryPeriod.TODAY)
+    val summaryPeriod: StateFlow<SummaryPeriod> = _summaryPeriod.asStateFlow()
+
+    fun loadSummary(period: SummaryPeriod = _summaryPeriod.value) {
+        _summaryPeriod.value = period
+        viewModelScope.launch {
+            _summaryLoading.value = true
+            _summaryError.value = null
+            try {
+                val now = System.currentTimeMillis()
+                val bounds = when (period) {
+                    SummaryPeriod.LAST_2_HOURS -> (now - 2L * 60L * 60L * 1000L) to (now + 1L)
+                    SummaryPeriod.LAST_5_HOURS -> (now - 5L * 60L * 60L * 1000L) to (now + 1L)
+                    SummaryPeriod.TODAY -> {
+                        val start = Calendar.getInstance().apply {
+                            set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0)
+                            set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+                        }
+                        start.timeInMillis to (now + 1L)
+                    }
+                    SummaryPeriod.YESTERDAY -> {
+                        val end = Calendar.getInstance().apply {
+                            set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0)
+                            set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+                        }
+                        val start = (end.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, -1) }
+                        start.timeInMillis to end.timeInMillis
+                    }
+                }
+                val since = bounds.first
+                val until = bounds.second
+                _summary.value = ActivitySummary(
+                    startMillis = since, endMillis = until,
+                    notificationTotal = dao.summaryNotificationCount(since, until),
+                    notificationsByApp = dao.summaryNotificationsByApp(since, until),
+                    smsTotal = dao.summarySmsCount(since, until),
+                    smsByCategoryAndSender = dao.summarySmsByCategoryAndSender(since, until),
+                    callsTotal = dao.summaryCallCount(since, until),
+                    callsByTypeAndCaller = dao.summaryCallsByTypeAndCaller(since, until),
+                    alarms = dao.summaryAlarmCount(since, until),
+                    reminders = dao.summaryReminderCount(since, until),
+                    memories = dao.summaryMemoryCount(since, until)
+                )
+            } catch (e: Exception) {
+                _summaryError.value = e.message ?: "Unable to load summary"
+            } finally {
+                _summaryLoading.value = false
+            }
+        }
+    }
     fun setDbSessionActive(active: Boolean) {
         _dbSessionActive.value = active
         if (!active) localConversationContext = null
