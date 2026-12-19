@@ -48,7 +48,7 @@ data class ReminderEntity(
     val completed: Boolean = false
 )
 
-@Entity(tableName = "alarms", indices = [Index("triggerAt")])
+@Entity(tableName = "alarms", indices = [Index("triggerAt"), Index("createdAt")])
 data class AlarmEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val label: String,
