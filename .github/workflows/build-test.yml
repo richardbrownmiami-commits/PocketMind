@@ -15,19 +15,6 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-      - name: Test local Python orchestration engine
-        run: python3 -m py_compile app/src/main/python/pocketmind_engine.py app/src/main/python/pocketmind_ml.py scripts/test_pocketmind_ml.py && python3 scripts/test_pocketmind_ml.py
-      - name: Prepare pinned MicroPython embed sources
-        run: ./scripts/prepare_micropython.sh
-      - name: Test orchestration engine and ML helpers in the actual MicroPython runtime
-        run: |
-          cmake -S app/src/main/cpp -B build/micropython-host
-          cmake --build build/micropython-host --parallel 2
-          cat app/src/main/python/pocketmind_engine.py app/src/main/python/pocketmind_ml.py > build/pocketmind_engine_with_ml.py
-          build/micropython-host/pocketmind_micropython_host_test build/pocketmind_engine_with_ml.py scripts/pocketmind_ml_micropython_smoke.py
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -35,20 +22,6 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.10.2
-      # AGP resolves the configured NDK during project configuration, even for Kotlin-only tasks.
-      - name: Install pinned NDK for Kotlin compile job
-        env:
-          ANDROID_HOME: /usr/local/lib/android/sdk
-          ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
-        run: |
-          set -euo pipefail
-          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -path '*/bin/sdkmanager' -print -quit)"
-          if [[ -z "$SDKMANAGER" ]]; then
-            echo "sdkmanager not found under $ANDROID_HOME/cmdline-tools"
-            exit 1
-          fi
-          yes | "$SDKMANAGER" --licenses >/dev/null || true
-          "$SDKMANAGER" --install "ndk;27.2.12479018"
       - name: Compile debug Kotlin and unit-test Kotlin
         run: gradle --stacktrace compileDebugKotlin compileDebugUnitTestKotlin
 
@@ -84,10 +57,6 @@ jobs:
             "platform-tools" \
             "platforms;android-35" \
             "build-tools;35.0.0" \
-            "ndk;27.2.12479018" \
-            "cmake;3.22.1"
-      - name: Prepare pinned MicroPython embed sources
-        run: ./scripts/prepare_micropython.sh
       - name: Assemble debug APK and run JVM unit tests
         shell: bash
         run: |
@@ -119,21 +88,17 @@ jobs:
               else:
                   out.write("No failed JVM test cases were found in the available XML reports.\\n")
           PY
-      - name: Verify ARMv7a MicroPython runtime and Python asset in APKs
+      - name: Verify APKs contain no MicroPython runtime or Python assets
         shell: bash
         run: |
           set -euo pipefail
-          expected='lib/armeabi-v7a/libpocketmind_micropython.so'
-          : > apk-entries.txt
           while IFS= read -r apk; do
             test -s "$apk"
             entries="$(unzip -Z1 "$apk")"
-            printf '%s\n' "$entries" | tee -a apk-entries.txt
-            grep -Fxq "$expected" <<< "$entries"
-            grep -Fxq 'assets/pocketmind_engine.py' <<< "$entries"
-            grep -Fxq 'assets/pocketmind_ml.py' <<< "$entries"
-            unexpected="$(grep -E '^lib/' <<< "$entries" | grep -Fvx "$expected" || true)"
-            if [[ -n "$unexpected" ]]; then echo "Unexpected native library: $unexpected"; exit 1; fi
+            if grep -E '(^lib/|(^|/)micropython|pocketmind_(engine|ml)\.py$)' <<< "$entries"; then
+              echo "Unexpected native/Python runtime content in $apk"
+              exit 1
+            fi
           done < <(find app/build/outputs/apk/debug app/build/outputs/apk/release -name '*.apk' -type f)
           test -s app/build/outputs/apk/debug/app-debug.apk
           test -n "$(find app/build/outputs/apk/release -name '*.apk' -type f -print -quit)"
