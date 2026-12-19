@@ -74,12 +74,12 @@ jobs:
           for apk in "${apks[@]}"; do
             test -s "$apk"
             entries="$(unzip -Z1 "$apk")"
-            unexpected="$(grep -Ei '(^lib/|pocketmind_engine\\.py$|pocketmind_ml\\.py$|micropython)' <<< "$entries" || true)"
+            unexpected="$(grep -Ei '(^lib/|pocketmind_engine\.py$|pocketmind_ml\.py$|micropython)' <<< "$entries" || true)"
             if [[ -n "$unexpected" ]]; then
               echo "Embedded Python/native runtime still present in $apk: $unexpected"
               exit 1
             fi
-            printf '%s\\n' "$entries" > "${apk##*/}.entries.txt"
+            printf '%s\n' "$entries" > "${apk##*/}.entries.txt"
           done
       - name: Verify APK signature
         if: steps.signing.outputs.available == 'true'
