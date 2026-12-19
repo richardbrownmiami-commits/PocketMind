@@ -54,8 +54,29 @@ data class AlarmEntity(
     val label: String,
     val triggerAt: Long,
     val isTimer: Boolean = false,
-    val enabled: Boolean = true
+    val enabled: Boolean = true,
+    val createdAt: Long = System.currentTimeMillis()
 )
+
+data class SummaryGroup(val label: String, val count: Int)
+data class SmsSummaryGroup(val category: String, val sender: String, val count: Int)
+data class CallSummaryGroup(val category: String, val caller: String, val count: Int)
+data class ActivitySummary(
+    val startMillis: Long,
+    val endMillis: Long,
+    val notificationTotal: Int,
+    val notificationsByApp: List<SummaryGroup>,
+    val smsTotal: Int,
+    val smsByCategoryAndSender: List<SmsSummaryGroup>,
+    val callsTotal: Int,
+    val callsByTypeAndCaller: List<CallSummaryGroup>,
+    val alarms: Int,
+    val reminders: Int,
+    val memories: Int
+)
+enum class SummaryPeriod(val title: String) {
+    LAST_2_HOURS("Last 2 h"), LAST_5_HOURS("Last 5 h"), TODAY("Today"), YESTERDAY("Yesterday")
+}
 
 @Entity(tableName = "calc_history", indices = [Index("createdAt")])
 data class CalcHistoryEntity(
@@ -148,6 +169,37 @@ interface PocketMindDao {
     @Query("SELECT COUNT(*) FROM sms") suspend fun countSms(): Int
     @Query("SELECT COUNT(*) FROM sms WHERE isRead = 0") suspend fun countUnreadSms(): Int
     @Query("SELECT COUNT(*) FROM calls") suspend fun countCalls(): Int
+    @Query("SELECT COUNT(*) FROM notifications WHERE receivedAt >= :since AND receivedAt < :until") suspend fun summaryNotificationCount(since: Long, until: Long): Int
+    @Query("SELECT appName AS label, COUNT(*) AS count FROM notifications WHERE receivedAt >= :since AND receivedAt < :until GROUP BY appName ORDER BY count DESC, label COLLATE NOCASE") suspend fun summaryNotificationsByApp(since: Long, until: Long): List<SummaryGroup>
+    @Query("SELECT COUNT(*) FROM sms WHERE receivedAt >= :since AND receivedAt < :until") suspend fun summarySmsCount(since: Long, until: Long): Int
+    @Query("""
+        SELECT CASE
+          WHEN lower(body) LIKE '%transaction%' OR lower(body) LIKE '%debited%' OR lower(body) LIKE '%credited%'
+            OR lower(body) LIKE '%account balance%' OR lower(body) LIKE '%bank%' OR lower(body) LIKE '%payment%'
+            OR lower(body) LIKE '%invoice%' OR lower(body) LIKE '%due date%' OR lower(body) LIKE '%withdrawal%'
+            OR lower(body) LIKE '%deposit%' OR lower(body) LIKE '%upi%' OR lower(body) LIKE '%loan%'
+            THEN 'Financial'
+          WHEN lower(body) LIKE '%offer%' OR lower(body) LIKE '%sale%' OR lower(body) LIKE '%discount%'
+            OR lower(body) LIKE '%promotion%' OR lower(body) LIKE '%promo%' OR lower(body) LIKE '%coupon%'
+            OR lower(body) LIKE '%deal%' OR lower(body) LIKE '%unsubscribe%' OR lower(body) LIKE '%cashback%'
+            THEN 'Promotion'
+          ELSE 'Contacts' END AS category,
+          COALESCE(NULLIF(contactName, ''), address) AS sender, COUNT(*) AS count
+        FROM sms WHERE receivedAt >= :since AND receivedAt < :until
+        GROUP BY category, sender ORDER BY category, count DESC, sender COLLATE NOCASE
+    """)
+    suspend fun summarySmsByCategoryAndSender(since: Long, until: Long): List<SmsSummaryGroup>
+    @Query("SELECT COUNT(*) FROM calls WHERE date >= :since AND date < :until") suspend fun summaryCallCount(since: Long, until: Long): Int
+    @Query("""
+        SELECT CASE callType WHEN 3 THEN 'Missed' WHEN 1 THEN 'Received' WHEN 2 THEN 'Dialed' WHEN 5 THEN 'Rejected' ELSE 'Other' END AS category,
+          COALESCE(NULLIF(contactName, ''), number) AS caller, COUNT(*) AS count
+        FROM calls WHERE date >= :since AND date < :until
+        GROUP BY category, caller ORDER BY category, count DESC, caller COLLATE NOCASE
+    """)
+    suspend fun summaryCallsByTypeAndCaller(since: Long, until: Long): List<CallSummaryGroup>
+    @Query("SELECT COUNT(*) FROM alarms WHERE createdAt >= :since AND createdAt < :until") suspend fun summaryAlarmCount(since: Long, until: Long): Int
+    @Query("SELECT COUNT(*) FROM reminders WHERE createdAt >= :since AND createdAt < :until") suspend fun summaryReminderCount(since: Long, until: Long): Int
+    @Query("SELECT COUNT(*) FROM memory WHERE updatedAt >= :since AND updatedAt < :until") suspend fun summaryMemoryCount(since: Long, until: Long): Int
     @Query("SELECT COUNT(*) FROM notifications") fun observeNotificationCount(): Flow<Int>
     @Query("SELECT COUNT(*) FROM sms") fun observeSmsCount(): Flow<Int>
     @Query("SELECT COUNT(*) FROM calls") fun observeCallCount(): Flow<Int>
@@ -258,7 +310,7 @@ interface PocketMindDao {
         NotificationFtsEntity::class, SmsFtsEntity::class,
         CallFtsEntity::class, MemoryFtsEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = false
 )
 abstract class PocketMindDatabase : RoomDatabase() {
@@ -282,12 +334,18 @@ abstract class PocketMindDatabase : RoomDatabase() {
         internal val MIGRATION_3_4 = object : Migration(3, 4) {
             override fun migrate(db: SupportSQLiteDatabase) { db.execSQL("ALTER TABLE sms ADD COLUMN isRead INTEGER NOT NULL DEFAULT 0") }
         }
+        internal val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE alarms ADD COLUMN createdAt INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_alarms_createdAt ON alarms(createdAt)")
+            }
+        }
         @Volatile private var INSTANCE: PocketMindDatabase? = null
         fun get(context: Context): PocketMindDatabase =
             INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
                     context.applicationContext, PocketMindDatabase::class.java, "pocketmind.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build().also { INSTANCE = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build().also { INSTANCE = it }
             }
 
         fun inMemory(context: Context): PocketMindDatabase =
