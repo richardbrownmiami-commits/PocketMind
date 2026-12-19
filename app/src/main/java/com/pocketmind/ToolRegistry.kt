@@ -43,7 +43,8 @@ class ToolRegistry(
     private val scheduleReminder: (Long, Long, String) -> Unit = { _, _, _ -> },
     private val scheduleAlarm: (Long, Long, String, Boolean) -> Unit = { _, _, _, _ -> },
     private val context: Context? = null,
-    private val beforeInboxRead: suspend () -> Unit = {}
+    private val beforeInboxRead: suspend () -> Unit = {},
+    private val inboxReadsEnabled: Boolean = true
 ) {
     private val tools: Map<String, PocketTool> = listOf(
         CalculatorTool(dao),
@@ -90,7 +91,10 @@ class ToolRegistry(
             require(tool.permission != ToolPermission.LOCAL_WRITE || confirmed) {
                 "Confirmation required before this tool can change local data"
             }
-            if (canonicalName in setOf("recent_notifications", "recent_sms", "recent_calls", "inbox_summary")) beforeInboxRead()
+            if (canonicalName in setOf("recent_notifications", "recent_sms", "recent_calls", "inbox_summary")) {
+                check(inboxReadsEnabled) { "Activate the DB session in chat before reading phone activity." }
+                beforeInboxRead()
+            }
             result = ToolResult.success(tool.execute(arguments))
         } catch (error: Exception) {
             result = ToolResult.failure(error.message ?: "Invalid tool arguments")
