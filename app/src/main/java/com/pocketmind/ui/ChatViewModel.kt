@@ -82,10 +82,10 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 val toolRegistry = createToolRegistry(_dbSessionActive.value)
                 val parsedQuery = LocalQuestionParser().parse(text, localConversationContext)
                 if (parsedQuery != null && parsedQuery.kind != LocalIntentKind.CALCULATION && !_dbSessionActive.value) {
-                    saveChatMessage("user", text)
-                    saveChatMessage("assistant", "Your phone-data DB session is stopped. Activate DB ACTIVE to ask about notifications, SMS, calls or Inbox data.")
+                    // A phone-data query outside an active DB session is silently discarded:
+                    // do not persist it, query the database, or send it to an AI provider.
                     localConversationContext = null
-                    _status.value = "DB session is stopped"
+                    _status.value = "Ready"
                     return@launch
                 }
                 val localResult = LocalAnswerEngine(toolRegistry).answer(text, localConversationContext)
