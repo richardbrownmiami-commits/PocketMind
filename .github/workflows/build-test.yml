@@ -39,7 +39,7 @@ jobs:
           gradle-version: 8.10.2
       # GitHub's Ubuntu image already provides cmdline-tools. Avoid the setup-android
       # action's legacy "tools" package: Google removed it, so sdkmanager exits 1.
-      - name: Install Android SDK platform, build tools, NDK and CMake
+      - name: Install Android SDK platform and build tools
         env:
           ANDROID_HOME: /usr/local/lib/android/sdk
           ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
@@ -56,7 +56,7 @@ jobs:
           "$SDKMANAGER" --install \
             "platform-tools" \
             "platforms;android-35" \
-            "build-tools;35.0.0" \
+            "build-tools;35.0.0"
       - name: Assemble debug APK and run JVM unit tests
         shell: bash
         run: |
