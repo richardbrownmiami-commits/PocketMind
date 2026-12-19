@@ -50,7 +50,7 @@ fun ChatScreen(viewModel: ChatViewModel) {
     val clipboard = LocalClipboardManager.current
     var draft by remember { mutableStateOf("") }
     var menuExpanded by remember { mutableStateOf(false) }
-    var dbSessionActive by remember { mutableStateOf(false) }
+    val dbSessionActive by viewModel.dbSessionActive.collectAsState()
     val listState = rememberLazyListState()
 
     LaunchedEffect(messages.size, sending) {
@@ -140,7 +140,7 @@ fun ChatScreen(viewModel: ChatViewModel) {
                 }
                 if (dbSessionActive) {
                     TextButton(
-                        onClick = { dbSessionActive = false },
+                        onClick = { viewModel.setDbSessionActive(false) },
                         modifier = Modifier.testTag("db_session_stop")
                     ) { Text("Stop") }
                 }
@@ -195,9 +195,9 @@ fun ChatScreen(viewModel: ChatViewModel) {
                         val text = draft.trim()
                         draft = ""
                         when {
-                            isDbSessionStopPhrase(text) -> dbSessionActive = false
+                            isDbSessionStopPhrase(text) -> viewModel.setDbSessionActive(false)
                             isDbSessionStartPhrase(text) -> {
-                                dbSessionActive = true
+                                viewModel.setDbSessionActive(true)
                                 viewModel.send(text)
                             }
                             else -> viewModel.send(text)
