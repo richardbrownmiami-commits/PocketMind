@@ -81,14 +81,15 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             try {
                 val toolRegistry = createToolRegistry(_dbSessionActive.value)
                 val parsedQuery = LocalQuestionParser().parse(text, localConversationContext)
-                if (parsedQuery != null && parsedQuery.kind != LocalIntentKind.CALCULATION && !_dbSessionActive.value) {
-                    // A phone-data query outside an active DB session is silently discarded:
-                    // do not persist it, query the database, or send it to an AI provider.
-                    localConversationContext = null
-                    _status.value = "Ready"
-                    return@launch
+                // Phone-data questions use the local database only while the DB session is active.
+                // With the session off, the exact same question continues through the normal AI path.
+                // Deterministic calculations remain local regardless of DB-session state.
+                val mayAnswerLocally = parsedQuery?.kind == LocalIntentKind.CALCULATION || _dbSessionActive.value
+                val localResult = if (mayAnswerLocally) {
+                    LocalAnswerEngine(toolRegistry).answer(text, localConversationContext)
+                } else {
+                    com.pocketmind.LocalEngineResult(handled = false)
                 }
-                val localResult = LocalAnswerEngine(toolRegistry).answer(text, localConversationContext)
                 if (localResult.handled) {
                     localConversationContext = localResult.nextContext
                     saveChatMessage("user", text)
