@@ -239,10 +239,16 @@ class LocalAnswerEngine(
             return "You have $count $qualifier$noun$dateLabel."
         }
         val shown = rows?.length() ?: 0
-        val names = (0 until shown).map { rows!!.getJSONObject(it).optString("contact", "Unknown caller") }
-        val people = names.take(4).joinToString(", ")
+        val descriptions = (0 until shown).map { index ->
+            val row = rows!!.getJSONObject(index)
+            val caller = row.optString("contact", "Unknown caller")
+            val category = row.optString("category", "Unknown caller")
+            val evidence = row.optString("evidence")
+            "$caller — $category" + if (evidence.isNotBlank()) " ($evidence)" else ""
+        }
+        val people = descriptions.take(4).joinToString("; ")
         val suffix = if (count > 4) " and ${count - 4} more" else ""
-        return "You have ${count} $typeLabel${if (count == 1) "" else "s"}$dateLabel: $people$suffix."
+        return "You have ${count} $typeLabel${if (count == 1) "" else "s"}$dateLabel: $people$suffix. Caller labels are on-device estimates, not verified identities."
     }
 
     private suspend fun answerSms(query: LocalIntent): String {
