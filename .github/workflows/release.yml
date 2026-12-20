@@ -39,7 +39,7 @@ jobs:
           "$SDKMANAGER" --install \
             "platform-tools" \
             "platforms;android-35" \
-            "build-tools;35.0.0" \
+            "build-tools;35.0.0"
 
       - name: Check release signing secrets and prepare keystore
         id: signing
@@ -78,7 +78,7 @@ jobs:
           for apk in "${apks[@]}"; do
             test -s "$apk"
             entries="$(unzip -Z1 "$apk")"
-            if grep -Eiq '(^|/)(pocketmind_engine\\.py|libpocketmind_micropython\\.so|micropython)' <<< "$entries"; then
+            if grep -Eiq '(^|/)(pocketmind_engine\.py|libpocketmind_micropython\.so|micropython)' <<< "$entries"; then
               echo "MicroPython content found in $apk"
               exit 1
             fi
@@ -86,7 +86,7 @@ jobs:
               echo "Unexpected native libraries found in $apk"
               exit 1
             fi
-            printf '%s\\n' "$entries" > "${apk##*/}.entries.txt"
+            printf '%s\n' "$entries" > "${apk##*/}.entries.txt"
           done
       - name: Verify APK signature
         if: steps.signing.outputs.available == 'true'
