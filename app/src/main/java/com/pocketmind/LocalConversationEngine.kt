@@ -195,7 +195,7 @@ class LocalAnswerEngine(
         return answerPlanned(query)
     }
 
-    /** Execute only a validated intent produced by the embedded Python planner. */
+    /** Execute a typed local intent produced by the Kotlin question parser. */
     suspend fun answerPlanned(query: LocalIntent): LocalEngineResult {
         return try {
             val response = when (query.kind) {
