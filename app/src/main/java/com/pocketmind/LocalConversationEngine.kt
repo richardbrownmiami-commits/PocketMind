@@ -57,7 +57,7 @@ class LocalQuestionParser {
         if (previous?.kind == LocalIntentKind.NOTIFICATIONS) {
             val appFollowUp = Regex("^(?:what about|how about)\\s+([a-z][a-z0-9 ._-]{1,35})[?.!]*$")
                 .matchEntire(normalized)
-            if (appFollowUp != null) {
+            if (appFollowUp != null && appFollowUp.groupValues[1].trim() !in datePhrases) {
                 return previous.copy(source = appFollowUp.groupValues[1].trim(), action = LocalQueryAction.LIST)
             }
             if (Regex("^(?:only\\s+)?(?:the\\s+)?unread(?:\\s+ones|\\s+notifications?)?[?.!]*$").matches(normalized)) {
