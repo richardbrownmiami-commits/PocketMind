@@ -1,7 +1,7 @@
 package com.pocketmind
 
-import androidx.test.core.app.ApplicationProvider
 import android.content.Context
+import androidx.test.core.app.ApplicationProvider
 import com.pocketmind.data.PocketMindDatabase
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -9,7 +9,10 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
+@RunWith(RobolectricTestRunner::class)
 class PocketMindLearningTest {
     private lateinit var database: PocketMindDatabase
     private lateinit var learning: PocketMindLearning
@@ -19,7 +22,9 @@ class PocketMindLearningTest {
         learning = PocketMindLearning(database.dao())
     }
 
-    @After fun tearDown() { database.close() }
+    @After fun tearDown() {
+        if (::database.isInitialized) database.close()
+    }
 
     @Test fun generalizesReadOnlyCallWording() = runBlocking {
         learning.learn("Show my missed calls today", LocalIntentKind.CALLS)
