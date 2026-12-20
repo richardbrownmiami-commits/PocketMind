@@ -59,6 +59,7 @@ data class AlarmEntity(
 )
 
 data class SummaryGroup(val label: String, val count: Int)
+data class ImportanceCountGroup(val label: String, val count: Int)
 data class SmsSummaryGroup(val category: String, val sender: String, val count: Int)
 data class CallSummaryGroup(val category: String, val caller: String, val count: Int)
 data class ActivitySummary(
@@ -211,6 +212,38 @@ interface PocketMindDao {
     @Query("SELECT EXISTS(SELECT 1 FROM notifications WHERE packageName = :packageName AND receivedAt = :receivedAt AND title = :title AND body = :body)") suspend fun hasNotification(packageName: String, receivedAt: Long, title: String, body: String): Boolean
     @Query("UPDATE notifications SET isRead = 1 WHERE id = :id") suspend fun markNotificationRead(id: Long)
     @Query("UPDATE sms SET isRead = 1 WHERE id = :id") suspend fun markSmsRead(id: Long)
+
+    @Query("""
+        SELECT appName AS label, COUNT(*) AS count FROM notifications
+        WHERE receivedAt >= :since AND receivedAt <= :until AND (
+            lower(title || ' ' || body) LIKE '%otp%' OR lower(title || ' ' || body) LIKE '%one time password%'
+            OR lower(title || ' ' || body) LIKE '%verification code%' OR lower(title || ' ' || body) LIKE '%security code%'
+            OR lower(title || ' ' || body) LIKE '%important%' OR lower(title || ' ' || body) LIKE '%urgent%'
+            OR lower(title || ' ' || body) LIKE '%call me%' OR lower(title || ' ' || body) LIKE '%please call%'
+            OR lower(title || ' ' || body) LIKE '%emergency%' OR lower(title || ' ' || body) LIKE '%asap%'
+            OR lower(title || ' ' || body) LIKE '%payment%' OR lower(title || ' ' || body) LIKE '%transaction%'
+            OR lower(title || ' ' || body) LIKE '%debited%' OR lower(title || ' ' || body) LIKE '%credited%'
+            OR lower(title || ' ' || body) LIKE '%bank%' OR lower(title || ' ' || body) LIKE '%fraud%'
+            OR lower(title || ' ' || body) LIKE '%suspicious%' OR lower(title || ' ' || body) LIKE '%action required%'
+            OR lower(title || ' ' || body) LIKE '%account blocked%'
+        )
+        GROUP BY appName ORDER BY count DESC, label COLLATE NOCASE
+    """)
+    suspend fun importantNotificationCounts(since: Long, until: Long): List<ImportanceCountGroup>
+    @Query("""
+        SELECT COALESCE(NULLIF(contactName, ''), address) AS label, COUNT(*) AS count FROM sms
+        WHERE receivedAt >= :since AND receivedAt <= :until AND (
+            lower(body) LIKE '%otp%' OR lower(body) LIKE '%one time password%' OR lower(body) LIKE '%verification code%'
+            OR lower(body) LIKE '%security code%' OR lower(body) LIKE '%important%' OR lower(body) LIKE '%urgent%'
+            OR lower(body) LIKE '%call me%' OR lower(body) LIKE '%please call%' OR lower(body) LIKE '%emergency%'
+            OR lower(body) LIKE '%asap%' OR lower(body) LIKE '%payment%' OR lower(body) LIKE '%transaction%'
+            OR lower(body) LIKE '%debited%' OR lower(body) LIKE '%credited%' OR lower(body) LIKE '%bank%'
+            OR lower(body) LIKE '%fraud%' OR lower(body) LIKE '%suspicious%' OR lower(body) LIKE '%action required%'
+            OR lower(body) LIKE '%account blocked%'
+        )
+        GROUP BY label ORDER BY count DESC, label COLLATE NOCASE
+    """)
+    suspend fun importantSmsCounts(since: Long, until: Long): List<ImportanceCountGroup>
 
     @Query("SELECT * FROM notifications WHERE receivedAt >= :since AND receivedAt <= :until ORDER BY receivedAt DESC LIMIT 500")
     suspend fun notificationsForImportance(since: Long, until: Long): List<NotificationEntity>
