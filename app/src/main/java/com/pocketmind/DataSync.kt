@@ -150,15 +150,25 @@ class DataSync(
                         val number = if (rows.isNull(address)) "" else rows.getString(address).orEmpty()
                         val safeBody = CaptureSanitizer.safeText(if (rows.isNull(body)) "" else rows.getString(body), 4000)
                         val received = if (rows.isNull(date)) 0L else rows.getLong(date)
+                        val providerRead = if (read >= 0 && !rows.isNull(read)) rows.getInt(read) != 0 else null
                         if (number.isNotBlank() && safeBody.isNotBlank() && !dao.hasSms(number, received, safeBody)) {
                             dao.insertSms(SmsEntity(address = number.take(200), contactName = contact(number), body = safeBody, receivedAt = received,
                                 messageType = if (type >= 0 && !rows.isNull(type)) rows.getInt(type) else 1,
-                                isRead = read >= 0 && !rows.isNull(read) && rows.getInt(read) != 0))
+                                isRead = providerRead ?: false))
                             smsImported++
                         } else if (number.isNotBlank() && received > 0L) {
                             val stored = dao.findSmsByAddressAndDate(number, received)
-                            if (stored != null && stored.contactName == null) contact(number)?.let {
-                                dao.updateSms(stored.copy(contactName = it)); contacts[number] = it
+                            if (stored != null) {
+                                var updated = stored
+                                // Sync Android's read promotion, but never undo a local mark-as-read.
+                                if (providerRead == true && !stored.isRead) updated = updated.copy(isRead = true)
+                                if (updated.contactName == null) {
+                                    contact(number)?.let { resolved ->
+                                        updated = updated.copy(contactName = resolved)
+                                        contacts[number] = resolved
+                                    }
+                                }
+                                if (updated != stored) dao.updateSms(updated)
                             }
                         }
                     }
