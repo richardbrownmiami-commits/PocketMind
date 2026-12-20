@@ -203,6 +203,11 @@ fun ChatScreen(viewModel: ChatViewModel) {
                         onClick = { viewModel.setDbSessionActive(false) },
                         modifier = Modifier.testTag("db_session_stop")
                     ) { Text("Stop") }
+                } else {
+                    TextButton(
+                        onClick = { viewModel.setDbSessionActive(true) },
+                        modifier = Modifier.testTag("db_session_start")
+                    ) { Text("Start") }
                 }
                 if (dbSessionActive) {
                     TextButton(
