@@ -204,10 +204,12 @@ fun ChatScreen(viewModel: ChatViewModel) {
                         modifier = Modifier.testTag("db_session_stop")
                     ) { Text("Stop") }
                 }
-                TextButton(
-                    onClick = { summaryOpen = true; viewModel.loadSummary(summaryPeriod) },
-                    modifier = Modifier.testTag("activity_summary_button")
-                ) { Text("Summary") }
+                if (dbSessionActive) {
+                    TextButton(
+                        onClick = { summaryOpen = true; viewModel.loadSummary(summaryPeriod) },
+                        modifier = Modifier.testTag("activity_summary_button")
+                    ) { Text("Summary") }
+                }
             }
             Text(
                 "Session test phrases — tap to load, then Send:",
