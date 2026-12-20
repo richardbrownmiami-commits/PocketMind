@@ -9,6 +9,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -36,7 +39,39 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import org.json.JSONObject
+import com.pocketmind.data.SummaryPeriod
+
+
+@Composable
+private fun StructuredEventMessage(payload: String) {
+    val data = remember(payload) { runCatching { JSONObject(payload) }.getOrNull() }
+    if (data == null) { Text("This activity response could not be displayed."); return }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(data.optString("title"), style = MaterialTheme.typography.titleSmall)
+        Text(data.optString("summary"), style = MaterialTheme.typography.bodyMedium)
+        Text(data.optString("period"), style = MaterialTheme.typography.labelSmall)
+        val events = data.optJSONArray("events")
+        for (index in 0 until (events?.length() ?: 0)) {
+            val event = events!!.optJSONObject(index) ?: continue
+            Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(event.optString("title"), style = MaterialTheme.typography.titleSmall)
+                    Text(event.optString("status"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                    Text(event.optString("timestamp"), style = MaterialTheme.typography.bodySmall)
+                    event.optString("detail").takeIf { it.isNotBlank() }?.let {
+                        SelectionContainer { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                    }
+                }
+            }
+        }
+    }
+}
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -49,7 +84,22 @@ fun ChatScreen(viewModel: ChatViewModel) {
     val clipboard = LocalClipboardManager.current
     var draft by remember { mutableStateOf("") }
     var menuExpanded by remember { mutableStateOf(false) }
+    val dbSessionActive by viewModel.dbSessionActive.collectAsState()
+    val summary by viewModel.summary.collectAsState()
+    val summaryLoading by viewModel.summaryLoading.collectAsState()
+    val summaryError by viewModel.summaryError.collectAsState()
+    val summaryPeriod by viewModel.summaryPeriod.collectAsState()
+    val importantButtonMessageId by viewModel.importantButtonMessageId.collectAsState()
+    val importantButtonKind by viewModel.importantButtonKind.collectAsState()
+    val importantMessages by viewModel.importantMessages.collectAsState()
+    val importantMessagesLoading by viewModel.importantMessagesLoading.collectAsState()
+    var importantDialogOpen by remember { mutableStateOf(false) }
+    var summaryOpen by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
+
+    LaunchedEffect(dbSessionActive) {
+        if (!dbSessionActive) importantDialogOpen = false
+    }
 
     LaunchedEffect(messages.size, sending) {
         if (messages.isNotEmpty()) listState.animateScrollToItem(messages.lastIndex)
@@ -103,7 +153,19 @@ fun ChatScreen(viewModel: ChatViewModel) {
                         ) {
                             Column(Modifier.padding(12.dp)) {
                                 Text(if (isUser) "You" else "PocketMind", style = MaterialTheme.typography.labelMedium)
-                                SelectionContainer { Text(message.content, style = MaterialTheme.typography.bodyLarge) }
+                                if (!isUser && message.content.startsWith("PM_EVENT_V1:")) {
+                                    StructuredEventMessage(message.content.removePrefix("PM_EVENT_V1:"))
+                                } else {
+                                    SelectionContainer { Text(message.content, style = MaterialTheme.typography.bodyLarge) }
+                                }
+                                if (!isUser && dbSessionActive && message.id == importantButtonMessageId &&
+                                    importantButtonKind in setOf(com.pocketmind.LocalIntentKind.NOTIFICATIONS, com.pocketmind.LocalIntentKind.SMS)
+                                ) {
+                                    TextButton(
+                                        onClick = { importantDialogOpen = true; viewModel.loadImportantMessages() },
+                                        modifier = Modifier.testTag("important_messages_button")
+                                    ) { Text("Important messages · 24h") }
+                                }
                             }
                         }
                     }
@@ -116,6 +178,65 @@ fun ChatScreen(viewModel: ChatViewModel) {
             Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(status, modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onErrorContainer)
                 TextButton(onClick = viewModel::retry, modifier = Modifier.testTag("chat_retry")) { Text("Retry") }
+            }
+        }
+        Column(Modifier.fillMaxWidth()) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Surface(
+                    color = if (dbSessionActive) Color(0xFF238636) else Color(0xFFB42318),
+                    shape = RoundedCornerShape(50),
+                    modifier = Modifier.testTag(if (dbSessionActive) "db_session_active" else "db_session_stopped")
+                ) {
+                    Text(
+                        if (dbSessionActive) "DB ACTIVE" else "DB STOPPED",
+                        color = Color.White,
+                        style = MaterialTheme.typography.labelMedium,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                    )
+                }
+                if (dbSessionActive) {
+                    TextButton(
+                        onClick = { viewModel.setDbSessionActive(false) },
+                        modifier = Modifier.testTag("db_session_stop")
+                    ) { Text("Stop") }
+                }
+                TextButton(
+                    onClick = { summaryOpen = true; viewModel.loadSummary(summaryPeriod) },
+                    modifier = Modifier.testTag("activity_summary_button")
+                ) { Text("Summary") }
+            }
+            Text(
+                "Session test phrases — tap to load, then Send:",
+                style = MaterialTheme.typography.labelSmall,
+                modifier = Modifier.padding(start = 12.dp, top = 2.dp)
+            )
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                listOf("Show me notifications", "Tell me last calls").forEachIndexed { index, sample ->
+                    AssistChip(
+                        onClick = { draft = sample },
+                        label = { Text(sample) },
+                        modifier = Modifier.testTag("db_session_sample_$index")
+                    )
+                }
+            }
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
+                AssistChip(
+                    onClick = { draft = "Check the latest text I received" },
+                    label = { Text("Check latest text") },
+                    modifier = Modifier.testTag("db_session_sample_2")
+                )
+                AssistChip(
+                    onClick = { draft = "Stop DB session" },
+                    label = { Text("Stop DB session") },
+                    modifier = Modifier.testTag("db_session_stop_sample")
+                )
             }
         }
         Surface(tonalElevation = 2.dp) {
@@ -134,12 +255,108 @@ fun ChatScreen(viewModel: ChatViewModel) {
                     enabled = !sending
                 )
                 Button(
-                    onClick = { val text = draft; draft = ""; viewModel.send(text) },
+                    onClick = {
+                        val text = draft.trim()
+                        draft = ""
+                        when {
+                            isDbSessionStopPhrase(text) -> viewModel.setDbSessionActive(false)
+                            isDbSessionStartPhrase(text) -> {
+                                viewModel.setDbSessionActive(true)
+                                viewModel.send(text)
+                            }
+                            else -> viewModel.send(text)
+                        }
+                    },
                     enabled = !sending && draft.isNotBlank(),
                     modifier = Modifier.testTag("chat_send")
                 ) { Text("Send") }
             }
         }
+    }
+
+    if (importantDialogOpen) {
+        AlertDialog(
+            onDismissRequest = { importantDialogOpen = false },
+            title = { Text("Important messages · last 24 hours") },
+            text = {
+                Column(
+                    Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (importantMessagesLoading) Text("Checking recent messages…")
+                    importantMessages?.let { snapshot ->
+                        Text("${snapshot.totalMatches} important ${snapshot.kind.lowercase()} found")
+                        if (snapshot.groups.isEmpty()) Text("No matching important messages in the last 24 hours.")
+                        snapshot.groups.forEach { group ->
+                            Text("${group.label} · ${group.count}", style = MaterialTheme.typography.titleSmall)
+                        }
+                        snapshot.items.forEach { item ->
+                            Text(item.group, style = MaterialTheme.typography.labelMedium)
+                            Text(highlightImportantText(item.body, item.keywords), style = MaterialTheme.typography.bodyMedium)
+                        }
+                        if (snapshot.totalMatches > snapshot.items.size) Text("Showing the latest ${snapshot.items.size} matches.")
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { importantDialogOpen = false }) { Text("Close") } }
+        )
+    }
+
+    if (summaryOpen) {
+        AlertDialog(
+            onDismissRequest = { summaryOpen = false },
+            title = { Text("Activity summary") },
+            text = {
+                Column(
+                    Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
+                        listOf(
+                            listOf(SummaryPeriod.LAST_2_HOURS, SummaryPeriod.LAST_5_HOURS),
+                            listOf(SummaryPeriod.TODAY, SummaryPeriod.YESTERDAY)
+                        ).forEach { rowPeriods ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                rowPeriods.forEach { period ->
+                                    TextButton(
+                                        onClick = { viewModel.loadSummary(period) },
+                                        modifier = Modifier.testTag("summary_period_${period.name.lowercase()}")
+                                    ) {
+                                        Text(if (summaryPeriod == period) "• ${period.title}" else period.title)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if (summaryLoading) Text("Loading summary…")
+                    summaryError?.let { Text("Summary unavailable: $it", color = MaterialTheme.colorScheme.error) }
+                    summary?.let { data ->
+                        Text("Notifications — ${data.notificationTotal}", style = MaterialTheme.typography.titleSmall)
+                        if (data.notificationsByApp.isEmpty()) Text("No notifications")
+                        data.notificationsByApp.forEach { Text("• ${it.label}: ${it.count}") }
+
+                        Text("SMS — ${data.smsTotal}", style = MaterialTheme.typography.titleSmall)
+                        if (data.smsByCategoryAndSender.isEmpty()) Text("No SMS")
+                        data.smsByCategoryAndSender.groupBy { it.category }.forEach { (category, rows) ->
+                            Text("$category")
+                            rows.forEach { Text("• ${it.sender}: ${it.count}") }
+                        }
+
+                        Text("Calls — ${data.callsTotal}", style = MaterialTheme.typography.titleSmall)
+                        if (data.callsByTypeAndCaller.isEmpty()) Text("No calls")
+                        data.callsByTypeAndCaller.groupBy { it.category }.forEach { (category, rows) ->
+                            Text("$category")
+                            rows.forEach { Text("• ${it.caller}: ${it.count}") }
+                        }
+
+                        Text("Alarms: ${data.alarms}")
+                        Text("Reminders: ${data.reminders}")
+                        Text("Notes / Memory: ${data.memories}")
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { summaryOpen = false }) { Text("Close") } }
+        )
     }
 
     confirmation?.let { prompt ->
@@ -151,4 +368,34 @@ fun ChatScreen(viewModel: ChatViewModel) {
             dismissButton = { TextButton(onClick = { viewModel.resolveConfirmation(false) }) { Text("Deny") } }
         )
     }
+}
+
+private fun highlightImportantText(text: String, keywords: List<String>): AnnotatedString = buildAnnotatedString {
+    val ranges = keywords.flatMap { keyword ->
+        Regex(Regex.escape(keyword), RegexOption.IGNORE_CASE).findAll(text).map { it.range }
+    }.sortedBy { it.first }
+    var cursor = 0
+    ranges.forEach { range ->
+        if (range.first >= cursor) {
+            append(text.substring(cursor, range.first))
+            withStyle(SpanStyle(background = Color(0xFFFFE08A), color = Color(0xFF3D2B00))) {
+                append(text.substring(range.first, range.last + 1))
+            }
+            cursor = range.last + 1
+        }
+    }
+    if (cursor < text.length) append(text.substring(cursor))
+}
+
+private fun isDbSessionStartPhrase(text: String): Boolean {
+    val normalized = text.lowercase().replace(Regex("\\s+"), " ").trim()
+    val actionAtStart = Regex("^(?:please\\s+)?(?:check|tell\\s+me|show(?:\\s+me)?|find|list|read)\\b")
+    val localDataEvent = Regex("\\b(?:notifications?|sms|texts?|text\\s+messages?|messages?|calls?|call\\s+history|call\\s+log|reminders?|alarms?)\\b")
+    return actionAtStart.containsMatchIn(normalized) && localDataEvent.containsMatchIn(normalized)
+}
+
+private fun isDbSessionStopPhrase(text: String): Boolean {
+    val normalized = text.lowercase().replace(Regex("\\s+"), " ").trim()
+    return normalized.matches(Regex("(?:stop|end|deactivate)(?: the)? (?:db|database)(?: query)? session[.!?]*")) ||
+        normalized.matches(Regex("stop (?:db|database)[.!?]*"))
 }
