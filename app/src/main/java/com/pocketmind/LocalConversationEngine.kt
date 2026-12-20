@@ -158,7 +158,14 @@ class LocalQuestionParser {
             kind = kind,
             datePhrase = date,
             contact = contact,
-            callType = if (kind == LocalIntentKind.CALLS && missed) android.provider.CallLog.Calls.MISSED_TYPE else null,
+            callType = if (kind != LocalIntentKind.CALLS) null else when {
+                missed -> android.provider.CallLog.Calls.MISSED_TYPE
+                Regex("\\b(?:rejected|declined)\\b").containsMatchIn(normalized) -> android.provider.CallLog.Calls.REJECTED_TYPE
+                Regex("\\bblocked\\b").containsMatchIn(normalized) -> android.provider.CallLog.Calls.BLOCKED_TYPE
+                Regex("\\b(?:received|incoming|answered)\\b").containsMatchIn(normalized) -> android.provider.CallLog.Calls.INCOMING_TYPE
+                Regex("\\b(?:outgoing|dialled|dialed|placed)\\b").containsMatchIn(normalized) -> android.provider.CallLog.Calls.OUTGOING_TYPE
+                else -> null
+            },
             source = source,
             unreadOnly = Regex("\\bunread\\b|\\bnot read\\b|\\bhaven't read\\b|\\bhave not read\\b").containsMatchIn(normalized),
             action = action,
