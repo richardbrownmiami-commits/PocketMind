@@ -175,6 +175,7 @@ object LocalTimeParser {
         "sunday" to DayOfWeek.SUNDAY
     )
     private val durationPattern = Regex("^in (\\d{1,6}) minutes?$")
+    private val futureDurationPattern = Regex("^in (\\d{1,6}) (minutes?|hours?)$")
     private val pastHoursPattern = Regex("^(?:last|past) (\\d{1,4}) hours?$")
     private val pastMinutesPattern = Regex("^(?:last|past) (\\d{1,5}) minutes?$")
     private val pastDaysPattern = Regex("^(?:last|past) (\\d{1,5}) days?$")
@@ -293,6 +294,18 @@ object LocalTimeParser {
                 today.with(TemporalAdjusters.next(weekday))
             }
             return day(target)
+        }
+        futureDurationPattern.matchEntire(phrase)?.let { match ->
+            val amount = match.groupValues[1].toLong()
+            val unit = match.groupValues[2]
+            val duration = if (unit.startsWith("hour")) {
+                require(amount in 1..8760) { "Hours must be between 1 and 8760" }
+                Duration.ofHours(amount)
+            } else {
+                require(amount in 1..525600) { "Minutes must be between 1 and 525600" }
+                Duration.ofMinutes(amount)
+            }
+            return instantRange(clock.instant().plus(duration))
         }
         durationPattern.matchEntire(phrase)?.let { match ->
             val minutes = match.groupValues[1].toLong()
