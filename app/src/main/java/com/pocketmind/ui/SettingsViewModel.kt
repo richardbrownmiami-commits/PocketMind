@@ -19,7 +19,7 @@ import org.json.JSONObject
 
 data class SettingsUiState(
     val provider: ProviderKind = ProviderKind.OPENROUTER, val apiKey: String = "", val model: String = "",
-    val baseUrl: String = ProviderKind.OPENROUTER.endpoint, val revealKey: Boolean = false,
+    val baseUrl: String = ProviderKind.OPENROUTER.endpoint, val customBaseUrl: String = "", val customApiKey: String = "", val revealKey: Boolean = false,
     val fallbackEnabled: Boolean = true, val fallbackProvider: ProviderKind = ProviderKind.GROQ,
     val fallbackApiKey: String = "", val fallbackModel: String = "",
     val fallbackBaseUrl: String = ProviderKind.GROQ.endpoint,
@@ -57,6 +57,8 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                 }
             },
             baseUrl = prefs.getString("base_url", provider.endpoint).orEmpty().ifBlank { provider.endpoint },
+            customBaseUrl = prefs.getString("custom_base_url", if (provider == ProviderKind.CUSTOM) prefs.getString("base_url", "").orEmpty() else "").orEmpty(),
+            customApiKey = runCatching { keyStore.read("custom") ?: if (provider == ProviderKind.CUSTOM) keyStore.read("primary") else null }.getOrNull().orEmpty(),
             fallbackEnabled = prefs.getBoolean("fallback_enabled", true), fallbackProvider = fallback,
             fallbackApiKey = runCatching { keyStore.read("fallback") }.getOrNull().orEmpty(),
             fallbackModel = prefs.getString("fallback_model", "").orEmpty(),
@@ -72,16 +74,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     fun edit(change: (SettingsUiState) -> SettingsUiState) { _state.value = change(_state.value) }
 
-    fun selectProvider(provider: ProviderKind) {
-        val key = when (provider) {
-            ProviderKind.GEMINI -> _state.value.geminiApiKey
-            ProviderKind.GROQ -> _state.value.groqApiKey
-            ProviderKind.OPENROUTER -> _state.value.openrouterApiKey
-            ProviderKind.OPENAI -> _state.value.openaiApiKey
-            ProviderKind.CUSTOM -> _state.value.apiKey
-        }
-        edit { it.copy(provider = provider, apiKey = key, baseUrl = provider.endpoint) }
-    }
+    fun selectProvider(provider: ProviderKind) { edit { selectProviderState(it, provider) } }
 
     fun selectFallbackProvider(provider: ProviderKind) {
         edit { it.copy(fallbackProvider = provider, fallbackBaseUrl = provider.endpoint) }
@@ -93,18 +86,18 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             if (s.apiKey.isNotBlank() && s.model.isNotBlank()) ProviderConfig(s.provider, s.baseUrl, s.model, s.apiKey).validated()
             if (s.fallbackEnabled && s.fallbackApiKey.isNotBlank() && s.fallbackModel.isNotBlank()) ProviderConfig(s.fallbackProvider, s.fallbackBaseUrl, s.fallbackModel, s.fallbackApiKey).validated()
             check(prefs.edit().putString("provider", s.provider.name).putString("model", s.model.trim())
-                .putString("base_url", s.baseUrl.trim()).putBoolean("fallback_enabled", s.fallbackEnabled)
+                .putString("base_url", s.baseUrl.trim()).putString("custom_base_url", s.customBaseUrl.trim()).putBoolean("fallback_enabled", s.fallbackEnabled)
                 .putString("fallback_provider", s.fallbackProvider.name).putString("fallback_model", s.fallbackModel.trim())
                 .putString("fallback_base_url", s.fallbackBaseUrl.trim()).putString("web_search_provider", s.webSearchProvider)
                 .putBoolean("block_private_data", s.blockPrivateData).putBoolean("redact_personal_data", s.redactPersonalData).commit())
             saveKey("gemini", s.geminiApiKey); saveKey("groq", s.groqApiKey)
-            saveKey("openrouter", s.openrouterApiKey); saveKey("openai", s.openaiApiKey)
+            saveKey("openrouter", s.openrouterApiKey); saveKey("openai", s.openaiApiKey); saveKey("custom", s.customApiKey)
             val selectedKey = when (s.provider) {
                 ProviderKind.GEMINI -> s.geminiApiKey
                 ProviderKind.GROQ -> s.groqApiKey
                 ProviderKind.OPENROUTER -> s.openrouterApiKey
                 ProviderKind.OPENAI -> s.openaiApiKey
-                ProviderKind.CUSTOM -> s.apiKey
+                ProviderKind.CUSTOM -> s.customApiKey
             }
             if (selectedKey.isBlank()) keyStore.delete("primary") else keyStore.save("primary", selectedKey.trim())
             if (s.fallbackApiKey.isBlank()) keyStore.delete("fallback") else keyStore.save("fallback", s.fallbackApiKey.trim())
@@ -167,4 +160,19 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             }
         }
     }
+}
+
+internal fun selectProviderState(state: SettingsUiState, provider: ProviderKind): SettingsUiState {
+    val key = when (provider) {
+        ProviderKind.GEMINI -> state.geminiApiKey
+        ProviderKind.GROQ -> state.groqApiKey
+        ProviderKind.OPENROUTER -> state.openrouterApiKey
+        ProviderKind.OPENAI -> state.openaiApiKey
+        ProviderKind.CUSTOM -> state.customApiKey
+    }
+    return state.copy(
+        provider = provider,
+        apiKey = key,
+        baseUrl = if (provider == ProviderKind.CUSTOM) state.customBaseUrl else provider.endpoint
+    )
 }
