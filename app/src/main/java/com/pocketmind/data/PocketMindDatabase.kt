@@ -173,7 +173,7 @@ interface PocketMindDao {
     @Query("SELECT COUNT(*) FROM calls") suspend fun countCalls(): Int
     @Query("SELECT DISTINCT contactName FROM calls WHERE contactName IS NOT NULL AND TRIM(contactName) != '' ORDER BY contactName COLLATE NOCASE LIMIT 500") suspend fun distinctCallContactNames(): List<String>
     @Query("""
-        SELECT COALESCE(NULLIF(contactName, ''), number) AS caller, callType, COUNT(*) AS count, MAX(date) AS latestDate
+        SELECT COALESCE(NULLIF(contactName, ''), 'Unknown caller') AS caller, callType, COUNT(*) AS count, MAX(date) AS latestDate
         FROM calls
         WHERE (:type IS NULL OR callType = :type)
           AND (:contact IS NULL OR contactName LIKE '%' || :contact || '%' OR number LIKE '%' || :contact || '%')
