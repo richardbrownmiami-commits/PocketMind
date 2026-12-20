@@ -171,7 +171,7 @@ interface PocketMindDao {
     @Query("SELECT COUNT(*) FROM sms") suspend fun countSms(): Int
     @Query("SELECT COUNT(*) FROM sms WHERE isRead = 0") suspend fun countUnreadSms(): Int
     @Query("SELECT COUNT(*) FROM calls") suspend fun countCalls(): Int
-    @Query("SELECT DISTINCT contactName FROM calls WHERE contactName IS NOT NULL AND TRIM(contactName) != '' ORDER BY contactName COLLATE NOCASE LIMIT 500") suspend fun distinctCallContactNames(): List<String>
+    @Query("SELECT DISTINCT contactName FROM calls WHERE contactName IS NOT NULL AND TRIM(contactName) != '' ORDER BY contactName COLLATE NOCASE") suspend fun distinctCallContactNames(): List<String>
     @Query("""
         SELECT COALESCE(NULLIF(contactName, ''), 'Unknown caller') AS caller, callType, COUNT(*) AS count, MAX(date) AS latestDate
         FROM calls
