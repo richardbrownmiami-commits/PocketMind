@@ -10,6 +10,8 @@ import com.pocketmind.EncryptedProviderKeyStore
 import com.pocketmind.LocalAnswerEngine
 import com.pocketmind.LocalConversationResponder
 import com.pocketmind.LocalIntent
+import com.pocketmind.LocalIntentKind
+import com.pocketmind.LocalQuestionParser
 import com.pocketmind.PocketMindLearning
 import com.pocketmind.ProviderClient
 import com.pocketmind.ProviderConfig
@@ -18,14 +20,25 @@ import com.pocketmind.ReminderAlarmScheduler
 import com.pocketmind.ToolRegistry
 import com.pocketmind.WebToolService
 import com.pocketmind.data.ChatMessageEntity
+import com.pocketmind.data.NotificationEntity
+import com.pocketmind.data.SmsEntity
+import com.pocketmind.data.ImportanceCountGroup
+import com.pocketmind.data.ActivitySummary
+import com.pocketmind.data.SummaryPeriod
+import java.util.Calendar
 import com.pocketmind.data.PocketMindDatabase
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
+
+data class ImportantMessageGroup(val label: String, val count: Int)
+data class ImportantMessageItem(val group: String, val body: String, val receivedAt: Long, val keywords: List<String>)
+data class ImportantMessagesSnapshot(val kind: String, val totalMatches: Int, val groups: List<ImportantMessageGroup>, val items: List<ImportantMessageItem>)
 
 class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private val appContext: Application = application
@@ -45,10 +58,93 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private var confirmationResult: CompletableDeferred<Boolean>? = null
     private var lastFailedMessage: String? = null
     private var localConversationContext: LocalIntent? = null
+    private val _dbSessionActive = MutableStateFlow(false)
+    val dbSessionActive: StateFlow<Boolean> = _dbSessionActive.asStateFlow()
+    private val _summary = MutableStateFlow<ActivitySummary?>(null)
+    val summary: StateFlow<ActivitySummary?> = _summary.asStateFlow()
+    private val _summaryLoading = MutableStateFlow(false)
+    val summaryLoading: StateFlow<Boolean> = _summaryLoading.asStateFlow()
+    private val _summaryError = MutableStateFlow<String?>(null)
+    val summaryError: StateFlow<String?> = _summaryError.asStateFlow()
+    private val _importantButtonMessageId = MutableStateFlow<Long?>(null)
+    val importantButtonMessageId: StateFlow<Long?> = _importantButtonMessageId.asStateFlow()
+    private val _importantButtonKind = MutableStateFlow<LocalIntentKind?>(null)
+    val importantButtonKind: StateFlow<LocalIntentKind?> = _importantButtonKind.asStateFlow()
+    private val _importantMessages = MutableStateFlow<ImportantMessagesSnapshot?>(null)
+    val importantMessages: StateFlow<ImportantMessagesSnapshot?> = _importantMessages.asStateFlow()
+    private val _importantMessagesLoading = MutableStateFlow(false)
+    val importantMessagesLoading: StateFlow<Boolean> = _importantMessagesLoading.asStateFlow()
+    private val _summaryPeriod = MutableStateFlow(SummaryPeriod.TODAY)
+    val summaryPeriod: StateFlow<SummaryPeriod> = _summaryPeriod.asStateFlow()
+
+    fun loadSummary(period: SummaryPeriod = _summaryPeriod.value) {
+        _summaryPeriod.value = period
+        viewModelScope.launch {
+            _summaryLoading.value = true
+            _summaryError.value = null
+            try {
+                val now = System.currentTimeMillis()
+                val bounds = when (period) {
+                    SummaryPeriod.LAST_2_HOURS -> (now - 2L * 60L * 60L * 1000L) to (now + 1L)
+                    SummaryPeriod.LAST_5_HOURS -> (now - 5L * 60L * 60L * 1000L) to (now + 1L)
+                    SummaryPeriod.TODAY -> {
+                        val start = Calendar.getInstance().apply {
+                            set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0)
+                            set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+                        }
+                        start.timeInMillis to (now + 1L)
+                    }
+                    SummaryPeriod.YESTERDAY -> {
+                        val end = Calendar.getInstance().apply {
+                            set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0)
+                            set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+                        }
+                        val start = (end.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, -1) }
+                        start.timeInMillis to end.timeInMillis
+                    }
+                }
+                val since = bounds.first
+                val until = bounds.second
+                _summary.value = ActivitySummary(
+                    startMillis = since, endMillis = until,
+                    notificationTotal = dao.summaryNotificationCount(since, until),
+                    notificationsByApp = dao.summaryNotificationsByApp(since, until),
+                    smsTotal = dao.summarySmsCount(since, until),
+                    smsByCategoryAndSender = dao.summarySmsByCategoryAndSender(since, until),
+                    callsTotal = dao.summaryCallCount(since, until),
+                    callsByTypeAndCaller = dao.summaryCallsByTypeAndCaller(since, until),
+                    alarms = dao.summaryAlarmCount(since, until),
+                    reminders = dao.summaryReminderCount(since, until),
+                    memories = dao.summaryMemoryCount(since, until)
+                )
+            } catch (e: Exception) {
+                _summaryError.value = e.message ?: "Unable to load summary"
+            } finally {
+                _summaryLoading.value = false
+            }
+        }
+    }
+    fun setDbSessionActive(active: Boolean) {
+        val wasActive = _dbSessionActive.value
+        _dbSessionActive.value = active
+        if (!active) {
+            localConversationContext = null
+            _importantButtonMessageId.value = null
+            _importantButtonKind.value = null
+            _importantMessages.value = null
+        } else if (!wasActive) {
+            // Import device history once when the session starts, never inside a chat query.
+            // Provider/contacts lookups can be slow on some Android devices, so keep this off
+            // the request path and let local Room reads return immediately.
+            viewModelScope.launch(Dispatchers.IO) {
+                runCatching { DataSync(appContext, dao).sync("db_session_started") }
+            }
+        }
+    }
 
     init {
         viewModelScope.launch {
-            // Scrub legacy chat rows in bounded pages before showing or forwarding them.
+            // Scrub all legacy history in bounded pages before exposing it to the UI or providers.
             var beforeId = Long.MAX_VALUE
             while (true) {
                 val batch = dao.chatMessagesBefore(beforeId, 100)
@@ -72,32 +168,50 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             _error.value = false
             _status.value = "Preparing request…"
             try {
-                val toolRegistry = createToolRegistry()
-                // Handle supported local reads and calculations with the Kotlin engine first.
-                // No embedded scripting runtime is required; unsupported requests continue to the provider agent.
-                val answerEngine = LocalAnswerEngine(toolRegistry)
+                val dbSessionEnabled = _dbSessionActive.value
+                _importantButtonMessageId.value = null
+                _importantButtonKind.value = null
+                _importantMessages.value = null
+                // Notification follow-up context is deliberately unavailable in normal chat.
+                // Only an active DB session may continue a prior notification lookup.
+                val notificationContext = localConversationContext
+                    ?.takeIf { dbSessionEnabled && it.kind == LocalIntentKind.NOTIFICATIONS }
+                val toolRegistry = createToolRegistry(dbSessionEnabled)
+                val parsedQuery = LocalQuestionParser().parse(text, notificationContext)
                 val learning = PocketMindLearning(dao)
-                val localResult = answerEngine.answer(text, localConversationContext)
+                // Phone-data questions and their follow-ups use the local DB only while enabled.
+                // Calculations remain local regardless of DB-session state.
+                val mayAnswerLocally = parsedQuery?.kind == LocalIntentKind.CALCULATION || dbSessionEnabled
+                val localResult = if (mayAnswerLocally) {
+                    LocalAnswerEngine(toolRegistry).answer(text, notificationContext)
+                } else {
+                    com.pocketmind.LocalEngineResult(handled = false)
+                }
                 if (localResult.handled) {
                     localResult.nextContext?.let { learning.learn(text, it.kind) }
                     localConversationContext = localResult.nextContext
                     saveChatMessage("user", text)
-                    saveChatMessage("assistant", localResult.response.orEmpty())
+                    val assistantMessageId = saveChatMessage("assistant", localResult.response.orEmpty())
+                    if (dbSessionEnabled && parsedQuery?.kind in setOf(LocalIntentKind.NOTIFICATIONS, LocalIntentKind.SMS)) {
+                        _importantButtonMessageId.value = assistantMessageId
+                        _importantButtonKind.value = parsedQuery?.kind
+                    }
                     lastFailedMessage = null
-                    _status.value = "Answered locally on this device"
+                    _status.value = "Answered on this device (Kotlin)"
                     return@launch
                 }
-                // Try learned read-only phrasing only after the deterministic parser declines.
-                val learnedIntent = learning.predict(text)
-                if (learnedIntent != null) {
-                    val learnedResult = answerEngine.answerPlanned(learnedIntent)
-                    if (learnedResult.handled) {
-                        localConversationContext = learnedResult.nextContext
-                        saveChatMessage("user", text)
-                        saveChatMessage("assistant", learnedResult.response.orEmpty())
-                        lastFailedMessage = null
-                        _status.value = "Matched a learned local request"
-                        return@launch
+                if (dbSessionEnabled && parsedQuery == null) {
+                    val learnedIntent = learning.predict(text)
+                    if (learnedIntent != null) {
+                        val learnedResult = LocalAnswerEngine(toolRegistry).answerPlanned(learnedIntent)
+                        if (learnedResult.handled) {
+                            localConversationContext = learnedResult.nextContext
+                            saveChatMessage("user", text)
+                            saveChatMessage("assistant", learnedResult.response.orEmpty())
+                            lastFailedMessage = null
+                            _status.value = "Matched a learned local request"
+                            return@launch
+                        }
                     }
                 }
                 localConversationContext = null
@@ -106,7 +220,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     saveChatMessage("user", text)
                     saveChatMessage("assistant", casualReply)
                     lastFailedMessage = null
-                    _status.value = "Answered locally"
+                    _status.value = "Answered locally (Kotlin)"
                     return@launch
                 }
                 val preferred = runCatching { ProviderKind.valueOf(settings.getString("provider", ProviderKind.OPENROUTER.name)!!) }.getOrDefault(ProviderKind.OPENROUTER)
@@ -159,14 +273,62 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private suspend fun saveChatMessage(role: String, content: String) {
-        dao.insertChatMessage(ChatMessageEntity(role = role, content = CaptureSanitizer.safeText(content, 8000)))
+    private suspend fun saveChatMessage(role: String, content: String): Long {
+        return dao.insertChatMessage(
+            ChatMessageEntity(role = role, content = CaptureSanitizer.safeText(content, 8000))
+        )
     }
 
-    private fun createToolRegistry(): ToolRegistry = ToolRegistry(
+    fun loadImportantMessages() {
+        val kind = _importantButtonKind.value ?: return
+        if (!_dbSessionActive.value || _importantMessagesLoading.value) return
+        viewModelScope.launch(Dispatchers.IO) {
+            _importantMessagesLoading.value = true
+            try {
+                val now = System.currentTimeMillis()
+                val since = now - 24L * 60L * 60L * 1000L
+                val keywords = listOf(
+                    "otp", "one time password", "verification code", "security code",
+                    "important", "urgent", "call me", "please call", "emergency",
+                    "asap", "payment", "transaction", "debited", "credited",
+                    "bank", "fraud", "suspicious", "action required", "account blocked"
+                )
+                val items = when (kind) {
+                    LocalIntentKind.NOTIFICATIONS -> dao.notificationsForImportance(since, now).mapNotNull { item ->
+                        val content = listOf(item.title, item.body).filter { it.isNotBlank() }.joinToString(" — ")
+                        val matches = keywords.filter { content.contains(it, ignoreCase = true) }
+                        if (matches.isEmpty()) null else ImportantMessageItem(item.appName.ifBlank { item.packageName }, content.take(500), item.receivedAt, matches)
+                    }
+                    LocalIntentKind.SMS -> dao.smsForImportance(since, now).mapNotNull { item ->
+                        val matches = keywords.filter { item.body.contains(it, ignoreCase = true) }
+                        if (matches.isEmpty()) null else ImportantMessageItem(item.contactName?.takeIf { it.isNotBlank() } ?: item.address, item.body.take(500), item.receivedAt, matches)
+                    }
+                    else -> emptyList()
+                }
+                val groups = when (kind) {
+                    LocalIntentKind.NOTIFICATIONS -> dao.importantNotificationCounts(since, now)
+                    LocalIntentKind.SMS -> dao.importantSmsCounts(since, now)
+                    else -> emptyList()
+                }.map { ImportantMessageGroup(it.label, it.count) }
+                _importantMessages.value = ImportantMessagesSnapshot(
+                    if (kind == LocalIntentKind.NOTIFICATIONS) "Notifications" else "SMS",
+                    groups.sumOf { it.count }, groups, items.take(100)
+                )
+            } catch (_: Exception) {
+                _importantMessages.value = ImportantMessagesSnapshot(
+                    if (kind == LocalIntentKind.NOTIFICATIONS) "Notifications" else "SMS", 0, emptyList(), emptyList()
+                )
+            } finally {
+                _importantMessagesLoading.value = false
+            }
+        }
+    }
+
+    private fun createToolRegistry(allowInboxReads: Boolean): ToolRegistry = ToolRegistry(
         dao,
         context = appContext,
-        beforeInboxRead = { DataSync(appContext, dao).sync("before_inbox_tool") },
+        beforeInboxRead = {},
+        inboxReadsEnabled = allowInboxReads,
         webTools = WebToolService(
             apiKeyProvider = { runCatching { keyStore.read("web_search") }.getOrNull() },
             providerProvider = { settings.getString("web_search_provider", "DUCKDUCKGO") ?: "DUCKDUCKGO" },
