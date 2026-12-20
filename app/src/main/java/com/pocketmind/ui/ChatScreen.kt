@@ -70,6 +70,10 @@ fun ChatScreen(viewModel: ChatViewModel) {
     var summaryOpen by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
 
+    LaunchedEffect(dbSessionActive) {
+        if (!dbSessionActive) importantDialogOpen = false
+    }
+
     LaunchedEffect(messages.size, sending) {
         if (messages.isNotEmpty()) listState.animateScrollToItem(messages.lastIndex)
     }
