@@ -159,7 +159,7 @@ class DataSync(
                         } else if (number.isNotBlank() && received > 0L) {
                             val stored = dao.findSmsByAddressAndDate(number, received)
                             if (stored != null) {
-                                var updated = stored
+                                var updated: SmsEntity = stored
                                 // Sync Android's read promotion, but never undo a local mark-as-read.
                                 if (providerRead == true && !stored.isRead) updated = updated.copy(isRead = true)
                                 if (updated.contactName == null) {
