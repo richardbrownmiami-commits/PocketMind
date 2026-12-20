@@ -78,6 +78,11 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     val summaryPeriod: StateFlow<SummaryPeriod> = _summaryPeriod.asStateFlow()
 
     fun loadSummary(period: SummaryPeriod = _summaryPeriod.value) {
+        if (!_dbSessionActive.value) {
+            _summary.value = null
+            _summaryError.value = "Activate the DB session to view device activity."
+            return
+        }
         _summaryPeriod.value = period
         viewModelScope.launch {
             _summaryLoading.value = true
@@ -132,6 +137,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             _importantButtonMessageId.value = null
             _importantButtonKind.value = null
             _importantMessages.value = null
+            _summary.value = null
+            _summaryError.value = null
         } else if (!wasActive) {
             // Import device history once when the session starts, never inside a chat query.
             // Provider/contacts lookups can be slow on some Android devices, so keep this off
