@@ -260,6 +260,10 @@ interface PocketMindDao {
     suspend fun hasCall(number: String, date: Long): Boolean
     @Query("SELECT * FROM calls ORDER BY date DESC LIMIT MIN(:limit, 20)")
     suspend fun recentCalls(limit: Int = 20): List<CallEntity>
+    @Query("SELECT * FROM calls ORDER BY date DESC LIMIT 500")
+    suspend fun callsForCallerAnalysis(): List<CallEntity>
+    @Query("SELECT * FROM sms ORDER BY receivedAt DESC LIMIT 500")
+    suspend fun smsForCallerAnalysis(): List<SmsEntity>
     @Query("SELECT * FROM reminders ORDER BY triggerAt ASC, id ASC") fun observeReminders(): Flow<List<ReminderEntity>>
     @Query("SELECT * FROM alarms ORDER BY triggerAt ASC, id ASC") fun observeAlarms(): Flow<List<AlarmEntity>>
     @Query("SELECT * FROM memory ORDER BY updatedAt DESC, id DESC") fun observeMemories(): Flow<List<MemoryEntity>>
