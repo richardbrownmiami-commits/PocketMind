@@ -52,6 +52,31 @@ class LocalQuestionParser {
             return LocalIntent(LocalIntentKind.CALCULATION, expression = it)
         }
 
+        // Notification-only conversational follow-ups. This context is supplied by ChatViewModel
+        // only while the DB session is active; unrelated chat must never inherit device-query state.
+        if (previous?.kind == LocalIntentKind.NOTIFICATIONS) {
+            val appFollowUp = Regex("^(?:what about|how about)\\s+([a-z][a-z0-9 ._-]{1,35})[?.!]*$")
+                .matchEntire(normalized)
+            if (appFollowUp != null) {
+                return previous.copy(source = appFollowUp.groupValues[1].trim(), action = LocalQueryAction.LIST)
+            }
+            if (Regex("^(?:only\\s+)?(?:the\\s+)?unread(?:\\s+ones|\\s+notifications?)?[?.!]*$").matches(normalized)) {
+                return previous.copy(unreadOnly = true, action = LocalQueryAction.LIST)
+            }
+            if (Regex("^(?:(?:show|list)\\s+)?(?:all|everything)(?:\\s+notifications?)?[?.!]*$").matches(normalized)) {
+                return previous.copy(unreadOnly = false, action = LocalQueryAction.LIST)
+            }
+            if (Regex("^(?:(?:show|get|give me)\\s+)?(?:the\\s+)?(?:latest|newest|most recent)(?:\\s+one|\\s+notification)?[?.!]*$").matches(normalized)) {
+                return previous.copy(action = LocalQueryAction.LATEST)
+            }
+            if (Regex("^(?:how many|count)(?:\\s+(?:of\\s+)?(?:them|those|these|notifications?))?[?.!]*$").matches(normalized)) {
+                return previous.copy(action = LocalQueryAction.COUNT)
+            }
+            if (Regex("^(?:show|list|display)\\s+(?:me\\s+)?(?:the\\s+)?(?:notifications?|them|those)[?.!]*$").matches(normalized)) {
+                return previous.copy(action = LocalQueryAction.LIST)
+            }
+        }
+
         val followUp = Regex("^(?:and |what about |how about |since )?(day before yesterday|yesterday evening|yesterday morning|today|yesterday|this morning|this afternoon|this evening|last night|last week|this week|last month|this month|since morning|since noon|since evening)\\??$")
             .matchEntire(normalized)
         if (previous != null && previous.kind != LocalIntentKind.CALCULATION && followUp != null) {
