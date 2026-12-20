@@ -40,10 +40,7 @@ jobs:
             "platform-tools" \
             "platforms;android-35" \
             "build-tools;35.0.0" \
-            "ndk;27.2.12479018" \
-            "cmake;3.22.1"
-      - name: Prepare pinned MicroPython sources
-        run: ./scripts/prepare_micropython.sh
+
       - name: Check release signing secrets and prepare keystore
         id: signing
         shell: bash
@@ -68,11 +65,10 @@ jobs:
       - name: Build debug APK fallback when signing secrets are missing
         if: steps.signing.outputs.available != 'true'
         run: gradle --stacktrace assembleDebug
-      - name: Verify ARMv7a runtime and Python asset
+      - name: Verify Kotlin-only APK has no MicroPython runtime
         shell: bash
         run: |
           set -euo pipefail
-          expected='lib/armeabi-v7a/libpocketmind_micropython.so'
           if [[ "${{ steps.signing.outputs.available }}" == "true" ]]; then
             apks=(app/build/outputs/apk/release/*.apk)
           else
@@ -82,14 +78,15 @@ jobs:
           for apk in "${apks[@]}"; do
             test -s "$apk"
             entries="$(unzip -Z1 "$apk")"
-            grep -Fxq "$expected" <<< "$entries"
-            grep -Fxq 'assets/pocketmind_engine.py' <<< "$entries"
-            unexpected="$(grep -E '^lib/' <<< "$entries" | grep -Fvx "$expected" || true)"
-            if [[ -n "$unexpected" ]]; then
-              echo "Unexpected native library entries in $apk: $unexpected"
+            if grep -Eiq '(^|/)(pocketmind_engine\\.py|libpocketmind_micropython\\.so|micropython)' <<< "$entries"; then
+              echo "MicroPython content found in $apk"
               exit 1
             fi
-            printf '%s\n' "$entries" > "${apk##*/}.entries.txt"
+            if grep -Eq '^lib/' <<< "$entries"; then
+              echo "Unexpected native libraries found in $apk"
+              exit 1
+            fi
+            printf '%s\\n' "$entries" > "${apk##*/}.entries.txt"
           done
       - name: Verify APK signature
         if: steps.signing.outputs.available == 'true'
