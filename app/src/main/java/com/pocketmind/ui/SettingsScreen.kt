@@ -29,7 +29,7 @@ import androidx.compose.ui.unit.dp
 import com.pocketmind.ProviderKind
 
 @Composable
-fun SettingsScreen(viewModel: SettingsViewModel, onOpenSetup: () -> Unit) {
+fun SettingsScreen(viewModel: SettingsViewModel, onOpenSetup: () -> Unit, onOpenManagement: () -> Unit = {}) {
     val state by viewModel.state.collectAsState()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp).testTag("settings_screen"),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -110,6 +110,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, onOpenSetup: () -> Unit) {
         }
         Text(state.status, modifier = Modifier.testTag("settings_status"))
         OutlinedButton(onClick = onOpenSetup, modifier = Modifier.testTag("open_setup_button")) { Text("Permissions and setup") }
+        OutlinedButton(onClick = onOpenManagement, modifier = Modifier.testTag("open_management_button")) { Text("Manage saved items") }
     }
 }
 

@@ -9,6 +9,7 @@ import com.pocketmind.EncryptedProviderKeyStore
 import com.pocketmind.LocalAnswerEngine
 import com.pocketmind.LocalConversationResponder
 import com.pocketmind.LocalIntent
+import com.pocketmind.PocketMindLearning
 import com.pocketmind.ProviderClient
 import com.pocketmind.ProviderConfig
 import com.pocketmind.ProviderKind
@@ -57,14 +58,30 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 val toolRegistry = createToolRegistry()
                 // Handle supported local reads and calculations with the Kotlin engine first.
                 // No embedded scripting runtime is required; unsupported requests continue to the provider agent.
-                val localResult = LocalAnswerEngine(toolRegistry).answer(text, localConversationContext)
+                val answerEngine = LocalAnswerEngine(toolRegistry)
+                val learning = PocketMindLearning(dao)
+                val localResult = answerEngine.answer(text, localConversationContext)
                 if (localResult.handled) {
+                    localResult.nextContext?.let { learning.learn(text, it.kind) }
                     localConversationContext = localResult.nextContext
                     dao.insertChatMessage(ChatMessageEntity(role = "user", content = text))
                     dao.insertChatMessage(ChatMessageEntity(role = "assistant", content = localResult.response.orEmpty()))
                     lastFailedMessage = null
                     _status.value = "Answered locally on this device"
                     return@launch
+                }
+                // Try learned read-only phrasing only after the deterministic parser declines.
+                val learnedIntent = learning.predict(text)
+                if (learnedIntent != null) {
+                    val learnedResult = answerEngine.answerPlanned(learnedIntent)
+                    if (learnedResult.handled) {
+                        localConversationContext = learnedResult.nextContext
+                        dao.insertChatMessage(ChatMessageEntity(role = "user", content = text))
+                        dao.insertChatMessage(ChatMessageEntity(role = "assistant", content = learnedResult.response.orEmpty()))
+                        lastFailedMessage = null
+                        _status.value = "Matched a learned local request"
+                        return@launch
+                    }
                 }
                 localConversationContext = null
                 val casualReply = LocalConversationResponder.reply(text)
