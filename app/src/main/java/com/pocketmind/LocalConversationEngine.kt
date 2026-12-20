@@ -16,7 +16,8 @@ data class LocalIntent(
     val source: String? = null,
     val unreadOnly: Boolean = false,
     val action: LocalQueryAction = LocalQueryAction.LIST,
-    val searchText: String? = null
+    val searchText: String? = null,
+    val yesNoQuestion: Boolean = false
 )
 
 data class LocalEngineResult(
@@ -40,7 +41,7 @@ class LocalQuestionParser {
         "since morning", "since noon", "since evening"
     )
 
-    fun parse(text: String, previous: LocalIntent? = null): LocalIntent? {
+    fun parse(text: String, previous: LocalIntent? = null, knownCallerNames: List<String> = emptyList()): LocalIntent? {
         if (text.isBlank() || text.length > 4000) return null
         val normalized = text.lowercase(Locale.ROOT)
             .replace('’', '\'')
@@ -134,7 +135,7 @@ class LocalQuestionParser {
             Regex("\\b" + Regex.escape(it) + "\\b").containsMatchIn(normalized)
         }
         val missed = Regex("\\bmissed\\b|\\bdidn't answer\\b|\\bdid not answer\\b").containsMatchIn(normalized)
-        val contact = extractPerson(normalized, kind)
+        val contact = extractPerson(normalized, kind, knownCallerNames)
         val source = if (kind == LocalIntentKind.NOTIFICATIONS) extractSource(normalized) else null
         val action = when {
             Regex("\\b(?:how many|count|number of)\\b").containsMatchIn(normalized) -> LocalQueryAction.COUNT
@@ -157,18 +158,30 @@ class LocalQuestionParser {
             source = source,
             unreadOnly = Regex("\\bunread\\b|\\bnot read\\b|\\bhaven't read\\b|\\bhave not read\\b").containsMatchIn(normalized),
             action = action,
-            searchText = searchText
+            searchText = searchText,
+            yesNoQuestion = kind == LocalIntentKind.CALLS && Regex("^(?:did|does|do|has|have|is there|are there|any)\\b").containsMatchIn(normalized)
         )
     }
 
-    private fun extractPerson(text: String, kind: LocalIntentKind): String? {
+    private fun extractPerson(text: String, kind: LocalIntentKind, knownCallerNames: List<String>): String? {
         if (kind == LocalIntentKind.NOTIFICATIONS || kind == LocalIntentKind.INBOX_SUMMARY) return null
+        if (kind == LocalIntentKind.CALLS) {
+            val matchedName = knownCallerNames.asSequence()
+                .map { it.trim() }
+                .filter { it.length >= 2 }
+                .sortedByDescending { it.length }
+                .firstOrNull { name ->
+                    Regex("(?<![\\p{L}\\p{N}])" + Regex.escape(name.lowercase(Locale.ROOT)) + "(?![\\p{L}\\p{N}])")
+                        .containsMatchIn(text)
+                }
+            if (matchedName != null) return matchedName
+        }
         val patterns = listOf(
             Regex("\\b(?:from|by|with)\\s+([a-z][a-z0-9_' -]{1,35}?)(?=\\s+(?:today|yesterday|this|last|on|at|in)\\b|[?.!,]|$)"),
-            Regex("\\b(?:did|does|has|have)\\s+([a-z][a-z'-]{1,25})\\s+(?:try to )?(?:call|ring|text|message|send)\\b")
+            Regex("\\b(?:did|does|has|have)\\s+(.+?)\\s+(?:try to )?(?:call|ring)\\b")
         )
         return patterns.firstNotNullOfOrNull { pattern ->
-            pattern.find(text)?.groupValues?.get(1)?.trim()?.takeIf { it !in setOf("me", "i", "my", "anyone", "someone") }
+            pattern.find(text)?.groupValues?.get(1)?.trim()?.takeIf { it !in setOf("me", "i", "my", "anyone", "someone", "anybody", "somebody") }
         }
     }
 
@@ -202,7 +215,8 @@ class LocalAnswerEngine(
     private val parser: LocalQuestionParser = LocalQuestionParser()
 ) {
     suspend fun answer(text: String, previous: LocalIntent? = null): LocalEngineResult {
-        val query = parser.parse(text, previous) ?: return LocalEngineResult(handled = false)
+        val callerNames = registry.knownCallerNames()
+        val query = parser.parse(text, previous, callerNames) ?: return LocalEngineResult(handled = false)
         return answerPlanned(query)
     }
 
@@ -232,25 +246,66 @@ class LocalAnswerEngine(
         val count = data.optInt("total_count", rows?.length() ?: 0)
         val dateLabel = query.datePhrase?.let { " $it" }.orEmpty()
         val typeLabel = if (query.callType == android.provider.CallLog.Calls.MISSED_TYPE) "missed call" else "call"
-        if (count == 0) return emptyLookup(data, "I couldn't find any $typeLabel records$dateLabel in PocketMind's captured call history.")
-        if (query.action == LocalQueryAction.COUNT) {
-            val noun = if (count == 1) "call" else "calls"
-            val qualifier = if (query.callType == android.provider.CallLog.Calls.MISSED_TYPE) "missed " else ""
-            return "You have $count $qualifier$noun$dateLabel."
+        if (count == 0) {
+            val fallback = if (query.yesNoQuestion) {
+                "No, I couldn't find any $typeLabel records$dateLabel in PocketMind's captured call history."
+            } else {
+                "I couldn't find any $typeLabel records$dateLabel in PocketMind's captured call history."
+            }
+            return emptyLookup(data, fallback)
         }
+
+        fun callTypeName(type: Int): String = when (type) {
+            android.provider.CallLog.Calls.INCOMING_TYPE -> "Incoming"
+            android.provider.CallLog.Calls.OUTGOING_TYPE -> "Outgoing"
+            android.provider.CallLog.Calls.MISSED_TYPE -> "Missed"
+            android.provider.CallLog.Calls.REJECTED_TYPE -> "Rejected"
+            android.provider.CallLog.Calls.VOICEMAIL_TYPE -> "Voicemail"
+            android.provider.CallLog.Calls.BLOCKED_TYPE -> "Blocked"
+            else -> "Other"
+        }
+        fun callTime(timestamp: Long): String =
+            java.time.format.DateTimeFormatter.ofPattern("dd MMM, h:mm a", Locale.getDefault())
+                .withZone(clock.zone)
+                .format(java.time.Instant.ofEpochMilli(timestamp))
+        fun duration(seconds: Long): String {
+            val safe = seconds.coerceAtLeast(0)
+            val minutes = safe / 60
+            val remainder = safe % 60
+            return if (minutes > 0) "${minutes}m ${remainder}s" else "${remainder}s"
+        }
+
         val shown = rows?.length() ?: 0
         val descriptions = (0 until shown).map { index ->
             val row = rows!!.getJSONObject(index)
             val caller = row.optString("contact", "Unknown caller")
+            val type = callTypeName(row.optInt("type"))
+            val timestamp = row.optLong("date")
+            val callDuration = duration(row.optLong("duration_seconds"))
             val category = row.optString("category", "Unknown caller")
-            val evidence = row.optString("evidence")
-            "$caller — $category" + if (evidence.isNotBlank()) " ($evidence)" else ""
+            "$caller — $type, ${callTime(timestamp)}, duration $callDuration" +
+                if (category != "Unknown caller" && category != "Known contact") " ($category)" else ""
         }
-        val people = descriptions.take(4).joinToString("; ")
-        val suffix = if (count > 4) " and ${count - 4} more" else ""
-        return "You have ${count} $typeLabel${if (count == 1) "" else "s"}$dateLabel: $people$suffix. Caller labels are on-device estimates, not verified identities."
-    }
 
+        if (query.action == LocalQueryAction.COUNT) {
+            val groups = data.optJSONArray("caller_breakdown")
+            val groupDescriptions = (0 until (groups?.length() ?: 0)).take(8).map { index ->
+                val group = groups!!.getJSONObject(index)
+                "${group.optString("caller", "Unknown caller")}: ${group.optInt("count")} ${callTypeName(group.optInt("type")).lowercase(Locale.ROOT)}"
+            }
+            val breakdown = groupDescriptions.takeIf { it.isNotEmpty() }?.joinToString("; ")
+            val latestTime = rows?.takeIf { it.length() > 0 }?.getJSONObject(0)?.optLong("date")?.let(::callTime)
+            val extraGroups = groups?.length()?.let { it > 8 } == true
+            return "You have $count $typeLabel${if (count == 1) "" else "s"}$dateLabel." +
+                (breakdown?.let { " By caller: $it${if (extraGroups) "; additional caller groups omitted" else ""}." } ?: "") +
+                (latestTime?.let { " Latest call: $it." } ?: "")
+        }
+
+        val people = descriptions.take(8).joinToString("; ")
+        val suffix = if (count > shown) " Showing $shown of $count matching calls." else ""
+        val opening = if (query.yesNoQuestion) "Yes — you have $count $typeLabel${if (count == 1) "" else "s"}$dateLabel. " else "You have $count $typeLabel${if (count == 1) "" else "s"}$dateLabel: "
+        return opening + people + suffix + " Caller classifications are on-device estimates, not verified identities."
+    }
     private suspend fun answerSms(query: LocalIntent): String {
         val args = JSONObject().put("limit", 20)
         query.contact?.let { args.put("sender", it) }
