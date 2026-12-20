@@ -124,11 +124,25 @@ class LocalQuestionParser {
         if (action == LocalQueryAction.SEARCH && searchText == null) return null
         if (action == LocalQueryAction.SEARCH && kind != LocalIntentKind.SMS) return null
 
+        val callType = if (kind != LocalIntentKind.CALLS) null else when {
+            Regex("\\b(?:missed|didn't answer|did not answer)\\b").containsMatchIn(normalized) ->
+                android.provider.CallLog.Calls.MISSED_TYPE
+            Regex("\\b(?:rejected|declined)\\b").containsMatchIn(normalized) ->
+                android.provider.CallLog.Calls.REJECTED_TYPE
+            Regex("\\bblocked\\b").containsMatchIn(normalized) ->
+                android.provider.CallLog.Calls.BLOCKED_TYPE
+            Regex("\\b(?:received|incoming|answered)\\b").containsMatchIn(normalized) ->
+                android.provider.CallLog.Calls.INCOMING_TYPE
+            Regex("\\b(?:outgoing|dialled|dialed|placed)\\b").containsMatchIn(normalized) ->
+                android.provider.CallLog.Calls.OUTGOING_TYPE
+            else -> null
+        }
+
         return LocalIntent(
             kind = kind,
             datePhrase = date,
             contact = contact,
-            callType = if (kind == LocalIntentKind.CALLS && missed) android.provider.CallLog.Calls.MISSED_TYPE else null,
+            callType = callType,
             source = source,
             unreadOnly = Regex("\\bunread\\b|\\bnot read\\b|\\bhaven't read\\b|\\bhave not read\\b").containsMatchIn(normalized),
             action = action,
@@ -206,18 +220,49 @@ class LocalAnswerEngine(
         val rows = data.optJSONArray("items")
         val count = data.optInt("total_count", rows?.length() ?: 0)
         val dateLabel = query.datePhrase?.let { " $it" }.orEmpty()
-        val typeLabel = if (query.callType == android.provider.CallLog.Calls.MISSED_TYPE) "missed call" else "call"
-        if (count == 0) return emptyLookup(data, "I couldn't find any $typeLabel records$dateLabel in PocketMind's captured call history.")
+        val requestedType = query.callType?.let { callStatusLabel(it).lowercase(Locale.ROOT) } ?: "call"
+        if (count == 0) return emptyLookup(data, "I couldn't find any $requestedType records$dateLabel in PocketMind's captured call history.")
         if (query.action == LocalQueryAction.COUNT) {
             val noun = if (count == 1) "call" else "calls"
-            val qualifier = if (query.callType == android.provider.CallLog.Calls.MISSED_TYPE) "missed " else ""
-            return "You have $count $qualifier$noun$dateLabel."
+            return "You have $count $requestedType $noun$dateLabel."
         }
+
         val shown = rows?.length() ?: 0
-        val names = (0 until shown).map { rows!!.getJSONObject(it).optString("contact", "Unknown caller") }
-        val people = names.take(4).joinToString(", ")
-        val suffix = if (count > 4) " and ${count - 4} more" else ""
-        return "You have ${count} $typeLabel${if (count == 1) "" else "s"}$dateLabel: $people$suffix."
+        val details = (0 until minOf(shown, 8)).map { index ->
+            val item = rows!!.getJSONObject(index)
+            val contact = item.optString("contact", "Unknown caller").ifBlank { "Unknown caller" }
+            val type = item.optInt("type", 0)
+            val status = callStatusLabel(type)
+            val timestamp = item.optLong("date")
+            val callTime = java.text.DateFormat.getDateTimeInstance(
+                java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT
+            ).format(java.util.Date(timestamp))
+            val duration = item.optLong("duration_seconds").coerceAtLeast(0)
+            val durationText = if ((type == android.provider.CallLog.Calls.INCOMING_TYPE ||
+                    type == android.provider.CallLog.Calls.OUTGOING_TYPE) && duration > 0L) {
+                " · duration " + formatCallDuration(duration)
+            } else ""
+            "[$status] $contact — $callTime$durationText"
+        }
+        val remaining = (count - details.size).coerceAtLeast(0)
+        val header = "I found $count call${if (count == 1) "" else "s"}$dateLabel:"
+        return header + "\n" + details.joinToString("\n") +
+            (if (remaining > 0) "\n…and $remaining more." else "")
+    }
+
+    private fun callStatusLabel(type: Int): String = when (type) {
+        android.provider.CallLog.Calls.INCOMING_TYPE -> "RECEIVED"
+        android.provider.CallLog.Calls.OUTGOING_TYPE -> "OUTGOING"
+        android.provider.CallLog.Calls.MISSED_TYPE -> "MISSED"
+        android.provider.CallLog.Calls.REJECTED_TYPE -> "REJECTED"
+        android.provider.CallLog.Calls.BLOCKED_TYPE -> "BLOCKED"
+        else -> "CALL"
+    }
+
+    private fun formatCallDuration(seconds: Long): String = when {
+        seconds >= 3600 -> "${seconds / 3600} hr ${(seconds % 3600) / 60} min ${seconds % 60} sec"
+        seconds >= 60 -> "${seconds / 60} min ${seconds % 60} sec"
+        else -> "${seconds} sec"
     }
 
     private suspend fun answerSms(query: LocalIntent): String {
