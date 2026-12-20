@@ -283,7 +283,7 @@ private class RecentSmsTool(private val dao: PocketMindDao, private val context:
 
 private class RecentCallsTool(private val dao: PocketMindDao, private val context: Context?) : PocketTool {
     override val name = "recent_calls"
-    override val description = "Read up to 20 recent locally captured call records."
+    override val description = "Read up to 20 recent locally captured calls and classify likely promotional or automated callers using local call patterns and matching SMS only."
     override val permission = ToolPermission.LOCAL_READ
     override suspend fun execute(arguments: JSONObject): JSONObject {
         val limit = arguments.optInt("limit", 10).also { require(it in 1..20) { "Limit must be 1 to 20" } }
@@ -294,18 +294,68 @@ private class RecentCallsTool(private val dao: PocketMindDao, private val contex
         val filtered = type != null || contact != null || since != null || until != null
         val items = (if (filtered) dao.filterCalls(type, contact, since, until) else dao.recentCalls(limit)).take(limit)
         val total = if (filtered) dao.countFilteredCalls(type, contact, since, until) else dao.countCalls()
+        val analysisCalls = dao.callsForCallerAnalysis()
+        val analysisSms = dao.smsForCallerAnalysis()
         val rows = org.json.JSONArray()
         items.forEach { item ->
+            val classification = classifyCallerPurpose(item, analysisCalls, analysisSms, System.currentTimeMillis())
             rows.put(JSONObject()
-                .put("contact", CaptureSanitizer.safeText(item.contactName?.takeIf { it.isNotBlank() } ?: item.number, 80))
+                .put("contact", CaptureSanitizer.safeText(item.contactName?.takeIf { it.isNotBlank() } ?: "Unknown caller", 80))
+                .put("category", classification.first)
+                .put("evidence", classification.second)
                 .put("date", item.date)
                 .put("duration_seconds", item.durationSeconds.coerceAtLeast(0))
                 .put("type", item.callType))
         }
         val result = JSONObject().put("count", items.size).put("total_count", total).put("items", rows)
+            .put("classification_scope", "On-device heuristic; not verified caller identity.")
         if (items.isEmpty()) addEmptyReason(result, context, "calls")
         return result
     }
+}
+
+private fun classifyCallerPurpose(
+    call: com.pocketmind.data.CallEntity,
+    calls: List<com.pocketmind.data.CallEntity>,
+    sms: List<com.pocketmind.data.SmsEntity>,
+    now: Long
+): Pair<String, String> {
+    if (!call.contactName.isNullOrBlank()) {
+        return "Known contact" to "The number is saved in your contacts."
+    }
+
+    fun normalizedNumber(value: String): String {
+        val digits = value.filter(Char::isDigit)
+        return if (digits.length >= 10) digits.takeLast(10) else digits
+    }
+
+    val numberKey = normalizedNumber(call.number)
+    if (numberKey.length >= 10) {
+        val promotionalTerms = Regex(
+            "\\b(?:offer|offers|promo|promotion|discount|cashback|coupon|sale|deal|loan|credit card|limited time|unsubscribe|special price|reward points)\\b",
+            RegexOption.IGNORE_CASE
+        )
+        val matchingPromotion = sms.firstOrNull { message ->
+            normalizedNumber(message.address) == numberKey && promotionalTerms.containsMatchIn(message.body)
+        }
+        if (matchingPromotion != null) {
+            return "Promotional / offer-related" to "A promotional SMS from the same number was found on this device."
+        }
+
+        val relatedIncoming = calls.filter {
+            normalizedNumber(it.number) == numberKey &&
+                it.date >= now - 30L * 24 * 60 * 60 * 1000 &&
+                it.date <= now &&
+                it.callType in setOf(1, 3, 5)
+        }
+        val answeredShortCalls = relatedIncoming.count { it.callType == 1 && it.durationSeconds in 1..20 }
+        if (relatedIncoming.size >= 3 && answeredShortCalls >= 2 &&
+            answeredShortCalls.toDouble() / relatedIncoming.count { it.callType == 1 }.coerceAtLeast(1) >= 0.75
+        ) {
+            return "Possible automated / IVR" to "Repeated short incoming calls in the last 30 days; automation is only a possibility."
+        }
+    }
+    return "Unknown caller" to "No matching promotional SMS or reliable local call-pattern signal was found."
 }
 
 private class InboxSummaryTool(private val dao: PocketMindDao, private val context: Context?) : PocketTool {
