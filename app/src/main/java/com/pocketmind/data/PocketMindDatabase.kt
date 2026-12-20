@@ -73,6 +73,15 @@ data class MemoryEntity(
     val updatedAt: Long = System.currentTimeMillis()
 )
 
+
+@Entity(tableName = "learning_examples", indices = [Index("createdAt")])
+data class LearningExampleEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val tokens: String,
+    val intent: String,
+    val createdAt: Long = System.currentTimeMillis()
+)
+
 @Entity(tableName = "tool_log", indices = [Index("createdAt")])
 data class ToolLogEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -128,6 +137,9 @@ interface PocketMindDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertCalc(item: CalcHistoryEntity): Long
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertMemory(item: MemoryEntity): Long
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertToolLog(item: ToolLogEntity): Long
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertLearningExample(item: LearningExampleEntity): Long
+    @Query("SELECT * FROM learning_examples ORDER BY createdAt DESC, id DESC LIMIT 80") suspend fun recentLearningExamples(): List<LearningExampleEntity>
+    @Query("DELETE FROM learning_examples WHERE id NOT IN (SELECT id FROM learning_examples ORDER BY createdAt DESC, id DESC LIMIT 80)") suspend fun trimLearningExamples()
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertChatMessage(item: ChatMessageEntity): Long
     @Query("SELECT * FROM chat_messages ORDER BY createdAt ASC, id ASC") fun observeChatMessages(): Flow<List<ChatMessageEntity>>
     @Query("SELECT * FROM chat_messages ORDER BY createdAt DESC, id DESC LIMIT MIN(:limit, 100)") suspend fun recentChatMessages(limit: Int = 40): List<ChatMessageEntity>
@@ -242,9 +254,9 @@ interface PocketMindDao {
         ReminderEntity::class, AlarmEntity::class, CalcHistoryEntity::class,
         MemoryEntity::class, ToolLogEntity::class, ChatMessageEntity::class,
         NotificationFtsEntity::class, SmsFtsEntity::class,
-        CallFtsEntity::class, MemoryFtsEntity::class
+        CallFtsEntity::class, MemoryFtsEntity::class, LearningExampleEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = true
 )
 abstract class PocketMindDatabase : RoomDatabase() {
@@ -268,12 +280,18 @@ abstract class PocketMindDatabase : RoomDatabase() {
         internal val MIGRATION_3_4 = object : Migration(3, 4) {
             override fun migrate(db: SupportSQLiteDatabase) { db.execSQL("ALTER TABLE sms ADD COLUMN isRead INTEGER NOT NULL DEFAULT 0") }
         }
+        internal val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS learning_examples (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, tokens TEXT NOT NULL, intent TEXT NOT NULL, createdAt INTEGER NOT NULL)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_learning_examples_createdAt ON learning_examples(createdAt)")
+            }
+        }
         @Volatile private var INSTANCE: PocketMindDatabase? = null
         fun get(context: Context): PocketMindDatabase =
             INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
                     context.applicationContext, PocketMindDatabase::class.java, "pocketmind.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build().also { INSTANCE = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build().also { INSTANCE = it }
             }
 
         fun inMemory(context: Context): PocketMindDatabase =
