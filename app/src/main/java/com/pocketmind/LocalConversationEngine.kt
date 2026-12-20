@@ -120,7 +120,7 @@ class LocalQuestionParser {
             "\\b(?:called|call|rang|texted|messaged|sent|received|got|missed|notifications?|alerts?|calls?|texts?|sms|text messages?|messages?)\\b"
         ).containsMatchIn(normalized)
         val questionLead = Regex(
-            "^(?:did|does|do|has|have|any|is there|are there|how many|who|what|which|when|where)\\b"
+            "^(?:did|does|do|has|have|was|were|any|is there|are there|how many|who|what|which|when|where)\\b"
         ).containsMatchIn(normalized)
         val inboxQuestion = kind == LocalIntentKind.INBOX_SUMMARY && Regex(
             "^(?:what(?:'s| is)\\s+(?:in|inside|my)\\b|how many\\b|any\\b|do i have\\b|is there\\b|are there\\b|can you show\\b|could you show\\b)"
@@ -159,7 +159,7 @@ class LocalQuestionParser {
             unreadOnly = Regex("\\bunread\\b|\\bnot read\\b|\\bhaven't read\\b|\\bhave not read\\b").containsMatchIn(normalized),
             action = action,
             searchText = searchText,
-            yesNoQuestion = kind == LocalIntentKind.CALLS && Regex("^(?:did|does|do|has|have|is there|are there|any)\\b").containsMatchIn(normalized)
+            yesNoQuestion = kind == LocalIntentKind.CALLS && Regex("^(?:did|does|do|has|have|was|were|is there|are there|any)\\b").containsMatchIn(normalized)
         )
     }
 
