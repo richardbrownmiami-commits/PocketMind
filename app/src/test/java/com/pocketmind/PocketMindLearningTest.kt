@@ -1,0 +1,44 @@
+package com.pocketmind
+
+import androidx.test.core.app.ApplicationProvider
+import android.content.Context
+import com.pocketmind.data.PocketMindDatabase
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Before
+import org.junit.Test
+
+class PocketMindLearningTest {
+    private lateinit var database: PocketMindDatabase
+    private lateinit var learning: PocketMindLearning
+
+    @Before fun setUp() {
+        database = PocketMindDatabase.inMemory(ApplicationProvider.getApplicationContext<Context>())
+        learning = PocketMindLearning(database.dao())
+    }
+
+    @After fun tearDown() { database.close() }
+
+    @Test fun generalizesReadOnlyCallWording() = runBlocking {
+        learning.learn("Show my missed calls today", LocalIntentKind.CALLS)
+        assertEquals(LocalIntentKind.CALLS, learning.predict("show calls")?.kind)
+    }
+
+    @Test fun doesNotGuessWhenCategoriesAreAmbiguous() = runBlocking {
+        learning.learn("show my calls", LocalIntentKind.CALLS)
+        learning.learn("show my messages", LocalIntentKind.SMS)
+        assertNull(learning.predict("show"))
+    }
+
+    @Test fun personalNamesAreNotRequiredForPrediction() = runBlocking {
+        learning.learn("show messages from Alice", LocalIntentKind.SMS)
+        assertEquals(LocalIntentKind.SMS, learning.predict("show messages")?.kind)
+    }
+
+    @Test fun calculationIntentIsNeverLearned() = runBlocking {
+        learning.learn("what is 20 plus 30", LocalIntentKind.CALCULATION)
+        assertNull(learning.predict("what is 20 plus 30"))
+    }
+}
