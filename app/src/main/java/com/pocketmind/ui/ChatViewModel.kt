@@ -59,6 +59,20 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             _status.value = "Preparing request…"
             try {
                 val toolRegistry = createToolRegistry()
+                // Route call-history questions directly to the local database before the AI planner.
+                // This keeps call answers available offline and ensures the detailed answer appears in Chat.
+                val parsedLocalIntent = LocalQuestionParser().parse(text, localConversationContext)
+                if (parsedLocalIntent?.kind == com.pocketmind.LocalIntentKind.CALLS) {
+                    val callAnswer = LocalAnswerEngine(toolRegistry).answerPlanned(parsedLocalIntent)
+                    if (callAnswer.handled) {
+                        localConversationContext = callAnswer.nextContext
+                        dao.insertChatMessage(ChatMessageEntity(role = "user", content = text))
+                        dao.insertChatMessage(ChatMessageEntity(role = "assistant", content = callAnswer.response.orEmpty()))
+                        lastFailedMessage = null
+                        _status.value = "Answered call history locally in Chat"
+                        return@launch
+                    }
+                }
                 _status.value = "Running on-device MicroPython planner…"
                 val pythonResponse = runCatching { MicroPythonEngine.plan(appContext, text, microPythonContext) }.getOrNull()
                 if (pythonResponse == null) {
