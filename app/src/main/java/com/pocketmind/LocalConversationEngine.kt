@@ -261,7 +261,7 @@ class LocalAnswerEngine(
         val periodLabel = query.datePhrase?.let { "for $it" } ?: "in the last 48 hours"
 
         fun callTime(timestamp: Long): String =
-            java.time.format.DateTimeFormatter.ofPattern("dd MMM yyyy, h:mm a", Locale.getDefault())
+            java.time.format.DateTimeFormatter.ofPattern("dd MMM yyyy, h:mm:ss a", Locale.getDefault())
                 .withZone(clock.zone)
                 .format(java.time.Instant.ofEpochMilli(timestamp))
 
@@ -336,10 +336,6 @@ class LocalAnswerEngine(
                 )
             ) " · Duration: ${duration(callDuration)}" else ""
             "${index + 1}. $tag $caller — ${callTime(timestamp)}$durationLabel"
-        }
-
-        if (query.action == LocalQueryAction.LATEST) {
-            return "Latest call $periodLabel:\n${descriptions.first()}\n$windowDescription$coverage"
         }
 
         if (query.action == LocalQueryAction.COUNT) {
