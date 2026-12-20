@@ -48,14 +48,39 @@ data class ReminderEntity(
     val completed: Boolean = false
 )
 
-@Entity(tableName = "alarms", indices = [Index("triggerAt")])
+@Entity(tableName = "alarms", indices = [Index("triggerAt"), Index("createdAt")])
 data class AlarmEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val label: String,
     val triggerAt: Long,
     val isTimer: Boolean = false,
-    val enabled: Boolean = true
+    val enabled: Boolean = true,
+    val createdAt: Long = System.currentTimeMillis()
 )
+
+data class SummaryGroup(val label: String, val count: Int)
+data class ImportanceCountGroup(val label: String, val count: Int)
+data class SmsSummaryGroup(val category: String, val sender: String, val count: Int)
+data class CallSummaryGroup(val category: String, val caller: String, val count: Int)
+data class CallCountByCaller(val caller: String, val callType: Int, val count: Int, val latestDate: Long)
+
+data class CallDataRange(val oldestDate: Long?, val newestDate: Long?, val recordCount: Int)
+data class ActivitySummary(
+    val startMillis: Long,
+    val endMillis: Long,
+    val notificationTotal: Int,
+    val notificationsByApp: List<SummaryGroup>,
+    val smsTotal: Int,
+    val smsByCategoryAndSender: List<SmsSummaryGroup>,
+    val callsTotal: Int,
+    val callsByTypeAndCaller: List<CallSummaryGroup>,
+    val alarms: Int,
+    val reminders: Int,
+    val memories: Int
+)
+enum class SummaryPeriod(val title: String) {
+    LAST_2_HOURS("Last 2 h"), LAST_5_HOURS("Last 5 h"), TODAY("Today"), YESTERDAY("Yesterday")
+}
 
 @Entity(tableName = "calc_history", indices = [Index("createdAt")])
 data class CalcHistoryEntity(
@@ -81,6 +106,7 @@ data class LearningExampleEntity(
     val intent: String,
     val createdAt: Long = System.currentTimeMillis()
 )
+
 
 @Entity(tableName = "tool_log", indices = [Index("createdAt")])
 data class ToolLogEntity(
@@ -138,25 +164,14 @@ interface PocketMindDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertMemory(item: MemoryEntity): Long
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertToolLog(item: ToolLogEntity): Long
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertLearningExample(item: LearningExampleEntity): Long
-    @Query("SELECT * FROM reminders ORDER BY triggerAt ASC, id ASC") fun observeReminders(): Flow<List<ReminderEntity>>
-    @Query("SELECT * FROM alarms ORDER BY triggerAt ASC, id ASC") fun observeAlarms(): Flow<List<AlarmEntity>>
-    @Query("SELECT * FROM memory ORDER BY updatedAt DESC, id DESC") fun observeMemories(): Flow<List<MemoryEntity>>
-    @Query("UPDATE reminders SET completed = :completed WHERE id = :id") suspend fun setReminderCompleted(id: Long, completed: Boolean)
-    @Query("DELETE FROM reminders WHERE id = :id") suspend fun deleteReminder(id: Long)
-    @Query("UPDATE alarms SET enabled = :enabled WHERE id = :id") suspend fun setAlarmEnabled(id: Long, enabled: Boolean)
-    @Query("DELETE FROM alarms WHERE id = :id") suspend fun deleteAlarm(id: Long)
-    @Query("DELETE FROM memory WHERE id = :id") suspend fun deleteMemoryById(id: Long)
-    @Query("DELETE FROM memory") suspend fun clearMemories()
     @Query("SELECT * FROM learning_examples ORDER BY createdAt DESC, id DESC LIMIT 80") suspend fun recentLearningExamples(): List<LearningExampleEntity>
     @Query("DELETE FROM learning_examples WHERE id NOT IN (SELECT id FROM learning_examples ORDER BY createdAt DESC, id DESC LIMIT 80)") suspend fun trimLearningExamples()
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertChatMessage(item: ChatMessageEntity): Long
-    @Query("SELECT * FROM chat_messages WHERE id < :beforeId ORDER BY id DESC LIMIT :limit") suspend fun chatMessagesBefore(beforeId: Long, limit: Int = 100): List<ChatMessageEntity>
-    @Query("UPDATE chat_messages SET content = :content WHERE id = :id") suspend fun updateChatMessageContent(id: Long, content: String)
     @Query("SELECT * FROM chat_messages ORDER BY createdAt ASC, id ASC") fun observeChatMessages(): Flow<List<ChatMessageEntity>>
     @Query("SELECT * FROM chat_messages ORDER BY createdAt DESC, id DESC LIMIT MIN(:limit, 100)") suspend fun recentChatMessages(limit: Int = 40): List<ChatMessageEntity>
+    @Query("SELECT * FROM chat_messages WHERE id < :beforeId ORDER BY id DESC LIMIT MIN(:limit, 100)") suspend fun chatMessagesBefore(beforeId: Long, limit: Int = 100): List<ChatMessageEntity>
     @Query("DELETE FROM chat_messages") suspend fun clearChatMessages()
-    @Query("UPDATE notifications SET isRead = 1 WHERE id = :id") suspend fun markNotificationRead(id: Long)
-    @Query("UPDATE sms SET isRead = 1 WHERE id = :id") suspend fun markSmsRead(id: Long)
+    @Query("UPDATE chat_messages SET content = :content WHERE id = :id") suspend fun updateChatMessageContent(id: Long, content: String)
     @Update suspend fun updateNotification(item: NotificationEntity)
     @Update suspend fun updateSms(item: SmsEntity)
     @Update suspend fun updateCall(item: CallEntity)
@@ -171,6 +186,56 @@ interface PocketMindDao {
     @Query("SELECT COUNT(*) FROM sms") suspend fun countSms(): Int
     @Query("SELECT COUNT(*) FROM sms WHERE isRead = 0") suspend fun countUnreadSms(): Int
     @Query("SELECT COUNT(*) FROM calls") suspend fun countCalls(): Int
+    @Query("""
+        SELECT MIN(date) AS oldestDate, MAX(date) AS newestDate, COUNT(*) AS recordCount
+        FROM calls
+        WHERE (:type IS NULL OR callType = :type)
+          AND (:contact IS NULL OR contactName LIKE '%' || :contact || '%' OR number LIKE '%' || :contact || '%')
+          AND (:since IS NULL OR date >= :since)
+          AND (:until IS NULL OR date <= :until)
+    """) suspend fun callDataRange(type: Int?, contact: String?, since: Long?, until: Long?): CallDataRange
+    @Query("SELECT DISTINCT contactName FROM calls WHERE contactName IS NOT NULL AND TRIM(contactName) != '' ORDER BY contactName COLLATE NOCASE") suspend fun distinctCallContactNames(): List<String>
+    @Query("""
+        SELECT COALESCE(NULLIF(contactName, ''), 'Unknown caller') AS caller, callType, COUNT(*) AS count, MAX(date) AS latestDate
+        FROM calls
+        WHERE (:type IS NULL OR callType = :type)
+          AND (:contact IS NULL OR contactName LIKE '%' || :contact || '%' OR number LIKE '%' || :contact || '%')
+          AND (:since IS NULL OR date >= :since)
+          AND (:until IS NULL OR date <= :until)
+        GROUP BY caller, callType
+        ORDER BY count DESC, latestDate DESC, caller COLLATE NOCASE
+    """) suspend fun callCountsByCaller(type: Int?, contact: String?, since: Long?, until: Long?): List<CallCountByCaller>
+    @Query("SELECT COUNT(*) FROM notifications WHERE receivedAt >= :since AND receivedAt < :until") suspend fun summaryNotificationCount(since: Long, until: Long): Int
+    @Query("SELECT appName AS label, COUNT(*) AS count FROM notifications WHERE receivedAt >= :since AND receivedAt < :until GROUP BY appName ORDER BY count DESC, label COLLATE NOCASE") suspend fun summaryNotificationsByApp(since: Long, until: Long): List<SummaryGroup>
+    @Query("SELECT COUNT(*) FROM sms WHERE receivedAt >= :since AND receivedAt < :until") suspend fun summarySmsCount(since: Long, until: Long): Int
+    @Query("""
+        SELECT CASE
+          WHEN lower(body) LIKE '%transaction%' OR lower(body) LIKE '%debited%' OR lower(body) LIKE '%credited%'
+            OR lower(body) LIKE '%account balance%' OR lower(body) LIKE '%bank%' OR lower(body) LIKE '%payment%'
+            OR lower(body) LIKE '%invoice%' OR lower(body) LIKE '%due date%' OR lower(body) LIKE '%withdrawal%'
+            OR lower(body) LIKE '%deposit%' OR lower(body) LIKE '%upi%' OR lower(body) LIKE '%loan%'
+            THEN 'Financial'
+          WHEN lower(body) LIKE '%offer%' OR lower(body) LIKE '%sale%' OR lower(body) LIKE '%discount%'
+            OR lower(body) LIKE '%promotion%' OR lower(body) LIKE '%promo%' OR lower(body) LIKE '%coupon%'
+            OR lower(body) LIKE '%deal%' OR lower(body) LIKE '%unsubscribe%' OR lower(body) LIKE '%cashback%'
+            THEN 'Promotion'
+          ELSE 'Contacts' END AS category,
+          COALESCE(NULLIF(contactName, ''), address) AS sender, COUNT(*) AS count
+        FROM sms WHERE receivedAt >= :since AND receivedAt < :until
+        GROUP BY category, sender ORDER BY category, count DESC, sender COLLATE NOCASE
+    """)
+    suspend fun summarySmsByCategoryAndSender(since: Long, until: Long): List<SmsSummaryGroup>
+    @Query("SELECT COUNT(*) FROM calls WHERE date >= :since AND date < :until") suspend fun summaryCallCount(since: Long, until: Long): Int
+    @Query("""
+        SELECT CASE callType WHEN 3 THEN 'Missed' WHEN 1 THEN 'Received' WHEN 2 THEN 'Dialed' WHEN 5 THEN 'Rejected' ELSE 'Other' END AS category,
+          COALESCE(NULLIF(contactName, ''), number) AS caller, COUNT(*) AS count
+        FROM calls WHERE date >= :since AND date < :until
+        GROUP BY category, caller ORDER BY category, count DESC, caller COLLATE NOCASE
+    """)
+    suspend fun summaryCallsByTypeAndCaller(since: Long, until: Long): List<CallSummaryGroup>
+    @Query("SELECT COUNT(*) FROM alarms WHERE createdAt >= :since AND createdAt < :until") suspend fun summaryAlarmCount(since: Long, until: Long): Int
+    @Query("SELECT COUNT(*) FROM reminders WHERE createdAt >= :since AND createdAt < :until") suspend fun summaryReminderCount(since: Long, until: Long): Int
+    @Query("SELECT COUNT(*) FROM memory WHERE updatedAt >= :since AND updatedAt < :until") suspend fun summaryMemoryCount(since: Long, until: Long): Int
     @Query("SELECT COUNT(*) FROM notifications") fun observeNotificationCount(): Flow<Int>
     @Query("SELECT COUNT(*) FROM sms") fun observeSmsCount(): Flow<Int>
     @Query("SELECT COUNT(*) FROM calls") fun observeCallCount(): Flow<Int>
@@ -180,6 +245,45 @@ interface PocketMindDao {
     @Query("SELECT * FROM sms WHERE address = :address AND receivedAt = :date LIMIT 1") suspend fun findSmsByAddressAndDate(address: String, date: Long): SmsEntity?
     @Query("SELECT * FROM calls WHERE number = :number AND date = :date LIMIT 1") suspend fun findCallByNumberAndDate(number: String, date: Long): CallEntity?
     @Query("SELECT EXISTS(SELECT 1 FROM notifications WHERE packageName = :packageName AND receivedAt = :receivedAt AND title = :title AND body = :body)") suspend fun hasNotification(packageName: String, receivedAt: Long, title: String, body: String): Boolean
+    @Query("UPDATE notifications SET isRead = 1 WHERE id = :id") suspend fun markNotificationRead(id: Long)
+    @Query("UPDATE sms SET isRead = 1 WHERE id = :id") suspend fun markSmsRead(id: Long)
+
+    @Query("""
+        SELECT appName AS label, COUNT(*) AS count FROM notifications
+        WHERE receivedAt >= :since AND receivedAt <= :until AND (
+            lower(title || ' ' || body) LIKE '%otp%' OR lower(title || ' ' || body) LIKE '%one time password%'
+            OR lower(title || ' ' || body) LIKE '%verification code%' OR lower(title || ' ' || body) LIKE '%security code%'
+            OR lower(title || ' ' || body) LIKE '%important%' OR lower(title || ' ' || body) LIKE '%urgent%'
+            OR lower(title || ' ' || body) LIKE '%call me%' OR lower(title || ' ' || body) LIKE '%please call%'
+            OR lower(title || ' ' || body) LIKE '%emergency%' OR lower(title || ' ' || body) LIKE '%asap%'
+            OR lower(title || ' ' || body) LIKE '%payment%' OR lower(title || ' ' || body) LIKE '%transaction%'
+            OR lower(title || ' ' || body) LIKE '%debited%' OR lower(title || ' ' || body) LIKE '%credited%'
+            OR lower(title || ' ' || body) LIKE '%bank%' OR lower(title || ' ' || body) LIKE '%fraud%'
+            OR lower(title || ' ' || body) LIKE '%suspicious%' OR lower(title || ' ' || body) LIKE '%action required%'
+            OR lower(title || ' ' || body) LIKE '%account blocked%'
+        )
+        GROUP BY appName ORDER BY count DESC, label COLLATE NOCASE
+    """)
+    suspend fun importantNotificationCounts(since: Long, until: Long): List<ImportanceCountGroup>
+    @Query("""
+        SELECT COALESCE(NULLIF(contactName, ''), address) AS label, COUNT(*) AS count FROM sms
+        WHERE receivedAt >= :since AND receivedAt <= :until AND (
+            lower(body) LIKE '%otp%' OR lower(body) LIKE '%one time password%' OR lower(body) LIKE '%verification code%'
+            OR lower(body) LIKE '%security code%' OR lower(body) LIKE '%important%' OR lower(body) LIKE '%urgent%'
+            OR lower(body) LIKE '%call me%' OR lower(body) LIKE '%please call%' OR lower(body) LIKE '%emergency%'
+            OR lower(body) LIKE '%asap%' OR lower(body) LIKE '%payment%' OR lower(body) LIKE '%transaction%'
+            OR lower(body) LIKE '%debited%' OR lower(body) LIKE '%credited%' OR lower(body) LIKE '%bank%'
+            OR lower(body) LIKE '%fraud%' OR lower(body) LIKE '%suspicious%' OR lower(body) LIKE '%action required%'
+            OR lower(body) LIKE '%account blocked%'
+        )
+        GROUP BY label ORDER BY count DESC, label COLLATE NOCASE
+    """)
+    suspend fun importantSmsCounts(since: Long, until: Long): List<ImportanceCountGroup>
+
+    @Query("SELECT * FROM notifications WHERE receivedAt >= :since AND receivedAt <= :until ORDER BY receivedAt DESC LIMIT 500")
+    suspend fun notificationsForImportance(since: Long, until: Long): List<NotificationEntity>
+    @Query("SELECT * FROM sms WHERE receivedAt >= :since AND receivedAt <= :until ORDER BY receivedAt DESC LIMIT 500")
+    suspend fun smsForImportance(since: Long, until: Long): List<SmsEntity>
 
     @Query("SELECT * FROM notifications ORDER BY receivedAt DESC LIMIT MIN(:limit, 20)")
     suspend fun recentNotifications(limit: Int = 20): List<NotificationEntity>
@@ -191,6 +295,20 @@ interface PocketMindDao {
     suspend fun hasCall(number: String, date: Long): Boolean
     @Query("SELECT * FROM calls ORDER BY date DESC LIMIT MIN(:limit, 20)")
     suspend fun recentCalls(limit: Int = 20): List<CallEntity>
+    @Query("SELECT * FROM calls ORDER BY date DESC LIMIT 500")
+    suspend fun callsForCallerAnalysis(): List<CallEntity>
+    @Query("SELECT * FROM sms ORDER BY receivedAt DESC LIMIT 500")
+    suspend fun smsForCallerAnalysis(): List<SmsEntity>
+    @Query("SELECT * FROM reminders ORDER BY triggerAt ASC, id ASC") fun observeReminders(): Flow<List<ReminderEntity>>
+    @Query("SELECT * FROM alarms ORDER BY triggerAt ASC, id ASC") fun observeAlarms(): Flow<List<AlarmEntity>>
+    @Query("SELECT * FROM memory ORDER BY updatedAt DESC, id DESC") fun observeMemories(): Flow<List<MemoryEntity>>
+    @Query("UPDATE reminders SET completed = :completed WHERE id = :id") suspend fun setReminderCompleted(id: Long, completed: Boolean)
+    @Query("DELETE FROM reminders WHERE id = :id") suspend fun deleteReminder(id: Long)
+    @Query("UPDATE alarms SET enabled = :enabled WHERE id = :id") suspend fun setAlarmEnabled(id: Long, enabled: Boolean)
+    @Query("DELETE FROM alarms WHERE id = :id") suspend fun deleteAlarm(id: Long)
+    @Query("DELETE FROM memory WHERE id = :id") suspend fun deleteMemoryById(id: Long)
+    @Query("DELETE FROM memory") suspend fun clearMemories()
+
     @Query("SELECT * FROM reminders WHERE completed = 0 ORDER BY triggerAt LIMIT 20")
     suspend fun pendingReminders(): List<ReminderEntity>
     @Query("UPDATE reminders SET completed = 1 WHERE id = :id") suspend fun completeReminder(id: Long)
@@ -269,7 +387,7 @@ interface PocketMindDao {
         NotificationFtsEntity::class, SmsFtsEntity::class,
         CallFtsEntity::class, MemoryFtsEntity::class, LearningExampleEntity::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = true
 )
 abstract class PocketMindDatabase : RoomDatabase() {
@@ -299,12 +417,18 @@ abstract class PocketMindDatabase : RoomDatabase() {
                 db.execSQL("CREATE INDEX IF NOT EXISTS index_learning_examples_createdAt ON learning_examples(createdAt)")
             }
         }
+        internal val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE alarms ADD COLUMN createdAt INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_alarms_createdAt ON alarms(createdAt)")
+            }
+        }
         @Volatile private var INSTANCE: PocketMindDatabase? = null
         fun get(context: Context): PocketMindDatabase =
             INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
                     context.applicationContext, PocketMindDatabase::class.java, "pocketmind.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build().also { INSTANCE = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6).build().also { INSTANCE = it }
             }
 
         fun inMemory(context: Context): PocketMindDatabase =
