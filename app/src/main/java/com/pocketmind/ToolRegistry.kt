@@ -336,7 +336,10 @@ private fun classifyCallerPurpose(
             RegexOption.IGNORE_CASE
         )
         val matchingPromotion = sms.firstOrNull { message ->
-            normalizedNumber(message.address) == numberKey && promotionalTerms.containsMatchIn(message.body)
+            normalizedNumber(message.address) == numberKey &&
+                message.receivedAt >= now - 90L * 24 * 60 * 60 * 1000 &&
+                message.receivedAt <= now &&
+                promotionalTerms.containsMatchIn(message.body)
         }
         if (matchingPromotion != null) {
             return "Promotional / offer-related" to "A promotional SMS from the same number was found on this device."
