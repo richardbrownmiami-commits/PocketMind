@@ -149,14 +149,18 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             _error.value = false
             _status.value = "Preparing request…"
             try {
-                val toolRegistry = createToolRegistry(_dbSessionActive.value)
-                val parsedQuery = LocalQuestionParser().parse(text, localConversationContext)
-                // Phone-data questions use the local database only while the DB session is active.
-                // With the session off, the exact same question continues through the normal AI path.
-                // Deterministic calculations remain local regardless of DB-session state.
-                val mayAnswerLocally = parsedQuery?.kind == LocalIntentKind.CALCULATION || _dbSessionActive.value
+                val dbSessionEnabled = _dbSessionActive.value
+                // Notification follow-up context is deliberately unavailable in normal chat.
+                // Only an active DB session may continue a prior notification lookup.
+                val notificationContext = localConversationContext
+                    ?.takeIf { dbSessionEnabled && it.kind == LocalIntentKind.NOTIFICATIONS }
+                val toolRegistry = createToolRegistry(dbSessionEnabled)
+                val parsedQuery = LocalQuestionParser().parse(text, notificationContext)
+                // Phone-data questions and their follow-ups use the local DB only while enabled.
+                // Calculations remain local regardless of DB-session state.
+                val mayAnswerLocally = parsedQuery?.kind == LocalIntentKind.CALCULATION || dbSessionEnabled
                 val localResult = if (mayAnswerLocally) {
-                    LocalAnswerEngine(toolRegistry).answer(text, localConversationContext)
+                    LocalAnswerEngine(toolRegistry).answer(text, notificationContext)
                 } else {
                     com.pocketmind.LocalEngineResult(handled = false)
                 }
