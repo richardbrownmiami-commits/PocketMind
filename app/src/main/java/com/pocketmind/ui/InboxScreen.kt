@@ -31,7 +31,6 @@ import androidx.compose.ui.unit.dp
 import com.pocketmind.data.CallEntity
 import com.pocketmind.data.NotificationEntity
 import com.pocketmind.data.SmsEntity
-import java.util.Locale
 
 @Composable
 fun InboxScreen(viewModel: InboxViewModel, onFixPermissions: () -> Unit) {
@@ -119,21 +118,57 @@ private fun InboxRow(title: String, subtitle: String, body: String, timestamp: L
 
 @Composable
 private fun CallRow(item: CallEntity) {
+    val context = LocalContext.current
     val label = item.contactName?.takeIf(String::isNotBlank) ?: item.number
     val kind = when (item.callType) {
-        1 -> "Incoming"
+        1 -> "Received"
         2 -> "Outgoing"
         3 -> "Missed"
         5 -> "Rejected"
         6 -> "Blocked"
         else -> "Call"
     }
+    val badgeColor = when (item.callType) {
+        3, 5, 6 -> MaterialTheme.colorScheme.errorContainer
+        1 -> MaterialTheme.colorScheme.secondaryContainer
+        else -> MaterialTheme.colorScheme.surfaceVariant
+    }
+    val badgeTextColor = when (item.callType) {
+        3, 5, 6 -> MaterialTheme.colorScheme.onErrorContainer
+        1 -> MaterialTheme.colorScheme.onSecondaryContainer
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    val duration = item.durationSeconds.coerceAtLeast(0)
+    val answered = item.callType == 1 || item.callType == 2
+    val durationText = when {
+        duration >= 3600 -> "${duration / 3600} hr ${(duration % 3600) / 60} min ${duration % 60} sec"
+        duration >= 60 -> "${duration / 60} min ${duration % 60} sec"
+        else -> "${duration} sec"
+    }
+    val callDate = android.text.format.DateFormat.getDateFormat(context).format(java.util.Date(item.date))
+    val callTime = android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date(item.date))
+
     Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(label, style = MaterialTheme.typography.titleMedium)
-            Text(kind + " · " + item.durationSeconds.coerceAtLeast(0) + " sec")
-            Text(DateUtils.getRelativeTimeSpanString(item.date, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString(),
-                style = MaterialTheme.typography.labelSmall)
+            androidx.compose.material3.Surface(
+                color = badgeColor,
+                contentColor = badgeTextColor,
+                shape = MaterialTheme.shapes.small
+            ) {
+                Text(
+                    kind,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                    style = MaterialTheme.typography.labelMedium
+                )
+            }
+            if (answered && duration > 0L) {
+                Text("Duration: $durationText", style = MaterialTheme.typography.bodyMedium)
+            }
+            Text(
+                "Call time: $callDate · $callTime",
+                style = MaterialTheme.typography.labelSmall
+            )
         }
     }
 }
