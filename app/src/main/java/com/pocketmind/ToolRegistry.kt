@@ -79,7 +79,7 @@ class ToolRegistry(
 
     fun permissionFor(name: String): ToolPermission? = tools[aliases[name] ?: name]?.permission
 
-    suspend fun knownCallerNames(): List<String> = dao.distinctCallContactNames()
+    suspend fun knownCallerNames(): List<String> = if (inboxReadsEnabled) dao.distinctCallContactNames() else emptyList()
 
     suspend fun execute(
         name: String,
