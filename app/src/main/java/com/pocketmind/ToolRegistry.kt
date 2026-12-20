@@ -296,6 +296,12 @@ private class RecentCallsTool(private val dao: PocketMindDao, private val contex
         val filtered = type != null || contact != null || since != null || until != null
         val items = (if (filtered) dao.filterCalls(type, contact, since, until) else dao.recentCalls(limit)).take(limit)
         val total = if (filtered) dao.countFilteredCalls(type, contact, since, until) else dao.countCalls()
+        val capturedRange = dao.callDataRange(null, null, null, null)
+        val matchingRange = dao.callDataRange(type, contact, since, until)
+        fun rangeJson(range: com.pocketmind.data.CallDataRange): JSONObject = JSONObject()
+            .put("oldest_date", range.oldestDate ?: JSONObject.NULL)
+            .put("newest_date", range.newestDate ?: JSONObject.NULL)
+            .put("record_count", range.recordCount)
         val analysisCalls = dao.callsForCallerAnalysis()
         val analysisSms = dao.smsForCallerAnalysis()
         val breakdown = org.json.JSONArray()
@@ -319,6 +325,8 @@ private class RecentCallsTool(private val dao: PocketMindDao, private val contex
         }
         val result = JSONObject().put("count", items.size).put("total_count", total).put("items", rows)
             .put("caller_breakdown", breakdown)
+            .put("captured_data_range", rangeJson(capturedRange))
+            .put("matching_data_range", rangeJson(matchingRange))
             .put("classification_scope", "On-device heuristic; not verified caller identity.")
         if (items.isEmpty()) addEmptyReason(result, context, "calls")
         return result
