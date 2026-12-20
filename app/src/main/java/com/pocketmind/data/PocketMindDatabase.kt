@@ -62,6 +62,7 @@ data class SummaryGroup(val label: String, val count: Int)
 data class ImportanceCountGroup(val label: String, val count: Int)
 data class SmsSummaryGroup(val category: String, val sender: String, val count: Int)
 data class CallSummaryGroup(val category: String, val caller: String, val count: Int)
+data class CallCountByCaller(val caller: String, val callType: Int, val count: Int, val latestDate: Long)
 data class ActivitySummary(
     val startMillis: Long,
     val endMillis: Long,
@@ -170,6 +171,17 @@ interface PocketMindDao {
     @Query("SELECT COUNT(*) FROM sms") suspend fun countSms(): Int
     @Query("SELECT COUNT(*) FROM sms WHERE isRead = 0") suspend fun countUnreadSms(): Int
     @Query("SELECT COUNT(*) FROM calls") suspend fun countCalls(): Int
+    @Query("SELECT DISTINCT contactName FROM calls WHERE contactName IS NOT NULL AND TRIM(contactName) != '' ORDER BY contactName COLLATE NOCASE LIMIT 500") suspend fun distinctCallContactNames(): List<String>
+    @Query("""
+        SELECT COALESCE(NULLIF(contactName, ''), number) AS caller, callType, COUNT(*) AS count, MAX(date) AS latestDate
+        FROM calls
+        WHERE (:type IS NULL OR callType = :type)
+          AND (:contact IS NULL OR contactName LIKE '%' || :contact || '%' OR number LIKE '%' || :contact || '%')
+          AND (:since IS NULL OR date >= :since)
+          AND (:until IS NULL OR date <= :until)
+        GROUP BY caller, callType
+        ORDER BY count DESC, latestDate DESC, caller COLLATE NOCASE
+    """) suspend fun callCountsByCaller(type: Int?, contact: String?, since: Long?, until: Long?): List<CallCountByCaller>
     @Query("SELECT COUNT(*) FROM notifications WHERE receivedAt >= :since AND receivedAt < :until") suspend fun summaryNotificationCount(since: Long, until: Long): Int
     @Query("SELECT appName AS label, COUNT(*) AS count FROM notifications WHERE receivedAt >= :since AND receivedAt < :until GROUP BY appName ORDER BY count DESC, label COLLATE NOCASE") suspend fun summaryNotificationsByApp(since: Long, until: Long): List<SummaryGroup>
     @Query("SELECT COUNT(*) FROM sms WHERE receivedAt >= :since AND receivedAt < :until") suspend fun summarySmsCount(since: Long, until: Long): Int
