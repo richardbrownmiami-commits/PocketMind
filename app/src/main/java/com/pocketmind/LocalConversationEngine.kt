@@ -361,8 +361,9 @@ class LocalAnswerEngine(
                 windowDescription + coverage
         }
 
-        val list = descriptions.take(8).joinToString("\n")
-        val suffix = if (count > shown) "\nShowing $shown of $count matching calls." else ""
+        val displayed = minOf(shown, 8)
+        val list = descriptions.take(displayed).joinToString("\n")
+        val suffix = if (count > displayed) "\nShowing $displayed of $count matching calls." else ""
         val opening = if (query.yesNoQuestion) {
             "Yes — I found $count call${if (count == 1) "" else "s"} $periodLabel."
         } else {
