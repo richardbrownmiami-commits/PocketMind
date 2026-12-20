@@ -39,6 +39,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.pocketmind.data.SummaryPeriod
@@ -59,6 +62,11 @@ fun ChatScreen(viewModel: ChatViewModel) {
     val summaryLoading by viewModel.summaryLoading.collectAsState()
     val summaryError by viewModel.summaryError.collectAsState()
     val summaryPeriod by viewModel.summaryPeriod.collectAsState()
+    val importantButtonMessageId by viewModel.importantButtonMessageId.collectAsState()
+    val importantButtonKind by viewModel.importantButtonKind.collectAsState()
+    val importantMessages by viewModel.importantMessages.collectAsState()
+    val importantMessagesLoading by viewModel.importantMessagesLoading.collectAsState()
+    var importantDialogOpen by remember { mutableStateOf(false) }
     var summaryOpen by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
 
@@ -115,6 +123,14 @@ fun ChatScreen(viewModel: ChatViewModel) {
                             Column(Modifier.padding(12.dp)) {
                                 Text(if (isUser) "You" else "PocketMind", style = MaterialTheme.typography.labelMedium)
                                 SelectionContainer { Text(message.content, style = MaterialTheme.typography.bodyLarge) }
+                                if (!isUser && dbSessionActive && message.id == importantButtonMessageId &&
+                                    importantButtonKind in setOf(com.pocketmind.LocalIntentKind.NOTIFICATIONS, com.pocketmind.LocalIntentKind.SMS)
+                                ) {
+                                    TextButton(
+                                        onClick = { importantDialogOpen = true; viewModel.loadImportantMessages() },
+                                        modifier = Modifier.testTag("important_messages_button")
+                                    ) { Text("Important messages · 24h") }
+                                }
                             }
                         }
                     }
@@ -223,6 +239,34 @@ fun ChatScreen(viewModel: ChatViewModel) {
         }
     }
 
+    if (importantDialogOpen) {
+        AlertDialog(
+            onDismissRequest = { importantDialogOpen = false },
+            title = { Text("Important messages · last 24 hours") },
+            text = {
+                Column(
+                    Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (importantMessagesLoading) Text("Checking recent messages…")
+                    importantMessages?.let { snapshot ->
+                        Text("${snapshot.totalMatches} important ${snapshot.kind.lowercase()} found")
+                        if (snapshot.groups.isEmpty()) Text("No matching important messages in the last 24 hours.")
+                        snapshot.groups.forEach { group ->
+                            Text("${group.label} · ${group.count}", style = MaterialTheme.typography.titleSmall)
+                        }
+                        snapshot.items.forEach { item ->
+                            Text(item.group, style = MaterialTheme.typography.labelMedium)
+                            Text(highlightImportantText(item.body, item.keywords), style = MaterialTheme.typography.bodyMedium)
+                        }
+                        if (snapshot.totalMatches > snapshot.items.size) Text("Showing the latest ${snapshot.items.size} matches.")
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { importantDialogOpen = false }) { Text("Close") } }
+        )
+    }
+
     if (summaryOpen) {
         AlertDialog(
             onDismissRequest = { summaryOpen = false },
@@ -289,6 +333,23 @@ fun ChatScreen(viewModel: ChatViewModel) {
             dismissButton = { TextButton(onClick = { viewModel.resolveConfirmation(false) }) { Text("Deny") } }
         )
     }
+}
+
+private fun highlightImportantText(text: String, keywords: List<String>): AnnotatedString = buildAnnotatedString {
+    val ranges = keywords.flatMap { keyword ->
+        Regex(Regex.escape(keyword), RegexOption.IGNORE_CASE).findAll(text).map { it.range }
+    }.sortedBy { it.first }
+    var cursor = 0
+    ranges.forEach { range ->
+        if (range.first >= cursor) {
+            append(text.substring(cursor, range.first))
+            withStyle(SpanStyle(background = Color(0xFFFFE08A), color = Color(0xFF3D2B00))) {
+                append(text.substring(range.first, range.last + 1))
+            }
+            cursor = range.last + 1
+        }
+    }
+    if (cursor < text.length) append(text.substring(cursor))
 }
 
 private fun isDbSessionStartPhrase(text: String): Boolean {
