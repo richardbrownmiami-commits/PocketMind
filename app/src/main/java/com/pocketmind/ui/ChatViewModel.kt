@@ -4,7 +4,6 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.pocketmind.AgentRunner
-import com.pocketmind.DataSync
 import com.pocketmind.CaptureSanitizer
 import com.pocketmind.EncryptedProviderKeyStore
 import com.pocketmind.LocalAnswerEngine
@@ -24,6 +23,8 @@ import com.pocketmind.data.SummaryPeriod
 import java.util.Calendar
 import com.pocketmind.data.PocketMindDatabase
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -108,8 +109,18 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
     fun setDbSessionActive(active: Boolean) {
+        val wasActive = _dbSessionActive.value
         _dbSessionActive.value = active
-        if (!active) localConversationContext = null
+        if (!active) {
+            localConversationContext = null
+        } else if (!wasActive) {
+            // Import device history once when the session starts, never inside a chat query.
+            // Provider/contacts lookups can be slow on some Android devices, so keep this off
+            // the request path and let local Room reads return immediately.
+            viewModelScope.launch(Dispatchers.IO) {
+                runCatching { DataSync(appContext, dao).sync("db_session_started") }
+            }
+        }
     }
 
     init {
@@ -225,7 +236,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private fun createToolRegistry(allowInboxReads: Boolean): ToolRegistry = ToolRegistry(
         dao,
         context = appContext,
-        beforeInboxRead = { DataSync(appContext, dao).sync("before_inbox_tool") },
+        beforeInboxRead = {},
         inboxReadsEnabled = allowInboxReads,
         webTools = WebToolService(
             apiKeyProvider = { runCatching { keyStore.read("web_search") }.getOrNull() },
