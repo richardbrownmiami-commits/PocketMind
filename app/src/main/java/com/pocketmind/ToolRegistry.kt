@@ -79,6 +79,8 @@ class ToolRegistry(
 
     fun permissionFor(name: String): ToolPermission? = tools[aliases[name] ?: name]?.permission
 
+    suspend fun knownCallerNames(): List<String> = dao.distinctCallContactNames()
+
     suspend fun execute(
         name: String,
         arguments: JSONObject,
@@ -296,6 +298,14 @@ private class RecentCallsTool(private val dao: PocketMindDao, private val contex
         val total = if (filtered) dao.countFilteredCalls(type, contact, since, until) else dao.countCalls()
         val analysisCalls = dao.callsForCallerAnalysis()
         val analysisSms = dao.smsForCallerAnalysis()
+        val breakdown = org.json.JSONArray()
+        dao.callCountsByCaller(type, contact, since, until).forEach { group ->
+            breakdown.put(JSONObject()
+                .put("caller", CaptureSanitizer.safeText(group.caller, 80))
+                .put("type", group.callType)
+                .put("count", group.count)
+                .put("latest_date", group.latestDate))
+        }
         val rows = org.json.JSONArray()
         items.forEach { item ->
             val classification = classifyCallerPurpose(item, analysisCalls, analysisSms, System.currentTimeMillis())
@@ -308,6 +318,7 @@ private class RecentCallsTool(private val dao: PocketMindDao, private val contex
                 .put("type", item.callType))
         }
         val result = JSONObject().put("count", items.size).put("total_count", total).put("items", rows)
+            .put("caller_breakdown", breakdown)
             .put("classification_scope", "On-device heuristic; not verified caller identity.")
         if (items.isEmpty()) addEmptyReason(result, context, "calls")
         return result
