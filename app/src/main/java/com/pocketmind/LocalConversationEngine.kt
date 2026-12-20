@@ -238,19 +238,29 @@ class LocalAnswerEngine(
     }
 
     private suspend fun answerCalls(query: LocalIntent): String {
+        val nowMillis = clock.millis()
+        val defaultWindowMillis = java.time.Duration.ofHours(48).toMillis()
+        val windowStart = if (query.datePhrase == null) nowMillis - defaultWindowMillis else null
         val args = JSONObject().put("limit", 20)
         query.callType?.let { args.put("type", it) }
         query.contact?.let { args.put("contact", it) }
-        addDateRange(args, query.datePhrase)
+        if (query.datePhrase == null) {
+            // A call question without an explicit date always means the previous 48 hours.
+            args.put("since", windowStart!!).put("until", nowMillis)
+        } else {
+            addDateRange(args, query.datePhrase)
+        }
+
         val data = toolData("recent_calls", args)
         val rows = data.optJSONArray("items")
         val count = data.optInt("total_count", rows?.length() ?: 0)
-        val dateLabel = query.datePhrase?.let { " $it" }.orEmpty()
-        val typeLabel = if (query.callType == android.provider.CallLog.Calls.MISSED_TYPE) "missed call" else "call"
+        val periodLabel = query.datePhrase?.let { "for $it" } ?: "in the last 48 hours"
+
         fun callTime(timestamp: Long): String =
             java.time.format.DateTimeFormatter.ofPattern("dd MMM yyyy, h:mm a", Locale.getDefault())
                 .withZone(clock.zone)
                 .format(java.time.Instant.ofEpochMilli(timestamp))
+
         fun describeRange(key: String): String {
             val range = data.optJSONObject(key) ?: return ""
             val records = range.optInt("record_count")
@@ -259,16 +269,20 @@ class LocalAnswerEngine(
             return if (records <= 0 || oldest == null || newest == null) {
                 ""
             } else {
-                " Stored call data covers ${callTime(oldest)} through ${callTime(newest)} ($records captured records)."
+                " Stored call history contains $records captured records from ${callTime(oldest)} through ${callTime(newest)}."
             }
         }
+
         val coverage = describeRange("captured_data_range")
+        val windowDescription = if (windowStart != null) {
+            "Time range: ${callTime(windowStart)} – ${callTime(nowMillis)}."
+        } else {
+            "Time range: $periodLabel."
+        }
+
         if (count == 0) {
-            val fallback = if (query.yesNoQuestion) {
-                "No, I couldn't find any $typeLabel records$dateLabel in PocketMind's captured call history.$coverage"
-            } else {
-                "I couldn't find any $typeLabel records$dateLabel in PocketMind's captured call history.$coverage"
-            }
+            val opening = if (query.yesNoQuestion) "No — " else ""
+            val fallback = opening + "I couldn't find any calls $periodLabel in PocketMind's captured call history. $windowDescription" + coverage
             return emptyLookup(data, fallback)
         }
 
@@ -281,6 +295,7 @@ class LocalAnswerEngine(
             android.provider.CallLog.Calls.BLOCKED_TYPE -> "Blocked"
             else -> "Other"
         }
+
         fun duration(seconds: Long): String {
             val safe = seconds.coerceAtLeast(0)
             val minutes = safe / 60
@@ -288,38 +303,70 @@ class LocalAnswerEngine(
             return if (minutes > 0) "${minutes}m ${remainder}s" else "${remainder}s"
         }
 
+        fun callTag(type: Int, durationSeconds: Long): String = when (type) {
+            android.provider.CallLog.Calls.INCOMING_TYPE ->
+                if (durationSeconds > 0) "[ANSWERED · INCOMING]" else "[INCOMING]"
+            android.provider.CallLog.Calls.OUTGOING_TYPE ->
+                if (durationSeconds > 0) "[ANSWERED · OUTGOING]" else "[OUTGOING]"
+            android.provider.CallLog.Calls.MISSED_TYPE -> "[MISSED]"
+            android.provider.CallLog.Calls.REJECTED_TYPE -> "[REJECTED]"
+            android.provider.CallLog.Calls.VOICEMAIL_TYPE -> "[VOICEMAIL]"
+            android.provider.CallLog.Calls.BLOCKED_TYPE -> "[BLOCKED]"
+            else -> "[OTHER]"
+        }
+
         val shown = rows?.length() ?: 0
-        val descriptions = (0 until shown).map { index ->
-            val row = rows!!.getJSONObject(index)
+        val descriptions = (0 until shown).mapIndexed { index, rowIndex ->
+            val row = rows!!.getJSONObject(rowIndex)
             val caller = row.optString("contact", "Unknown caller")
-            val type = callTypeName(row.optInt("type"))
+                .takeIf { it.isNotBlank() } ?: "Unknown caller"
+            val type = row.optInt("type")
             val timestamp = row.optLong("date")
-            val callDuration = duration(row.optLong("duration_seconds"))
-            val category = row.optString("category", "Unknown caller")
-            "$caller — $type, ${callTime(timestamp)}, duration $callDuration" +
-                if (category != "Unknown caller" && category != "Known contact") " ($category)" else ""
+            val callDuration = row.optLong("duration_seconds").coerceAtLeast(0)
+            val tag = callTag(type, callDuration)
+            val durationLabel = if (
+                callDuration > 0 &&
+                type in setOf(
+                    android.provider.CallLog.Calls.INCOMING_TYPE,
+                    android.provider.CallLog.Calls.OUTGOING_TYPE
+                )
+            ) " · Duration: ${duration(callDuration)}" else ""
+            "${index + 1}. $tag $caller — ${callTime(timestamp)}$durationLabel"
+        }
+
+        if (query.action == LocalQueryAction.LATEST) {
+            return "Latest call $periodLabel:\n${descriptions.first()}\n$windowDescription$coverage"
         }
 
         if (query.action == LocalQueryAction.COUNT) {
             val groups = data.optJSONArray("caller_breakdown")
-            val groupDescriptions = (0 until (groups?.length() ?: 0)).take(8).map { index ->
+            val typeCounts = linkedMapOf<Int, Int>()
+            (0 until (groups?.length() ?: 0)).forEach { index ->
                 val group = groups!!.getJSONObject(index)
-                "${group.optString("caller", "Unknown caller")}: ${group.optInt("count")} ${callTypeName(group.optInt("type")).lowercase(Locale.ROOT)}, latest ${callTime(group.optLong("latest_date"))}"
+                val type = group.optInt("type")
+                typeCounts[type] = (typeCounts[type] ?: 0) + group.optInt("count")
             }
-            val breakdown = groupDescriptions.takeIf { it.isNotEmpty() }?.joinToString("; ")
-            val latestTime = rows?.takeIf { it.length() > 0 }?.getJSONObject(0)?.optLong("date")?.let(::callTime)
-            val extraGroups = groups?.length()?.let { it > 8 } == true
-            return "You have $count $typeLabel${if (count == 1) "" else "s"}$dateLabel." +
-                coverage +
-                (breakdown?.let { " By caller: $it${if (extraGroups) "; additional caller groups omitted" else ""}." } ?: "") +
-                (latestTime?.let { " Latest call: $it." } ?: "")
+            val breakdown = typeCounts.entries
+                .sortedBy { it.key }
+                .joinToString(" · ") { "[${callTypeName(it.key).uppercase(Locale.ROOT)}] ${it.value}" }
+            val latestTime = rows?.takeIf { it.length() > 0 }
+                ?.getJSONObject(0)?.optLong("date")?.let(::callTime)
+            return "You have $count call${if (count == 1) "" else "s"} $periodLabel. " +
+                (if (breakdown.isNotBlank()) "Breakdown: $breakdown. " else "") +
+                (latestTime?.let { "Most recent: $it. " } ?: "") +
+                windowDescription + coverage
         }
 
-        val people = descriptions.take(8).joinToString("; ")
-        val suffix = if (count > shown) " Showing $shown of $count matching calls." else ""
-        val opening = if (query.yesNoQuestion) "Yes — you have $count $typeLabel${if (count == 1) "" else "s"}$dateLabel. " else "You have $count $typeLabel${if (count == 1) "" else "s"}$dateLabel: "
-        return opening + people + suffix + coverage + " Caller classifications are on-device estimates, not verified identities."
+        val list = descriptions.take(8).joinToString("\n")
+        val suffix = if (count > shown) "\nShowing $shown of $count matching calls." else ""
+        val opening = if (query.yesNoQuestion) {
+            "Yes — I found $count call${if (count == 1) "" else "s"} $periodLabel."
+        } else {
+            "I found $count call${if (count == 1) "" else "s"} $periodLabel."
+        }
+        return "$opening\n$list$suffix\n$windowDescription$coverage"
     }
+
     private suspend fun answerSms(query: LocalIntent): String {
         val args = JSONObject().put("limit", 20)
         query.contact?.let { args.put("sender", it) }
