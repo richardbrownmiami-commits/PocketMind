@@ -1,9 +1,11 @@
 package com.pocketmind.ui
 
 import android.Manifest
+import android.app.AlarmManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -54,12 +56,15 @@ fun SetupScreen(onContinue: () -> Unit, refreshKey: Int = 0) {
     var importing by remember { mutableStateOf(false) }
     var importResult by remember { mutableStateOf("") }
     var serviceEnabled by remember { mutableStateOf(context.getSharedPreferences("device_sync", 0).getBoolean("service_enabled", false)) }
-    val permissions = listOf(
-        Manifest.permission.READ_SMS,
-        Manifest.permission.RECEIVE_SMS,
-        Manifest.permission.READ_CALL_LOG,
-        Manifest.permission.READ_CONTACTS
-    )
+    // POST_NOTIFICATIONS is a runtime permission only on Android 13+.
+    // Keep it out of the request on Android 11/12 where the permission is unknown.
+    val permissions = buildList {
+        add(Manifest.permission.READ_SMS)
+        add(Manifest.permission.RECEIVE_SMS)
+        add(Manifest.permission.READ_CALL_LOG)
+        add(Manifest.permission.READ_CONTACTS)
+        if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
+    }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         refresh++
         scope.launch { withContext(Dispatchers.IO) {
@@ -121,6 +126,39 @@ fun SetupScreen(onContinue: () -> Unit, refreshKey: Int = 0) {
                     Text("Android only allows this from a special settings screen. Find PocketMind in the list and turn it on.")
                     Button(onClick = { launchSettings(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS) },
                         modifier = Modifier.testTag("setup_notification_settings")) { Text("Open Notification access settings") }
+                }
+            }
+            if (Build.VERSION.SDK_INT >= 33) {
+                Card(Modifier.fillMaxWidth().testTag("setup_card_post_notifications")) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("App notifications", style = MaterialTheme.typography.titleMedium)
+                        Text("Allow PocketMind to show reminder, timer and background-service notifications.")
+                        val notificationsAllowed = remember(refresh, refreshKey) {
+                            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+                        }
+                        Text(if (notificationsAllowed) "Allowed" else "Not allowed",
+                            modifier = Modifier.testTag("setup_permission_post_notifications"))
+                        Button(onClick = { launcher.launch(arrayOf(Manifest.permission.POST_NOTIFICATIONS)) },
+                            modifier = Modifier.testTag("setup_allow_post_notifications")) { Text("Allow notifications") }
+                    }
+                }
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                Card(Modifier.fillMaxWidth().testTag("setup_card_exact_alarms")) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("Exact reminders and alarms", style = MaterialTheme.typography.titleMedium)
+                        val exactAlarmsAllowed = remember(refresh, refreshKey) {
+                            context.getSystemService(AlarmManager::class.java)?.canScheduleExactAlarms() == true
+                        }
+                        Text(if (exactAlarmsAllowed) "Allowed" else "Not allowed — reminders may be delayed",
+                            modifier = Modifier.testTag("setup_permission_exact_alarms"))
+                        Text("Android 12 and later require special access for exact alarm delivery.")
+                        Button(onClick = {
+                            launchSettings(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Settings.ACTION_SETTINGS)
+                        }, modifier = Modifier.testTag("setup_exact_alarms_settings")) {
+                            Text("Open exact alarm access settings")
+                        }
+                    }
                 }
             }
             Card(Modifier.fillMaxWidth().testTag("setup_card_battery")) {
