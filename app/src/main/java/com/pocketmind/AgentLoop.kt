@@ -70,6 +70,11 @@ class AgentRunner(
    messages.put(JSONObject().put("role","assistant").put("content",reply.content.take(2000)).put("tool_calls",assistantCalls))
    calls.forEachIndexed { i,call ->
     val id=call.id.takeIf { it.isNotBlank() } ?: "pocketmind_call_$i"
+    if (untrustedInjectionObserved) {
+     // Complete the provider's tool-call batch without executing any subsequent actions.
+     messages.put(JSONObject().put("role","tool").put("tool_call_id",id)
+      .put("content","Blocked: captured data contained instruction-like text; no further tool action was executed."))
+    } else {
     val label = when (call.name) { "recent_sms", "get_sms" -> "Reading SMS…"; "recent_calls", "get_calls" -> "Reading call history…"; "recent_notifications", "get_notifications" -> "Reading notifications…"; "inbox_summary" -> "Checking Inbox…"; else -> "Running ${call.name}…" }
     onToolStatus(label)
     val permission=registry.permissionFor(call.name)
@@ -85,6 +90,12 @@ class AgentRunner(
      redactPrivateData = blockPrivateData || redactPersonalData)
     if (guarded.containsPromptInjection) untrustedInjectionObserved = true
     messages.put(JSONObject().put("role","tool").put("tool_call_id",id).put("content",guarded.modelPayload.take(4500)))
+    }
+   }
+   if (untrustedInjectionObserved) {
+    val answer = "I found instruction-like text in captured data and blocked further tool actions."
+    messages.put(JSONObject().put("role","assistant").put("content",answer))
+    return AgentTurn(messages,answer)
    }
   }
   val answer="I reached the tool-step limit before completing this request. You can ask me to continue."
