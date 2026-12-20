@@ -63,6 +63,8 @@ data class ImportanceCountGroup(val label: String, val count: Int)
 data class SmsSummaryGroup(val category: String, val sender: String, val count: Int)
 data class CallSummaryGroup(val category: String, val caller: String, val count: Int)
 data class CallCountByCaller(val caller: String, val callType: Int, val count: Int, val latestDate: Long)
+
+data class CallDataRange(val oldestDate: Long?, val newestDate: Long?, val recordCount: Int)
 data class ActivitySummary(
     val startMillis: Long,
     val endMillis: Long,
@@ -171,6 +173,14 @@ interface PocketMindDao {
     @Query("SELECT COUNT(*) FROM sms") suspend fun countSms(): Int
     @Query("SELECT COUNT(*) FROM sms WHERE isRead = 0") suspend fun countUnreadSms(): Int
     @Query("SELECT COUNT(*) FROM calls") suspend fun countCalls(): Int
+    @Query("""
+        SELECT MIN(date) AS oldestDate, MAX(date) AS newestDate, COUNT(*) AS recordCount
+        FROM calls
+        WHERE (:type IS NULL OR callType = :type)
+          AND (:contact IS NULL OR contactName LIKE '%' || :contact || '%' OR number LIKE '%' || :contact || '%')
+          AND (:since IS NULL OR date >= :since)
+          AND (:until IS NULL OR date <= :until)
+    """) suspend fun callDataRange(type: Int?, contact: String?, since: Long?, until: Long?): CallDataRange
     @Query("SELECT DISTINCT contactName FROM calls WHERE contactName IS NOT NULL AND TRIM(contactName) != '' ORDER BY contactName COLLATE NOCASE") suspend fun distinctCallContactNames(): List<String>
     @Query("""
         SELECT COALESCE(NULLIF(contactName, ''), 'Unknown caller') AS caller, callType, COUNT(*) AS count, MAX(date) AS latestDate
