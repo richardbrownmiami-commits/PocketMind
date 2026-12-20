@@ -21,6 +21,7 @@ import com.pocketmind.WebToolService
 import com.pocketmind.data.ChatMessageEntity
 import com.pocketmind.data.NotificationEntity
 import com.pocketmind.data.SmsEntity
+import com.pocketmind.data.ImportanceCountGroup
 import com.pocketmind.data.ActivitySummary
 import com.pocketmind.data.SummaryPeriod
 import java.util.Calendar
@@ -287,12 +288,14 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     }
                     else -> emptyList()
                 }
-                val groups = items.groupingBy { it.group }.eachCount()
-                    .map { ImportantMessageGroup(it.key, it.value) }
-                    .sortedWith(compareByDescending<ImportantMessageGroup> { it.count }.thenBy { it.label.lowercase() })
+                val groups = when (kind) {
+                    LocalIntentKind.NOTIFICATIONS -> dao.importantNotificationCounts(since, now)
+                    LocalIntentKind.SMS -> dao.importantSmsCounts(since, now)
+                    else -> emptyList()
+                }.map { ImportantMessageGroup(it.label, it.count) }
                 _importantMessages.value = ImportantMessagesSnapshot(
                     if (kind == LocalIntentKind.NOTIFICATIONS) "Notifications" else "SMS",
-                    items.size, groups, items.take(100)
+                    groups.sumOf { it.count }, groups, items.take(100)
                 )
             } catch (_: Exception) {
                 _importantMessages.value = ImportantMessagesSnapshot(
