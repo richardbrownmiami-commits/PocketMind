@@ -150,9 +150,13 @@ interface PocketMindDao {
     @Query("SELECT * FROM learning_examples ORDER BY createdAt DESC, id DESC LIMIT 80") suspend fun recentLearningExamples(): List<LearningExampleEntity>
     @Query("DELETE FROM learning_examples WHERE id NOT IN (SELECT id FROM learning_examples ORDER BY createdAt DESC, id DESC LIMIT 80)") suspend fun trimLearningExamples()
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertChatMessage(item: ChatMessageEntity): Long
+    @Query("SELECT * FROM chat_messages WHERE id < :beforeId ORDER BY id DESC LIMIT :limit") suspend fun chatMessagesBefore(beforeId: Long, limit: Int = 100): List<ChatMessageEntity>
+    @Query("UPDATE chat_messages SET content = :content WHERE id = :id") suspend fun updateChatMessageContent(id: Long, content: String)
     @Query("SELECT * FROM chat_messages ORDER BY createdAt ASC, id ASC") fun observeChatMessages(): Flow<List<ChatMessageEntity>>
     @Query("SELECT * FROM chat_messages ORDER BY createdAt DESC, id DESC LIMIT MIN(:limit, 100)") suspend fun recentChatMessages(limit: Int = 40): List<ChatMessageEntity>
     @Query("DELETE FROM chat_messages") suspend fun clearChatMessages()
+    @Query("UPDATE notifications SET isRead = 1 WHERE id = :id") suspend fun markNotificationRead(id: Long)
+    @Query("UPDATE sms SET isRead = 1 WHERE id = :id") suspend fun markSmsRead(id: Long)
     @Update suspend fun updateNotification(item: NotificationEntity)
     @Update suspend fun updateSms(item: SmsEntity)
     @Update suspend fun updateCall(item: CallEntity)
