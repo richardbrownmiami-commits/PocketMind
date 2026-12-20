@@ -43,7 +43,8 @@ class ToolRegistry(
     private val scheduleReminder: (Long, Long, String) -> Unit = { _, _, _ -> },
     private val scheduleAlarm: (Long, Long, String, Boolean) -> Unit = { _, _, _, _ -> },
     private val context: Context? = null,
-    private val beforeInboxRead: suspend () -> Unit = {}
+    private val beforeInboxRead: suspend () -> Unit = {},
+    private val inboxReadsEnabled: Boolean = true
 ) {
     private val tools: Map<String, PocketTool> = listOf(
         CalculatorTool(dao),
@@ -78,6 +79,8 @@ class ToolRegistry(
 
     fun permissionFor(name: String): ToolPermission? = tools[aliases[name] ?: name]?.permission
 
+    suspend fun knownCallerNames(): List<String> = if (inboxReadsEnabled) dao.distinctCallContactNames() else emptyList()
+
     suspend fun execute(
         name: String,
         arguments: JSONObject,
@@ -90,7 +93,10 @@ class ToolRegistry(
             require(tool.permission != ToolPermission.LOCAL_WRITE || confirmed) {
                 "Confirmation required before this tool can change local data"
             }
-            if (canonicalName in setOf("recent_notifications", "recent_sms", "recent_calls", "inbox_summary")) beforeInboxRead()
+            if (canonicalName in setOf("recent_notifications", "recent_sms", "recent_calls", "inbox_summary")) {
+                check(inboxReadsEnabled) { "Activate the DB session in chat before reading phone activity." }
+                beforeInboxRead()
+            }
             result = ToolResult.success(tool.execute(arguments))
         } catch (error: Exception) {
             result = ToolResult.failure(error.message ?: "Invalid tool arguments")
@@ -99,8 +105,8 @@ class ToolRegistry(
             dao.insertToolLog(
                 ToolLogEntity(
                     toolName = name.take(64),
-                    arguments = PrivacyRedactor.redact(arguments.toString()).take(1000),
-                    resultSummary = PrivacyRedactor.redact(result.json).take(500),
+                    arguments = CaptureSanitizer.safeText(arguments.toString(), 1000),
+                    resultSummary = CaptureSanitizer.safeText(result.json, 500),
                     createdAt = clock.millis(),
                     succeeded = result.succeeded
                 )
@@ -279,7 +285,7 @@ private class RecentSmsTool(private val dao: PocketMindDao, private val context:
 
 private class RecentCallsTool(private val dao: PocketMindDao, private val context: Context?) : PocketTool {
     override val name = "recent_calls"
-    override val description = "Read up to 20 recent locally captured call records."
+    override val description = "Read up to 20 recent locally captured calls and classify likely promotional or automated callers using local call patterns and matching SMS only."
     override val permission = ToolPermission.LOCAL_READ
     override suspend fun execute(arguments: JSONObject): JSONObject {
         val limit = arguments.optInt("limit", 10).also { require(it in 1..20) { "Limit must be 1 to 20" } }
@@ -290,18 +296,89 @@ private class RecentCallsTool(private val dao: PocketMindDao, private val contex
         val filtered = type != null || contact != null || since != null || until != null
         val items = (if (filtered) dao.filterCalls(type, contact, since, until) else dao.recentCalls(limit)).take(limit)
         val total = if (filtered) dao.countFilteredCalls(type, contact, since, until) else dao.countCalls()
+        val capturedRange = dao.callDataRange(null, null, null, null)
+        val matchingRange = dao.callDataRange(type, contact, since, until)
+        fun rangeJson(range: com.pocketmind.data.CallDataRange): JSONObject = JSONObject()
+            .put("oldest_date", range.oldestDate ?: JSONObject.NULL)
+            .put("newest_date", range.newestDate ?: JSONObject.NULL)
+            .put("record_count", range.recordCount)
+        val analysisCalls = dao.callsForCallerAnalysis()
+        val analysisSms = dao.smsForCallerAnalysis()
+        val breakdown = org.json.JSONArray()
+        dao.callCountsByCaller(type, contact, since, until).forEach { group ->
+            breakdown.put(JSONObject()
+                .put("caller", CaptureSanitizer.safeText(group.caller, 80))
+                .put("type", group.callType)
+                .put("count", group.count)
+                .put("latest_date", group.latestDate))
+        }
         val rows = org.json.JSONArray()
         items.forEach { item ->
+            val classification = classifyCallerPurpose(item, analysisCalls, analysisSms, System.currentTimeMillis())
             rows.put(JSONObject()
-                .put("contact", CaptureSanitizer.safeText(item.contactName?.takeIf { it.isNotBlank() } ?: item.number, 80))
+                .put("contact", CaptureSanitizer.safeText(item.contactName?.takeIf { it.isNotBlank() } ?: "Unknown caller", 80))
+                .put("number", CaptureSanitizer.safeText(item.number, 40))
+                .put("category", classification.first)
+                .put("evidence", classification.second)
                 .put("date", item.date)
                 .put("duration_seconds", item.durationSeconds.coerceAtLeast(0))
                 .put("type", item.callType))
         }
         val result = JSONObject().put("count", items.size).put("total_count", total).put("items", rows)
+            .put("caller_breakdown", breakdown)
+            .put("captured_data_range", rangeJson(capturedRange))
+            .put("matching_data_range", rangeJson(matchingRange))
+            .put("classification_scope", "On-device heuristic; not verified caller identity.")
         if (items.isEmpty()) addEmptyReason(result, context, "calls")
         return result
     }
+}
+
+private fun classifyCallerPurpose(
+    call: com.pocketmind.data.CallEntity,
+    calls: List<com.pocketmind.data.CallEntity>,
+    sms: List<com.pocketmind.data.SmsEntity>,
+    now: Long
+): Pair<String, String> {
+    if (!call.contactName.isNullOrBlank()) {
+        return "Known contact" to "The number is saved in your contacts."
+    }
+
+    fun normalizedNumber(value: String): String {
+        val digits = value.filter(Char::isDigit)
+        return if (digits.length >= 10) digits.takeLast(10) else digits
+    }
+
+    val numberKey = normalizedNumber(call.number)
+    if (numberKey.length >= 10) {
+        val promotionalTerms = Regex(
+            "\\b(?:offer|offers|promo|promotion|discount|cashback|coupon|sale|deal|loan|credit card|limited time|unsubscribe|special price|reward points)\\b",
+            RegexOption.IGNORE_CASE
+        )
+        val matchingPromotion = sms.firstOrNull { message ->
+            normalizedNumber(message.address) == numberKey &&
+                message.receivedAt >= now - 90L * 24 * 60 * 60 * 1000 &&
+                message.receivedAt <= now &&
+                promotionalTerms.containsMatchIn(message.body)
+        }
+        if (matchingPromotion != null) {
+            return "Promotional / offer-related" to "A promotional SMS from the same number was found on this device."
+        }
+
+        val relatedIncoming = calls.filter {
+            normalizedNumber(it.number) == numberKey &&
+                it.date >= now - 30L * 24 * 60 * 60 * 1000 &&
+                it.date <= now &&
+                it.callType in setOf(1, 3, 5)
+        }
+        val answeredShortCalls = relatedIncoming.count { it.callType == 1 && it.durationSeconds in 1..20 }
+        if (relatedIncoming.size >= 3 && answeredShortCalls >= 2 &&
+            answeredShortCalls.toDouble() / relatedIncoming.count { it.callType == 1 }.coerceAtLeast(1) >= 0.75
+        ) {
+            return "Possible automated / IVR" to "Repeated short incoming calls in the last 30 days; automation is only a possibility."
+        }
+    }
+    return "Unknown caller" to "No matching promotional SMS or reliable local call-pattern signal was found."
 }
 
 private class InboxSummaryTool(private val dao: PocketMindDao, private val context: Context?) : PocketTool {
@@ -352,8 +429,8 @@ private class ToolLogReadTool(private val dao: PocketMindDao) : PocketTool {
         items.forEach { item ->
             rows.put(JSONObject()
                 .put("tool", item.toolName.take(64))
-                .put("arguments", PrivacyRedactor.redact(item.arguments).take(300))
-                .put("result", PrivacyRedactor.redact(item.resultSummary).take(300))
+                .put("arguments", CaptureSanitizer.safeText(item.arguments, 300))
+                .put("result", CaptureSanitizer.safeText(item.resultSummary, 300))
                 .put("created_at", item.createdAt)
                 .put("succeeded", item.succeeded))
         }
