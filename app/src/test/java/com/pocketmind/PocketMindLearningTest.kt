@@ -37,6 +37,11 @@ class PocketMindLearningTest {
         assertEquals(LocalIntentKind.SMS, learning.predict("show messages")?.kind)
     }
 
+    @Test fun keepsAtMostEightyExamples() = runBlocking {
+        repeat(85) { learning.learn("show my calls", LocalIntentKind.CALLS) }
+        assertEquals(80, database.dao().recentLearningExamples().size)
+    }
+
     @Test fun calculationIntentIsNeverLearned() = runBlocking {
         learning.learn("what is 20 plus 30", LocalIntentKind.CALCULATION)
         assertNull(learning.predict("what is 20 plus 30"))
