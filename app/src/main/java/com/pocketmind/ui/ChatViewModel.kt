@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.pocketmind.AgentRunner
 import com.pocketmind.DataSync
+import com.pocketmind.CaptureSanitizer
 import com.pocketmind.EncryptedProviderKeyStore
 import com.pocketmind.LocalAnswerEngine
 import com.pocketmind.LocalConversationResponder
@@ -45,7 +46,23 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private var lastFailedMessage: String? = null
     private var localConversationContext: LocalIntent? = null
 
-    init { viewModelScope.launch { dao.observeChatMessages().collect { _messages.value = it } } }
+    init {
+        viewModelScope.launch {
+            // Scrub legacy chat rows in bounded pages before showing or forwarding them.
+            var beforeId = Long.MAX_VALUE
+            while (true) {
+                val batch = dao.chatMessagesBefore(beforeId, 100)
+                if (batch.isEmpty()) break
+                batch.forEach { item ->
+                    val safe = CaptureSanitizer.safeText(item.content, 8000)
+                    if (safe != item.content) dao.updateChatMessageContent(item.id, safe)
+                }
+                beforeId = batch.minOf { it.id }
+                if (batch.size < 100) break
+            }
+            dao.observeChatMessages().collect { _messages.value = it }
+        }
+    }
 
     fun send(rawText: String) {
         val text = rawText.trim()
@@ -64,8 +81,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 if (localResult.handled) {
                     localResult.nextContext?.let { learning.learn(text, it.kind) }
                     localConversationContext = localResult.nextContext
-                    dao.insertChatMessage(ChatMessageEntity(role = "user", content = text))
-                    dao.insertChatMessage(ChatMessageEntity(role = "assistant", content = localResult.response.orEmpty()))
+                    saveChatMessage("user", text)
+                    saveChatMessage("assistant", localResult.response.orEmpty())
                     lastFailedMessage = null
                     _status.value = "Answered locally on this device"
                     return@launch
@@ -76,8 +93,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     val learnedResult = answerEngine.answerPlanned(learnedIntent)
                     if (learnedResult.handled) {
                         localConversationContext = learnedResult.nextContext
-                        dao.insertChatMessage(ChatMessageEntity(role = "user", content = text))
-                        dao.insertChatMessage(ChatMessageEntity(role = "assistant", content = learnedResult.response.orEmpty()))
+                        saveChatMessage("user", text)
+                        saveChatMessage("assistant", learnedResult.response.orEmpty())
                         lastFailedMessage = null
                         _status.value = "Matched a learned local request"
                         return@launch
@@ -86,8 +103,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 localConversationContext = null
                 val casualReply = LocalConversationResponder.reply(text)
                 if (casualReply != null) {
-                    dao.insertChatMessage(ChatMessageEntity(role = "user", content = text))
-                    dao.insertChatMessage(ChatMessageEntity(role = "assistant", content = casualReply))
+                    saveChatMessage("user", text)
+                    saveChatMessage("assistant", casualReply)
                     lastFailedMessage = null
                     _status.value = "Answered locally"
                     return@launch
@@ -114,7 +131,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 val fallback = configured.drop(1).map { it.validated() }
                 val prior = JSONArray()
                 dao.recentChatMessages(40).asReversed().forEach { item -> prior.put(JSONObject().put("role", item.role).put("content", item.content)) }
-                dao.insertChatMessage(ChatMessageEntity(role = "user", content = text))
+                saveChatMessage("user", text)
                 _status.value = "Thinking…"
                 val runner = AgentRunner(
                     ProviderClient(), toolRegistry,
@@ -130,7 +147,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                         _confirmation.value = null
                     }
                 }, fallback = fallback, onToolStatus = { toolStatus -> _status.value = toolStatus })
-                dao.insertChatMessage(ChatMessageEntity(role = "assistant", content = result.response))
+                saveChatMessage("assistant", result.response)
                 lastFailedMessage = null
                 _status.value = "Ready"
             } catch (e: Exception) {
@@ -140,6 +157,10 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 settings.edit().putString("last_provider_error", _status.value).apply()
             } finally { _sending.value = false }
         }
+    }
+
+    private suspend fun saveChatMessage(role: String, content: String) {
+        dao.insertChatMessage(ChatMessageEntity(role = role, content = CaptureSanitizer.safeText(content, 8000)))
     }
 
     private fun createToolRegistry(): ToolRegistry = ToolRegistry(
