@@ -317,6 +317,7 @@ private class RecentCallsTool(private val dao: PocketMindDao, private val contex
             val classification = classifyCallerPurpose(item, analysisCalls, analysisSms, System.currentTimeMillis())
             rows.put(JSONObject()
                 .put("contact", CaptureSanitizer.safeText(item.contactName?.takeIf { it.isNotBlank() } ?: "Unknown caller", 80))
+                .put("number", CaptureSanitizer.safeText(item.number, 40))
                 .put("category", classification.first)
                 .put("evidence", classification.second)
                 .put("date", item.date)
