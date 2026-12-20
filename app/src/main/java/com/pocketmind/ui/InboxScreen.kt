@@ -6,6 +6,7 @@ import android.content.Context
 import android.os.Build
 import android.text.format.DateUtils
 import android.widget.Toast
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -31,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import com.pocketmind.data.CallEntity
 import com.pocketmind.data.NotificationEntity
 import com.pocketmind.data.SmsEntity
+import java.util.Locale
 
 @Composable
 fun InboxScreen(viewModel: InboxViewModel, onFixPermissions: () -> Unit) {
@@ -74,7 +76,7 @@ fun InboxScreen(viewModel: InboxViewModel, onFixPermissions: () -> Unit) {
                 else "No notifications imported yet. New notifications will appear after another app posts one.")
         }
         items(state.notifications, key = { "notification-${it.id}" }) { item ->
-            InboxRow(item.appName.ifBlank { item.packageName }, item.title, item.body, item.receivedAt)
+            InboxRow(item.appName.ifBlank { item.packageName }, item.title, item.body, item.receivedAt, item.isRead) { viewModel.markNotificationRead(item.id) }
         }
         item { Text("Messages (${state.smsCount})", style = MaterialTheme.typography.titleLarge) }
         if (state.messages.isEmpty()) item {
@@ -82,7 +84,7 @@ fun InboxScreen(viewModel: InboxViewModel, onFixPermissions: () -> Unit) {
                 else "No SMS imported yet. Tap Import now to read the recent message window.")
         }
         items(state.messages, key = { "sms-${it.id}" }) { item ->
-            InboxRow(item.contactName?.takeIf(String::isNotBlank) ?: item.address, "SMS", item.body, item.receivedAt)
+            InboxRow(item.contactName?.takeIf(String::isNotBlank) ?: item.address, "SMS", item.body, item.receivedAt, item.isRead) { viewModel.markSmsRead(item.id) }
         }
         item { Text("Calls (${state.callCount})", style = MaterialTheme.typography.titleLarge) }
         if (state.calls.isEmpty()) item {
@@ -102,8 +104,15 @@ private fun StatusDot(label: String, ok: Boolean) {
 }
 
 @Composable
-private fun InboxRow(title: String, subtitle: String, body: String, timestamp: Long) {
-    Card(Modifier.fillMaxWidth()) {
+private fun InboxRow(
+    title: String,
+    subtitle: String,
+    body: String,
+    timestamp: Long,
+    isRead: Boolean,
+    onMarkRead: () -> Unit
+) {
+    Card(Modifier.fillMaxWidth().clickable(enabled = !isRead, onClick = onMarkRead)) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(title, style = MaterialTheme.typography.titleMedium)
@@ -111,6 +120,7 @@ private fun InboxRow(title: String, subtitle: String, body: String, timestamp: L
                     style = MaterialTheme.typography.labelSmall)
             }
             Text(subtitle, style = MaterialTheme.typography.labelMedium)
+            Text(if (isRead) "Read" else "Unread · tap to mark read", style = MaterialTheme.typography.labelSmall)
             if (body.isNotBlank()) Text(body.take(500), style = MaterialTheme.typography.bodyMedium, maxLines = 2)
         }
     }
