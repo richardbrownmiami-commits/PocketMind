@@ -215,7 +215,8 @@ class LocalAnswerEngine(
     private val parser: LocalQuestionParser = LocalQuestionParser()
 ) {
     suspend fun answer(text: String, previous: LocalIntent? = null): LocalEngineResult {
-        val callerNames = registry.knownCallerNames()
+        val needsCallerNames = Regex("\\b(?:calls?|called|calling|rang|ring|call log|call history)\\b", RegexOption.IGNORE_CASE).containsMatchIn(text)
+        val callerNames = if (needsCallerNames) registry.knownCallerNames() else emptyList()
         val query = parser.parse(text, previous, callerNames) ?: return LocalEngineResult(handled = false)
         return answerPlanned(query)
     }
@@ -291,7 +292,7 @@ class LocalAnswerEngine(
             val groups = data.optJSONArray("caller_breakdown")
             val groupDescriptions = (0 until (groups?.length() ?: 0)).take(8).map { index ->
                 val group = groups!!.getJSONObject(index)
-                "${group.optString("caller", "Unknown caller")}: ${group.optInt("count")} ${callTypeName(group.optInt("type")).lowercase(Locale.ROOT)}"
+                "${group.optString("caller", "Unknown caller")}: ${group.optInt("count")} ${callTypeName(group.optInt("type")).lowercase(Locale.ROOT)}, latest ${callTime(group.optLong("latest_date"))}"
             }
             val breakdown = groupDescriptions.takeIf { it.isNotEmpty() }?.joinToString("; ")
             val latestTime = rows?.takeIf { it.length() > 0 }?.getJSONObject(0)?.optLong("date")?.let(::callTime)
