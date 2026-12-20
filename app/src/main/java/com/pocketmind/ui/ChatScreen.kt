@@ -44,7 +44,34 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import org.json.JSONObject
 import com.pocketmind.data.SummaryPeriod
+
+
+@Composable
+private fun StructuredEventMessage(payload: String) {
+    val data = remember(payload) { runCatching { JSONObject(payload) }.getOrNull() }
+    if (data == null) { Text("This activity response could not be displayed."); return }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(data.optString("title"), style = MaterialTheme.typography.titleSmall)
+        Text(data.optString("summary"), style = MaterialTheme.typography.bodyMedium)
+        Text(data.optString("period"), style = MaterialTheme.typography.labelSmall)
+        val events = data.optJSONArray("events")
+        for (index in 0 until (events?.length() ?: 0)) {
+            val event = events!!.optJSONObject(index) ?: continue
+            Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(event.optString("title"), style = MaterialTheme.typography.titleSmall)
+                    Text(event.optString("status"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                    Text(event.optString("timestamp"), style = MaterialTheme.typography.bodySmall)
+                    event.optString("detail").takeIf { it.isNotBlank() }?.let {
+                        SelectionContainer { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                    }
+                }
+            }
+        }
+    }
+}
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -126,7 +153,11 @@ fun ChatScreen(viewModel: ChatViewModel) {
                         ) {
                             Column(Modifier.padding(12.dp)) {
                                 Text(if (isUser) "You" else "PocketMind", style = MaterialTheme.typography.labelMedium)
-                                SelectionContainer { Text(message.content, style = MaterialTheme.typography.bodyLarge) }
+                                if (!isUser && message.content.startsWith("PM_EVENT_V1:")) {
+                                    StructuredEventMessage(message.content.removePrefix("PM_EVENT_V1:"))
+                                } else {
+                                    SelectionContainer { Text(message.content, style = MaterialTheme.typography.bodyLarge) }
+                                }
                                 if (!isUser && dbSessionActive && message.id == importantButtonMessageId &&
                                     importantButtonKind in setOf(com.pocketmind.LocalIntentKind.NOTIFICATIONS, com.pocketmind.LocalIntentKind.SMS)
                                 ) {
