@@ -247,11 +247,27 @@ class LocalAnswerEngine(
         val count = data.optInt("total_count", rows?.length() ?: 0)
         val dateLabel = query.datePhrase?.let { " $it" }.orEmpty()
         val typeLabel = if (query.callType == android.provider.CallLog.Calls.MISSED_TYPE) "missed call" else "call"
+        fun callTime(timestamp: Long): String =
+            java.time.format.DateTimeFormatter.ofPattern("dd MMM yyyy, h:mm a", Locale.getDefault())
+                .withZone(clock.zone)
+                .format(java.time.Instant.ofEpochMilli(timestamp))
+        fun describeRange(key: String): String {
+            val range = data.optJSONObject(key) ?: return ""
+            val records = range.optInt("record_count")
+            val oldest = if (range.isNull("oldest_date")) null else range.optLong("oldest_date")
+            val newest = if (range.isNull("newest_date")) null else range.optLong("newest_date")
+            return if (records <= 0 || oldest == null || newest == null) {
+                ""
+            } else {
+                " Stored call data covers ${callTime(oldest)} through ${callTime(newest)} ($records captured records)."
+            }
+        }
+        val coverage = describeRange("captured_data_range")
         if (count == 0) {
             val fallback = if (query.yesNoQuestion) {
-                "No, I couldn't find any $typeLabel records$dateLabel in PocketMind's captured call history."
+                "No, I couldn't find any $typeLabel records$dateLabel in PocketMind's captured call history.$coverage"
             } else {
-                "I couldn't find any $typeLabel records$dateLabel in PocketMind's captured call history."
+                "I couldn't find any $typeLabel records$dateLabel in PocketMind's captured call history.$coverage"
             }
             return emptyLookup(data, fallback)
         }
@@ -265,10 +281,6 @@ class LocalAnswerEngine(
             android.provider.CallLog.Calls.BLOCKED_TYPE -> "Blocked"
             else -> "Other"
         }
-        fun callTime(timestamp: Long): String =
-            java.time.format.DateTimeFormatter.ofPattern("dd MMM, h:mm a", Locale.getDefault())
-                .withZone(clock.zone)
-                .format(java.time.Instant.ofEpochMilli(timestamp))
         fun duration(seconds: Long): String {
             val safe = seconds.coerceAtLeast(0)
             val minutes = safe / 60
@@ -298,6 +310,7 @@ class LocalAnswerEngine(
             val latestTime = rows?.takeIf { it.length() > 0 }?.getJSONObject(0)?.optLong("date")?.let(::callTime)
             val extraGroups = groups?.length()?.let { it > 8 } == true
             return "You have $count $typeLabel${if (count == 1) "" else "s"}$dateLabel." +
+                coverage +
                 (breakdown?.let { " By caller: $it${if (extraGroups) "; additional caller groups omitted" else ""}." } ?: "") +
                 (latestTime?.let { " Latest call: $it." } ?: "")
         }
@@ -305,7 +318,7 @@ class LocalAnswerEngine(
         val people = descriptions.take(8).joinToString("; ")
         val suffix = if (count > shown) " Showing $shown of $count matching calls." else ""
         val opening = if (query.yesNoQuestion) "Yes — you have $count $typeLabel${if (count == 1) "" else "s"}$dateLabel. " else "You have $count $typeLabel${if (count == 1) "" else "s"}$dateLabel: "
-        return opening + people + suffix + " Caller classifications are on-device estimates, not verified identities."
+        return opening + people + suffix + coverage + " Caller classifications are on-device estimates, not verified identities."
     }
     private suspend fun answerSms(query: LocalIntent): String {
         val args = JSONObject().put("limit", 20)
