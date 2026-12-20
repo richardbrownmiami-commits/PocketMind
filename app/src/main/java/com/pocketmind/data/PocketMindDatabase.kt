@@ -212,6 +212,11 @@ interface PocketMindDao {
     @Query("UPDATE notifications SET isRead = 1 WHERE id = :id") suspend fun markNotificationRead(id: Long)
     @Query("UPDATE sms SET isRead = 1 WHERE id = :id") suspend fun markSmsRead(id: Long)
 
+    @Query("SELECT * FROM notifications WHERE receivedAt >= :since AND receivedAt <= :until ORDER BY receivedAt DESC LIMIT 500")
+    suspend fun notificationsForImportance(since: Long, until: Long): List<NotificationEntity>
+    @Query("SELECT * FROM sms WHERE receivedAt >= :since AND receivedAt <= :until ORDER BY receivedAt DESC LIMIT 500")
+    suspend fun smsForImportance(since: Long, until: Long): List<SmsEntity>
+
     @Query("SELECT * FROM notifications ORDER BY receivedAt DESC LIMIT MIN(:limit, 20)")
     suspend fun recentNotifications(limit: Int = 20): List<NotificationEntity>
     @Query("SELECT * FROM sms ORDER BY receivedAt DESC LIMIT MIN(:limit, 20)")
