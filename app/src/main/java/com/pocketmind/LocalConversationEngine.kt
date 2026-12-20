@@ -4,6 +4,10 @@ import org.json.JSONObject
 import java.time.Clock
 import java.util.Locale
 
+private const val STRUCTURED_EVENT_PREFIX = "PM_EVENT_V1:"
+private fun structuredEventResponse(title: String, summary: String, period: String, events: org.json.JSONArray): String =
+    STRUCTURED_EVENT_PREFIX + JSONObject().put("title", title).put("summary", summary).put("period", period).put("events", events).toString()
+
 enum class LocalIntentKind { CALLS, SMS, NOTIFICATIONS, INBOX_SUMMARY, CALCULATION }
 enum class LocalQueryAction { LIST, COUNT, LATEST, SEARCH }
 
@@ -368,49 +372,60 @@ class LocalAnswerEngine(
     }
 
     private suspend fun answerSms(query: LocalIntent): String {
+        val now = clock.millis()
+        val since = if (query.datePhrase == null) now - java.time.Duration.ofHours(48).toMillis() else null
         val args = JSONObject().put("limit", 20)
         query.contact?.let { args.put("sender", it) }
         if (query.unreadOnly) args.put("unread", true)
         query.searchText?.let { args.put("q", it) }
-        addDateRange(args, query.datePhrase)
+        if (since != null) args.put("since", since).put("until", now) else addDateRange(args, query.datePhrase)
         val data = toolData("recent_sms", args)
         val rows = data.optJSONArray("items")
         val count = data.optInt("total_count", rows?.length() ?: 0)
-        if (count == 0) return emptyLookup(data, "I couldn't find any captured text messages.")
-        if (query.action == LocalQueryAction.COUNT) {
-            val noun = if (count == 1) "text message" else "text messages"
-            val dateLabel = query.datePhrase?.let { " $it" }.orEmpty()
-            return "You have $count" + (if (query.unreadOnly) " unread" else "") + " $noun$dateLabel."
+        val period = query.datePhrase?.let { "for " + it } ?: "in the last 48 hours"
+        if (count == 0) return emptyLookup(data, "I couldn't find any captured text messages " + period + ".")
+        if (query.action == LocalQueryAction.COUNT) return "You have " + count + (if (query.unreadOnly) " unread" else "") + " text message(s) " + period + "."
+        val formatter = java.time.format.DateTimeFormatter.ofPattern("dd MMM yyyy, h:mm:ss a", Locale.getDefault()).withZone(clock.zone)
+        val events = org.json.JSONArray()
+        val limit = if (query.action == LocalQueryAction.LATEST) 1 else minOf(rows?.length() ?: 0, 8)
+        for (i in 0 until limit) {
+            val row = rows!!.getJSONObject(i)
+            events.put(JSONObject().put("title", row.optString("sender", "Unknown sender"))
+                .put("timestamp", formatter.format(java.time.Instant.ofEpochMilli(row.optLong("received_at"))))
+                .put("status", if (row.optBoolean("unread")) "UNREAD" else "READ")
+                .put("detail", row.optString("body").take(500)))
         }
-        val latest = rows!!.getJSONObject(0)
-        val sender = latest.optString("sender", "Unknown sender")
-        val body = latest.optString("body").take(240)
-        if (query.action == LocalQueryAction.SEARCH) {
-            return if (count == 1) "I found 1 text matching ‘${query.searchText}’ from $sender: “$body”"
-            else "I found $count texts matching ‘${query.searchText}’. The latest match is from $sender: “$body”"
-        }
-        return if (count == 1) "Your latest text is from $sender: “$body”"
-        else "I found $count text messages. The latest is from $sender: “$body”"
+        val suffix = if (count > limit) " Showing " + limit + " of " + count + " matching messages." else ""
+        return structuredEventResponse("Text messages", "Found " + count + " captured text message(s)." + suffix, period, events)
     }
 
     private suspend fun answerNotifications(query: LocalIntent): String {
+        val now = clock.millis()
+        val since = if (query.datePhrase == null) now - java.time.Duration.ofHours(48).toMillis() else null
         val args = JSONObject().put("limit", 20)
         query.source?.let { args.put("app", it) }
         if (query.unreadOnly) args.put("unread", true)
-        addDateRange(args, query.datePhrase)
+        if (since != null) args.put("since", since).put("until", now) else addDateRange(args, query.datePhrase)
         val data = toolData("recent_notifications", args)
         val rows = data.optJSONArray("items")
         val count = data.optInt("total_count", rows?.length() ?: 0)
-        if (count == 0) return emptyLookup(data, "I couldn't find any captured notifications.")
-        if (query.action == LocalQueryAction.COUNT) {
-            val noun = if (count == 1) "notification" else "notifications"
-            val dateLabel = query.datePhrase?.let { " $it" }.orEmpty()
-            return "You received $count" + (if (query.unreadOnly) " unread" else "") + " $noun$dateLabel."
+        val period = query.datePhrase?.let { "for " + it } ?: "in the last 48 hours"
+        if (count == 0) return emptyLookup(data, "I couldn't find any captured notifications " + period + ".")
+        if (query.action == LocalQueryAction.COUNT) return "You received " + count + (if (query.unreadOnly) " unread" else "") + " notification(s) " + period + "."
+        val formatter = java.time.format.DateTimeFormatter.ofPattern("dd MMM yyyy, h:mm:ss a", Locale.getDefault()).withZone(clock.zone)
+        val events = org.json.JSONArray()
+        val limit = if (query.action == LocalQueryAction.LATEST) 1 else minOf(rows?.length() ?: 0, 8)
+        for (i in 0 until limit) {
+            val row = rows!!.getJSONObject(i)
+            val detail = listOf(row.optString("title"), row.optString("body")).filter { it.isNotBlank() }.joinToString(" — ")
+            events.put(JSONObject().put("title", row.optString("app", "App"))
+                .put("timestamp", formatter.format(java.time.Instant.ofEpochMilli(row.optLong("received_at"))))
+                .put("status", if (row.optBoolean("unread")) "UNREAD" else "READ")
+                .put("detail", detail))
         }
-        val latest = rows!!.getJSONObject(0)
-        return "You received $count notification${if (count == 1) "" else "s"}${query.datePhrase?.let { " $it" }.orEmpty()}. Latest: ${latest.optString("app", "App")} — ${latest.optString("title", "Notification")}."
+        val suffix = if (count > limit) " Showing " + limit + " of " + count + " matching notifications." else ""
+        return structuredEventResponse("Notifications", "Received " + count + " captured notification(s)." + suffix, period, events)
     }
-
     private suspend fun answerSummary(): String {
         val data = toolData("inbox_summary", JSONObject())
         val summary = "Your PocketMind Inbox has ${data.optInt("calls")} calls, ${data.optInt("sms")} text messages (${data.optInt("unread_sms")} unread), and ${data.optInt("notifications")} notifications (${data.optInt("unread_notifications")} unread)."
