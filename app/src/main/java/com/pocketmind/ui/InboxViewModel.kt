@@ -65,6 +65,14 @@ class InboxViewModel(application: Application) : AndroidViewModel(application) {
         )
     }
 
+    fun markNotificationRead(id: Long) {
+        viewModelScope.launch { dao.markNotificationRead(id) }
+    }
+
+    fun markSmsRead(id: Long) {
+        viewModelScope.launch { dao.markSmsRead(id) }
+    }
+
     fun importNow() {
         if (_state.value.syncing) return
         viewModelScope.launch {
