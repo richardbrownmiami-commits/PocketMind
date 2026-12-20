@@ -361,15 +361,25 @@ class LocalAnswerEngine(
                 windowDescription + coverage
         }
 
-        val displayed = minOf(shown, 8)
-        val list = descriptions.take(displayed).joinToString("\n")
-        val suffix = if (count > displayed) "\nShowing $displayed of $count matching calls." else ""
-        val opening = if (query.yesNoQuestion) {
-            "Yes — I found $count call${if (count == 1) "" else "s"} $periodLabel."
-        } else {
-            "I found $count call${if (count == 1) "" else "s"} $periodLabel."
+        val displayed = if (query.action == LocalQueryAction.LATEST) minOf(shown, 1) else minOf(shown, 8)
+        val eventRows = org.json.JSONArray()
+        for (i in 0 until displayed) {
+            val row = rows!!.getJSONObject(i)
+            val type = row.optInt("type")
+            val seconds = row.optLong("duration_seconds").coerceAtLeast(0)
+            val status = callTag(type, seconds).removePrefix("[").removeSuffix("]")
+            val detailParts = mutableListOf<String>()
+            row.optString("number").takeIf { it.isNotBlank() }?.let { detailParts += it }
+            if (seconds > 0) detailParts += "Duration: " + duration(seconds)
+            row.optString("category").takeIf { it.isNotBlank() }?.let { detailParts += it }
+            eventRows.put(JSONObject().put("title", row.optString("contact", "Unknown caller"))
+                .put("timestamp", callTime(row.optLong("date")))
+                .put("status", status)
+                .put("detail", detailParts.joinToString(" · ")))
         }
-        return "$opening\n$list$suffix\n$windowDescription$coverage"
+        val summary = (if (query.yesNoQuestion) "Yes — " else "Found ") + count + " call(s) " + periodLabel + "."
+        val suffix = if (count > displayed) " Showing " + displayed + " of " + count + " matching calls." else ""
+        return structuredEventResponse("Call history", summary + suffix, windowDescription + coverage, eventRows)
     }
 
     private suspend fun answerSms(query: LocalIntent): String {
