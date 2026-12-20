@@ -45,7 +45,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, onOpenSetup: () -> Unit, onOpen
         }
         if (state.provider == ProviderKind.CUSTOM) {
             SecretField("Custom provider API key", state.apiKey, state.revealKey, "settings_api_key",
-                { value -> viewModel.edit { it.copy(apiKey = value) } },
+                { value -> viewModel.edit { it.copy(apiKey = value, customApiKey = if (it.provider == ProviderKind.CUSTOM) value else it.customApiKey) } },
                 { viewModel.edit { it.copy(revealKey = !it.revealKey) } }, true)
         }
         OutlinedTextField(state.model, { value -> viewModel.edit { it.copy(model = value) } },
@@ -76,7 +76,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, onOpenSetup: () -> Unit, onOpen
             Text("Free-provider notice: OpenRouter free model availability and rate limits vary.")
         }
         if (state.provider == ProviderKind.CUSTOM) {
-            OutlinedTextField(state.baseUrl, { value -> viewModel.edit { it.copy(baseUrl = value) } },
+            OutlinedTextField(state.baseUrl, { value -> viewModel.edit { it.copy(baseUrl = value, customBaseUrl = if (it.provider == ProviderKind.CUSTOM) value else it.customBaseUrl) } },
                 label = { Text("HTTPS base URL") }, modifier = Modifier.fillMaxWidth().testTag("settings_base_url"))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
