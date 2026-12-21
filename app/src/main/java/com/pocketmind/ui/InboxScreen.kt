@@ -63,9 +63,9 @@ fun InboxScreen(viewModel: InboxViewModel, onFixPermissions: () -> Unit) {
                     }
                     Text("Stored on this device", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        CountPill("Alerts", state.notificationCount)
-                        CountPill("SMS", state.smsCount)
-                        CountPill("Calls", state.callCount)
+                        CountPill("Alerts", state.notificationCount, Modifier.weight(1f))
+                        CountPill("SMS", state.smsCount, Modifier.weight(1f))
+                        CountPill("Calls", state.callCount, Modifier.weight(1f))
                     }
                     val last = state.lastSync
                     val lastText = when {
@@ -171,9 +171,9 @@ private fun StatusDot(label: String, ok: Boolean) {
 }
 
 @Composable
-private fun CountPill(label: String, count: Int) {
+private fun CountPill(label: String, count: Int, modifier: Modifier = Modifier) {
     Surface(
-        modifier = Modifier.weight(1f),
+        modifier = modifier,
         shape = RoundedCornerShape(14.dp),
         color = MaterialTheme.colorScheme.surface
     ) {
