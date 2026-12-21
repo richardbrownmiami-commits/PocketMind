@@ -19,16 +19,13 @@ class AlarmReminderConversationTest {
         assertNull(flow.begin("Set reminder taking medicine"))
     }
 
-    @Test fun taskWithoutTimeAsksForDateAndTimeThenNotesAndConfirmation() {
+    @Test fun taskWithoutTimeAsksForDateAndTimeThenConfirmation() {
         val flow = AlarmReminderConversation(clock)
         val first = flow.begin("Set reminder for taking medicine") as AlarmReminderFlowResult.Reply
         assertTrue(first.message.contains("date and time", ignoreCase = true))
 
         val time = flow.respond("tomorrow at 8 AM") as AlarmReminderFlowResult.Reply
-        assertTrue(time.message.contains("notes", ignoreCase = true))
-
-        val confirm = flow.respond("No") as AlarmReminderFlowResult.Reply
-        assertTrue(confirm.message.contains("Save it?"))
+        assertTrue(time.message.contains("Save it?"))
         val saved = flow.respond("Yes") as AlarmReminderFlowResult.Save
         assertEquals(ScheduledActionKind.REMINDER, saved.draft.kind)
         assertEquals("taking medicine", saved.draft.task)
@@ -42,15 +39,11 @@ class AlarmReminderConversationTest {
         val first = flow.begin("Remind me for take bath tomorrow") as AlarmReminderFlowResult.Reply
         assertTrue(first.message.contains("time tomorrow", ignoreCase = true))
 
-        val notes = flow.respond("8 AM") as AlarmReminderFlowResult.Reply
-        assertTrue(notes.message.contains("notes", ignoreCase = true))
-        val confirm = flow.respond("after breakfast") as AlarmReminderFlowResult.Reply
+        val confirm = flow.respond("8 AM") as AlarmReminderFlowResult.Reply
         assertTrue(confirm.message.contains("When: tomorrow 8 AM"))
-        assertTrue(confirm.message.contains("Notes: after breakfast"))
         val saved = flow.respond("confirm") as AlarmReminderFlowResult.Save
         assertEquals("take bath", saved.draft.task)
         assertEquals("tomorrow 8 AM", saved.draft.whenText)
-        assertEquals("after breakfast", saved.draft.notes)
     }
 
     @Test fun secondForIntroducesNotesAndSkipsNotesQuestion() {
@@ -73,14 +66,14 @@ class AlarmReminderConversationTest {
         assertTrue(date.message.contains("time tomorrow", ignoreCase = true))
 
         val time = flow.respond("8 AM") as AlarmReminderFlowResult.Reply
-        assertTrue(time.message.contains("notes", ignoreCase = true))
-        val confirm = flow.respond("No") as AlarmReminderFlowResult.Reply
+        assertTrue(time.message.contains("Save it?", ignoreCase = true))
+        val confirm = time
         assertTrue(confirm.message.contains("When: tomorrow 8 AM"))
         val saved = flow.respond("Yes") as AlarmReminderFlowResult.Save
         assertEquals("tomorrow 8 AM", saved.draft.whenText)
     }
 
-    @Test fun cancellationWorksDuringTaskTimeAndNotesPhases() {
+    @Test fun cancellationWorksDuringTaskAndTimePhases() {
         val taskPhase = AlarmReminderConversation(clock)
         taskPhase.begin("Set reminder tomorrow")
         assertEquals(AlarmReminderFlowResult.Cancelled, taskPhase.respond("cancel"))
@@ -91,10 +84,6 @@ class AlarmReminderConversationTest {
         assertEquals(AlarmReminderFlowResult.Cancelled, timePhase.respond("never mind"))
         assertFalse(timePhase.hasPending)
 
-        val notesPhase = AlarmReminderConversation(clock)
-        notesPhase.begin("Set reminder for taking medicine tomorrow at 8 AM")
-        assertEquals(AlarmReminderFlowResult.Cancelled, notesPhase.respond("stop this"))
-        assertFalse(notesPhase.hasPending)
     }
 
     @Test fun acceptsSupportedIsoDateTimeAndRelativeDurationFormats() {
@@ -102,24 +91,23 @@ class AlarmReminderConversationTest {
         val isoStart = iso.begin(
             "Set reminder for submit report 2026-12-22T18:30"
         ) as AlarmReminderFlowResult.Reply
-        assertTrue(isoStart.message.contains("notes", ignoreCase = true))
-        val isoConfirm = iso.respond("No") as AlarmReminderFlowResult.Reply
+        assertTrue(isoStart.message.contains("Save it?", ignoreCase = true))
+        val isoConfirm = isoStart
         assertTrue(isoConfirm.message.contains("2026-12-22T18:30"))
         assertTrue(iso.respond("Yes") is AlarmReminderFlowResult.Save)
 
         val relative = AlarmReminderConversation(clock)
         relative.begin("Set reminder for stretch")
         val relativeNext = relative.respond("in 30 minutes") as AlarmReminderFlowResult.Reply
-        assertTrue(relativeNext.message.contains("notes", ignoreCase = true))
-        assertTrue(relative.respond("No") is AlarmReminderFlowResult.Reply)
+        assertTrue(relativeNext.message.contains("Save it?", ignoreCase = true))
         assertTrue(relative.respond("Yes") is AlarmReminderFlowResult.Save)
     }
 
     @Test fun acceptsBare24HourTimeAndConfirmationUsesRealLineBreaks() {
         val flow = AlarmReminderConversation(clock)
         val first = flow.begin("Set reminder for submit report tomorrow at 18:30") as AlarmReminderFlowResult.Reply
-        assertTrue(first.message.contains("Would you like to add any notes?"))
-        val confirmation = flow.respond("No") as AlarmReminderFlowResult.Reply
+        assertTrue(first.message.contains("Save it?"))
+        val confirmation = first
         assertTrue(confirmation.message.contains("Task: submit report\nWhen: tomorrow at 18:30"))
         assertFalse(confirmation.message.contains("\\n"))
         assertTrue(flow.respond("Yes") is AlarmReminderFlowResult.Save)
@@ -128,9 +116,20 @@ class AlarmReminderConversationTest {
     @Test fun alarmTypoIsAcceptedAndCancellationDoesNotSave() {
         val flow = AlarmReminderConversation(clock)
         val first = flow.begin("Set alaram for 8 PM for take tablets") as AlarmReminderFlowResult.Reply
-        assertTrue(first.message.contains("notes", ignoreCase = true))
-        assertTrue((flow.respond("No") as AlarmReminderFlowResult.Reply).message.contains("Save it?"))
+        assertTrue(first.message.contains("Save it?"))
         assertEquals(AlarmReminderFlowResult.Cancelled, flow.respond("No"))
         assertFalse(flow.hasPending)
     }
 }
+
+
+    @Test fun explicitForTaskIsUsedDirectlyWithoutAskingForNotes() {
+        val flow = AlarmReminderConversation(clock)
+        val confirmation = flow.begin("Set alarm for test tomorrow at 3:57 PM") as AlarmReminderFlowResult.Reply
+        assertTrue(confirmation.message.contains("Task: test"))
+        assertTrue(confirmation.message.contains("Save it?"))
+        assertFalse(confirmation.message.contains("notes", ignoreCase = true))
+        val saved = flow.respond("Yes") as AlarmReminderFlowResult.Save
+        assertEquals("test", saved.draft.task)
+        assertEquals("", saved.draft.notes)
+    }
