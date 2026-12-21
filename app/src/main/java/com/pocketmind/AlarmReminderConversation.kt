@@ -41,7 +41,7 @@ class AlarmReminderConversation(
     )
     private val isoDateTimePattern = Regex("(?i)\\b\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(?::\\d{2}(?:\\.\\d+)?)?\\b")
     private val datePattern = Regex(
-        "(?i)\\b(?:today|tomorrow|tonight|(?:on\\s+)?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday))\\b"
+        "(?i)\\b(?:today|tomorrow|tonight|day\\s+after\\s+tomorrow|next\\s+week|next\\s+month|(?:this|next)\\s+(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)|(?:on\\s+)?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)|(?:january|february|march|april|may|june|july|august|september|october|november|december)\\s+\\d{1,2}(?:st|nd|rd|th)?(?:,?\\s+\\d{4})?|\\d{1,2}(?:st|nd|rd|th)?\\s+(?:of\\s+)?(?:january|february|march|april|may|june|july|august|september|october|november|december)(?:,?\\s+\\d{4})?|\\d{1,2}[/-]\\d{1,2}(?:[/-]\\d{2,4})?)\\b"
     )
     private val cancellationPattern = Regex(
         "(?i)^(?:cancel|cancel it|stop|stop this|never mind|nevermind|forget it|don't|do not|abort)$"
@@ -155,23 +155,39 @@ class AlarmReminderConversation(
     private fun extractSlots(source: String): ExtractedSlots {
         val isoMatch = isoDateTimePattern.find(source)
         val timeMatch = isoMatch ?: timePattern.find(source)
-        val dateMatch = if (timeMatch == null) datePattern.find(source) else null
+        // Find the date independently from the clock-time match. This prevents
+        // phrases such as "for tomorrow at 8 AM" from being mistaken for a task.
+        val dateMatch = datePattern.find(source)
         val time = timeMatch?.value?.trim().orEmpty()
         val date = dateMatch?.value?.trim().orEmpty()
-        val taskSource = when {
-            timeMatch != null -> {
-                val before = source.substring(0, timeMatch.range.first).trim()
-                    .replace(Regex("(?i)\\bat$"), "").trim()
-                val after = source.substring(timeMatch.range.last + 1).trim()
-                val beforeHasTask = before.replace(Regex("(?i)^for\\s*$"), "").isNotBlank()
-                if (!beforeHasTask) after else listOf(before, after).filter { it.isNotBlank() }.joinToString(" ")
+
+        // Remove date/time expressions first, then accept a task only when the
+        // remaining text is explicitly introduced by "for".
+        var taskSource = source
+        listOfNotNull(timeMatch?.range, dateMatch?.range)
+            .distinct()
+            .sortedByDescending { it.first }
+            .forEach { range ->
+                if (range.last < taskSource.length) taskSource = taskSource.removeRange(range)
             }
-            dateMatch != null -> source.removeRange(dateMatch.range)
-            else -> source
-        }.replace(Regex("[,;]"), " ").replace(Regex("\\s+"), " ").trim()
-        val hasTaskIntroducer = Regex("(?i)\\bfor\\s+\\S").containsMatchIn(taskSource)
-        val taskNotes = if (hasTaskIntroducer) parseTask(taskSource) else "" to ""
-        return ExtractedSlots(taskNotes.first, time.takeIf { isFuture(it) }.orEmpty(), date, taskNotes.second)
+        taskSource = taskSource
+            .replace(Regex("(?i)\\bat\\s*$"), "")
+            .replace(Regex("[,;]"), " ")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+        val hasTaskIntroducer = Regex("(?i)^for\\s+\\S").containsMatchIn(taskSource)
+        val parsedTask = if (hasTaskIntroducer) parseTask(taskSource) else "" to ""
+        val combinedTime = when {
+            time.isBlank() -> ""
+            date.isNotBlank() && !containsExplicitDateTime(time) -> "$date $time"
+            else -> time
+        }
+        return ExtractedSlots(
+            parsedTask.first,
+            combinedTime.takeIf { isFuture(it) }.orEmpty(),
+            date,
+            parsedTask.second
+        )
     }
 
     private fun parseTask(source: String): Pair<String, String> {
