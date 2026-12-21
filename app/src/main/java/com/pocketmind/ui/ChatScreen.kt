@@ -47,6 +47,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import android.content.Context
 import android.content.Intent
 import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
@@ -61,6 +62,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.CircleShape
@@ -194,7 +196,24 @@ fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}) {
         if (messages.isNotEmpty()) listState.animateScrollToItem(messages.lastIndex)
     }
 
-    Column(Modifier.fillMaxSize().testTag("chat_screen")) {
+    val wallpaperUri = remember {
+        context.getSharedPreferences("agent_settings", Context.MODE_PRIVATE).getString("chat_wallpaper_uri", null)
+    }
+    val wallpaperBitmap = remember(wallpaperUri) {
+        wallpaperUri?.let { decodeChatWallpaper(context, it) }
+    }
+
+    Box(Modifier.fillMaxSize().testTag("chat_screen")) {
+        if (wallpaperBitmap != null) {
+            Image(
+                bitmap = wallpaperBitmap.asImageBitmap(),
+                contentDescription = "Chat wallpaper",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+                alpha = 0.32f
+            )
+        }
+        Column(Modifier.fillMaxSize()) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -293,7 +312,8 @@ fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}) {
                         horizontalArrangement = if (isUser) Arrangement.End else Arrangement.Start
                     ) {
                         Surface(
-                            color = if (isUser) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                            color = if (isUser) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.88f)
+                                else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.88f),
                             contentColor = if (isUser) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
                             shape = RoundedCornerShape(
                                 topStart = 18.dp,
@@ -382,7 +402,7 @@ fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}) {
             }
         }
         Surface(
-            color = MaterialTheme.colorScheme.surface,
+            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.90f),
             tonalElevation = 4.dp,
             shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
         ) {
@@ -549,7 +569,30 @@ fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}) {
             confirmButton = { Button(onClick = { viewModel.resolveConfirmation(true) }) { Text("Allow") } },
             dismissButton = { TextButton(onClick = { viewModel.resolveConfirmation(false) }) { Text("Not now") } }
         )
+        }
     }
+}
+
+private fun decodeChatWallpaper(context: Context, uriString: String): Bitmap? {
+    return runCatching {
+        val uri = Uri.parse(uriString)
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        context.contentResolver.openInputStream(uri)?.use {
+            BitmapFactory.decodeStream(it, null, bounds)
+        } ?: return null
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        var sampleSize = 1
+        while (maxOf(bounds.outWidth / sampleSize, bounds.outHeight / sampleSize) > 1600) {
+            sampleSize *= 2
+        }
+        val options = BitmapFactory.Options().apply {
+            inSampleSize = sampleSize
+            inPreferredConfig = Bitmap.Config.RGB_565
+        }
+        context.contentResolver.openInputStream(uri)?.use {
+            BitmapFactory.decodeStream(it, null, options)
+        }
+    }.getOrNull()
 }
 
 private fun highlightImportantText(text: String, keywords: List<String>): AnnotatedString = buildAnnotatedString {

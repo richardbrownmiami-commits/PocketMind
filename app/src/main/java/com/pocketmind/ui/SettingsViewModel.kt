@@ -30,7 +30,8 @@ data class SettingsUiState(
     val status: String = "Settings are stored on this device.",
     val models: List<String> = emptyList(), val loadingModels: Boolean = false,
     val databaseBytes: Long = 0L, val attachmentBytes: Long = 0L, val cacheBytes: Long = 0L,
-    val refreshingStorage: Boolean = false, val storageStatus: String = "Storage information has not been refreshed."
+    val refreshingStorage: Boolean = false, val storageStatus: String = "Storage information has not been refreshed.",
+    val chatWallpaperUri: String = ""
 )
 
 class SettingsViewModel(application: Application) : AndroidViewModel(application) {
@@ -71,11 +72,20 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             braveSearchKey = runCatching { keyStore.read("web_brave") }.getOrNull().orEmpty(),
             tavilySearchKey = runCatching { keyStore.read("web_tavily") }.getOrNull().orEmpty(),
             blockPrivateData = prefs.getBoolean("block_private_data", true),
-            redactPersonalData = prefs.getBoolean("redact_personal_data", true)
+            redactPersonalData = prefs.getBoolean("redact_personal_data", true),
+            chatWallpaperUri = prefs.getString("chat_wallpaper_uri", "").orEmpty()
         )
     }
 
     fun edit(change: (SettingsUiState) -> SettingsUiState) { _state.value = change(_state.value) }
+
+    fun setChatWallpaper(uri: String?) {
+        prefs.edit().putString("chat_wallpaper_uri", uri).apply()
+        _state.value = _state.value.copy(
+            chatWallpaperUri = uri.orEmpty(),
+            status = if (uri.isNullOrBlank()) "Chat wallpaper removed." else "Chat wallpaper saved."
+        )
+    }
 
     fun selectProvider(provider: ProviderKind) { edit { selectProviderState(it, provider) } }
 

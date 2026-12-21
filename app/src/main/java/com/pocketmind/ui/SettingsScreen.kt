@@ -1,5 +1,9 @@
 package com.pocketmind.ui
 
+import android.content.Intent
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -33,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -44,6 +49,17 @@ fun SettingsScreen(viewModel: SettingsViewModel, onOpenSetup: () -> Unit, onOpen
     val state by viewModel.state.collectAsState()
     var modelSearch by remember { mutableStateOf("") }
     var confirmCacheClear by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val wallpaperPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                viewModel.setChatWallpaper(uri.toString())
+            }.onFailure { error ->
+                viewModel.edit { it.copy(status = "Could not use this wallpaper: ${error.message ?: "permission unavailable"}") }
+            }
+        }
+    }
     LaunchedEffect(viewModel) { viewModel.refreshStorage() }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 18.dp)
@@ -199,6 +215,36 @@ fun SettingsScreen(viewModel: SettingsViewModel, onOpenSetup: () -> Unit, onOpen
                 "Apply PocketMind's personal-data redaction before sending.", state.redactPersonalData,
                 "settings_redact_personal_data") { value -> viewModel.edit { it.copy(redactPersonalData = value) } }
             Text("OTPs, PINs, payment-card numbers and account numbers are always masked. Turning off private-data blocking allows full phone numbers and email addresses to reach the AI provider.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+
+        SettingsSection("CHAT APPEARANCE", "Choose a personal image to display behind your chat messages.") {
+            Text(
+                if (state.chatWallpaperUri.isNotBlank()) "A custom wallpaper is selected."
+                else "No custom wallpaper selected. PocketMind's default chat background is active.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Button(
+                onClick = { wallpaperPicker.launch(arrayOf("image/png", "image/jpeg")) },
+                modifier = Modifier.fillMaxWidth().testTag("chat_wallpaper_choose")
+            ) {
+                Text(if (state.chatWallpaperUri.isBlank()) "Choose PNG or JPG wallpaper" else "Change chat wallpaper")
+            }
+            if (state.chatWallpaperUri.isNotBlank()) {
+                OutlinedButton(
+                    onClick = {
+                        runCatching {
+                            context.contentResolver.releasePersistableUriPermission(
+                                Uri.parse(state.chatWallpaperUri), Intent.FLAG_GRANT_READ_URI_PERMISSION
+                            )
+                        }
+                        viewModel.setChatWallpaper(null)
+                    },
+                    modifier = Modifier.fillMaxWidth().testTag("chat_wallpaper_remove")
+                ) { Text("Remove wallpaper") }
+            }
+            Text("The image stays in its original location on your device. PocketMind keeps read access so it remains available after restarting the app.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
 
