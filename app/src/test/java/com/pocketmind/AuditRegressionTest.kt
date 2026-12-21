@@ -58,7 +58,7 @@ class AuditRegressionTest {
         val dismiss = ReminderAlarmScheduler.buildDismissClockAlarmIntent(42L)
         assertEquals(android.provider.AlarmClock.ACTION_DISMISS_ALARM, dismiss.action)
         assertEquals(android.provider.AlarmClock.ALARM_SEARCH_MODE_LABEL,
-            dismiss.getIntExtra(android.provider.AlarmClock.EXTRA_ALARM_SEARCH_MODE, -1))
+            dismiss.getStringExtra(android.provider.AlarmClock.EXTRA_ALARM_SEARCH_MODE))
         assertEquals("[PocketMind:42]", dismiss.getStringExtra(android.provider.AlarmClock.EXTRA_MESSAGE))
     }
 
