@@ -130,4 +130,22 @@ class AlarmReminderConversationTest {
         assertEquals("test", saved.draft.task)
         assertEquals("", saved.draft.notes)
     }
+
+    @Test fun dateAndTimeWithoutForTaskAskForTaskDescription() {
+        val flow = AlarmReminderConversation(clock)
+        val first = flow.begin("Set alarm for tomorrow at 8 AM") as AlarmReminderFlowResult.Reply
+        assertTrue(first.message.contains("What should I call this alarm?"))
+        val next = flow.respond("take a bath") as AlarmReminderFlowResult.Reply
+        assertTrue(next.message.contains("Task: take a bath"))
+        assertTrue(next.message.contains("When: tomorrow at 8 AM"))
+        assertTrue(flow.respond("Yes") is AlarmReminderFlowResult.Save)
+    }
+
+    @Test fun datePhraseIsNotMistakenForTaskWhenTaskIsMissing() {
+        val flow = AlarmReminderConversation(clock)
+        val first = flow.begin("Set reminder for tomorrow") as AlarmReminderFlowResult.Reply
+        assertTrue(first.message.contains("What should I call this reminder?"))
+        val next = flow.respond("pay the bill") as AlarmReminderFlowResult.Reply
+        assertTrue(next.message.contains("date and time", ignoreCase = true))
+    }
 }
