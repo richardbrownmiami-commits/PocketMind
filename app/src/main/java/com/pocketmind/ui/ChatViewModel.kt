@@ -266,7 +266,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                         }
                         else -> {
                             pendingDeckDelete = PendingDeckDelete(matches)
-                            saveChatMessage("assistant", "I found multiple matching upcoming items:\\n" + matches.mapIndexed { index, item -> "${index + 1}. ${item.title} (${item.kind}) — ${formatDeckTime(item.triggerAt)}" }.joinToString("\n") + "\\nWhich one should I delete? Say first, second, third, or fourth.")
+                            saveChatMessage("assistant", "I found multiple matching upcoming items:\n" + matches.mapIndexed { index, item -> "${index + 1}. ${item.title} (${item.kind}) — ${formatDeckTime(item.triggerAt)}" }.joinToString("\n") + "\nWhich one should I delete? Say first, second, third, or fourth.")
                         }
                     }
                     _status.value = "Checking upcoming schedule"
@@ -430,7 +430,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun formatDeck(items: List<DeckItem>): String {
         if (items.isEmpty()) return "Your deck is clear. No upcoming active alarms or reminders."
-        return "ON DECK — Upcoming only\\n" + items.mapIndexed { index, item ->
+        return "ON DECK — Upcoming only\n" + items.mapIndexed { index, item ->
             val icon = when (item.kind) { "reminder" -> "🔔"; "timer" -> "⏱️"; else -> "⏰" }
             "${index + 1}. $icon ${item.title} — ${item.kind.replaceFirstChar { it.uppercase() }} · ${formatDeckTime(item.triggerAt)}"
         }.joinToString("\n")
