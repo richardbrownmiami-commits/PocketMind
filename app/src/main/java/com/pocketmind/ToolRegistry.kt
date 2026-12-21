@@ -167,35 +167,44 @@ private class MemoryRecallTool(private val dao: PocketMindDao) : PocketTool {
 
 private class ReminderTool(private val dao: PocketMindDao, private val clock: Clock, private val schedule: (Long, Long, String) -> Unit) : PocketTool {
     override val name = "set_reminder"
-    override val description = "Persist a reminder title and future natural-language time."
+    override val description = "Set a local reminder with a title, optional notes, and a future natural-language time."
     override val permission = ToolPermission.LOCAL_WRITE
     override suspend fun execute(arguments: JSONObject): JSONObject {
         val title = arguments.requiredString("title", 120)
         val whenText = arguments.requiredString("when", 128)
+        val notes = arguments.optString("notes", "").trim()
+        require(notes.length <= 1000) { "Notes must be 1000 characters or fewer" }
         val trigger = LocalTimeParser.parse(whenText, clock).startMillis
         require(trigger > clock.millis()) { "Reminder time must be in the future" }
         val safeTitle = PrivacyRedactor.redact(title)
+        val safeNotes = PrivacyRedactor.redact(notes)
         val id = dao.insertReminder(ReminderEntity(
-            title = safeTitle, triggerAt = trigger, createdAt = clock.millis()
+            title = safeTitle, notes = safeNotes, triggerAt = trigger, createdAt = clock.millis()
         ))
-        schedule(id, trigger, safeTitle)
-        return JSONObject().put("id", id).put("trigger_at", trigger)
+        val notificationText = listOf(safeTitle, safeNotes).filter { it.isNotBlank() }.joinToString(" — ")
+        schedule(id, trigger, notificationText)
+        return JSONObject().put("id", id).put("trigger_at", trigger).put("has_notes", safeNotes.isNotBlank())
     }
 }
 
 private class AlarmTool(private val dao: PocketMindDao, private val clock: Clock, private val schedule: (Long, Long, String, Boolean) -> Unit) : PocketTool {
     override val name = "set_alarm"
-    override val description = "Persist an alarm label and future natural-language time."
+    override val description = "Set a local alarm with a label, optional notes, and a future natural-language time."
     override val permission = ToolPermission.LOCAL_WRITE
     override suspend fun execute(arguments: JSONObject): JSONObject {
         val label = arguments.requiredString("label", 120)
         val whenText = arguments.requiredString("when", 128)
+        val notes = arguments.optString("notes", "").trim()
+        require(notes.length <= 1000) { "Notes must be 1000 characters or fewer" }
         val trigger = LocalTimeParser.parse(whenText, clock).startMillis
         require(trigger > clock.millis()) { "Alarm time must be in the future" }
         val safeLabel = PrivacyRedactor.redact(label)
-        val id = dao.insertAlarm(AlarmEntity(label = safeLabel, triggerAt = trigger))
-        schedule(id, trigger, safeLabel, false)
+        val safeNotes = PrivacyRedactor.redact(notes)
+        val id = dao.insertAlarm(AlarmEntity(label = safeLabel, triggerAt = trigger, notes = safeNotes))
+        val notificationText = listOf(safeLabel, safeNotes).filter { it.isNotBlank() }.joinToString(" — ")
+        schedule(id, trigger, notificationText, false)
         return JSONObject().put("id", id).put("trigger_at", trigger).put("is_timer", false)
+            .put("has_notes", safeNotes.isNotBlank())
     }
 }
 
