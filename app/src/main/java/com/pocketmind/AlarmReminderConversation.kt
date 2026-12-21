@@ -167,7 +167,7 @@ class AlarmReminderConversation(
 
     private fun parseTask(source: String): Pair<String, String> {
         var value = source.trim().trim(',', ';', '.', '!')
-        if (value.startsWith("for ", true)) value = value.substring(4).trim()
+        while (value.startsWith("for ", true)) value = value.substring(4).trim()
         val labelledNotes = Regex("(?i)\\bnotes\\s*:\\s*").find(value)
         if (labelledNotes != null) {
             return value.substring(0, labelledNotes.range.first).trim().trimEnd(',', ';', '.', '!') to
