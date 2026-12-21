@@ -4,6 +4,8 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.pocketmind.AgentRunner
+import com.pocketmind.AlarmReminderConversation
+import com.pocketmind.AlarmReminderFlowResult
 import com.pocketmind.DataSync
 import com.pocketmind.CaptureSanitizer
 import com.pocketmind.EncryptedProviderKeyStore
@@ -58,6 +60,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private var confirmationResult: CompletableDeferred<Boolean>? = null
     private var lastFailedMessage: String? = null
     private var localConversationContext: LocalIntent? = null
+    private val alarmReminderConversation = AlarmReminderConversation()
     private val _dbSessionActive = MutableStateFlow(false)
     val dbSessionActive: StateFlow<Boolean> = _dbSessionActive.asStateFlow()
     private val _summary = MutableStateFlow<ActivitySummary?>(null)
@@ -187,6 +190,49 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 val notificationContext = localConversationContext
                     ?.takeIf { dbSessionEnabled && it.kind == LocalIntentKind.NOTIFICATIONS }
                 val toolRegistry = createToolRegistry(dbSessionEnabled)
+
+                // Alarm/reminder command capture runs before every provider route and is fully offline.
+                val schedulingResult = if (alarmReminderConversation.hasPending) {
+                    alarmReminderConversation.respond(text)
+                } else {
+                    alarmReminderConversation.begin(text)
+                }
+                if (schedulingResult != null) {
+                    saveChatMessage("user", text)
+                    when (schedulingResult) {
+                        is AlarmReminderFlowResult.Reply -> {
+                            saveChatMessage("assistant", schedulingResult.message)
+                            _status.value = "Collecting alarm/reminder details locally"
+                        }
+                        AlarmReminderFlowResult.Cancelled -> {
+                            saveChatMessage("assistant", "Okay, I cancelled it. Nothing was saved.")
+                            _status.value = "Alarm/reminder cancelled"
+                        }
+                        is AlarmReminderFlowResult.Save -> {
+                            val draft = schedulingResult.draft
+                            val arguments = if (draft.kind == com.pocketmind.ScheduledActionKind.ALARM) {
+                                JSONObject().put("label", draft.task).put("when", draft.whenText).put("notes", draft.notes)
+                            } else {
+                                JSONObject().put("title", draft.task).put("when", draft.whenText).put("notes", draft.notes)
+                            }
+                            val toolName = if (draft.kind == com.pocketmind.ScheduledActionKind.ALARM) "set_alarm" else "set_reminder"
+                            val result = toolRegistry.execute(toolName, arguments, confirmed = true)
+                            val response = if (result.succeeded) {
+                                val action = if (draft.kind == com.pocketmind.ScheduledActionKind.ALARM) "Alarm" else "Reminder"
+                                "$action saved on this device.\\nTask: ${draft.task}\\nWhen: ${draft.whenText}" +
+                                    if (draft.notes.isNotBlank()) "\\nNotes: ${draft.notes}" else ""
+                            } else {
+                                "I couldn't save it: " + JSONObject(result.json).optString("error", "Please check the date and time.")
+                            }
+                            saveChatMessage("assistant", response)
+                            _status.value = if (result.succeeded) "Saved locally" else "Could not save alarm/reminder"
+                            _error.value = !result.succeeded
+                        }
+                    }
+                    lastFailedMessage = null
+                    return@launch
+                }
+
                 val parsedQuery = LocalQuestionParser().parse(text, notificationContext)
                 val learning = PocketMindLearning(dao)
                 // Phone-data questions and their follow-ups use the local DB only while enabled.
