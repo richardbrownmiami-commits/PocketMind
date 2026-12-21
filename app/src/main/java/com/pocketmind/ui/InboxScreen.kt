@@ -21,9 +21,14 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -38,6 +43,7 @@ import java.util.Locale
 fun InboxScreen(viewModel: InboxViewModel, onFixPermissions: () -> Unit) {
     val state by viewModel.state.collectAsState()
     val context = LocalContext.current
+    var selectedTab by remember { mutableStateOf(0) }
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp).testTag("inbox_screen"),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item { Text("Inbox", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 16.dp)) }
@@ -70,28 +76,65 @@ fun InboxScreen(viewModel: InboxViewModel, onFixPermissions: () -> Unit) {
                 }
             }
         }
-        item { Text("Notifications (${state.notificationCount})", style = MaterialTheme.typography.titleLarge) }
-        if (state.notifications.isEmpty()) item {
-            Text(if (!state.notificationAccess) "No notifications: enable Notification access in Android Settings, then return here."
-                else "No notifications imported yet. New notifications will appear after another app posts one.")
+        item {
+            TabRow(selectedTabIndex = selectedTab, modifier = Modifier.fillMaxWidth().testTag("inbox_tabs")) {
+                listOf("Notifications", "Messages", "Calls").forEachIndexed { index, label ->
+                    Tab(
+                        selected = selectedTab == index,
+                        onClick = { selectedTab = index },
+                        text = { Text("$label · " + when (index) {
+                            0 -> state.notificationCount
+                            1 -> state.smsCount
+                            else -> state.callCount
+                        }) },
+                        modifier = Modifier.testTag("inbox_tab_$index")
+                    )
+                }
+            }
         }
-        items(state.notifications, key = { "notification-${it.id}" }) { item ->
-            InboxRow(item.appName.ifBlank { item.packageName }, item.title, item.body, item.receivedAt, item.isRead) { viewModel.markNotificationRead(item.id) }
+        when (selectedTab) {
+            0 -> {
+                if (state.notifications.isEmpty()) item {
+                    Text(
+                        if (!state.notificationAccess) "No notifications yet. Enable Notification access in Android Settings, then return here."
+                        else "No notifications imported yet. New notifications will appear after another app posts one.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(vertical = 18.dp)
+                    )
+                }
+                items(state.notifications, key = { "notification-${it.id}" }) { item ->
+                    InboxRow(item.appName.ifBlank { item.packageName }, item.title, item.body, item.receivedAt, item.isRead) {
+                        viewModel.markNotificationRead(item.id)
+                    }
+                }
+            }
+            1 -> {
+                if (state.messages.isEmpty()) item {
+                    Text(
+                        if (!state.readSms) "SMS permission is missing. Use Fix permissions to allow access."
+                        else "No messages imported yet. Tap Import now to read recent messages.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(vertical = 18.dp)
+                    )
+                }
+                items(state.messages, key = { "sms-${it.id}" }) { item ->
+                    InboxRow(item.contactName?.takeIf(String::isNotBlank) ?: item.address, "SMS", item.body, item.receivedAt, item.isRead) {
+                        viewModel.markSmsRead(item.id)
+                    }
+                }
+            }
+            else -> {
+                if (state.calls.isEmpty()) item {
+                    Text(
+                        if (!state.readCalls) "Call log permission is missing. Use Fix permissions to allow access."
+                        else "No calls imported yet. Tap Import now to read recent call history.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(vertical = 18.dp)
+                    )
+                }
+                items(state.calls, key = { "call-${it.id}" }) { item -> CallRow(item) }
+            }
         }
-        item { Text("Messages (${state.smsCount})", style = MaterialTheme.typography.titleLarge) }
-        if (state.messages.isEmpty()) item {
-            Text(if (!state.readSms) "No SMS: READ_SMS permission is missing. Use Fix permissions and allow SMS."
-                else "No SMS imported yet. Tap Import now to read the recent message window.")
-        }
-        items(state.messages, key = { "sms-${it.id}" }) { item ->
-            InboxRow(item.contactName?.takeIf(String::isNotBlank) ?: item.address, "SMS", item.body, item.receivedAt, item.isRead) { viewModel.markSmsRead(item.id) }
-        }
-        item { Text("Calls (${state.callCount})", style = MaterialTheme.typography.titleLarge) }
-        if (state.calls.isEmpty()) item {
-            Text(if (!state.readCalls) "No calls: READ_CALL_LOG permission is missing. Use Fix permissions."
-                else "No calls imported yet. Tap Import now to read recent call history.")
-        }
-        items(state.calls, key = { "call-${it.id}" }) { item -> CallRow(item) }
     }
 }
 
