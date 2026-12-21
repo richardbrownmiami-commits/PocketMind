@@ -63,8 +63,12 @@ class ManagementViewModel(application: Application) : AndroidViewModel(applicati
                 val kind = if (item.isTimer) ReminderAlarmScheduler.KIND_TIMER else ReminderAlarmScheduler.KIND_ALARM
                 if (enabled && item.triggerAt > System.currentTimeMillis()) {
                     ReminderAlarmScheduler.schedule(getApplication(), kind, item.id, item.triggerAt, item.label)
+                    if (!item.isTimer) {
+                        ReminderAlarmScheduler.launchClockIntent(getApplication(), item.id, item.triggerAt, item.label, false)
+                    }
                 } else {
                     ReminderAlarmScheduler.cancel(getApplication(), kind, item.id)
+                    if (!item.isTimer) ReminderAlarmScheduler.dismissClockAlarm(getApplication(), item.id)
                 }
             }.onSuccess { setStatus(if (enabled) "Alarm enabled." else "Alarm disabled.") }
                 .onFailure { setStatus("Could not update alarm: " + (it.message ?: "unknown error")) }
@@ -76,6 +80,7 @@ class ManagementViewModel(application: Application) : AndroidViewModel(applicati
             runCatching {
                 val kind = if (item.isTimer) ReminderAlarmScheduler.KIND_TIMER else ReminderAlarmScheduler.KIND_ALARM
                 ReminderAlarmScheduler.cancel(getApplication(), kind, item.id)
+                if (!item.isTimer) ReminderAlarmScheduler.dismissClockAlarm(getApplication(), item.id)
                 dao.deleteAlarm(item.id)
             }.onSuccess { setStatus("Alarm deleted.") }
                 .onFailure { setStatus("Could not delete alarm: " + (it.message ?: "unknown error")) }
