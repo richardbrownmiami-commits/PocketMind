@@ -12,29 +12,29 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.shape.RoundedCornerShape
 
 private val LightColors = lightColorScheme(
-    primary = Color(0xFF365DCC),
+    primary = Color(0xFF465FEA),
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFE1E8FF),
-    onPrimaryContainer = Color(0xFF10265F),
-    secondary = Color(0xFF52617D),
-    tertiary = Color(0xFF65558F),
-    background = Color(0xFFF5F7FC),
-    surface = Color(0xFFFBFCFF),
-    surfaceVariant = Color(0xFFE9EDF6),
-    outline = Color(0xFF77839B)
+    primaryContainer = Color(0xFFE5E9FF),
+    onPrimaryContainer = Color(0xFF17245F),
+    secondary = Color(0xFF596B91),
+    tertiary = Color(0xFF8060B8),
+    background = Color(0xFFF3F5FC),
+    surface = Color(0xFFF9FAFF),
+    surfaceVariant = Color(0xFFE7EAF5),
+    outline = Color(0xFF8993B0),\n    surfaceTint = Color(0xFF465FEA)
 )
 
 private val DarkColors = darkColorScheme(
-    primary = Color(0xFFB5C4FF),
+    primary = Color(0xFFB9C5FF),
     onPrimary = Color(0xFF172D70),
-    primaryContainer = Color(0xFF293F80),
+    primaryContainer = Color(0xFF303D83),
     onPrimaryContainer = Color(0xFFE0E6FF),
-    secondary = Color(0xFFBEC7E2),
-    tertiary = Color(0xFFD0C2FF),
-    background = Color(0xFF10131A),
-    surface = Color(0xFF171B24),
-    surfaceVariant = Color(0xFF252B37),
-    outline = Color(0xFF8792A8)
+    secondary = Color(0xFFC0C9E8),
+    tertiary = Color(0xFFD4C2FF),
+    background = Color(0xFF10131D),
+    surface = Color(0xFF171B29),
+    surfaceVariant = Color(0xFF252B3D),
+    outline = Color(0xFF8995B5),\n    surfaceTint = Color(0xFFB9C5FF)
 )
 
 private val PocketMindShapes = Shapes(
