@@ -49,6 +49,42 @@ import com.pocketmind.data.SummaryPeriod
 
 
 @Composable
+private fun ScheduledActionCard(payload: String) {
+    val data = remember(payload) { runCatching { JSONObject(payload) }.getOrNull() }
+    if (data == null) { Text("This scheduled item could not be displayed."); return }
+    val isAlarm = data.optString("kind") == "alarm"
+    val emoji = if (isAlarm) "⏰" else "📝"
+    val heading = if (isAlarm) "Alarm saved" else "Reminder saved"
+    Surface(
+        color = MaterialTheme.colorScheme.primaryContainer,
+        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("$emoji  $heading", style = MaterialTheme.typography.titleMedium)
+            Column(
+                Modifier.fillMaxWidth().padding(2.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Text(if (isAlarm) "🎯 Task" else "🗒️ Note / task", style = MaterialTheme.typography.labelMedium)
+                Text(data.optString("task"), style = MaterialTheme.typography.bodyLarge)
+            }
+            Surface(color = MaterialTheme.colorScheme.surface.copy(alpha = 0.65f), shape = RoundedCornerShape(10.dp)) {
+                Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("🕒", style = MaterialTheme.typography.titleMedium)
+                    Column(Modifier.padding(start = 10.dp)) {
+                        Text("Scheduled for", style = MaterialTheme.typography.labelSmall)
+                        Text(data.optString("when"), style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+            Text("Saved on this device", style = MaterialTheme.typography.labelSmall)
+        }
+    }
+}
+
+@Composable
 private fun StructuredEventMessage(payload: String) {
     val data = remember(payload) { runCatching { JSONObject(payload) }.getOrNull() }
     if (data == null) { Text("This activity response could not be displayed."); return }
@@ -153,7 +189,9 @@ fun ChatScreen(viewModel: ChatViewModel) {
                         ) {
                             Column(Modifier.padding(12.dp)) {
                                 Text(if (isUser) "You" else "PocketMind", style = MaterialTheme.typography.labelMedium)
-                                if (!isUser && message.content.startsWith("PM_EVENT_V1:")) {
+                                if (!isUser && message.content.startsWith("PM_SCHEDULE_V1:")) {
+                                    ScheduledActionCard(message.content.removePrefix("PM_SCHEDULE_V1:"))
+                                } else if (!isUser && message.content.startsWith("PM_EVENT_V1:")) {
                                     StructuredEventMessage(message.content.removePrefix("PM_EVENT_V1:"))
                                 } else {
                                     SelectionContainer { Text(message.content, style = MaterialTheme.typography.bodyLarge) }
