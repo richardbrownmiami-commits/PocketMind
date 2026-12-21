@@ -317,7 +317,7 @@ private class RecentCallsTool(private val dao: PocketMindDao, private val contex
             val classification = classifyCallerPurpose(item, analysisCalls, analysisSms, System.currentTimeMillis())
             rows.put(JSONObject()
                 .put("contact", CaptureSanitizer.safeText(item.contactName?.takeIf { it.isNotBlank() } ?: "Unknown caller", 80))
-                .put("number", CaptureSanitizer.safeText(item.number, 40))
+                .put("number", item.number.take(40))
                 .put("category", classification.first)
                 .put("evidence", classification.second)
                 .put("date", item.date)
@@ -346,23 +346,31 @@ private fun classifyCallerPurpose(
 
     fun normalizedNumber(value: String): String {
         val digits = value.filter(Char::isDigit)
+        // Comparing the last ten digits also handles country-code formatting differences.
         return if (digits.length >= 10) digits.takeLast(10) else digits
     }
 
     val numberKey = normalizedNumber(call.number)
     if (numberKey.length >= 10) {
-        val promotionalTerms = Regex(
-            "\\b(?:offer|offers|promo|promotion|discount|cashback|coupon|sale|deal|loan|credit card|limited time|unsubscribe|special price|reward points)\\b",
-            RegexOption.IGNORE_CASE
-        )
-        val matchingPromotion = sms.firstOrNull { message ->
+        val recentMatchingSms = sms.filter { message ->
             normalizedNumber(message.address) == numberKey &&
                 message.receivedAt >= now - 90L * 24 * 60 * 60 * 1000 &&
-                message.receivedAt <= now &&
-                promotionalTerms.containsMatchIn(message.body)
+                message.receivedAt <= now
         }
-        if (matchingPromotion != null) {
-            return "Promotional / offer-related" to "A promotional SMS from the same number was found on this device."
+        val promotionalTerms = Regex(
+            "\\b(?:offer|offers|promo|promotion|discount|cashback|coupon|sale|deal|limited time|unsubscribe|special price|reward points|exclusive offer|save now)\\b",
+            RegexOption.IGNORE_CASE
+        )
+        if (recentMatchingSms.any { promotionalTerms.containsMatchIn(it.body) }) {
+            return "Promotional / offer-related" to "A promotional message from the same number was found in local SMS history."
+        }
+
+        val salesTerms = Regex(
+            "\\b(?:sales? team|telemarketing|marketing|insurance|personal loan|business loan|loan offer|credit card offer|pre-approved|mutual fund|investment plan|policy renewal|property offer|real estate|product enquiry|customer acquisition)\\b",
+            RegexOption.IGNORE_CASE
+        )
+        if (recentMatchingSms.any { salesTerms.containsMatchIn(it.body) }) {
+            return "Possible sales / telemarketing" to "A sales or marketing message from the same number was found in local SMS history."
         }
 
         val relatedIncoming = calls.filter {
@@ -371,14 +379,19 @@ private fun classifyCallerPurpose(
                 it.date <= now &&
                 it.callType in setOf(1, 3, 5)
         }
-        val answeredShortCalls = relatedIncoming.count { it.callType == 1 && it.durationSeconds in 1..20 }
-        if (relatedIncoming.size >= 3 && answeredShortCalls >= 2 &&
-            answeredShortCalls.toDouble() / relatedIncoming.count { it.callType == 1 }.coerceAtLeast(1) >= 0.75
-        ) {
-            return "Possible automated / IVR" to "Repeated short incoming calls in the last 30 days; automation is only a possibility."
+        val answeredIncoming = relatedIncoming.filter { it.callType == 1 }
+        val answeredShortCalls = answeredIncoming.count { it.durationSeconds in 1..30 }
+        val shortAnswerRatio = answeredShortCalls.toDouble() / answeredIncoming.size.coerceAtLeast(1)
+        val repeatedShortPattern = relatedIncoming.size >= 3 &&
+            answeredShortCalls >= 2 && shortAnswerRatio >= 0.60
+        val repeatedUnansweredPattern = relatedIncoming.size >= 4 &&
+            relatedIncoming.count { it.callType in setOf(3, 5) } >= 3
+        if (repeatedShortPattern || repeatedUnansweredPattern) {
+            return "Possible automated / IVR" to
+                "Repeated incoming calls with short answered calls or repeated missed/rejected attempts were found in the last 30 days. This is a heuristic, not verified caller identity."
         }
     }
-    return "Unknown caller" to "No matching promotional SMS or reliable local call-pattern signal was found."
+    return "Unknown caller" to "No matching promotional or sales SMS, or sufficiently strong repeated-call pattern, was found locally."
 }
 
 private class InboxSummaryTool(private val dao: PocketMindDao, private val context: Context?) : PocketTool {
