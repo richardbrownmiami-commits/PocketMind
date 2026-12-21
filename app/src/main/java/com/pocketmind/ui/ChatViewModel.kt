@@ -196,6 +196,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 val toolRegistry = createToolRegistry(dbSessionEnabled)
 
                 if (OnDeckLanguage.isOnDeckRequest(text)) {
+                    pendingDeckDelete = null
                     val items = loadUpcomingDeckItems()
                     saveChatMessage("user", text)
                     saveChatMessage("assistant", formatDeck(items))
@@ -451,9 +452,13 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         val timeNeedle = timeMatch?.let {
             val hour = it.groupValues[1].toIntOrNull() ?: return@let null
             val minute = it.groupValues[2].ifBlank { "00" }
-            "${hour % 12}:${minute} ${it.groupValues[3].uppercase()}"
+            "${if (hour % 12 == 0) 12 else hour % 12}:${minute} ${it.groupValues[3].uppercase()}"
         }
         val terms = cleaned.split(" ").filter { it.length > 1 && it !in setOf("at", "for", "tomorrow", "today", "tonight") }
+        val datePhrase = Regex("\\b(?:today|tomorrow|tonight)\\b").find(lower)?.value
+        val dateRange = datePhrase?.let {
+            runCatching { LocalTimeParser.parse(it, java.time.Clock.systemDefaultZone()) }.getOrNull()
+        }
         return items.filter { item ->
             if (requestedKind != null && item.kind != requestedKind) return@filter false
             val title = item.title.lowercase()
@@ -462,8 +467,12 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 val time = java.text.SimpleDateFormat("h:mm a", java.util.Locale.getDefault()).format(java.util.Date(item.triggerAt)).lowercase()
                 time == needle.lowercase()
             } ?: false
+            val dateHit = dateRange?.let { item.triggerAt >= it.startMillis && item.triggerAt < it.endMillis } ?: false
             when {
-                terms.isEmpty() && timeNeedle == null -> requestedKind != null
+                terms.isEmpty() && timeNeedle == null && dateRange == null -> requestedKind != null
+                dateRange != null && timeNeedle == null && terms.isEmpty() -> dateHit
+                dateRange != null && timeNeedle != null -> dateHit && timeHit && (titleHit || terms.isEmpty())
+                dateRange != null -> dateHit && titleHit
                 timeNeedle != null && terms.isEmpty() -> timeHit
                 timeNeedle != null -> timeHit && titleHit
                 else -> titleHit
