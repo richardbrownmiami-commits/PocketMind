@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.OutlinedButton
@@ -31,10 +33,12 @@ import com.pocketmind.ProviderKind
 @Composable
 fun SettingsScreen(viewModel: SettingsViewModel, onOpenSetup: () -> Unit, onOpenManagement: () -> Unit = {}) {
     val state by viewModel.state.collectAsState()
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp).testTag("settings_screen"),
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp).testTag("settings_screen"),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Provider settings", style = androidx.compose.material3.MaterialTheme.typography.headlineMedium)
-        Text("API keys (encrypted on this device; every configured provider is an automatic fallback)")
+        Text("Settings", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
+        Text("Manage AI providers, search, and privacy from one place.", style = MaterialTheme.typography.bodyMedium)
+        Text("AI PROVIDERS", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+        Text("API keys are encrypted on this device. Configured providers can be used as automatic fallbacks.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         SecretField("Gemini API key", state.geminiApiKey, state.revealKey, "settings_gemini_key", { value -> viewModel.edit { it.copy(geminiApiKey = value, apiKey = if (it.provider == ProviderKind.GEMINI) value else it.apiKey) } }, { viewModel.edit { it.copy(revealKey = !it.revealKey) } }, true)
         SecretField("Groq API key", state.groqApiKey, state.revealKey, "settings_groq_key", { value -> viewModel.edit { it.copy(groqApiKey = value, apiKey = if (it.provider == ProviderKind.GROQ) value else it.apiKey) } }, { viewModel.edit { it.copy(revealKey = !it.revealKey) } }, true)
         SecretField("OpenRouter API key", state.openrouterApiKey, state.revealKey, "settings_openrouter_key", { value -> viewModel.edit { it.copy(openrouterApiKey = value, apiKey = if (it.provider == ProviderKind.OPENROUTER) value else it.apiKey) } }, { viewModel.edit { it.copy(revealKey = !it.revealKey) } }, true)
@@ -58,7 +62,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, onOpenSetup: () -> Unit, onOpen
             ProviderKind.CUSTOM -> emptyList()
         }
         if (suggestedModels.isNotEmpty()) {
-            Text("Suggested models")
+            Text("Suggested models", style = MaterialTheme.typography.titleMedium)
             suggestedModels.forEachIndexed { index, model ->
                 OutlinedButton(onClick = { viewModel.edit { it.copy(model = model) } },
                     modifier = Modifier.fillMaxWidth().testTag("settings_suggested_model_" + index)) {
@@ -85,7 +89,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, onOpenSetup: () -> Unit, onOpen
         }
         SettingSwitch("Automatic provider fallback", state.fallbackEnabled, "settings_fallback_enabled") { value -> viewModel.edit { it.copy(fallbackEnabled = value) } }
         Text("When enabled, PocketMind tries the selected provider first, then every other configured provider.")
-        Text("Web search")
+        Text("WEB SEARCH", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
         var webExpanded by remember { mutableStateOf(false) }
         Row {
             OutlinedButton(onClick = { webExpanded = true }, modifier = Modifier.testTag("settings_web_provider")) { Text(state.webSearchProvider) }
@@ -100,7 +104,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, onOpenSetup: () -> Unit, onOpen
         Text("DuckDuckGo is free and needs no key. Configured Brave and Tavily keys are tried automatically if DuckDuckGo is unavailable or has no results.")
         SecretField("Brave Search API key (fallback)", state.braveSearchKey, false, "settings_brave_key", { value -> viewModel.edit { it.copy(braveSearchKey = value) } }, {}, false)
         SecretField("Tavily API key (fallback)", state.tavilySearchKey, false, "settings_tavily_key", { value -> viewModel.edit { it.copy(tavilySearchKey = value) } }, {}, false)
-        Text("Privacy")
+        Text("PRIVACY", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
         SettingSwitch("Private data: don’t send to online AI", state.blockPrivateData, "settings_block_private_data") { value ->
             viewModel.edit { it.copy(blockPrivateData = value) }
         }
@@ -108,7 +112,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, onOpenSetup: () -> Unit, onOpen
         SettingSwitch("Redact personal data before sending", state.redactPersonalData, "settings_redact_personal_data") { value ->
             viewModel.edit { it.copy(redactPersonalData = value) }
         }
-        Text(state.status, modifier = Modifier.testTag("settings_status"))
+        Card(Modifier.fillMaxWidth()) { Text(state.status, modifier = Modifier.padding(14.dp).testTag("settings_status"), style = MaterialTheme.typography.bodyMedium) }
         OutlinedButton(onClick = onOpenSetup, modifier = Modifier.testTag("open_setup_button")) { Text("Permissions and setup") }
         OutlinedButton(onClick = onOpenManagement, modifier = Modifier.testTag("open_management_button")) { Text("Manage saved items") }
     }
@@ -131,12 +135,14 @@ private fun ProviderPicker(label: String, selected: ProviderKind, tag: String, o
 @Composable
 private fun SecretField(label: String, value: String, reveal: Boolean, tag: String,
                         onValue: (String) -> Unit, onReveal: () -> Unit, allowReveal: Boolean) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        OutlinedTextField(value, onValue, label = { Text(label) }, singleLine = true,
-            visualTransformation = if (reveal) VisualTransformation.None else PasswordVisualTransformation(),
-            modifier = Modifier.fillMaxWidth().testTag(tag))
-        if (allowReveal) OutlinedButton(onClick = onReveal, modifier = Modifier.testTag(tag + "_reveal")) {
-            Text(if (reveal) "Hide key" else "Reveal key")
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            OutlinedTextField(value, onValue, label = { Text(label) }, singleLine = true,
+                visualTransformation = if (reveal) VisualTransformation.None else PasswordVisualTransformation(),
+                modifier = Modifier.fillMaxWidth().testTag(tag))
+            if (allowReveal) OutlinedButton(onClick = onReveal, modifier = Modifier.testTag(tag + "_reveal")) {
+                Text(if (reveal) "Hide key" else "Reveal key")
+            }
         }
     }
 }
