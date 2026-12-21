@@ -99,6 +99,21 @@ object ReminderAlarmScheduler {
         }
     }
 
+    /**
+     * A receiver broadcast is consumed even if Room or notification delivery fails.
+     * Retry once per minute using the same stable PendingIntent identity so transient
+     * storage/provider failures do not silently lose an alarm notification.
+     */
+    internal fun retryDelivery(context: Context, kind: String, id: Long, title: String) {
+        val manager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val retryAt = System.currentTimeMillis() + 60_000L
+        manager.setAndAllowWhileIdle(
+            AlarmManager.RTC_WAKEUP,
+            retryAt,
+            pendingIntent(context, kind, id, title)
+        )
+    }
+
     internal fun postNotification(context: Context, kind: String, id: Long, title: String) {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -166,6 +181,10 @@ class ReminderNotificationReceiver : BroadcastReceiver() {
                     else -> return@launch
                 }
                 ReminderAlarmScheduler.postNotification(context, kind, id, title)
+            } catch (_: Exception) {
+                // The broadcast is consumed even when delivery fails; restore it for a
+                // later attempt rather than silently dropping the user's scheduled item.
+                runCatching { ReminderAlarmScheduler.retryDelivery(context, kind, id, title) }
             } finally {
                 pending.finish()
             }
@@ -175,19 +194,37 @@ class ReminderNotificationReceiver : BroadcastReceiver() {
 
 class ReminderBootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
-        if (intent?.action != Intent.ACTION_BOOT_COMPLETED) return
+        val action = intent?.action ?: return
+        if (action !in setOf(
+                Intent.ACTION_BOOT_COMPLETED,
+                Intent.ACTION_TIME_CHANGED,
+                Intent.ACTION_TIMEZONE_CHANGED,
+                Intent.ACTION_MY_PACKAGE_REPLACED
+            )
+        ) return
         val pending = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
                 val dao = ReminderAlarmRuntime.databaseProvider(context.applicationContext).dao()
+                // Isolate individual rows: one malformed/expired item must not prevent
+                // every later alarm or reminder from being restored.
                 dao.pendingReminders().forEach { reminder ->
-                    ReminderAlarmScheduler.schedule(context, ReminderAlarmScheduler.KIND_REMINDER, reminder.id, reminder.triggerAt,
-                        listOf(reminder.title, reminder.notes).filter { it.isNotBlank() }.joinToString(" — "))
+                    runCatching {
+                        ReminderAlarmScheduler.schedule(
+                            context, ReminderAlarmScheduler.KIND_REMINDER, reminder.id,
+                            reminder.triggerAt,
+                            listOf(reminder.title, reminder.notes).filter { it.isNotBlank() }.joinToString(" — ")
+                        )
+                    }
                 }
                 dao.enabledAlarms().forEach { alarm ->
-                    val kind = if (alarm.isTimer) ReminderAlarmScheduler.KIND_TIMER else ReminderAlarmScheduler.KIND_ALARM
-                    ReminderAlarmScheduler.schedule(context, kind, alarm.id, alarm.triggerAt,
-                        listOf(alarm.label, alarm.notes).filter { it.isNotBlank() }.joinToString(" — "))
+                    runCatching {
+                        val kind = if (alarm.isTimer) ReminderAlarmScheduler.KIND_TIMER else ReminderAlarmScheduler.KIND_ALARM
+                        ReminderAlarmScheduler.schedule(
+                            context, kind, alarm.id, alarm.triggerAt,
+                            listOf(alarm.label, alarm.notes).filter { it.isNotBlank() }.joinToString(" — ")
+                        )
+                    }
                 }
             } finally {
                 pending.finish()
