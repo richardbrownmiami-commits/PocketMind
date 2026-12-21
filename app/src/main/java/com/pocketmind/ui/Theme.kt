@@ -1,6 +1,7 @@
 package com.pocketmind.ui
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
@@ -9,7 +10,6 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.shape.RoundedCornerShape
 
 private val LightColors = lightColorScheme(
     primary = Color(0xFF465FEA),
@@ -21,7 +21,8 @@ private val LightColors = lightColorScheme(
     background = Color(0xFFF3F5FC),
     surface = Color(0xFFF9FAFF),
     surfaceVariant = Color(0xFFE7EAF5),
-    outline = Color(0xFF8993B0),\n    surfaceTint = Color(0xFF465FEA)
+    outline = Color(0xFF8993B0),
+    surfaceTint = Color(0xFF465FEA)
 )
 
 private val DarkColors = darkColorScheme(
@@ -34,7 +35,8 @@ private val DarkColors = darkColorScheme(
     background = Color(0xFF10131D),
     surface = Color(0xFF171B29),
     surfaceVariant = Color(0xFF252B3D),
-    outline = Color(0xFF8995B5),\n    surfaceTint = Color(0xFFB9C5FF)
+    outline = Color(0xFF8995B5),
+    surfaceTint = Color(0xFFB9C5FF)
 )
 
 private val PocketMindShapes = Shapes(
