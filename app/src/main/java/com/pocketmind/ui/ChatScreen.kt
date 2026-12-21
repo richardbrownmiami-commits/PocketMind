@@ -1,5 +1,9 @@
 package com.pocketmind.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -187,7 +191,7 @@ fun ChatScreen(viewModel: ChatViewModel) {
                         Surface(
                             color = if (isUser) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
                             shape = RoundedCornerShape(18.dp),
-                            modifier = Modifier.fillMaxWidth(0.88f).combinedClickable(onClick = {}, onLongClick = { clipboard.setText(AnnotatedString(message.content)) }).testTag(if (isUser) "user_message" else "assistant_message")
+                            modifier = Modifier.fillMaxWidth(0.88f).animateContentSize().combinedClickable(onClick = {}, onLongClick = { clipboard.setText(AnnotatedString(message.content)) }).testTag(if (isUser) "user_message" else "assistant_message")
                         ) {
                             Column(Modifier.padding(12.dp)) {
                                 Text(if (isUser) "You" else "PocketMind", style = MaterialTheme.typography.labelMedium)
@@ -212,7 +216,9 @@ fun ChatScreen(viewModel: ChatViewModel) {
                 }
             }
         }
-        if (sending) Text("PocketMind is thinking…", Modifier.padding(horizontal = 16.dp).testTag("chat_thinking"), style = MaterialTheme.typography.bodySmall)
+        AnimatedVisibility(visible = sending, enter = fadeIn(), exit = fadeOut()) {
+            Text("PocketMind is thinking…", Modifier.padding(horizontal = 16.dp).testTag("chat_thinking"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+        }
         if (status != "Ready" && status != "Conversation cleared") AssistChip(onClick = {}, label = { Text(status) }, modifier = Modifier.padding(horizontal = 16.dp).testTag("chat_tool_status"))
         if (error) Surface(color = MaterialTheme.colorScheme.errorContainer, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
             Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -257,7 +263,7 @@ fun ChatScreen(viewModel: ChatViewModel) {
                 }
             }
         }
-        Surface(tonalElevation = 2.dp) {
+        Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 3.dp, shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)) {
             Row(
                 Modifier.fillMaxWidth().padding(10.dp),
                 verticalAlignment = Alignment.Bottom,
@@ -286,7 +292,7 @@ fun ChatScreen(viewModel: ChatViewModel) {
                         }
                     },
                     enabled = !sending && draft.isNotBlank(),
-                    modifier = Modifier.testTag("chat_send")
+                    shape = RoundedCornerShape(16.dp), modifier = Modifier.testTag("chat_send")
                 ) { Text("Send") }
             }
         }
