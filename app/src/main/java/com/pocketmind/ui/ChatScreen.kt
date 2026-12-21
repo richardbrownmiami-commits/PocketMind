@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
@@ -175,8 +176,25 @@ fun ChatScreen(viewModel: ChatViewModel) {
             ) {
                 Text("What can I help with?", style = MaterialTheme.typography.headlineSmall)
                 Text("Ask a question or choose a suggestion.", style = MaterialTheme.typography.bodyMedium)
-                listOf("Any missed calls today?", "Read my latest SMS", "What notifications did I get today?", "Remind me in 2 minutes", "What is 15% of 2400?").forEachIndexed { index, suggestion ->
-                    AssistChip(onClick = { draft = suggestion }, label = { Text(suggestion) }, modifier = Modifier.testTag("chat_suggestion_$index"))
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                    shape = RoundedCornerShape(20.dp),
+                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp)
+                ) {
+                    Column(
+                        Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        horizontalAlignment = Alignment.Start
+                    ) {
+                        Text("TRY ASKING", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                        listOf("Any missed calls today?", "Read my latest SMS", "What notifications did I get today?", "Remind me in 2 minutes", "What is 15% of 2400?").forEachIndexed { index, suggestion ->
+                            AssistChip(
+                                onClick = { draft = suggestion },
+                                label = { Text(suggestion) },
+                                modifier = Modifier.testTag("chat_suggestion_$index")
+                            )
+                        }
+                    }
                 }
             }
         } else {
@@ -245,7 +263,7 @@ fun ChatScreen(viewModel: ChatViewModel) {
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     androidx.compose.material3.CircularProgressIndicator(
-                        modifier = Modifier.heightIn(max = 16.dp),
+                        modifier = Modifier.size(16.dp),
                         strokeWidth = 2.dp
                     )
                     Text("PocketMind is thinking…", style = MaterialTheme.typography.labelLarge)
@@ -424,10 +442,19 @@ fun ChatScreen(viewModel: ChatViewModel) {
     confirmation?.let { prompt ->
         AlertDialog(
             onDismissRequest = { viewModel.resolveConfirmation(false) },
-            title = { Text("Confirm local action") },
-            text = { Text(prompt) },
-            confirmButton = { TextButton(onClick = { viewModel.resolveConfirmation(true) }) { Text("Allow") } },
-            dismissButton = { TextButton(onClick = { viewModel.resolveConfirmation(false) }) { Text("Deny") } }
+            title = { Text("Review local action") },
+            text = {
+                Surface(
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(prompt, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(14.dp))
+                }
+            },
+            confirmButton = { Button(onClick = { viewModel.resolveConfirmation(true) }) { Text("Allow") } },
+            dismissButton = { TextButton(onClick = { viewModel.resolveConfirmation(false) }) { Text("Not now") } }
         )
     }
 }
