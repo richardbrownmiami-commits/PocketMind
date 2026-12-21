@@ -31,9 +31,9 @@ fun PocketMindNavigationBar(selectedTab: Int, onSelect: (Int) -> Unit) {
     val labels = listOf("Chat", "Inbox", "Activity", "Settings")
     val symbols = listOf("◉", "▣", "◷", "⚙")
     NavigationBar(
-        containerColor = MaterialTheme.colorScheme.surface,
+        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
         contentColor = MaterialTheme.colorScheme.onSurface,
-        tonalElevation = 4.dp,
+        tonalElevation = 8.dp,
         modifier = Modifier.testTag("bottom_navigation")
     ) {
         labels.forEachIndexed { index, label ->
