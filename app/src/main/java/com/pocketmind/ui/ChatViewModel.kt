@@ -469,7 +469,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 val time = java.text.SimpleDateFormat("h:mm a", java.util.Locale.getDefault()).format(java.util.Date(item.triggerAt)).lowercase()
                 time == needle.lowercase()
             } ?: false
-            val dateHit = dateRange?.let { item.triggerAt >= it.startMillis && item.triggerAt < it.endMillis } ?: false
+            val dateHit = dateRange?.let { item.triggerAt >= it.startMillis && item.triggerAt <= it.endMillis } ?: false
             when {
                 terms.isEmpty() && timeNeedle == null && dateRange == null -> requestedKind != null
                 dateRange != null && timeNeedle == null && terms.isEmpty() -> dateHit
