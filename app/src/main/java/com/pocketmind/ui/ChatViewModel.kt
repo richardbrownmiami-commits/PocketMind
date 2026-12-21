@@ -266,7 +266,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                         }
                         else -> {
                             pendingDeckDelete = PendingDeckDelete(matches)
-                            saveChatMessage("assistant", "I found multiple matching upcoming items:\\n" + matches.mapIndexed { index, item -> "${index + 1}. ${item.title} (${item.kind}) — ${formatDeckTime(item.triggerAt)}" }.joinToString("\\n") + "\\nWhich one should I delete? Say first, second, third, or fourth.")
+                            saveChatMessage("assistant", "I found multiple matching upcoming items:\\n" + matches.mapIndexed { index, item -> "${index + 1}. ${item.title} (${item.kind}) — ${formatDeckTime(item.triggerAt)}" }.joinToString("\n") + "\\nWhich one should I delete? Say first, second, third, or fourth.")
                         }
                     }
                     _status.value = "Checking upcoming schedule"
@@ -433,7 +433,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         return "ON DECK — Upcoming only\\n" + items.mapIndexed { index, item ->
             val icon = when (item.kind) { "reminder" -> "🔔"; "timer" -> "⏱️"; else -> "⏰" }
             "${index + 1}. $icon ${item.title} — ${item.kind.replaceFirstChar { it.uppercase() }} · ${formatDeckTime(item.triggerAt)}"
-        }.joinToString("\\n")
+        }.joinToString("\n")
     }
 
     private fun findDeckMatches(command: String, items: List<DeckItem>): List<DeckItem> {
@@ -454,7 +454,9 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             val minute = it.groupValues[2].ifBlank { "00" }
             "${if (hour % 12 == 0) 12 else hour % 12}:${minute} ${it.groupValues[3].uppercase()}"
         }
-        val terms = cleaned.split(" ").filter { it.length > 1 && it !in setOf("at", "for", "tomorrow", "today", "tonight") }
+        val terms = cleaned.split(" ").filter {
+            it.length > 1 && it !in setOf("at", "for", "tomorrow", "today", "tonight", "am", "pm") && !it.all(Char::isDigit)
+        }
         val datePhrase = Regex("\\b(?:today|tomorrow|tonight)\\b").find(lower)?.value
         val dateRange = datePhrase?.let {
             runCatching { LocalTimeParser.parse(it, java.time.Clock.systemDefaultZone()) }.getOrNull()
