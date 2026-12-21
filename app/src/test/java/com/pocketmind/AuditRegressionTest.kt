@@ -173,7 +173,7 @@ class AuditRegressionTest {
         val reminderResult = registry.execute(
             "set_reminder",
             JSONObject().put("title", "Doctor appointment")
-                .put("when", "2026-12-21 10:00")
+                .put("when", "tomorrow at 10 am")
                 .put("notes", "Bring previous reports"),
             confirmed = true
         )
@@ -185,7 +185,7 @@ class AuditRegressionTest {
         val alarmResult = registry.execute(
             "set_alarm",
             JSONObject().put("label", "Morning alarm")
-                .put("when", "2026-12-21 09:00")
+                .put("when", "tomorrow at 9 am")
                 .put("notes", "Wake up and take lunch")
             , confirmed = true
         )
