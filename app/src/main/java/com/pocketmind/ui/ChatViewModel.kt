@@ -37,6 +37,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.CancellationException
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -63,6 +65,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     val confirmation: StateFlow<String?> = _confirmation.asStateFlow()
     private var confirmationResult: CompletableDeferred<Boolean>? = null
     private var lastFailedMessage: String? = null
+    private var activeSendJob: Job? = null
     private var localConversationContext: LocalIntent? = null
     private val alarmReminderConversation = AlarmReminderConversation()
     private var pendingDeckDelete: PendingDeckDelete? = null
@@ -181,7 +184,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     fun send(rawText: String) {
         val text = rawText.trim()
         if (text.isBlank() || text.length > 4000 || _sending.value) return
-        viewModelScope.launch {
+        activeSendJob = viewModelScope.launch {
             _sending.value = true
             _error.value = false
             _status.value = "Preparing request…"
@@ -408,13 +411,24 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 saveChatMessage("assistant", result.response)
                 lastFailedMessage = null
                 _status.value = "Ready"
+            } catch (e: CancellationException) {
+                _status.value = "Generation stopped"
+                throw e
             } catch (e: Exception) {
                 lastFailedMessage = text
                 _error.value = true
                 _status.value = "Request failed: " + (e.message ?: "unknown error").take(180)
                 settings.edit().putString("last_provider_error", _status.value).apply()
-            } finally { _sending.value = false }
+            } finally {
+                _sending.value = false
+                activeSendJob = null
+            }
         }
+    }
+
+    fun stopGeneration() {
+        activeSendJob?.cancel(CancellationException("Stopped by user"))
+        _status.value = "Stopping…"
     }
 
     private suspend fun loadUpcomingDeckItems(): List<DeckItem> {
