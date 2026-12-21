@@ -72,7 +72,7 @@ class AlarmReminderConversation(
                 val parsed = extractTime(answer)
                 val candidate = when {
                     current.datePhrase.isNotBlank() && parsed.isNotBlank() &&
-                        !parsed.contains(Regex("(?i)\\b(today|tomorrow|tonight)\\b")) ->
+                        !Regex("(?i)\\b(today|tomorrow|tonight)\\b").containsMatchIn(parsed) ->
                         current.datePhrase + " " + parsed
                     parsed.isNotBlank() -> parsed
                     current.datePhrase.isNotBlank() &&
@@ -152,6 +152,7 @@ class AlarmReminderConversation(
         val taskSource = when {
             timeMatch != null -> {
                 val before = source.substring(0, timeMatch.range.first).trim()
+                    .replace(Regex("(?i)\\bat$"), "").trim()
                 val after = source.substring(timeMatch.range.last + 1).trim()
                 val beforeHasTask = before.replace(Regex("(?i)^for\\s*$"), "").isNotBlank()
                 if (!beforeHasTask) after else listOf(before, after).filter { it.isNotBlank() }.joinToString(" ")
