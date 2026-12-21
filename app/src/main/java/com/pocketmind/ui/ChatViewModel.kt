@@ -560,6 +560,12 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         }
     )
 
+    fun updateChatMessage(id: Long, content: String) {
+        val safe = CaptureSanitizer.safeText(content, 4000)
+        if (safe.isBlank()) return
+        viewModelScope.launch(Dispatchers.IO) { dao.updateChatMessageContent(id, safe) }
+    }
+
     fun retry() { lastFailedMessage?.let(::send) }
     fun resolveConfirmation(approved: Boolean) { confirmationResult?.takeIf { it.isActive }?.complete(approved); _confirmation.value = null }
     fun clearConversation() {

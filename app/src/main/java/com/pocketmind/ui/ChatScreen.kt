@@ -43,6 +43,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import android.content.Intent
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -121,13 +123,18 @@ private fun StructuredEventMessage(payload: String) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun ChatScreen(viewModel: ChatViewModel) {
+fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}) {
     val messages by viewModel.messages.collectAsState()
     val sending by viewModel.sending.collectAsState()
     val status by viewModel.status.collectAsState()
     val error by viewModel.error.collectAsState()
     val confirmation by viewModel.confirmation.collectAsState()
     val clipboard = LocalClipboardManager.current
+    val context = LocalContext.current
+    var searchQuery by remember { mutableStateOf("") }
+    var editingMessageId by remember { mutableStateOf<Long?>(null) }
+    var editingText by remember { mutableStateOf("") }
+    var pinnedIds by remember { mutableStateOf(context.getSharedPreferences("chat_ui", android.content.Context.MODE_PRIVATE).getStringSet("pinned_ids", emptySet())?.toSet() ?: emptySet()) }
     var draft by remember { mutableStateOf("") }
     var menuExpanded by remember { mutableStateOf(false) }
     val dbSessionActive by viewModel.dbSessionActive.collectAsState()
@@ -180,6 +187,9 @@ fun ChatScreen(viewModel: ChatViewModel) {
             Box {
                 TextButton(onClick = { menuExpanded = true }, modifier = Modifier.testTag("chat_menu")) { Text("⋮") }
                 DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                    DropdownMenuItem(text = { Text("Inbox") }, onClick = { menuExpanded = false; onNavigate(1) })
+                    DropdownMenuItem(text = { Text("Activity") }, onClick = { menuExpanded = false; onNavigate(2) })
+                    DropdownMenuItem(text = { Text("Settings") }, onClick = { menuExpanded = false; onNavigate(3) })
                     DropdownMenuItem(
                         text = { Text("Activity summary") },
                         onClick = { menuExpanded = false; if (dbSessionActive) { summaryOpen = true; viewModel.loadSummary(summaryPeriod) } },
@@ -194,6 +204,11 @@ fun ChatScreen(viewModel: ChatViewModel) {
                 }
             }
         }
+        OutlinedTextField(
+            value = searchQuery, onValueChange = { searchQuery = it },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).testTag("chat_search"),
+            placeholder = { Text("Search this conversation…") }, singleLine = true
+        )
         if (messages.isEmpty()) {
             Column(
                 Modifier.weight(1f).fillMaxWidth().padding(24.dp),
@@ -229,7 +244,7 @@ fun ChatScreen(viewModel: ChatViewModel) {
                 state = listState,
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                items(messages, key = { it.id }) { message ->
+                items(messages.filter { searchQuery.isBlank() || it.content.contains(searchQuery, ignoreCase = true) }, key = { it.id }) { message ->
                     val isUser = message.role == "user"
                     Row(
                         Modifier.fillMaxWidth(),
@@ -268,6 +283,20 @@ fun ChatScreen(viewModel: ChatViewModel) {
                                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f),
                                     modifier = Modifier.align(if (isUser) Alignment.End else Alignment.Start)
                                 )
+                                Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    TextButton(onClick = { clipboard.setText(AnnotatedString(message.content)) }) { Text("Copy") }
+                                    TextButton(onClick = {
+                                        val sendIntent = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, message.content)
+                                        context.startActivity(Intent.createChooser(sendIntent, "Share message"))
+                                    }) { Text("Share") }
+                                    if (isUser) TextButton(onClick = { editingMessageId = message.id; editingText = message.content }) { Text("Edit") }
+                                    TextButton(onClick = {
+                                        val key = message.id.toString()
+                                        pinnedIds = if (key in pinnedIds) pinnedIds - key else pinnedIds + key
+                                        context.getSharedPreferences("chat_ui", android.content.Context.MODE_PRIVATE).edit().putStringSet("pinned_ids", pinnedIds).apply()
+                                    }) { Text(if (message.id.toString() in pinnedIds) "Unpin" else "Pin") }
+                                }
+                                if (message.id.toString() in pinnedIds) Text("📌 Pinned", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
                                 if (!isUser && dbSessionActive && message.id == importantButtonMessageId &&
                                     importantButtonKind in setOf(com.pocketmind.LocalIntentKind.NOTIFICATIONS, com.pocketmind.LocalIntentKind.SMS)
                                 ) {
@@ -347,6 +376,16 @@ fun ChatScreen(viewModel: ChatViewModel) {
                 ) { Text("↑  Send", style = MaterialTheme.typography.labelLarge) }
             }
         }
+    }
+
+    editingMessageId?.let { id ->
+        AlertDialog(
+            onDismissRequest = { editingMessageId = null },
+            title = { Text("Edit message") },
+            text = { OutlinedTextField(value = editingText, onValueChange = { editingText = it.take(4000) }, modifier = Modifier.fillMaxWidth(), minLines = 2, maxLines = 6) },
+            confirmButton = { TextButton(onClick = { viewModel.updateChatMessage(id, editingText); editingMessageId = null }) { Text("Save") } },
+            dismissButton = { TextButton(onClick = { editingMessageId = null }) { Text("Cancel") } }
+        )
     }
 
     if (importantDialogOpen) {

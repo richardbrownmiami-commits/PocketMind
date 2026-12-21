@@ -54,12 +54,12 @@ class MainActivity : ComponentActivity() {
                 var selectedTab by rememberSaveable { mutableIntStateOf(if (hasProviderKey) 0 else 4) }
                 Scaffold(
                     topBar = {
-                        PocketMindTopBar(
+                        if (selectedTab != 0) PocketMindTopBar(
                             title = when (selectedTab) { 4 -> "Set up PocketMind"; 5 -> "Manage saved items"; else -> listOf("Chat", "Inbox", "Activity", "Settings")[selectedTab] }
                         )
                     },
                     bottomBar = {
-                        PocketMindNavigationBar(
+                        if (selectedTab != 0) PocketMindNavigationBar(
                             selectedTab = selectedTab,
                             onSelect = { selectedTab = it }
                         )
@@ -67,7 +67,7 @@ class MainActivity : ComponentActivity() {
                 ) { innerPadding ->
                     Box(Modifier.padding(innerPadding)) {
                         when (selectedTab) {
-                            0 -> ChatScreen(chatViewModel)
+                            0 -> ChatScreen(chatViewModel, onNavigate = { selectedTab = it })
                             1 -> InboxScreen(inboxViewModel, onFixPermissions = { selectedTab = 4 })
                             2 -> ActivityScreen()
                             3 -> SettingsScreen(settingsViewModel, onOpenSetup = { selectedTab = 4 }, onOpenManagement = { selectedTab = 5 })
