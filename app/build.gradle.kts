@@ -8,21 +8,12 @@ android {
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true }
-    signingConfigs {
-        create("release") {
-            val keystorePath = System.getenv("ANDROID_SIGNING_KEYSTORE_PATH")
-            if (!keystorePath.isNullOrBlank()) {
-                storeFile = file(keystorePath)
-                storePassword = System.getenv("ANDROID_SIGNING_STORE_PASSWORD")
-                keyAlias = System.getenv("ANDROID_SIGNING_KEY_ALIAS")
-                keyPassword = System.getenv("ANDROID_SIGNING_KEY_PASSWORD")
-            }
-        }
-    }
     buildTypes {
         release {
             isMinifyEnabled = true
-            signingConfig = if (System.getenv("ANDROID_SIGNING_KEYSTORE_PATH").isNullOrBlank()) null else signingConfigs.getByName("release")
+            // Local/private distribution only: reuse Android's automatically generated
+            // debug certificate so the release APK is installable without private secrets.
+            signingConfig = signingConfigs.getByName("debug")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
