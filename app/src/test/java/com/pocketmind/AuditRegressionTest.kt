@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.Telephony
 import androidx.test.core.app.ApplicationProvider
+import com.pocketmind.data.CallEntity
 import com.pocketmind.data.NotificationEntity
 import com.pocketmind.data.SmsEntity
 import com.pocketmind.ui.SettingsUiState
@@ -160,6 +161,53 @@ class AuditRegressionTest {
         assertFalse("A later write tool must not run after injected data is detected", confirmationRequested)
         assertTrue(result.response.contains("blocked further tool actions"))
         assertEquals(1, dao.recentToolLog(10).size)
+    }
+
+    @Test fun recentCallsKeepNumberLocallyAndDetectPromotionalSms() = runBlocking {
+        val number = "+919876543210"
+        val now = System.currentTimeMillis()
+        dao.insertCall(CallEntity(number = number, contactName = null, date = now, durationSeconds = 18, callType = 1))
+        dao.insertSms(SmsEntity(
+            address = number, contactName = null,
+            body = "Exclusive offer! Get cashback today. Reply STOP to unsubscribe.",
+            receivedAt = now - 60_000L
+        ))
+
+        val result = ToolRegistry(dao).execute("recent_calls", JSONObject().put("limit", 10))
+        val data = JSONObject(result.json).getJSONObject("data")
+        val item = data.getJSONArray("items").getJSONObject(0)
+
+        assertEquals("The local call lookup must retain the caller number for display.", number, item.getString("number"))
+        assertEquals("Promotional / offer-related", item.getString("category"))
+        assertTrue(item.getString("evidence").contains("local SMS history"))
+    }
+
+    @Test fun recentCallsDetectPossibleSalesAndRepeatedIvrPatterns() = runBlocking {
+        val salesNumber = "+919876543211"
+        val ivrNumber = "+919876543212"
+        val now = System.currentTimeMillis()
+        dao.insertCall(CallEntity(number = salesNumber, contactName = null, date = now, durationSeconds = 45, callType = 1))
+        dao.insertSms(SmsEntity(
+            address = salesNumber, contactName = null,
+            body = "Our sales team can explain the insurance plan.",
+            receivedAt = now - 60_000L
+        ))
+        repeat(3) { index ->
+            dao.insertCall(CallEntity(
+                number = ivrNumber, contactName = null,
+                date = now - index * 60_000L,
+                durationSeconds = if (index < 2) 12L else 0L,
+                callType = if (index < 2) 1 else 3
+            ))
+        }
+
+        val result = ToolRegistry(dao).execute("recent_calls", JSONObject().put("limit", 20))
+        val items = JSONObject(result.json).getJSONObject("data").getJSONArray("items")
+        val sales = (0 until items.length()).map { items.getJSONObject(it) }.first { it.getString("number") == salesNumber }
+        val ivr = (0 until items.length()).map { items.getJSONObject(it) }.first { it.getString("number") == ivrNumber }
+
+        assertEquals("Possible sales / telemarketing", sales.getString("category"))
+        assertEquals("Possible automated / IVR", ivr.getString("category"))
     }
 
     private class MutableSmsSource : DeviceContentSource {
