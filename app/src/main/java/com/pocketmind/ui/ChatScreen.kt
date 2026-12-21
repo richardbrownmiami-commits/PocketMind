@@ -357,7 +357,13 @@ fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}) {
                     maxLines = 5,
                     enabled = !sending
                 )
-                Button(
+                if (sending) {
+                    Button(
+                        onClick = viewModel::stopGeneration,
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier.heightIn(min = 54.dp).testTag("chat_stop")
+                    ) { Text("■ Stop", style = MaterialTheme.typography.labelLarge) }
+                } else Button(
                     onClick = {
                         val text = draft.trim()
                         draft = ""
@@ -370,7 +376,7 @@ fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}) {
                             else -> viewModel.send(text)
                         }
                     },
-                    enabled = !sending && draft.isNotBlank(),
+                    enabled = draft.isNotBlank(),
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.heightIn(min = 54.dp).testTag("chat_send")
                 ) { Text("↑  Send", style = MaterialTheme.typography.labelLarge) }
