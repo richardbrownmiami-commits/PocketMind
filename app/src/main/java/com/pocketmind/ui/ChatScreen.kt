@@ -61,6 +61,12 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ContentScale
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.Image
+import com.pocketmind.R
 import androidx.compose.ui.unit.dp
 import org.json.JSONObject
 import java.text.SimpleDateFormat
@@ -194,6 +200,12 @@ fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
+            Image(
+                painter = painterResource(R.drawable.mei_mei_portrait),
+                contentDescription = "Mei Mei",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.size(42.dp).clip(CircleShape)
+            )
             Column(Modifier.weight(1f)) {
                 Text("PocketMind", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
                 Text("Private assistant", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

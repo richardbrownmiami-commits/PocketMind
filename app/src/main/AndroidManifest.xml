@@ -21,6 +21,8 @@
     <application
         android:allowBackup="false"
         android:label="PocketMind"
+        android:icon="@drawable/mei_mei_portrait"
+        android:roundIcon="@drawable/mei_mei_portrait"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:usesCleartextTraffic="false">
         <activity android:name=".MainActivity" android:exported="true">
