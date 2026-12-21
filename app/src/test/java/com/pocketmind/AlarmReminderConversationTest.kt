@@ -64,6 +64,57 @@ class AlarmReminderConversationTest {
         assertEquals("after breakfast", saved.draft.notes)
     }
 
+    @Test fun dateOnlyFollowUpIsRememberedAndThenAsksForClockTime() {
+        val flow = AlarmReminderConversation(clock)
+        val first = flow.begin("Set reminder for taking medicine") as AlarmReminderFlowResult.Reply
+        assertTrue(first.message.contains("date and time", ignoreCase = true))
+
+        val date = flow.respond("tomorrow") as AlarmReminderFlowResult.Reply
+        assertTrue(date.message.contains("time tomorrow", ignoreCase = true))
+
+        val time = flow.respond("8 AM") as AlarmReminderFlowResult.Reply
+        assertTrue(time.message.contains("notes", ignoreCase = true))
+        val confirm = flow.respond("No") as AlarmReminderFlowResult.Reply
+        assertTrue(confirm.message.contains("When: tomorrow 8 AM"))
+        val saved = flow.respond("Yes") as AlarmReminderFlowResult.Save
+        assertEquals("tomorrow 8 AM", saved.draft.whenText)
+    }
+
+    @Test fun cancellationWorksDuringTaskTimeAndNotesPhases() {
+        val taskPhase = AlarmReminderConversation(clock)
+        taskPhase.begin("Set reminder tomorrow")
+        assertEquals(AlarmReminderFlowResult.Cancelled, taskPhase.respond("cancel"))
+        assertFalse(taskPhase.hasPending)
+
+        val timePhase = AlarmReminderConversation(clock)
+        timePhase.begin("Set reminder for taking medicine")
+        assertEquals(AlarmReminderFlowResult.Cancelled, timePhase.respond("never mind"))
+        assertFalse(timePhase.hasPending)
+
+        val notesPhase = AlarmReminderConversation(clock)
+        notesPhase.begin("Set reminder for taking medicine tomorrow at 8 AM")
+        assertEquals(AlarmReminderFlowResult.Cancelled, notesPhase.respond("stop this"))
+        assertFalse(notesPhase.hasPending)
+    }
+
+    @Test fun acceptsSupportedIsoDateTimeAndRelativeDurationFormats() {
+        val iso = AlarmReminderConversation(clock)
+        val isoStart = iso.begin(
+            "Set reminder for submit report 2026-12-22T18:30"
+        ) as AlarmReminderFlowResult.Reply
+        assertTrue(isoStart.message.contains("notes", ignoreCase = true))
+        val isoConfirm = iso.respond("No") as AlarmReminderFlowResult.Reply
+        assertTrue(isoConfirm.message.contains("2026-12-22T18:30"))
+        assertTrue(iso.respond("Yes") is AlarmReminderFlowResult.Save)
+
+        val relative = AlarmReminderConversation(clock)
+        relative.begin("Set reminder for stretch")
+        val relativeNext = relative.respond("in 30 minutes") as AlarmReminderFlowResult.Reply
+        assertTrue(relativeNext.message.contains("notes", ignoreCase = true))
+        assertTrue(relative.respond("No") is AlarmReminderFlowResult.Reply)
+        assertTrue(relative.respond("Yes") is AlarmReminderFlowResult.Save)
+    }
+
     @Test fun alarmTypoIsAcceptedAndCancellationDoesNotSave() {
         val flow = AlarmReminderConversation(clock)
         val first = flow.begin("Set alaram for 8 PM for take tablets") as AlarmReminderFlowResult.Reply
