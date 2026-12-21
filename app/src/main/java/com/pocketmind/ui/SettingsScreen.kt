@@ -1,5 +1,6 @@
 package com.pocketmind.ui
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -7,14 +8,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,8 +27,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
@@ -33,66 +39,120 @@ import com.pocketmind.ProviderKind
 @Composable
 fun SettingsScreen(viewModel: SettingsViewModel, onOpenSetup: () -> Unit, onOpenManagement: () -> Unit = {}) {
     val state by viewModel.state.collectAsState()
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp).testTag("settings_screen"),
-        verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Settings", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
-        Text("Manage AI providers, search, and privacy from one place.", style = MaterialTheme.typography.bodyMedium)
-        Text("AI PROVIDERS", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-        Text("API keys are encrypted on this device. Configured providers can be used as automatic fallbacks.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        SecretField("Gemini API key", state.geminiApiKey, state.revealKey, "settings_gemini_key", { value -> viewModel.edit { it.copy(geminiApiKey = value, apiKey = if (it.provider == ProviderKind.GEMINI) value else it.apiKey) } }, { viewModel.edit { it.copy(revealKey = !it.revealKey) } }, true)
-        SecretField("Groq API key", state.groqApiKey, state.revealKey, "settings_groq_key", { value -> viewModel.edit { it.copy(groqApiKey = value, apiKey = if (it.provider == ProviderKind.GROQ) value else it.apiKey) } }, { viewModel.edit { it.copy(revealKey = !it.revealKey) } }, true)
-        SecretField("OpenRouter API key", state.openrouterApiKey, state.revealKey, "settings_openrouter_key", { value -> viewModel.edit { it.copy(openrouterApiKey = value, apiKey = if (it.provider == ProviderKind.OPENROUTER) value else it.apiKey) } }, { viewModel.edit { it.copy(revealKey = !it.revealKey) } }, true)
-        SecretField("OpenAI API key", state.openaiApiKey, state.revealKey, "settings_openai_key", { value -> viewModel.edit { it.copy(openaiApiKey = value, apiKey = if (it.provider == ProviderKind.OPENAI) value else it.apiKey) } }, { viewModel.edit { it.copy(revealKey = !it.revealKey) } }, true)
-        Text("Gemini, Groq and OpenRouter may offer free-tier models subject to quotas. OpenAI API usage generally requires billing.")
-        ProviderPicker("Primary provider", state.provider, "settings_provider") { selected ->
-            viewModel.selectProvider(selected)
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 18.dp)
+            .testTag("settings_screen"),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text("Settings", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
+            Text("Tune your AI workspace, privacy and connected services.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        if (state.provider == ProviderKind.CUSTOM) {
-            SecretField("Custom provider API key", state.apiKey, state.revealKey, "settings_api_key",
-                { value -> viewModel.edit { it.copy(apiKey = value, customApiKey = if (it.provider == ProviderKind.CUSTOM) value else it.customApiKey) } },
-                { viewModel.edit { it.copy(revealKey = !it.revealKey) } }, true)
-        }
-        OutlinedTextField(state.model, { value -> viewModel.edit { it.copy(model = value) } },
-            label = { Text("Model ID") }, modifier = Modifier.fillMaxWidth().testTag("settings_model"))
-        val suggestedModels = when (state.provider) {
-            ProviderKind.OPENROUTER -> listOf("meta-llama/llama-3.3-70b-instruct:free", "qwen/qwen-2.5-72b-instruct:free", "deepseek/deepseek-r1:free")
-            ProviderKind.GEMINI -> listOf("gemini-2.0-flash")
-            ProviderKind.GROQ -> listOf("llama-3.3-70b-versatile")
-            ProviderKind.OPENAI -> listOf("gpt-4o-mini")
-            ProviderKind.CUSTOM -> emptyList()
-        }
-        if (suggestedModels.isNotEmpty()) {
-            Text("Suggested models", style = MaterialTheme.typography.titleMedium)
-            suggestedModels.forEachIndexed { index, model ->
-                OutlinedButton(onClick = { viewModel.edit { it.copy(model = model) } },
-                    modifier = Modifier.fillMaxWidth().testTag("settings_suggested_model_" + index)) {
-                    Text(model)
+
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(24.dp),
+            color = MaterialTheme.colorScheme.primaryContainer
+        ) {
+            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("POCKETMIND CONTROL CENTER", style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer, fontWeight = FontWeight.Bold)
+                Text(state.provider.name.replace('_', ' '), style = MaterialTheme.typography.headlineSmall,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer, fontWeight = FontWeight.Bold)
+                Text("Your active AI provider", style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f))
+                Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surface.copy(alpha = 0.65f)) {
+                    Text("🔒  Keys are encrypted on this device", modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                        style = MaterialTheme.typography.labelMedium)
                 }
             }
         }
-        if (state.provider == ProviderKind.OPENROUTER) {
-            OutlinedButton(onClick = viewModel::loadOpenRouterModels, enabled = !state.loadingModels,
-                modifier = Modifier.testTag("settings_load_models")) { Text(if (state.loadingModels) "Loading models…" else "Load tool-capable OpenRouter models") }
-            state.models.take(30).forEachIndexed { index, model ->
-                OutlinedButton(onClick = { viewModel.edit { it.copy(model = model) } },
-                    modifier = Modifier.fillMaxWidth().testTag("settings_model_option_" + index)) { Text(model) }
+
+        SettingsSection("AI PROVIDER", "Choose the model that powers your assistant.") {
+            ProviderPicker("Primary provider", state.provider, "settings_provider") { viewModel.selectProvider(it) }
+            Text("Provider credentials", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Text("Add keys for any providers you want available for automatic fallback.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            SecretField("Gemini API key", state.geminiApiKey, state.revealKey, "settings_gemini_key",
+                { value -> viewModel.edit { it.copy(geminiApiKey = value, apiKey = if (it.provider == ProviderKind.GEMINI) value else it.apiKey) } },
+                { viewModel.edit { it.copy(revealKey = !it.revealKey) } }, true)
+            SecretField("Groq API key", state.groqApiKey, state.revealKey, "settings_groq_key",
+                { value -> viewModel.edit { it.copy(groqApiKey = value, apiKey = if (it.provider == ProviderKind.GROQ) value else it.apiKey) } },
+                { viewModel.edit { it.copy(revealKey = !it.revealKey) } }, true)
+            SecretField("OpenRouter API key", state.openrouterApiKey, state.revealKey, "settings_openrouter_key",
+                { value -> viewModel.edit { it.copy(openrouterApiKey = value, apiKey = if (it.provider == ProviderKind.OPENROUTER) value else it.apiKey) } },
+                { viewModel.edit { it.copy(revealKey = !it.revealKey) } }, true)
+            SecretField("OpenAI API key", state.openaiApiKey, state.revealKey, "settings_openai_key",
+                { value -> viewModel.edit { it.copy(openaiApiKey = value, apiKey = if (it.provider == ProviderKind.OPENAI) value else it.apiKey) } },
+                { viewModel.edit { it.copy(revealKey = !it.revealKey) } }, true)
+            if (state.provider == ProviderKind.CUSTOM) {
+                SecretField("Custom provider API key", state.apiKey, state.revealKey, "settings_api_key",
+                    { value -> viewModel.edit { it.copy(apiKey = value, customApiKey = if (it.provider == ProviderKind.CUSTOM) value else it.customApiKey) } },
+                    { viewModel.edit { it.copy(revealKey = !it.revealKey) } }, true)
             }
-            Text("Free-provider notice: OpenRouter free model availability and rate limits vary.")
+            Text("Gemini, Groq and OpenRouter may offer free-tier models subject to quotas. OpenAI API usage generally requires billing.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            OutlinedTextField(state.model, { value -> viewModel.edit { it.copy(model = value) } },
+                label = { Text("Model ID") }, modifier = Modifier.fillMaxWidth().testTag("settings_model"),
+                shape = RoundedCornerShape(16.dp), singleLine = true)
+            val suggestedModels = when (state.provider) {
+                ProviderKind.OPENROUTER -> listOf("meta-llama/llama-3.3-70b-instruct:free", "qwen/qwen-2.5-72b-instruct:free", "deepseek/deepseek-r1:free")
+                ProviderKind.GEMINI -> listOf("gemini-2.0-flash")
+                ProviderKind.GROQ -> listOf("llama-3.3-70b-versatile")
+                ProviderKind.OPENAI -> listOf("gpt-4o-mini")
+                ProviderKind.CUSTOM -> emptyList()
+            }
+            if (suggestedModels.isNotEmpty()) {
+                Text("QUICK MODEL PICKS", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.Bold)
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    suggestedModels.forEachIndexed { index, model ->
+                        OutlinedButton(onClick = { viewModel.edit { it.copy(model = model) } },
+                            modifier = Modifier.fillMaxWidth().testTag("settings_suggested_model_" + index)) {
+                            Text(model, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            }
+            if (state.provider == ProviderKind.OPENROUTER) {
+                OutlinedButton(onClick = viewModel::loadOpenRouterModels, enabled = !state.loadingModels,
+                    modifier = Modifier.fillMaxWidth().testTag("settings_load_models")) {
+                    Text(if (state.loadingModels) "Loading models…" else "Discover tool-capable models")
+                }
+                state.models.take(30).forEachIndexed { index, model ->
+                    OutlinedButton(onClick = { viewModel.edit { it.copy(model = model) } },
+                        modifier = Modifier.fillMaxWidth().testTag("settings_model_option_" + index)) { Text(model) }
+                }
+                Text("Free model availability and rate limits can change.", style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (state.provider == ProviderKind.CUSTOM) {
+                OutlinedTextField(state.baseUrl, { value -> viewModel.edit { it.copy(baseUrl = value, customBaseUrl = if (it.provider == ProviderKind.CUSTOM) value else it.customBaseUrl) } },
+                    label = { Text("HTTPS base URL") }, modifier = Modifier.fillMaxWidth().testTag("settings_base_url"),
+                    shape = RoundedCornerShape(16.dp), singleLine = true)
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Button(onClick = viewModel::save, modifier = Modifier.weight(1f).testTag("settings_save")) { Text("Save changes") }
+                OutlinedButton(onClick = viewModel::testConnection, modifier = Modifier.weight(1f).testTag("settings_test_connection")) {
+                    Text("Test connection")
+                }
+            }
         }
-        if (state.provider == ProviderKind.CUSTOM) {
-            OutlinedTextField(state.baseUrl, { value -> viewModel.edit { it.copy(baseUrl = value, customBaseUrl = if (it.provider == ProviderKind.CUSTOM) value else it.customBaseUrl) } },
-                label = { Text("HTTPS base URL") }, modifier = Modifier.fillMaxWidth().testTag("settings_base_url"))
+
+        SettingsSection("RELIABILITY", "Keep your assistant available when a provider is busy.") {
+            SettingSwitch("Automatic provider fallback",
+                "Try another configured provider if the primary one fails.", state.fallbackEnabled, "settings_fallback_enabled") {
+                value -> viewModel.edit { it.copy(fallbackEnabled = value) }
+            }
+            Text("PocketMind tries your selected provider first, then other configured providers.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = viewModel::save, modifier = Modifier.testTag("settings_save")) { Text("Save settings") }
-            OutlinedButton(onClick = viewModel::testConnection, modifier = Modifier.testTag("settings_test_connection")) { Text("Test connection") }
-        }
-        SettingSwitch("Automatic provider fallback", state.fallbackEnabled, "settings_fallback_enabled") { value -> viewModel.edit { it.copy(fallbackEnabled = value) } }
-        Text("When enabled, PocketMind tries the selected provider first, then every other configured provider.")
-        Text("WEB SEARCH", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-        var webExpanded by remember { mutableStateOf(false) }
-        Row {
-            OutlinedButton(onClick = { webExpanded = true }, modifier = Modifier.testTag("settings_web_provider")) { Text(state.webSearchProvider) }
+
+        SettingsSection("WEB SEARCH", "Choose how PocketMind looks up current information.") {
+            var webExpanded by remember { mutableStateOf(false) }
+            OutlinedButton(onClick = { webExpanded = true }, modifier = Modifier.fillMaxWidth().testTag("settings_web_provider")) {
+                Text("Search provider: ${state.webSearchProvider}")
+            }
             DropdownMenu(expanded = webExpanded, onDismissRequest = { webExpanded = false }) {
                 listOf("DUCKDUCKGO", "BRAVE", "TAVILY").forEach { provider ->
                     DropdownMenuItem(text = { Text(provider) }, onClick = {
@@ -100,33 +160,79 @@ fun SettingsScreen(viewModel: SettingsViewModel, onOpenSetup: () -> Unit, onOpen
                     })
                 }
             }
+            Text("DuckDuckGo needs no key. Brave and Tavily keys can be used as fallbacks when configured.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            SecretField("Brave Search API key", state.braveSearchKey, false, "settings_brave_key",
+                { value -> viewModel.edit { it.copy(braveSearchKey = value) } }, {}, false)
+            SecretField("Tavily API key", state.tavilySearchKey, false, "settings_tavily_key",
+                { value -> viewModel.edit { it.copy(tavilySearchKey = value) } }, {}, false)
         }
-        Text("DuckDuckGo is free and needs no key. Configured Brave and Tavily keys are tried automatically if DuckDuckGo is unavailable or has no results.")
-        SecretField("Brave Search API key (fallback)", state.braveSearchKey, false, "settings_brave_key", { value -> viewModel.edit { it.copy(braveSearchKey = value) } }, {}, false)
-        SecretField("Tavily API key (fallback)", state.tavilySearchKey, false, "settings_tavily_key", { value -> viewModel.edit { it.copy(tavilySearchKey = value) } }, {}, false)
-        Text("PRIVACY", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-        SettingSwitch("Private data: don’t send to online AI", state.blockPrivateData, "settings_block_private_data") { value ->
-            viewModel.edit { it.copy(blockPrivateData = value) }
+
+        SettingsSection("PRIVACY & DATA", "Control what personal information is shared with online AI.") {
+            SettingSwitch("Block private data",
+                "Mask email addresses and phone numbers before provider requests.", state.blockPrivateData,
+                "settings_block_private_data") { value -> viewModel.edit { it.copy(blockPrivateData = value) } }
+            SettingSwitch("Redact personal data",
+                "Apply PocketMind's personal-data redaction before sending.", state.redactPersonalData,
+                "settings_redact_personal_data") { value -> viewModel.edit { it.copy(redactPersonalData = value) } }
+            Text("OTPs, PINs, payment-card numbers and account numbers are always masked. Turning off private-data blocking allows full phone numbers and email addresses to reach the AI provider.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Text("When enabled, email addresses and phone numbers are masked before provider requests. OTPs, PINs, payment-card and account numbers are always masked. Turning this off lets the AI see full phone numbers and emails.")
-        SettingSwitch("Redact personal data before sending", state.redactPersonalData, "settings_redact_personal_data") { value ->
-            viewModel.edit { it.copy(redactPersonalData = value) }
+
+        SettingsSection("APP & DATA", "Manage device permissions and your saved information.") {
+            OutlinedButton(onClick = onOpenSetup, modifier = Modifier.fillMaxWidth().testTag("open_setup_button")) {
+                Text("Permissions and setup")
+            }
+            OutlinedButton(onClick = onOpenManagement, modifier = Modifier.fillMaxWidth().testTag("open_management_button")) {
+                Text("Manage saved items")
+            }
         }
-        Card(Modifier.fillMaxWidth()) { Text(state.status, modifier = Modifier.padding(14.dp).testTag("settings_status"), style = MaterialTheme.typography.bodyMedium) }
-        OutlinedButton(onClick = onOpenSetup, modifier = Modifier.testTag("open_setup_button")) { Text("Permissions and setup") }
-        OutlinedButton(onClick = onOpenManagement, modifier = Modifier.testTag("open_management_button")) { Text("Manage saved items") }
+
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(18.dp),
+            color = MaterialTheme.colorScheme.surfaceVariant
+        ) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text("SETTINGS STATUS", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.Bold)
+                Text(state.status, modifier = Modifier.testTag("settings_status"), style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+        Text("PocketMind · Private by design", modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun SettingsSection(title: String, subtitle: String, content: @Composable () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.Bold)
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            content()
+        }
     }
 }
 
 @Composable
 private fun ProviderPicker(label: String, selected: ProviderKind, tag: String, onSelected: (ProviderKind) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
-    Row {
-        Text(label + ": ")
-        OutlinedButton(onClick = { expanded = true }, modifier = Modifier.testTag(tag)) { Text(selected.name) }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+        OutlinedButton(onClick = { expanded = true }, modifier = Modifier.testTag(tag)) {
+            Text(selected.name.replace('_', ' '))
+        }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             ProviderKind.values().forEach { kind ->
-                DropdownMenuItem(text = { Text(kind.name) }, onClick = { onSelected(kind); expanded = false })
+                DropdownMenuItem(text = { Text(kind.name.replace('_', ' ')) }, onClick = { onSelected(kind); expanded = false })
             }
         }
     }
@@ -135,22 +241,27 @@ private fun ProviderPicker(label: String, selected: ProviderKind, tag: String, o
 @Composable
 private fun SecretField(label: String, value: String, reveal: Boolean, tag: String,
                         onValue: (String) -> Unit, onReveal: () -> Unit, allowReveal: Boolean) {
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            OutlinedTextField(value, onValue, label = { Text(label) }, singleLine = true,
-                visualTransformation = if (reveal) VisualTransformation.None else PasswordVisualTransformation(),
-                modifier = Modifier.fillMaxWidth().testTag(tag))
-            if (allowReveal) OutlinedButton(onClick = onReveal, modifier = Modifier.testTag(tag + "_reveal")) {
-                Text(if (reveal) "Hide key" else "Reveal key")
-            }
+    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        OutlinedTextField(value, onValue, label = { Text(label) }, singleLine = true,
+            visualTransformation = if (reveal) VisualTransformation.None else PasswordVisualTransformation(),
+            modifier = Modifier.fillMaxWidth().testTag(tag), shape = RoundedCornerShape(15.dp))
+        if (allowReveal) {
+            Text(if (reveal) "Hide key" else "Reveal key", modifier = Modifier.padding(start = 4.dp)
+                .testTag(tag + "_reveal"), color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.labelMedium)
         }
     }
 }
 
 @Composable
-private fun SettingSwitch(label: String, checked: Boolean, tag: String, onChecked: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(label, modifier = Modifier.weight(1f))
+private fun SettingSwitch(label: String, supportingText: String, checked: Boolean, tag: String,
+                          onChecked: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+            Text(supportingText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         Switch(checked, onChecked, modifier = Modifier.testTag(tag))
     }
 }
