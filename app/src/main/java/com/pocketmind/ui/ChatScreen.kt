@@ -50,6 +50,9 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import com.pocketmind.data.SummaryPeriod
 import com.pocketmind.taskEmojiFor
 
@@ -150,16 +153,39 @@ fun ChatScreen(viewModel: ChatViewModel) {
 
     Column(Modifier.fillMaxSize().testTag("chat_screen")) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Column(Modifier.weight(1f)) {
-                Text("Your private assistant", style = MaterialTheme.typography.titleMedium)
-                Text("Local questions are answered on-device; open-ended chat uses your selected AI provider.", style = MaterialTheme.typography.bodySmall)
+                Text("PocketMind", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                Text("Private assistant", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            Surface(
+                color = if (dbSessionActive) Color(0xFF123D35) else Color(0xFF421F2B),
+                shape = RoundedCornerShape(50),
+                modifier = Modifier.testTag(if (dbSessionActive) "db_session_active" else "db_session_stopped")
+            ) {
+                Text(
+                    if (dbSessionActive) "● DB ON" else "● DB OFF",
+                    color = if (dbSessionActive) Color(0xFF70E5C2) else Color(0xFFFF8C9B),
+                    style = MaterialTheme.typography.labelSmall,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                )
+            }
+            TextButton(
+                onClick = { viewModel.setDbSessionActive(!dbSessionActive) },
+                modifier = Modifier.testTag(if (dbSessionActive) "db_session_stop" else "db_session_start")
+            ) { Text(if (dbSessionActive) "Stop" else "Start") }
             Box {
-                TextButton(onClick = { menuExpanded = true }, modifier = Modifier.testTag("chat_menu")) { Text("More") }
+                TextButton(onClick = { menuExpanded = true }, modifier = Modifier.testTag("chat_menu")) { Text("⋮") }
                 DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                    DropdownMenuItem(
+                        text = { Text("Activity summary") },
+                        onClick = { menuExpanded = false; if (dbSessionActive) { summaryOpen = true; viewModel.loadSummary(summaryPeriod) } },
+                        enabled = dbSessionActive,
+                        modifier = Modifier.testTag("activity_summary_button")
+                    )
                     DropdownMenuItem(
                         text = { Text("Clear conversation") },
                         onClick = { menuExpanded = false; viewModel.clearConversation() },
@@ -236,6 +262,12 @@ fun ChatScreen(viewModel: ChatViewModel) {
                                 } else {
                                     SelectionContainer { Text(message.content, style = MaterialTheme.typography.bodyLarge) }
                                 }
+                                Text(
+                                    SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(message.createdAt)),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f),
+                                    modifier = Modifier.align(if (isUser) Alignment.End else Alignment.Start)
+                                )
                                 if (!isUser && dbSessionActive && message.id == importantButtonMessageId &&
                                     importantButtonKind in setOf(com.pocketmind.LocalIntentKind.NOTIFICATIONS, com.pocketmind.LocalIntentKind.SMS)
                                 ) {
@@ -275,43 +307,6 @@ fun ChatScreen(viewModel: ChatViewModel) {
             Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(status, modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onErrorContainer)
                 TextButton(onClick = viewModel::retry, modifier = Modifier.testTag("chat_retry")) { Text("Retry") }
-            }
-        }
-        Column(Modifier.fillMaxWidth()) {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Surface(
-                    color = if (dbSessionActive) Color(0xFF238636) else Color(0xFFB42318),
-                    shape = RoundedCornerShape(50),
-                    modifier = Modifier.testTag(if (dbSessionActive) "db_session_active" else "db_session_stopped")
-                ) {
-                    Text(
-                        if (dbSessionActive) "DB ACTIVE" else "DB STOPPED",
-                        color = Color.White,
-                        style = MaterialTheme.typography.labelMedium,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                    )
-                }
-                if (dbSessionActive) {
-                    TextButton(
-                        onClick = { viewModel.setDbSessionActive(false) },
-                        modifier = Modifier.testTag("db_session_stop")
-                    ) { Text("Stop") }
-                } else {
-                    TextButton(
-                        onClick = { viewModel.setDbSessionActive(true) },
-                        modifier = Modifier.testTag("db_session_start")
-                    ) { Text("Start") }
-                }
-                if (dbSessionActive) {
-                    TextButton(
-                        onClick = { summaryOpen = true; viewModel.loadSummary(summaryPeriod) },
-                        modifier = Modifier.testTag("activity_summary_button")
-                    ) { Text("Summary") }
-                }
             }
         }
         Surface(
