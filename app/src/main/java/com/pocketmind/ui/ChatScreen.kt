@@ -46,6 +46,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import org.json.JSONObject
 import com.pocketmind.data.SummaryPeriod
+import com.pocketmind.taskEmojiFor
 
 
 @Composable
@@ -68,7 +69,8 @@ private fun ScheduledActionCard(payload: String) {
                 verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
                 Text(if (isAlarm) "🎯 Task" else "🗒️ Note / task", style = MaterialTheme.typography.labelMedium)
-                Text(data.optString("task"), style = MaterialTheme.typography.bodyLarge)
+                val task = data.optString("task")
+                Text("${taskEmojiFor(task)} $task", style = MaterialTheme.typography.bodyLarge)
             }
             Surface(color = MaterialTheme.colorScheme.surface.copy(alpha = 0.65f), shape = RoundedCornerShape(10.dp)) {
                 Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -253,35 +255,6 @@ fun ChatScreen(viewModel: ChatViewModel) {
                         modifier = Modifier.testTag("activity_summary_button")
                     ) { Text("Summary") }
                 }
-            }
-            Text(
-                "Session test phrases — tap to load, then Send:",
-                style = MaterialTheme.typography.labelSmall,
-                modifier = Modifier.padding(start = 12.dp, top = 2.dp)
-            )
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                listOf("Show me notifications", "Tell me last calls").forEachIndexed { index, sample ->
-                    AssistChip(
-                        onClick = { draft = sample },
-                        label = { Text(sample) },
-                        modifier = Modifier.testTag("db_session_sample_$index")
-                    )
-                }
-            }
-            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
-                AssistChip(
-                    onClick = { draft = "Check the latest text I received" },
-                    label = { Text("Check latest text") },
-                    modifier = Modifier.testTag("db_session_sample_2")
-                )
-                AssistChip(
-                    onClick = { draft = "Stop DB session" },
-                    label = { Text("Stop DB session") },
-                    modifier = Modifier.testTag("db_session_stop_sample")
-                )
             }
         }
         Surface(tonalElevation = 2.dp) {
