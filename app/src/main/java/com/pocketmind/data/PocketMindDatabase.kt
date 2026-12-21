@@ -53,6 +53,7 @@ data class AlarmEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val label: String,
     val triggerAt: Long,
+    val notes: String = "",
     val isTimer: Boolean = false,
     val enabled: Boolean = true,
     val createdAt: Long = System.currentTimeMillis()
@@ -387,7 +388,7 @@ interface PocketMindDao {
         NotificationFtsEntity::class, SmsFtsEntity::class,
         CallFtsEntity::class, MemoryFtsEntity::class, LearningExampleEntity::class
     ],
-    version = 6,
+    version = 7,
     exportSchema = true
 )
 abstract class PocketMindDatabase : RoomDatabase() {
@@ -423,12 +424,17 @@ abstract class PocketMindDatabase : RoomDatabase() {
                 db.execSQL("CREATE INDEX IF NOT EXISTS index_alarms_createdAt ON alarms(createdAt)")
             }
         }
+        internal val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE alarms ADD COLUMN notes TEXT NOT NULL DEFAULT ''")
+            }
+        }
         @Volatile private var INSTANCE: PocketMindDatabase? = null
         fun get(context: Context): PocketMindDatabase =
             INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
                     context.applicationContext, PocketMindDatabase::class.java, "pocketmind.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6).build().also { INSTANCE = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7).build().also { INSTANCE = it }
             }
 
         fun inMemory(context: Context): PocketMindDatabase =
