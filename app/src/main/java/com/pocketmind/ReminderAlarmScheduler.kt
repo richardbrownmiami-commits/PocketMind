@@ -152,11 +152,13 @@ class ReminderBootReceiver : BroadcastReceiver() {
             try {
                 val dao = ReminderAlarmRuntime.databaseProvider(context.applicationContext).dao()
                 dao.pendingReminders().forEach { reminder ->
-                    ReminderAlarmScheduler.schedule(context, ReminderAlarmScheduler.KIND_REMINDER, reminder.id, reminder.triggerAt, reminder.title)
+                    ReminderAlarmScheduler.schedule(context, ReminderAlarmScheduler.KIND_REMINDER, reminder.id, reminder.triggerAt,
+                        listOf(reminder.title, reminder.notes).filter { it.isNotBlank() }.joinToString(" — "))
                 }
                 dao.enabledAlarms().forEach { alarm ->
                     val kind = if (alarm.isTimer) ReminderAlarmScheduler.KIND_TIMER else ReminderAlarmScheduler.KIND_ALARM
-                    ReminderAlarmScheduler.schedule(context, kind, alarm.id, alarm.triggerAt, alarm.label)
+                    ReminderAlarmScheduler.schedule(context, kind, alarm.id, alarm.triggerAt,
+                        listOf(alarm.label, alarm.notes).filter { it.isNotBlank() }.joinToString(" — "))
                 }
             } finally {
                 pending.finish()
