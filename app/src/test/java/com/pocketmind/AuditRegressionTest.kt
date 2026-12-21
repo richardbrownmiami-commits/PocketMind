@@ -7,6 +7,8 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.Telephony
 import androidx.test.core.app.ApplicationProvider
+import com.pocketmind.data.AlarmEntity
+import com.pocketmind.data.ReminderEntity
 import com.pocketmind.data.CallEntity
 import com.pocketmind.data.NotificationEntity
 import com.pocketmind.data.SmsEntity
@@ -161,6 +163,36 @@ class AuditRegressionTest {
         assertFalse("A later write tool must not run after injected data is detected", confirmationRequested)
         assertTrue(result.response.contains("blocked further tool actions"))
         assertEquals(1, dao.recentToolLog(10).size)
+    }
+
+    @Test fun remindersAndAlarmsPersistOptionalNotes() = runBlocking {
+        val fixedNow = Instant.parse("2026-12-21T08:00:00Z")
+        val fixedClock = Clock.fixed(fixedNow, ZoneOffset.UTC)
+        val registry = ToolRegistry(dao, clock = fixedClock)
+
+        val reminderResult = registry.execute(
+            "set_reminder",
+            JSONObject().put("title", "Doctor appointment")
+                .put("when", "2026-12-21 10:00")
+                .put("notes", "Bring previous reports"),
+            confirmed = true
+        )
+        assertTrue(reminderResult.succeeded)
+        val reminder = dao.pendingReminders().single()
+        assertEquals("Doctor appointment", reminder.title)
+        assertEquals("Bring previous reports", reminder.notes)
+
+        val alarmResult = registry.execute(
+            "set_alarm",
+            JSONObject().put("label", "Morning alarm")
+                .put("when", "2026-12-21 09:00")
+                .put("notes", "Wake up and take lunch")
+            , confirmed = true
+        )
+        assertTrue(alarmResult.succeeded)
+        val alarm = dao.enabledAlarms().single()
+        assertEquals("Morning alarm", alarm.label)
+        assertEquals("Wake up and take lunch", alarm.notes)
     }
 
     @Test fun recentCallsKeepNumberLocallyAndDetectPromotionalSms() = runBlocking {
