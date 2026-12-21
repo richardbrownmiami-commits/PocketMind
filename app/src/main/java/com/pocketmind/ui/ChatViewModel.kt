@@ -41,6 +41,9 @@ import org.json.JSONObject
 data class ImportantMessageGroup(val label: String, val count: Int)
 data class ImportantMessageItem(val group: String, val body: String, val receivedAt: Long, val keywords: List<String>)
 data class ImportantMessagesSnapshot(val kind: String, val totalMatches: Int, val groups: List<ImportantMessageGroup>, val items: List<ImportantMessageItem>)
+private data class DeckItem(val kind: String, val id: Long, val title: String, val triggerAt: Long, val isTimer: Boolean = false)
+private data class PendingDeckDelete(val matches: List<DeckItem>)
+
 
 class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private val appContext: Application = application
@@ -61,6 +64,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private var lastFailedMessage: String? = null
     private var localConversationContext: LocalIntent? = null
     private val alarmReminderConversation = AlarmReminderConversation()
+    private var pendingDeckDelete: PendingDeckDelete? = null
     private val _dbSessionActive = MutableStateFlow(false)
     val dbSessionActive: StateFlow<Boolean> = _dbSessionActive.asStateFlow()
     private val _summary = MutableStateFlow<ActivitySummary?>(null)
@@ -190,6 +194,84 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 val notificationContext = localConversationContext
                     ?.takeIf { dbSessionEnabled && it.kind == LocalIntentKind.NOTIFICATIONS }
                 val toolRegistry = createToolRegistry(dbSessionEnabled)
+
+                if (OnDeckLanguage.isOnDeckRequest(text)) {
+                    val items = loadUpcomingDeckItems()
+                    saveChatMessage("user", text)
+                    saveChatMessage("assistant", formatDeck(items))
+                    _status.value = "Loaded upcoming items from this device"
+                    lastFailedMessage = null
+                    return@launch
+                }
+
+                pendingDeckDelete?.let { pending ->
+                    saveChatMessage("user", text)
+                    val normalized = text.trim().lowercase()
+                    when {
+                        normalized.matches(Regex("^(yes|yeah|yep|confirm|delete|do it|okay|ok)$")) && pending.matches.size == 1 -> {
+                            val item = pending.matches.single()
+                            runCatching {
+                                if (item.kind == "reminder") {
+                                    ReminderAlarmScheduler.cancel(appContext, ReminderAlarmScheduler.KIND_REMINDER, item.id)
+                                    dao.deleteReminder(item.id)
+                                } else {
+                                    val kind = if (item.isTimer) ReminderAlarmScheduler.KIND_TIMER else ReminderAlarmScheduler.KIND_ALARM
+                                    ReminderAlarmScheduler.cancel(appContext, kind, item.id)
+                                    if (!item.isTimer) ReminderAlarmScheduler.dismissClockAlarm(appContext, item.id)
+                                    dao.deleteAlarm(item.id)
+                                }
+                            }.onSuccess {
+                                saveChatMessage("assistant", "${item.title} ${item.kind} deleted.")
+                                _status.value = "Scheduled item deleted"
+                            }.onFailure {
+                                saveChatMessage("assistant", "I couldn't delete that item. Please try again.")
+                                _error.value = true
+                            }
+                            pendingDeckDelete = null
+                        }
+                        normalized.matches(Regex("^(no|nope|cancel|stop|never mind|nevermind)$")) -> {
+                            pendingDeckDelete = null
+                            saveChatMessage("assistant", "Okay, nothing was deleted.")
+                            _status.value = "Delete cancelled"
+                        }
+                        pending.matches.size > 1 -> {
+                            val ordinal = Regex("^(?:the\\s+)?(first|1|second|2|third|3|fourth|4)(?:\\s+one)?$").matchEntire(normalized)
+                            val index = ordinal?.groupValues?.get(1)?.let {
+                                when (it) { "first", "1" -> 0; "second", "2" -> 1; "third", "3" -> 2; else -> 3 }
+                            }
+                            val chosen = index?.takeIf { it in pending.matches.indices }?.let { pending.matches[it] }
+                            if (chosen != null) {
+                                pendingDeckDelete = PendingDeckDelete(listOf(chosen))
+                                saveChatMessage("assistant", "Delete ${chosen.title} (${chosen.kind}) scheduled for ${formatDeckTime(chosen.triggerAt)}? Reply Yes or No.")
+                            } else {
+                                saveChatMessage("assistant", "Please choose an item by saying first, second, third, or fourth.")
+                            }
+                        }
+                        else -> saveChatMessage("assistant", "Please reply Yes to delete, or No to cancel.")
+                    }
+                    return@launch
+                }
+
+                if (OnDeckLanguage.isDeleteRequest(text)) {
+                    val upcoming = loadUpcomingDeckItems()
+                    val matches = findDeckMatches(text, upcoming)
+                    saveChatMessage("user", text)
+                    when {
+                        matches.isEmpty() -> saveChatMessage("assistant", if (upcoming.isEmpty()) "Your deck has no upcoming active alarms or reminders." else "I couldn't find a matching upcoming item. Say “what's on deck?” to see your list.")
+                        matches.size == 1 -> {
+                            val item = matches.single()
+                            pendingDeckDelete = PendingDeckDelete(matches)
+                            saveChatMessage("assistant", "I found ${item.title} (${item.kind}) for ${formatDeckTime(item.triggerAt)}. Delete it? Reply Yes or No.")
+                        }
+                        else -> {
+                            pendingDeckDelete = PendingDeckDelete(matches)
+                            saveChatMessage("assistant", "I found multiple matching upcoming items:\\n" + matches.mapIndexed { index, item -> "${index + 1}. ${item.title} (${item.kind}) — ${formatDeckTime(item.triggerAt)}" }.joinToString("\\n") + "\\nWhich one should I delete? Say first, second, third, or fourth.")
+                        }
+                    }
+                    _status.value = "Checking upcoming schedule"
+                    lastFailedMessage = null
+                    return@launch
+                }
 
                 // Alarm/reminder command capture runs before every provider route and is fully offline.
                 val schedulingResult = if (alarmReminderConversation.hasPending) {
@@ -329,6 +411,63 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 _status.value = "Request failed: " + (e.message ?: "unknown error").take(180)
                 settings.edit().putString("last_provider_error", _status.value).apply()
             } finally { _sending.value = false }
+        }
+    }
+
+
+    private suspend fun loadUpcomingDeckItems(): List<DeckItem> {
+        val now = System.currentTimeMillis()
+        val reminders = dao.pendingReminders().filter { !it.completed && it.triggerAt > now }
+            .map { DeckItem("reminder", it.id, it.title, it.triggerAt) }
+        val alarms = dao.enabledAlarms().filter { it.enabled && it.triggerAt > now }
+            .map { DeckItem(if (it.isTimer) "timer" else "alarm", it.id, it.label, it.triggerAt, it.isTimer) }
+        return (reminders + alarms).sortedBy { it.triggerAt }
+    }
+
+    private fun formatDeckTime(at: Long): String =
+        java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT).format(java.util.Date(at))
+
+    private fun formatDeck(items: List<DeckItem>): String {
+        if (items.isEmpty()) return "Your deck is clear. No upcoming active alarms or reminders."
+        return "ON DECK — Upcoming only\\n" + items.mapIndexed { index, item ->
+            val icon = when (item.kind) { "reminder" -> "🔔"; "timer" -> "⏱️"; else -> "⏰" }
+            "${index + 1}. $icon ${item.title} — ${item.kind.replaceFirstChar { it.uppercase() }} · ${formatDeckTime(item.triggerAt)}"
+        }.joinToString("\\n")
+    }
+
+    private fun findDeckMatches(command: String, items: List<DeckItem>): List<DeckItem> {
+        val lower = command.lowercase()
+        val requestedKind = when {
+            Regex("\\breminders?\\b").containsMatchIn(lower) -> "reminder"
+            Regex("\\btimers?\\b").containsMatchIn(lower) -> "timer"
+            Regex("\\balarms?\\b").containsMatchIn(lower) -> "alarm"
+            else -> null
+        }
+        val cleaned = lower
+            .replace(Regex("\\b(?:please|delete|remove|cancel|erase|my|the|this|that|one|from|on|deck|alarm|alarms|reminder|reminders|timer|timers)\\b"), " ")
+            .replace(Regex("[^a-z0-9: ]"), " ")
+            .replace(Regex("\\s+"), " ").trim()
+        val timeMatch = Regex("\\b(\\d{1,2})(?::(\\d{2}))?\\s*(am|pm)\\b").find(lower)
+        val timeNeedle = timeMatch?.let {
+            val hour = it.groupValues[1].toIntOrNull() ?: return@let null
+            val minute = it.groupValues[2].ifBlank { "00" }
+            "${hour % 12}:${minute} ${it.groupValues[3].uppercase()}"
+        }
+        val terms = cleaned.split(" ").filter { it.length > 1 && it !in setOf("at", "for", "tomorrow", "today", "tonight") }
+        return items.filter { item ->
+            if (requestedKind != null && item.kind != requestedKind) return@filter false
+            val title = item.title.lowercase()
+            val titleHit = terms.any { term -> title.contains(term) }
+            val timeHit = timeNeedle?.let { needle ->
+                val time = java.text.SimpleDateFormat("h:mm a", java.util.Locale.getDefault()).format(java.util.Date(item.triggerAt)).lowercase()
+                time == needle.lowercase()
+            } ?: false
+            when {
+                terms.isEmpty() && timeNeedle == null -> requestedKind != null
+                timeNeedle != null && terms.isEmpty() -> timeHit
+                timeNeedle != null -> timeHit && titleHit
+                else -> titleHit
+            }
         }
     }
 
