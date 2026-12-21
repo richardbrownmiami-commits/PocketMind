@@ -146,6 +146,20 @@ class AlarmReminderConversationTest {
         val first = flow.begin("Set reminder for tomorrow") as AlarmReminderFlowResult.Reply
         assertTrue(first.message.contains("What should I call this reminder?"))
         val next = flow.respond("pay the bill") as AlarmReminderFlowResult.Reply
-        assertTrue(next.message.contains("date and time", ignoreCase = true))
+        assertTrue(next.message.contains("time tomorrow", ignoreCase = true))
+    }
+
+    @Test fun confirmationUsesTaskSpecificEmoji() {
+        val bath = AlarmReminderConversation(clock)
+        val bathConfirmation = bath.begin("Set reminder for take a bath tomorrow at 8 AM") as AlarmReminderFlowResult.Reply
+        assertTrue(bathConfirmation.message.contains("Task: 🛁 take a bath"))
+
+        val medicine = AlarmReminderConversation(clock)
+        val medicineConfirmation = medicine.begin("Set reminder for take medicine tomorrow at 8 AM") as AlarmReminderFlowResult.Reply
+        assertTrue(medicineConfirmation.message.contains("Task: 💊 take medicine"))
+    }
+
+    @Test fun taskEmojiFallbackIsNeutral() {
+        assertEquals("📌", taskEmojiFor("review something"))
     }
 }
