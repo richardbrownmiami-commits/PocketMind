@@ -84,11 +84,11 @@ fun SetupScreen(onContinue: () -> Unit, refreshKey: Int = 0) {
     LaunchedEffect(refreshKey) { refresh++ }
 
     Box(Modifier.fillMaxSize().testTag("navigation_destination_4")) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp).testTag("setup_screen"),
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp).testTag("setup_screen"),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Welcome to PocketMind", style = MaterialTheme.typography.headlineMedium)
-            Text("Connect an AI provider in Settings. Grant only the device access you want PocketMind to use.")
-            Text("Device access", style = MaterialTheme.typography.titleLarge)
+            Text("Welcome to PocketMind", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
+            Text("Connect an AI provider in Settings. Grant only the device access you want PocketMind to use.", style = MaterialTheme.typography.bodyMedium)
+            Text("DEVICE ACCESS", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
             Card(Modifier.fillMaxWidth().testTag("setup_card_sms")) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("SMS messages", style = MaterialTheme.typography.titleMedium)
