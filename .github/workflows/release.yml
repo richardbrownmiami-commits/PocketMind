@@ -50,12 +50,30 @@ jobs:
           fi
           aapt dump badging "$APK" | grep -E "package: name='com\.pocketmind'"
           printf '%s\n' "$entries" > app-release.entries.txt
-      - name: Upload installable APK artifact
+      - name: Verify and summarize R8 release reports
+        shell: bash
+        run: |
+          set -euo pipefail
+          REPORT_DIR="app/build/outputs/mapping/release"
+          test -s "$REPORT_DIR/mapping.txt"
+          {
+            echo "## R8 release report inventory"
+            echo
+            find "$REPORT_DIR" -maxdepth 1 -type f -printf '%f (%s bytes)\\n' | sort
+            echo
+            if [[ -s "$REPORT_DIR/usage.txt" ]]; then
+              echo "R8 usage.txt is present: inspect it for code removed by shrinking."
+            else
+              echo "R8 usage.txt was not emitted by this AGP/R8 build."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload installable APK and R8 reports
         uses: actions/upload-artifact@v4
         with:
           name: pocketmind-installable-release-apk
           if-no-files-found: error
           path: |
             app/build/outputs/apk/release/app-release.apk
+            app/build/outputs/mapping/release/**
             app-release.entries.txt
           retention-days: 30
