@@ -46,7 +46,8 @@ class AlarmReminderConversation(
         if (pending != null) return null
         val normalized = message.trim().replace(Regex("\\s+"), " ")
         val command = commandPattern.find(normalized) ?: return null
-        val kind = if (command.value.lowercase(Locale.ROOT).contains("alarm")) {
+        val kind = if (command.value.lowercase(Locale.ROOT).contains("alarm") ||
+            command.value.lowercase(Locale.ROOT).contains("alaram")) {
             ScheduledActionKind.ALARM
         } else ScheduledActionKind.REMINDER
         val remainder = normalized.substring(command.range.last + 1).trim()
