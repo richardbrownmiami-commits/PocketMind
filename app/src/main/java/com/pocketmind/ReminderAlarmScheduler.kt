@@ -8,6 +8,8 @@ import android.provider.AlarmClock
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.media.AudioAttributes
+import android.media.RingtoneManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import com.pocketmind.data.PocketMindDatabase
@@ -31,7 +33,9 @@ object ReminderAlarmScheduler {
     const val EXTRA_KIND = "kind"
     const val EXTRA_ID = "item_id"
     const val EXTRA_TITLE = "title"
-    private const val CHANNEL_ID = "pocketmind_reminders"
+    // A new channel ID is intentional: Android does not apply changed importance/sound
+    // settings to an existing channel created by an older app version.
+    private const val CHANNEL_ID = "pocketmind_reminders_v2"
 
     fun schedule(context: Context, kind: String, id: Long, triggerAt: Long, title: String) {
         val planner = ReminderPlanner(Clock.systemDefaultZone(), AlarmGateway { itemKind, itemId, at, label ->
@@ -65,20 +69,24 @@ object ReminderAlarmScheduler {
         )
     }
 
-    /** Hand off alarms/timers to the user's installed Clock app when it supports these intents. */
+    /**
+     * Ask the installed Clock app to create the matching native alarm/timer without
+     * requiring a second confirmation screen. PocketMind's own AlarmManager schedule
+     * remains in place as a local notification fallback if no Clock app handles it.
+     */
     fun launchClockIntent(context: Context, triggerAt: Long, label: String, isTimer: Boolean) {
         val intent = if (isTimer) {
             Intent(AlarmClock.ACTION_SET_TIMER)
                 .putExtra(AlarmClock.EXTRA_LENGTH, ((triggerAt - System.currentTimeMillis()) / 1000L).coerceAtLeast(1).toInt())
                 .putExtra(AlarmClock.EXTRA_MESSAGE, label)
-                .putExtra(AlarmClock.EXTRA_SKIP_UI, false)
+                .putExtra(AlarmClock.EXTRA_SKIP_UI, true)
         } else {
             val local = Instant.ofEpochMilli(triggerAt).atZone(ZoneId.systemDefault())
             Intent(AlarmClock.ACTION_SET_ALARM)
                 .putExtra(AlarmClock.EXTRA_HOUR, local.hour)
                 .putExtra(AlarmClock.EXTRA_MINUTES, local.minute)
                 .putExtra(AlarmClock.EXTRA_MESSAGE, label)
-                .putExtra(AlarmClock.EXTRA_SKIP_UI, false)
+                .putExtra(AlarmClock.EXTRA_SKIP_UI, true)
         }
         if (intent.resolveActivity(context.packageManager) != null) {
             runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
@@ -88,9 +96,22 @@ object ReminderAlarmScheduler {
     internal fun postNotification(context: Context, kind: String, id: Long, title: String) {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            manager.createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, "Reminders and timers", NotificationManager.IMPORTANCE_DEFAULT)
-            )
+            val channel = NotificationChannel(
+                CHANNEL_ID,
+                "Alarms and reminders",
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = "Audible notifications when PocketMind alarms and reminders are due"
+                enableVibration(true)
+                setSound(
+                    RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION),
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build()
+                )
+            }
+            manager.createNotificationChannel(channel)
         }
         val openApp = PendingIntent.getActivity(
             context, id.hashCode(), Intent(context, MainActivity::class.java),
@@ -109,7 +130,9 @@ object ReminderAlarmScheduler {
                 .setContentText(title.ifBlank { "Your scheduled item is due." })
                 .setContentIntent(openApp)
                 .setAutoCancel(true)
-                .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                .setDefaults(NotificationCompat.DEFAULT_ALL)
+                .setPriority(NotificationCompat.PRIORITY_MAX)
+                .setCategory(if (kind == KIND_ALARM || kind == KIND_TIMER) NotificationCompat.CATEGORY_ALARM else NotificationCompat.CATEGORY_REMINDER)
                 .build()
         )
     }
