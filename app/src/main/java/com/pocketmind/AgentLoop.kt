@@ -14,7 +14,7 @@ class AgentRunner(
  private val redactPersonalData: Boolean = true
 ) {
  init { require(maxRounds in 1..8); require(maxCallsPerRound in 1..8) }
- suspend fun runTurn(previousMessages: JSONArray, userText: String, config: ProviderConfig, fallback: List<ProviderConfig> = emptyList(), onToolStatus: (String) -> Unit = {}, confirmWrite: suspend (ProviderToolCall) -> Boolean = { false }): AgentTurn {
+ suspend fun runTurn(previousMessages: JSONArray, userText: String, config: ProviderConfig, fallback: List<ProviderConfig> = emptyList(), onToolStatus: (String) -> Unit = {}, confirmWrite: suspend (ProviderToolCall) -> Boolean = { false }, imageDataUri: String? = null): AgentTurn {
   require(userText.isNotBlank() && userText.length <= 4000) { "Message must be 1 to 4000 characters" }
   var messages = JSONArray(previousMessages.toString())
   for (index in 0 until messages.length()) {
@@ -46,7 +46,11 @@ class AgentRunner(
    for (index in 0 until messages.length()) withSystemPrompt.put(messages.get(index))
    messages = withSystemPrompt
   }
-  messages.put(JSONObject().put("role","user").put("content",sanitizeForProvider(userText).take(4000)))
+  val safeUserText = sanitizeForProvider(userText).take(4000)
+  val userContent = if (imageDataUri.isNullOrBlank()) safeUserText else JSONArray()
+   .put(JSONObject().put("type","text").put("text",safeUserText))
+   .put(JSONObject().put("type","image_url").put("image_url",JSONObject().put("url",imageDataUri)))
+  messages.put(JSONObject().put("role","user").put("content",userContent))
   var untrustedInjectionObserved = false
   repeat(maxRounds) {
    trimHistory(messages)

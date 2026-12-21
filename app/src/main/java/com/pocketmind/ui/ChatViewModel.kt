@@ -42,6 +42,7 @@ import kotlinx.coroutines.CancellationException
 import org.json.JSONArray
 import org.json.JSONObject
 
+data class ChatAttachment(val displayName: String, val textContent: String? = null, val imageDataUri: String? = null)
 data class ImportantMessageGroup(val label: String, val count: Int)
 data class ImportantMessageItem(val group: String, val body: String, val receivedAt: Long, val keywords: List<String>)
 data class ImportantMessagesSnapshot(val kind: String, val totalMatches: Int, val groups: List<ImportantMessageGroup>, val items: List<ImportantMessageItem>)
@@ -181,9 +182,10 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun send(rawText: String) {
-        val text = rawText.trim()
-        if (text.isBlank() || text.length > 4000 || _sending.value) return
+    fun send(rawText: String, attachment: ChatAttachment? = null) {
+        val text = rawText.trim().ifBlank { if (attachment?.imageDataUri != null) "Please describe the attached image." else "" }
+        val promptText = if (!attachment?.textContent.isNullOrBlank()) text + "\n\nAttached file (" + attachment!!.displayName + "):\n" + attachment.textContent else text
+        if ((promptText.isBlank() && attachment?.imageDataUri == null) || promptText.length > 300000 || _sending.value) return
         activeSendJob = viewModelScope.launch {
             _sending.value = true
             _error.value = false
@@ -392,14 +394,14 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 val fallback = configured.drop(1).map { it.validated() }
                 val prior = JSONArray()
                 dao.recentChatMessages(40).asReversed().forEach { item -> prior.put(JSONObject().put("role", item.role).put("content", item.content)) }
-                saveChatMessage("user", text)
+                saveChatMessage("user", if (attachment != null) text + "\n[Attachment: " + attachment.displayName + "]" else text)
                 _status.value = "Thinking…"
                 val runner = AgentRunner(
                     ProviderClient(), toolRegistry,
                     blockPrivateData = settings.getBoolean("block_private_data", true),
                     redactPersonalData = settings.getBoolean("redact_personal_data", true)
                 )
-                val result = runner.runTurn(prior, text, config, confirmWrite = { call ->
+                val result = runner.runTurn(prior, promptText, config, confirmWrite = { call ->
                     val deferred = CompletableDeferred<Boolean>()
                     confirmationResult = deferred
                     _confirmation.value = "PocketMind wants to run ‘" + call.name + "’ and change local data.\n\n" + call.arguments.toString().take(700)
@@ -407,7 +409,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                         if (confirmationResult === deferred) confirmationResult = null
                         _confirmation.value = null
                     }
-                }, fallback = fallback, onToolStatus = { toolStatus -> _status.value = toolStatus })
+                }, fallback = fallback, onToolStatus = { toolStatus -> _status.value = toolStatus }, imageDataUri = attachment?.imageDataUri)
                 saveChatMessage("assistant", result.response)
                 lastFailedMessage = null
                 _status.value = "Ready"

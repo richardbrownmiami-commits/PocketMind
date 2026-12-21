@@ -32,6 +32,9 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -45,6 +48,14 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import android.content.Intent
+import android.speech.RecognizerIntent
+import android.speech.tts.TextToSpeech
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.provider.OpenableColumns
+import android.util.Base64
+import java.io.ByteArrayOutputStream
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -136,6 +147,8 @@ fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}) {
     var editingText by remember { mutableStateOf("") }
     var pinnedIds by remember { mutableStateOf(context.getSharedPreferences("chat_ui", android.content.Context.MODE_PRIVATE).getStringSet("pinned_ids", emptySet())?.toSet() ?: emptySet()) }
     var draft by remember { mutableStateOf("") }
+    var selectedAttachment by remember { mutableStateOf<ChatAttachment?>(null) }
+    var ttsEngine by remember { mutableStateOf<TextToSpeech?>(null) }
     var menuExpanded by remember { mutableStateOf(false) }
     val dbSessionActive by viewModel.dbSessionActive.collectAsState()
     val summary by viewModel.summary.collectAsState()
@@ -149,6 +162,23 @@ fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}) {
     var importantDialogOpen by remember { mutableStateOf(false) }
     var summaryOpen by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
+    val speechLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == android.app.Activity.RESULT_OK) {
+            val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+            if (!spoken.isNullOrBlank()) draft = (draft + " " + spoken).trim().take(4000)
+        }
+    }
+    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) selectedAttachment = readChatAttachment(context, uri, true)
+    }
+    val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) selectedAttachment = readChatAttachment(context, uri, false)
+    }
+    DisposableEffect(context) {
+        val engine = TextToSpeech(context) { state -> if (state == TextToSpeech.SUCCESS) engineLocaleReady(ttsEngine) }
+        ttsEngine = engine
+        onDispose { engine.stop(); engine.shutdown(); ttsEngine = null }
+    }
 
     LaunchedEffect(dbSessionActive) {
         if (!dbSessionActive) importantDialogOpen = false
@@ -285,6 +315,7 @@ fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}) {
                                 )
                                 Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
                                     TextButton(onClick = { clipboard.setText(AnnotatedString(message.content)) }) { Text("Copy") }
+                                    if (!isUser) TextButton(onClick = { ttsEngine?.speak(message.content, TextToSpeech.QUEUE_FLUSH, null, "pm_message_" + message.id) }) { Text("Read aloud") }
                                     TextButton(onClick = {
                                         val sendIntent = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, message.content)
                                         context.startActivity(Intent.createChooser(sendIntent, "Share message"))
@@ -348,6 +379,14 @@ fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}) {
                 verticalAlignment = Alignment.Bottom,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
+                    TextButton(onClick = { imagePicker.launch("image/*") }, enabled = !sending) { Text("Image") }
+                    TextButton(onClick = { filePicker.launch(arrayOf("text/plain", "text/markdown", "application/json")) }, enabled = !sending) { Text("File") }
+                    TextButton(onClick = {
+                        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                        runCatching { speechLauncher.launch(intent) }
+                    }, enabled = !sending) { Text("Voice") }
+                }
                 OutlinedTextField(
                     value = draft,
                     onValueChange = { if (it.length <= 4000) draft = it },
@@ -357,6 +396,7 @@ fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}) {
                     maxLines = 5,
                     enabled = !sending
                 )
+                if (selectedAttachment != null) TextButton(onClick = { selectedAttachment = null }) { Text("× " + selectedAttachment!!.displayName) }
                 if (sending) {
                     Button(
                         onClick = viewModel::stopGeneration,
@@ -373,10 +413,11 @@ fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}) {
                                 viewModel.setDbSessionActive(true)
                                 viewModel.send(text)
                             }
-                            else -> viewModel.send(text)
+                            else -> viewModel.send(text, selectedAttachment)
                         }
+                        selectedAttachment = null
                     },
-                    enabled = draft.isNotBlank(),
+                    enabled = draft.isNotBlank() || selectedAttachment != null,
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.heightIn(min = 54.dp).testTag("chat_send")
                 ) { Text("↑  Send", style = MaterialTheme.typography.labelLarge) }
@@ -527,4 +568,31 @@ private fun isDbSessionStopPhrase(text: String): Boolean {
     val normalized = text.lowercase().replace(Regex("\\s+"), " ").trim()
     return normalized.matches(Regex("(?:stop|end|deactivate)(?: the)? (?:db|database)(?: query)? session[.!?]*")) ||
         normalized.matches(Regex("stop (?:db|database)[.!?]*"))
+}
+
+private fun engineLocaleReady(engine: TextToSpeech?) { engine?.language = Locale.getDefault() }
+
+private fun readChatAttachment(context: android.content.Context, uri: Uri, image: Boolean): ChatAttachment? {
+    return runCatching {
+        val name = context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) cursor.getString(0) else null
+        } ?: if (image) "image" else "attachment.txt"
+        context.contentResolver.openInputStream(uri)?.use { input ->
+            val bytes = input.readBytes()
+            require(bytes.isNotEmpty() && bytes.size <= 5 * 1024 * 1024) { "Attachment must be smaller than 5 MB." }
+            if (!image) {
+                require(bytes.size <= 256 * 1024) { "Text files must be smaller than 256 KB." }
+                ChatAttachment(name, textContent = String(bytes, Charsets.UTF_8))
+            } else {
+                val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: error("Unsupported image.")
+                val scale = minOf(1f, 1600f / maxOf(bitmap.width, bitmap.height))
+                val resized = if (scale < 1f) Bitmap.createScaledBitmap(bitmap, (bitmap.width * scale).toInt().coerceAtLeast(1), (bitmap.height * scale).toInt().coerceAtLeast(1), true) else bitmap
+                val output = ByteArrayOutputStream()
+                resized.compress(Bitmap.CompressFormat.JPEG, 82, output)
+                if (resized !== bitmap) resized.recycle()
+                bitmap.recycle()
+                ChatAttachment(name, imageDataUri = "data:image/jpeg;base64," + Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP))
+            }
+        }
+    }.getOrNull()
 }
