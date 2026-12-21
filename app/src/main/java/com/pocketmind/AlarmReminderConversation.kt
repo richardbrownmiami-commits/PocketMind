@@ -41,7 +41,7 @@ class AlarmReminderConversation(
     )
     private val isoDateTimePattern = Regex("(?i)\\b\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(?::\\d{2}(?:\\.\\d+)?)?\\b")
     private val datePattern = Regex(
-        "(?i)\\b(?:today|tomorrow|tonight|day\\s+after\\s+tomorrow|next\\s+week|next\\s+month|(?:this|next)\\s+(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)|(?:on\\s+)?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)|(?:january|february|march|april|may|june|july|august|september|october|november|december)\\s+\\d{1,2}(?:st|nd|rd|th)?(?:,?\\s+\\d{4})?|\\d{1,2}(?:st|nd|rd|th)?\\s+(?:of\\s+)?(?:january|february|march|april|may|june|july|august|september|october|november|december)(?:,?\\s+\\d{4})?|\\d{1,2}[/-]\\d{1,2}(?:[/-]\\d{2,4})?)\\b"
+        "(?i)\\b(?:day\\s+after\\s+tomorrow|next\\s+week|next\\s+month|today|tomorrow|tonight|(?:this|next)\\s+(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)|(?:on\\s+)?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)|(?:january|february|march|april|may|june|july|august|september|october|november|december)\\s+\\d{1,2}(?:st|nd|rd|th)?(?:,?\\s+\\d{4})?|\\d{1,2}(?:st|nd|rd|th)?\\s+(?:of\\s+)?(?:january|february|march|april|may|june|july|august|september|october|november|december)(?:,?\\s+\\d{4})?|\\d{1,2}[/-]\\d{1,2}(?:[/-]\\d{2,4})?)\\b"
     )
     private val cancellationPattern = Regex(
         "(?i)^(?:cancel|cancel it|stop|stop this|never mind|nevermind|forget it|don't|do not|abort)$"
@@ -178,6 +178,8 @@ class AlarmReminderConversation(
             }
         taskSource = taskSource
             .replace(Regex("(?i)\\bat\\s*$"), "")
+            // "before tomorrow" is a date qualifier, not a task named "before".
+            .replace(Regex("(?i)\\b(?:before|after)\\s*$"), "")
             .replace(Regex("[,;]"), " ")
             .replace(Regex("\\s+"), " ")
             .trim()
