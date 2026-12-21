@@ -402,7 +402,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         },
         scheduleAlarm = { id, triggerAt, label, isTimer ->
             ReminderAlarmScheduler.schedule(appContext, if (isTimer) ReminderAlarmScheduler.KIND_TIMER else ReminderAlarmScheduler.KIND_ALARM, id, triggerAt, label)
-            ReminderAlarmScheduler.launchClockIntent(appContext, triggerAt, label, isTimer)
+            ReminderAlarmScheduler.launchClockIntent(appContext, id, triggerAt, label, isTimer)
         }
     )
 
