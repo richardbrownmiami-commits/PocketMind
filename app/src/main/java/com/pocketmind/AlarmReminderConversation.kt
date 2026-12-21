@@ -5,6 +5,27 @@ import java.util.Locale
 
 enum class ScheduledActionKind { ALARM, REMINDER }
 
+fun taskEmojiFor(description: String): String {
+    val task = description.lowercase(Locale.ROOT)
+    return when {
+        Regex("\\b(?:bath|shower)\\b").containsMatchIn(task) -> "🛁"
+        Regex("\\b(?:medicine|medication|pill|pills|tablet|tablets)\\b").containsMatchIn(task) -> "💊"
+        Regex("\\b(?:bill|payment|pay)\\b").containsMatchIn(task) -> "💳"
+        Regex("\\b(?:call|phone)\\b").containsMatchIn(task) -> "📞"
+        Regex("\\b(?:meeting|appointment)\\b").containsMatchIn(task) -> "📅"
+        Regex("\\b(?:grocery|groceries|shopping|shop)\\b").containsMatchIn(task) -> "🛒"
+        Regex("\\b(?:workout|exercise|gym|training)\\b").containsMatchIn(task) -> "🏋️"
+        Regex("\\b(?:water|drink|hydrate)\\b").containsMatchIn(task) -> "💧"
+        Regex("\\b(?:eat|food|breakfast|lunch|dinner|meal)\\b").containsMatchIn(task) -> "🍽️"
+        Regex("\\b(?:clean|cleaning|vacuum|laundry)\\b").containsMatchIn(task) -> "🧹"
+        Regex("\\b(?:study|read|book|homework)\\b").containsMatchIn(task) -> "📚"
+        Regex("\\b(?:email|report|document|submit)\\b").containsMatchIn(task) -> "📝"
+        Regex("\\b(?:sleep|bed|nap)\\b").containsMatchIn(task) -> "😴"
+        Regex("\\b(?:wake|wakeup|alarm)\\b").containsMatchIn(task) -> "⏰"
+        else -> "📌"
+    }
+}
+
 data class ScheduledActionDraft(
     val kind: ScheduledActionKind,
     val task: String,
@@ -143,7 +164,7 @@ class AlarmReminderConversation(
 
     private fun confirmationText(value: Pending): String = buildString {
         append("Please confirm this ${if (value.kind == ScheduledActionKind.ALARM) "Alarm" else "Reminder"}:\n")
-        append("Task: ").append(value.task).append("\n")
+        append("Task: ").append(taskEmojiFor(value.task)).append(" ").append(value.task).append("\n")
         append("When: ").append(value.whenText)
         if (!value.notes.isNullOrBlank()) append("\nNotes: ").append(value.notes)
         append("\nSave it? Reply Yes or No.")
