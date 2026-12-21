@@ -219,8 +219,11 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                             val result = toolRegistry.execute(toolName, arguments, confirmed = true)
                             val response = if (result.succeeded) {
                                 val action = if (draft.kind == com.pocketmind.ScheduledActionKind.ALARM) "Alarm" else "Reminder"
-                                "$action saved on this device.\\nTask: ${draft.task}\\nWhen: ${draft.whenText}" +
-                                    if (draft.notes.isNotBlank()) "\\nNotes: ${draft.notes}" else ""
+                                "PM_SCHEDULE_V1:" + JSONObject()
+                                    .put("kind", if (draft.kind == com.pocketmind.ScheduledActionKind.ALARM) "alarm" else "reminder")
+                                    .put("task", draft.task)
+                                    .put("when", draft.whenText)
+                                    .toString()
                             } else {
                                 "I couldn't save it: " + JSONObject(result.json).optString("error", "Please check the date and time.")
                             }
@@ -401,8 +404,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             ReminderAlarmScheduler.schedule(appContext, ReminderAlarmScheduler.KIND_REMINDER, id, triggerAt, title)
         },
         scheduleAlarm = { id, triggerAt, label, isTimer ->
+            // Keep scheduling entirely in PocketMind's AlarmManager; do not launch the Clock UI.
             ReminderAlarmScheduler.schedule(appContext, if (isTimer) ReminderAlarmScheduler.KIND_TIMER else ReminderAlarmScheduler.KIND_ALARM, id, triggerAt, label)
-            ReminderAlarmScheduler.launchClockIntent(appContext, id, triggerAt, label, isTimer)
         }
     )
 
