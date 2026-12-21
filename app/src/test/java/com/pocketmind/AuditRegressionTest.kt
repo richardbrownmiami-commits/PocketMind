@@ -46,6 +46,22 @@ class AuditRegressionTest {
         database.close()
     }
 
+    @Test fun nativeClockAlarmIntentsUseStablePocketMindIdentifier() {
+        val triggerAt = Instant.parse("2026-12-22T09:15:00Z").toEpochMilli()
+        val create = ReminderAlarmScheduler.buildClockAlarmIntent(42L, triggerAt, "Morning alarm")
+        assertNotNull(create)
+        assertEquals(android.provider.AlarmClock.ACTION_SET_ALARM, create!!.action)
+        assertEquals("Morning alarm [PocketMind:42]", create.getStringExtra(android.provider.AlarmClock.EXTRA_MESSAGE))
+        assertEquals(9, create.getIntExtra(android.provider.AlarmClock.EXTRA_HOUR, -1))
+        assertEquals(15, create.getIntExtra(android.provider.AlarmClock.EXTRA_MINUTES, -1))
+
+        val dismiss = ReminderAlarmScheduler.buildDismissClockAlarmIntent(42L)
+        assertEquals(android.provider.AlarmClock.ACTION_DISMISS_ALARM, dismiss.action)
+        assertEquals(android.provider.AlarmClock.ALARM_SEARCH_MODE_LABEL,
+            dismiss.getIntExtra(android.provider.AlarmClock.EXTRA_ALARM_SEARCH_MODE, -1))
+        assertEquals("[PocketMind:42]", dismiss.getStringExtra(android.provider.AlarmClock.EXTRA_MESSAGE))
+    }
+
     @Test fun switchingProvidersPreservesCustomEndpointAndKey() {
         val configured = SettingsUiState(
             provider = ProviderKind.CUSTOM,
