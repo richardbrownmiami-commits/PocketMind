@@ -74,26 +74,44 @@ object ReminderAlarmScheduler {
      * requiring a second confirmation screen. PocketMind's own AlarmManager schedule
      * remains in place as a local notification fallback if no Clock app handles it.
      */
-    fun launchClockIntent(context: Context, triggerAt: Long, label: String, isTimer: Boolean) {
+    internal fun clockAlarmLabel(id: Long, label: String): String = "$label [PocketMind:$id]"
+
+    internal fun buildClockAlarmIntent(id: Long, triggerAt: Long, label: String): Intent? {
+        val local = Instant.ofEpochMilli(triggerAt).atZone(ZoneId.systemDefault())
+        val now = java.time.ZonedDateTime.now(ZoneId.systemDefault())
+        val nextOccurrence = now.toLocalDate().atTime(local.toLocalTime())
+            .let { candidate -> if (candidate.isAfter(now.toLocalDateTime())) candidate else candidate.plusDays(1) }
+        // ACTION_SET_ALARM cannot encode an arbitrary calendar date. Only hand off
+        // when the Clock app's next daily occurrence is the requested local date.
+        if (nextOccurrence.toLocalDate() != local.toLocalDate()) return null
+        return Intent(AlarmClock.ACTION_SET_ALARM)
+            .putExtra(AlarmClock.EXTRA_HOUR, local.hour)
+            .putExtra(AlarmClock.EXTRA_MINUTES, local.minute)
+            .putExtra(AlarmClock.EXTRA_MESSAGE, clockAlarmLabel(id, label))
+            .putExtra(AlarmClock.EXTRA_SKIP_UI, true)
+    }
+
+    internal fun buildDismissClockAlarmIntent(id: Long): Intent =
+        Intent(AlarmClock.ACTION_DISMISS_ALARM)
+            .putExtra(AlarmClock.EXTRA_ALARM_SEARCH_MODE, AlarmClock.ALARM_SEARCH_MODE_LABEL)
+            .putExtra(AlarmClock.EXTRA_MESSAGE, "[PocketMind:$id]")
+
+    /** Ask Clock to create a labelled alarm; PocketMind's AlarmManager remains the fallback. */
+    fun launchClockIntent(context: Context, id: Long, triggerAt: Long, label: String, isTimer: Boolean) {
         val intent = if (isTimer) {
             Intent(AlarmClock.ACTION_SET_TIMER)
                 .putExtra(AlarmClock.EXTRA_LENGTH, ((triggerAt - System.currentTimeMillis()) / 1000L).coerceAtLeast(1).toInt())
                 .putExtra(AlarmClock.EXTRA_MESSAGE, label)
                 .putExtra(AlarmClock.EXTRA_SKIP_UI, true)
-        } else {
-            val local = Instant.ofEpochMilli(triggerAt).atZone(ZoneId.systemDefault())
-            val now = java.time.ZonedDateTime.now(ZoneId.systemDefault())
-            val nextOccurrence = now.toLocalDate().atTime(local.toLocalTime())
-                .let { candidate -> if (candidate.isAfter(now.toLocalDateTime())) candidate else candidate.plusDays(1) }
-            // ACTION_SET_ALARM cannot encode an arbitrary calendar date. Only hand off
-            // when the Clock app's next daily occurrence is the requested local date.
-            if (nextOccurrence.toLocalDate() != local.toLocalDate()) return
-            Intent(AlarmClock.ACTION_SET_ALARM)
-                .putExtra(AlarmClock.EXTRA_HOUR, local.hour)
-                .putExtra(AlarmClock.EXTRA_MINUTES, local.minute)
-                .putExtra(AlarmClock.EXTRA_MESSAGE, label)
-                .putExtra(AlarmClock.EXTRA_SKIP_UI, true)
+        } else buildClockAlarmIntent(id, triggerAt, label) ?: return
+        if (intent.resolveActivity(context.packageManager) != null) {
+            runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         }
+    }
+
+    /** Best-effort removal of the exact Clock alarm created for this PocketMind row. */
+    fun dismissClockAlarm(context: Context, id: Long) {
+        val intent = buildDismissClockAlarmIntent(id)
         if (intent.resolveActivity(context.packageManager) != null) {
             runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         }
