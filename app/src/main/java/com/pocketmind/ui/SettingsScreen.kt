@@ -21,6 +21,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -246,9 +247,9 @@ private fun SecretField(label: String, value: String, reveal: Boolean, tag: Stri
             visualTransformation = if (reveal) VisualTransformation.None else PasswordVisualTransformation(),
             modifier = Modifier.fillMaxWidth().testTag(tag), shape = RoundedCornerShape(15.dp))
         if (allowReveal) {
-            Text(if (reveal) "Hide key" else "Reveal key", modifier = Modifier.padding(start = 4.dp)
-                .testTag(tag + "_reveal"), color = MaterialTheme.colorScheme.primary,
-                style = MaterialTheme.typography.labelMedium)
+            TextButton(onClick = onReveal, modifier = Modifier.testTag(tag + "_reveal")) {
+                Text(if (reveal) "Hide key" else "Reveal key")
+            }
         }
     }
 }
