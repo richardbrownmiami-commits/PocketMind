@@ -108,7 +108,7 @@ class AlarmReminderConversationTest {
         val first = flow.begin("Set reminder for submit report tomorrow at 18:30") as AlarmReminderFlowResult.Reply
         assertTrue(first.message.contains("Save it?"))
         val confirmation = first
-        assertTrue(confirmation.message.contains("Task: submit report\nWhen: tomorrow at 18:30"))
+        assertTrue(confirmation.message.contains("Task: 📝 submit report\nWhen: tomorrow at 18:30"))
         assertFalse(confirmation.message.contains("\\n"))
         assertTrue(flow.respond("Yes") is AlarmReminderFlowResult.Save)
     }
@@ -123,7 +123,7 @@ class AlarmReminderConversationTest {
     @Test fun explicitForTaskIsUsedDirectlyWithoutAskingForNotes() {
         val flow = AlarmReminderConversation(clock)
         val confirmation = flow.begin("Set alarm for test tomorrow at 3:57 PM") as AlarmReminderFlowResult.Reply
-        assertTrue(confirmation.message.contains("Task: test"))
+        assertTrue(confirmation.message.contains("Task: 📌 test"))
         assertTrue(confirmation.message.contains("Save it?"))
         assertFalse(confirmation.message.contains("notes", ignoreCase = true))
         val saved = flow.respond("Yes") as AlarmReminderFlowResult.Save
@@ -136,7 +136,7 @@ class AlarmReminderConversationTest {
         val first = flow.begin("Set alarm for tomorrow at 8 AM") as AlarmReminderFlowResult.Reply
         assertTrue(first.message.contains("What should I call this alarm?"))
         val next = flow.respond("take a bath") as AlarmReminderFlowResult.Reply
-        assertTrue(next.message.contains("Task: take a bath"))
+        assertTrue(next.message.contains("Task: 🛁 take a bath"))
         assertTrue(next.message.contains("When: tomorrow at 8 AM"))
         assertTrue(flow.respond("Yes") is AlarmReminderFlowResult.Save)
     }
