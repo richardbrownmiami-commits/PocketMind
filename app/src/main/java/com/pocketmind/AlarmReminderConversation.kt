@@ -52,8 +52,8 @@ class AlarmReminderConversation(
         val remainder = normalized.substring(command.range.last + 1).trim()
         val slots = extractSlots(remainder)
         // A bare command with no task, date, or time is not a scheduling request.
-        if (slots.first.isBlank() && slots.second.isBlank() && slots.third.isBlank()) return null
-        pending = Pending(kind, slots.first, slots.second, slots.third)
+        if (slots.task.isBlank() && slots.time.isBlank() && slots.date.isBlank()) return null
+        pending = Pending(kind, slots.task, slots.time, slots.date, slots.notes.takeIf { it.isNotBlank() })
         return advance()
     }
 
@@ -70,6 +70,9 @@ class AlarmReminderConversation(
             Phase.TIME -> {
                 val parsed = extractTime(answer)
                 val candidate = when {
+                    current.datePhrase.isNotBlank() && parsed.isNotBlank() &&
+                        !parsed.contains(Regex("(?i)\\b(today|tomorrow|tonight)\\b")) ->
+                        current.datePhrase + " " + parsed
                     parsed.isNotBlank() -> parsed
                     current.datePhrase.isNotBlank() &&
                         Regex("(?i)^(?:at\\s+)?\\d{1,2}(?::\\d{2})?\\s*(?:am|pm)$").matches(answer) ->
@@ -137,8 +140,10 @@ class AlarmReminderConversation(
         append("\\nSave it? Reply Yes or No.")
     }
 
-    /** Returns task, exact time phrase, and a date-only phrase. */
-    private fun extractSlots(source: String): Triple<String, String, String> {
+    private data class ExtractedSlots(val task: String, val time: String, val date: String, val notes: String)
+
+    /** Returns task, exact time phrase, date-only phrase, and optional notes. */
+    private fun extractSlots(source: String): ExtractedSlots {
         val timeMatch = timePattern.find(source)
         val dateMatch = if (timeMatch == null) datePattern.find(source) else null
         val time = timeMatch?.value?.trim().orEmpty()
@@ -154,7 +159,7 @@ class AlarmReminderConversation(
             else -> source
         }.replace(Regex("[,;]"), " ").replace(Regex("\\s+"), " ").trim()
         val taskNotes = parseTask(taskSource)
-        return Triple(taskNotes.first, time.takeIf { isFuture(it) }.orEmpty(), date)
+        return ExtractedSlots(taskNotes.first, time.takeIf { isFuture(it) }.orEmpty(), date, taskNotes.second)
     }
 
     private fun parseTask(source: String): Pair<String, String> {
