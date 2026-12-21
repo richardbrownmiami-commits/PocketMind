@@ -39,7 +39,13 @@ class AlarmReminderConversation(
     private val timePattern = Regex(
         "(?i)\\bin\\s+\\d{1,6}\\s+(?:minutes?|hours?)\\b|\\b(?:(?:today|tomorrow|tonight)\\s+)?(?:at\\s+)?\\d{1,2}(?::\\d{2})?\\s*(?:am|pm)\\b"
     )
-    private val datePattern = Regex("(?i)\\b(today|tomorrow|tonight)\\b")
+    private val isoDateTimePattern = Regex("(?i)\\b\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(?::\\d{2}(?:\\.\\d+)?)?\\b")
+    private val datePattern = Regex(
+        "(?i)\\b(?:today|tomorrow|tonight|(?:on\\s+)?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday))\\b"
+    )
+    private val cancellationPattern = Regex(
+        "(?i)^(?:cancel|cancel it|stop|stop this|never mind|nevermind|forget it|don't|do not|abort)$"
+    )
 
     /** Null means ordinary chat: the normal local-chat/provider pipeline should continue. */
     fun begin(message: String): AlarmReminderFlowResult? {
@@ -61,6 +67,13 @@ class AlarmReminderConversation(
     fun respond(message: String): AlarmReminderFlowResult? {
         val current = pending ?: return null
         val answer = message.trim()
+
+        // Cancellation is available at every stage, not only at final confirmation.
+        if (cancellationPattern.matches(answer)) {
+            pending = null
+            return AlarmReminderFlowResult.Cancelled
+        }
+
         when (current.phase) {
             Phase.TASK -> {
                 val task = parseTask(answer)
@@ -69,16 +82,20 @@ class AlarmReminderConversation(
                 if (task.second.isNotBlank()) current.notes = task.second
             }
             Phase.TIME -> {
+                val dateOnly = extractDateOnly(answer)
+                if (dateOnly.isNotBlank()) {
+                    current.datePhrase = dateOnly
+                    return AlarmReminderFlowResult.Reply(
+                        "What time ${dateOnly} should I set the ${current.kind.name.lowercase()} for? Please give a future time, such as 8 AM."
+                    )
+                }
+
                 val parsed = extractTime(answer)
                 val candidate = when {
-                    current.datePhrase.isNotBlank() && parsed.isNotBlank() &&
-                        !Regex("(?i)\\b(today|tomorrow|tonight)\\b").containsMatchIn(parsed) ->
-                        current.datePhrase + " " + parsed
-                    parsed.isNotBlank() -> parsed
-                    current.datePhrase.isNotBlank() &&
-                        Regex("(?i)^(?:at\\s+)?\\d{1,2}(?::\\d{2})?\\s*(?:am|pm)$").matches(answer) ->
-                        current.datePhrase + " " + answer
-                    else -> ""
+                    parsed.isBlank() -> ""
+                    current.datePhrase.isNotBlank() && !containsExplicitDateTime(parsed) ->
+                        "${current.datePhrase} ${parsed}"
+                    else -> parsed
                 }
                 if (candidate.isBlank() || !isFuture(candidate)) {
                     return AlarmReminderFlowResult.Reply(
@@ -145,7 +162,8 @@ class AlarmReminderConversation(
 
     /** Returns task, exact time phrase, date-only phrase, and optional notes. */
     private fun extractSlots(source: String): ExtractedSlots {
-        val timeMatch = timePattern.find(source)
+        val isoMatch = isoDateTimePattern.find(source)
+        val timeMatch = isoMatch ?: timePattern.find(source)
         val dateMatch = if (timeMatch == null) datePattern.find(source) else null
         val time = timeMatch?.value?.trim().orEmpty()
         val date = dateMatch?.value?.trim().orEmpty()
@@ -181,8 +199,25 @@ class AlarmReminderConversation(
         return value.trim() to ""
     }
 
-    private fun extractTime(source: String): String =
-        timePattern.find(source)?.value?.trim()?.takeIf { isFuture(it) }.orEmpty()
+    private fun extractTime(source: String): String {
+        val normalized = source.trim().replace(Regex("\\s+"), " ")
+        val candidates = listOfNotNull(
+            isoDateTimePattern.find(normalized)?.value,
+            timePattern.find(normalized)?.value
+        ).distinct()
+        return candidates.firstOrNull { isFuture(it) }.orEmpty()
+    }
+
+    private fun extractDateOnly(source: String): String {
+        val value = source.trim().replace(Regex("\\s+"), " ")
+        val match = datePattern.matchEntire(value) ?: return ""
+        val phrase = match.value
+        return phrase.takeIf { isFuture(it) }.orEmpty()
+    }
+
+    private fun containsExplicitDateTime(value: String): Boolean =
+        isoDateTimePattern.containsMatchIn(value) ||
+            Regex("(?i)\\b(?:today|tomorrow|tonight)\\b").containsMatchIn(value)
 
     private fun isFuture(expression: String): Boolean = runCatching {
         LocalTimeParser.parse(expression, clock).startMillis > clock.millis()
