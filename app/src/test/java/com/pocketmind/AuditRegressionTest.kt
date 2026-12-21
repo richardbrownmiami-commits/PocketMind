@@ -61,6 +61,21 @@ class AuditRegressionTest {
         assertEquals("custom-secret", switchedBack.apiKey)
     }
 
+    @Test fun parses24HourClockTimesWithAndWithoutRelativeDates() {
+        val clock = Clock.fixed(Instant.parse("2026-12-21T08:00:00Z"), ZoneOffset.UTC)
+        assertEquals(
+            Instant.parse("2026-12-22T18:30:00Z").toEpochMilli(),
+            LocalTimeParser.parse("tomorrow at 18:30", clock).startMillis
+        )
+        assertEquals(
+            Instant.parse("2026-12-21T18:30:00Z").toEpochMilli(),
+            LocalTimeParser.parse("18:30", clock).startMillis
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            LocalTimeParser.parse("tomorrow at 25:00", clock)
+        }
+    }
+
     @Test fun parsesFutureDurationsInHoursAndMinutes() {
         val clock = Clock.fixed(Instant.parse("2026-12-18T10:00:00Z"), ZoneOffset.UTC)
         assertEquals(
