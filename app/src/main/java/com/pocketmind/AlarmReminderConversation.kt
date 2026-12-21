@@ -37,7 +37,7 @@ class AlarmReminderConversation(
 
     private val commandPattern = Regex("(?i)^(set\\s+alarm|set\\s+alaram|set\\s+reminder|remind\\s+me)\\b")
     private val timePattern = Regex(
-        "(?i)\\bin\\s+\\d{1,6}\\s+(?:minutes?|hours?)\\b|\\b(?:(?:today|tomorrow|tonight)\\s+)?(?:at\\s+)?\\d{1,2}(?::\\d{2})?\\s*(?:am|pm)\\b"
+        "(?i)\\bin\\s+\\d{1,6}\\s+(?:minutes?|hours?)\\b|\\b(?:(?:today|tomorrow|tonight)\\s+)?(?:at\\s+)?(?:\\d{1,2}(?::\\d{2})?\\s*(?:am|pm)|(?:[01]?\\d|2[0-3]):[0-5]\\d)\\b"
     )
     private val isoDateTimePattern = Regex("(?i)\\b\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(?::\\d{2}(?:\\.\\d+)?)?\\b")
     private val datePattern = Regex(
@@ -151,11 +151,11 @@ class AlarmReminderConversation(
     }
 
     private fun confirmationText(value: Pending): String = buildString {
-        append("Please confirm this ${if (value.kind == ScheduledActionKind.ALARM) "Alarm" else "Reminder"}:\\n")
-        append("Task: ").append(value.task).append("\\n")
+        append("Please confirm this ${if (value.kind == ScheduledActionKind.ALARM) "Alarm" else "Reminder"}:\n")
+        append("Task: ").append(value.task).append("\n")
         append("When: ").append(value.whenText)
-        if (!value.notes.isNullOrBlank()) append("\\nNotes: ").append(value.notes)
-        append("\\nSave it? Reply Yes or No.")
+        if (!value.notes.isNullOrBlank()) append("\nNotes: ").append(value.notes)
+        append("\nSave it? Reply Yes or No.")
     }
 
     private data class ExtractedSlots(val task: String, val time: String, val date: String, val notes: String)
