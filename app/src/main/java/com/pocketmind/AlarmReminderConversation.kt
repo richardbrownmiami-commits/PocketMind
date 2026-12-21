@@ -158,7 +158,8 @@ class AlarmReminderConversation(
             dateMatch != null -> source.removeRange(dateMatch.range)
             else -> source
         }.replace(Regex("[,;]"), " ").replace(Regex("\\s+"), " ").trim()
-        val taskNotes = parseTask(taskSource)
+        val hasTaskIntroducer = Regex("(?i)\\bfor\\s+\\S").containsMatchIn(taskSource)
+        val taskNotes = if (hasTaskIntroducer) parseTask(taskSource) else "" to ""
         return ExtractedSlots(taskNotes.first, time.takeIf { isFuture(it) }.orEmpty(), date, taskNotes.second)
     }
 
