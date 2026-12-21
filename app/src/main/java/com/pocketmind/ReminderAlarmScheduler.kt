@@ -62,9 +62,9 @@ object ReminderAlarmScheduler {
             .putExtra(EXTRA_KIND, kind)
             .putExtra(EXTRA_ID, id)
             .putExtra(EXTRA_TITLE, title)
-        val requestCode = (kind.hashCode() * 31 + id.hashCode())
+        intent.data = android.net.Uri.parse("pocketmind://scheduled/$kind/$id")
         return PendingIntent.getBroadcast(
-            context, requestCode, intent,
+            context, 0, intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
     }
@@ -82,6 +82,12 @@ object ReminderAlarmScheduler {
                 .putExtra(AlarmClock.EXTRA_SKIP_UI, true)
         } else {
             val local = Instant.ofEpochMilli(triggerAt).atZone(ZoneId.systemDefault())
+            val now = java.time.ZonedDateTime.now(ZoneId.systemDefault())
+            val nextOccurrence = now.toLocalDate().atTime(local.toLocalTime())
+                .let { candidate -> if (candidate.isAfter(now.toLocalDateTime())) candidate else candidate.plusDays(1) }
+            // ACTION_SET_ALARM cannot encode an arbitrary calendar date. Only hand off
+            // when the Clock app's next daily occurrence is the requested local date.
+            if (nextOccurrence.toLocalDate() != local.toLocalDate()) return
             Intent(AlarmClock.ACTION_SET_ALARM)
                 .putExtra(AlarmClock.EXTRA_HOUR, local.hour)
                 .putExtra(AlarmClock.EXTRA_MINUTES, local.minute)
