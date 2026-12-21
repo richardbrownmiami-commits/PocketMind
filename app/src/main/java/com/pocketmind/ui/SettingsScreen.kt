@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -23,6 +24,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,6 +42,9 @@ import com.pocketmind.ProviderKind
 @Composable
 fun SettingsScreen(viewModel: SettingsViewModel, onOpenSetup: () -> Unit, onOpenManagement: () -> Unit = {}) {
     val state by viewModel.state.collectAsState()
+    var modelSearch by remember { mutableStateOf("") }
+    var confirmCacheClear by remember { mutableStateOf(false) }
+    LaunchedEffect(viewModel) { viewModel.refreshStorage() }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 18.dp)
             .testTag("settings_screen"),
@@ -120,9 +125,26 @@ fun SettingsScreen(viewModel: SettingsViewModel, onOpenSetup: () -> Unit, onOpen
                     modifier = Modifier.fillMaxWidth().testTag("settings_load_models")) {
                     Text(if (state.loadingModels) "Loading models…" else "Discover tool-capable models")
                 }
-                state.models.take(30).forEachIndexed { index, model ->
-                    OutlinedButton(onClick = { viewModel.edit { it.copy(model = model) } },
-                        modifier = Modifier.fillMaxWidth().testTag("settings_model_option_" + index)) { Text(model) }
+                if (state.models.isNotEmpty()) {
+                    Text("MODEL LIBRARY · ${state.models.size} RESULTS", style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                    OutlinedTextField(
+                        value = modelSearch, onValueChange = { modelSearch = it },
+                        modifier = Modifier.fillMaxWidth().testTag("settings_model_search"),
+                        label = { Text("Search model IDs") }, singleLine = true,
+                        shape = RoundedCornerShape(14.dp)
+                    )
+                    val visibleModels = state.models.filter { it.contains(modelSearch.trim(), ignoreCase = true) }
+                    Text("${visibleModels.size} matching models", style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    visibleModels.forEachIndexed { index, model ->
+                        OutlinedButton(onClick = { viewModel.edit { it.copy(model = model) } },
+                            modifier = Modifier.fillMaxWidth().testTag("settings_model_option_" + index)) {
+                            Text(model, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                    if (visibleModels.isEmpty()) Text("No models match this search.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 }
                 Text("Free model availability and rate limits can change.", style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -180,13 +202,43 @@ fun SettingsScreen(viewModel: SettingsViewModel, onOpenSetup: () -> Unit, onOpen
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
 
-        SettingsSection("APP & DATA", "Manage device permissions and your saved information.") {
+        SettingsSection("APP & DATA", "Manage device permissions, saved information and local storage.") {
             OutlinedButton(onClick = onOpenSetup, modifier = Modifier.fillMaxWidth().testTag("open_setup_button")) {
                 Text("Permissions and setup")
             }
             OutlinedButton(onClick = onOpenManagement, modifier = Modifier.fillMaxWidth().testTag("open_management_button")) {
                 Text("Manage saved items")
             }
+        }
+
+        SettingsSection("STORAGE", "See what PocketMind stores on this device. Your database and saved conversations are never cleared by cache cleanup.") {
+            StorageMetric("Database", state.databaseBytes, "pocketmind.db + SQLite journal")
+            StorageMetric("Attachments", state.attachmentBytes,
+                if (state.attachmentBytes == 0L) "No persistent attachment files" else "Files in PocketMind attachment storage")
+            StorageMetric("Temporary cache", state.cacheBytes, "Safe to clear; temporary files only")
+            OutlinedButton(onClick = viewModel::refreshStorage, enabled = !state.refreshingStorage,
+                modifier = Modifier.fillMaxWidth().testTag("storage_refresh")) {
+                Text(if (state.refreshingStorage) "Refreshing…" else "Refresh storage")
+            }
+            Button(onClick = { confirmCacheClear = true }, enabled = state.cacheBytes > 0L,
+                modifier = Modifier.fillMaxWidth().testTag("storage_clear_cache")) {
+                Text("Clear temporary cache")
+            }
+            Text(state.storageStatus, style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("storage_status"))
+        }
+
+        if (confirmCacheClear) {
+            AlertDialog(
+                onDismissRequest = { confirmCacheClear = false },
+                title = { Text("Clear temporary cache?") },
+                text = { Text("Only temporary files in PocketMind's cache will be deleted. Your database, chats, settings, API keys and attachments will remain untouched.") },
+                confirmButton = {
+                    TextButton(onClick = { confirmCacheClear = false; viewModel.clearCache() }) { Text("Clear cache") }
+                },
+                dismissButton = { TextButton(onClick = { confirmCacheClear = false }) { Text("Cancel") }
+                }
+            )
         }
 
         Surface(
@@ -203,6 +255,27 @@ fun SettingsScreen(viewModel: SettingsViewModel, onOpenSetup: () -> Unit, onOpen
         Text("PocketMind · Private by design", modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
             style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
+}
+
+@Composable
+private fun StorageMetric(label: String, bytes: Long, detail: String) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+            Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Text(formatStorageSize(bytes), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+    }
+}
+
+private fun formatStorageSize(bytes: Long): String {
+    if (bytes < 1024L) return "$bytes B"
+    val units = listOf("KB", "MB", "GB", "TB")
+    var size = bytes.toDouble()
+    var unit = -1
+    do { size /= 1024.0; unit++ } while (size >= 1024.0 && unit < units.lastIndex)
+    return String.format(java.util.Locale.US, "%.1f %s", size, units[unit])
 }
 
 @Composable
