@@ -36,27 +36,27 @@ fun ManagementScreen(viewModel: ManagementViewModel, onBack: () -> Unit) {
     val state by viewModel.state.collectAsState()
     var confirmClear by remember { mutableStateOf(false) }
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)
             .testTag("management_screen"),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("Your saved items", style = MaterialTheme.typography.headlineMedium)
+            Text("Your saved items", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
             TextButton(onClick = onBack, modifier = Modifier.testTag("management_back")) { Text("Back") }
         }
         Text("Manage reminders, alarms and memories stored locally on this device.")
-        Text(state.status, modifier = Modifier.testTag("management_status"))
+        Card(Modifier.fillMaxWidth()) { Text(state.status, modifier = Modifier.padding(14.dp).testTag("management_status"), style = MaterialTheme.typography.bodyMedium) }
         Divider()
-        Text("Reminders (${state.reminders.size})", style = MaterialTheme.typography.titleLarge)
+        Text("Reminders (${state.reminders.size})", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
         if (state.reminders.isEmpty()) EmptySection("No reminders saved.")
         state.reminders.forEach { item -> ReminderRow(item, viewModel) }
         Divider()
-        Text("Alarms and timers (${state.alarms.size})", style = MaterialTheme.typography.titleLarge)
+        Text("Alarms and timers (${state.alarms.size})", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
         if (state.alarms.isEmpty()) EmptySection("No alarms or timers saved.")
         state.alarms.forEach { item -> AlarmRow(item, viewModel) }
         Divider()
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("Saved memories (${state.memories.size})", style = MaterialTheme.typography.titleLarge)
+            Text("Saved memories (${state.memories.size})", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
             if (state.memories.isNotEmpty()) {
                 TextButton(onClick = { confirmClear = true }, modifier = Modifier.testTag("management_clear_memories")) {
                     Text("Clear all")
