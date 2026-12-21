@@ -22,13 +22,13 @@ sealed class AlarmReminderFlowResult {
 class AlarmReminderConversation(
     private val clock: Clock = Clock.systemDefaultZone()
 ) {
-    private enum class Phase { TASK, TIME, NOTES, CONFIRM }
+    private enum class Phase { TASK, TIME, CONFIRM }
     private data class Pending(
         val kind: ScheduledActionKind,
         var task: String = "",
         var whenText: String = "",
         var datePhrase: String = "",
-        var notes: String? = null,
+        var notes: String = "",
         var phase: Phase = Phase.TASK
     )
 
@@ -60,7 +60,7 @@ class AlarmReminderConversation(
         val slots = extractSlots(remainder)
         // A bare command with no task, date, or time is not a scheduling request.
         if (slots.task.isBlank() && slots.time.isBlank() && slots.date.isBlank()) return null
-        pending = Pending(kind, slots.task, slots.time, slots.date, slots.notes.takeIf { it.isNotBlank() })
+        pending = Pending(kind, slots.task, slots.time, slots.date, slots.notes)
         return advance()
     }
 
@@ -105,16 +105,9 @@ class AlarmReminderConversation(
                 }
                 current.whenText = candidate
             }
-            Phase.NOTES -> {
-                current.notes = if (
-                    answer.equals("no", true) || answer.equals("empty", true) ||
-                    answer.equals("nothing", true) || answer.equals("none", true) ||
-                    answer.equals("no notes", true) || answer.isBlank()
-                ) "" else answer.removePrefix("Notes:").trim().ifBlank { answer }
-            }
             Phase.CONFIRM -> {
                 if (answer.matches(Regex("(?i)^(yes|yeah|yep|confirm|save|do it|okay|ok)$"))) {
-                    val draft = ScheduledActionDraft(current.kind, current.task, current.whenText, current.notes.orEmpty())
+                    val draft = ScheduledActionDraft(current.kind, current.task, current.whenText, current.notes)
                     pending = null
                     return AlarmReminderFlowResult.Save(draft)
                 }
@@ -133,7 +126,6 @@ class AlarmReminderConversation(
         current.phase = when {
             current.task.isBlank() -> Phase.TASK
             current.whenText.isBlank() -> Phase.TIME
-            current.notes == null -> Phase.NOTES
             else -> Phase.CONFIRM
         }
         val action = current.kind.name.lowercase()
@@ -144,7 +136,6 @@ class AlarmReminderConversation(
             } else {
                 "What date and time should I set the $action for? For example, tomorrow at 8 AM or in 30 minutes."
             }
-            Phase.NOTES -> "Would you like to add any notes?"
             Phase.CONFIRM -> confirmationText(current)
         }
         return AlarmReminderFlowResult.Reply(message)
