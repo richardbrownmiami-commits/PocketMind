@@ -26,17 +26,17 @@ private val LightColors = lightColorScheme(
 )
 
 private val DarkColors = darkColorScheme(
-    primary = Color(0xFFB9C5FF),
-    onPrimary = Color(0xFF172D70),
-    primaryContainer = Color(0xFF303D83),
-    onPrimaryContainer = Color(0xFFE0E6FF),
-    secondary = Color(0xFFC0C9E8),
-    tertiary = Color(0xFFD4C2FF),
-    background = Color(0xFF10131D),
-    surface = Color(0xFF171B29),
-    surfaceVariant = Color(0xFF252B3D),
-    outline = Color(0xFF8995B5),
-    surfaceTint = Color(0xFFB9C5FF)
+    primary = Color(0xFFB58CFF),
+    onPrimary = Color(0xFF170B2B),
+    primaryContainer = Color(0xFF39205F),
+    onPrimaryContainer = Color(0xFFF0E5FF),
+    secondary = Color(0xFF64D8F5),
+    tertiary = Color(0xFF8B9BFF),
+    background = Color(0xFF090A12),
+    surface = Color(0xFF121522),
+    surfaceVariant = Color(0xFF202438),
+    outline = Color(0xFF555D7D),
+    surfaceTint = Color(0xFFB58CFF)
 )
 
 private val PocketMindShapes = Shapes(
