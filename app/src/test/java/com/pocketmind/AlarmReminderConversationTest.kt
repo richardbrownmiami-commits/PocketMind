@@ -68,6 +68,7 @@ class AlarmReminderConversationTest {
         val flow = AlarmReminderConversation(clock)
         val first = flow.begin("Set alaram for 8 PM for take tablets") as AlarmReminderFlowResult.Reply
         assertTrue(first.message.contains("notes", ignoreCase = true))
+        assertTrue((flow.respond("No") as AlarmReminderFlowResult.Reply).message.contains("Save it?"))
         assertEquals(AlarmReminderFlowResult.Cancelled, flow.respond("No"))
         assertFalse(flow.hasPending)
     }
