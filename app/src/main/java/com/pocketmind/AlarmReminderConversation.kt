@@ -164,7 +164,13 @@ class AlarmReminderConversation(
         // Remove date/time expressions first, then accept a task only when the
         // remaining text is explicitly introduced by "for".
         var taskSource = source
-        listOfNotNull(timeMatch?.range, dateMatch?.range)
+        val timeRange = timeMatch?.range
+        listOfNotNull(
+            timeRange,
+            dateMatch?.range?.takeUnless { dateRange ->
+                timeRange != null && dateRange.first >= timeRange.first && dateRange.last <= timeRange.last
+            }
+        )
             .distinct()
             .sortedByDescending { it.first }
             .forEach { range ->
