@@ -115,6 +115,16 @@ class AlarmReminderConversationTest {
         assertTrue(relative.respond("Yes") is AlarmReminderFlowResult.Save)
     }
 
+    @Test fun acceptsBare24HourTimeAndConfirmationUsesRealLineBreaks() {
+        val flow = AlarmReminderConversation(clock)
+        val first = flow.begin("Set reminder for submit report tomorrow at 18:30") as AlarmReminderFlowResult.Reply
+        assertTrue(first.message.contains("Would you like to add any notes?"))
+        val confirmation = flow.respond("No") as AlarmReminderFlowResult.Reply
+        assertTrue(confirmation.message.contains("Task: submit report\nWhen: tomorrow at 18:30"))
+        assertFalse(confirmation.message.contains("\\n"))
+        assertTrue(flow.respond("Yes") is AlarmReminderFlowResult.Save)
+    }
+
     @Test fun alarmTypoIsAcceptedAndCancellationDoesNotSave() {
         val flow = AlarmReminderConversation(clock)
         val first = flow.begin("Set alaram for 8 PM for take tablets") as AlarmReminderFlowResult.Reply
