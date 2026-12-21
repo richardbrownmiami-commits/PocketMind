@@ -17,12 +17,14 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -31,6 +33,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -48,8 +51,9 @@ fun InboxScreen(viewModel: InboxViewModel, onFixPermissions: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item { Text("Inbox", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 16.dp)) }
         item {
-            Card(Modifier.fillMaxWidth().testTag("inbox_status_card")) {
+            Card(Modifier.fillMaxWidth().testTag("inbox_status_card"), shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("DEVICE STATUS", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                     Text("Device sync status", style = MaterialTheme.typography.titleLarge)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         StatusDot("SMS", state.readSms && state.receiveSms)
@@ -57,7 +61,12 @@ fun InboxScreen(viewModel: InboxViewModel, onFixPermissions: () -> Unit) {
                         StatusDot("Contacts", state.readContacts)
                         StatusDot("Notification access", state.notificationAccess)
                     }
-                    Text("In database: ${state.notificationCount} notifications, ${state.smsCount} SMS, ${state.callCount} calls")
+                    Text("Stored on this device", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CountPill("Alerts", state.notificationCount)
+                        CountPill("SMS", state.smsCount)
+                        CountPill("Calls", state.callCount)
+                    }
                     val last = state.lastSync
                     val lastText = when {
                         last == null -> "Never imported"
@@ -71,7 +80,12 @@ fun InboxScreen(viewModel: InboxViewModel, onFixPermissions: () -> Unit) {
                         Button(onClick = viewModel::importNow, enabled = !state.syncing, modifier = Modifier.testTag("inbox_import_now")) { Text("Import now") }
                         OutlinedButton(onClick = onFixPermissions, modifier = Modifier.testTag("inbox_fix_permissions")) { Text("Fix permissions") }
                     }
-                    if (state.syncing) CircularProgressIndicator()
+                    if (state.syncing) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.padding(2.dp))
+                            Text("Importing device activity…", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
+                        }
+                    }
                     OutlinedButton(onClick = { copyDiagnostics(context, state) }, modifier = Modifier.testTag("inbox_copy_diagnostics")) { Text("Copy diagnostics") }
                 }
             }
@@ -140,9 +154,33 @@ fun InboxScreen(viewModel: InboxViewModel, onFixPermissions: () -> Unit) {
 
 @Composable
 private fun StatusDot(label: String, ok: Boolean) {
-    Column {
-        Text(if (ok) "●" else "●", color = if (ok) Color(0xFF2E7D32) else Color(0xFFC62828))
-        Text(label, style = MaterialTheme.typography.labelSmall)
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Surface(
+            shape = RoundedCornerShape(50),
+            color = if (ok) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.errorContainer
+        ) {
+            Row(Modifier.padding(horizontal = 7.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text("●", color = if (ok) Color(0xFF2E7D32) else MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.labelSmall)
+                Text(if (ok) "On" else "Off", style = MaterialTheme.typography.labelSmall,
+                    color = if (ok) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onErrorContainer)
+            }
+        }
+        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun CountPill(label: String, count: Int) {
+    Surface(
+        modifier = Modifier.weight(1f),
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surface
+    ) {
+        Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(count.toString(), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+            Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
 
@@ -155,15 +193,18 @@ private fun InboxRow(
     isRead: Boolean,
     onMarkRead: () -> Unit
 ) {
-    Card(Modifier.fillMaxWidth().clickable(enabled = !isRead, onClick = onMarkRead)) {
+    Card(Modifier.fillMaxWidth().clickable(enabled = !isRead, onClick = onMarkRead), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = if (isRead) MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.58f))) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(title, style = MaterialTheme.typography.titleMedium)
+                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    if (!isRead) Text("●", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall)
+                    Text(title, style = MaterialTheme.typography.titleMedium)
+                }
                 Text(DateUtils.getRelativeTimeSpanString(timestamp, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString(),
                     style = MaterialTheme.typography.labelSmall)
             }
             Text(subtitle, style = MaterialTheme.typography.labelMedium)
-            Text(if (isRead) "Read" else "Unread · tap to mark read", style = MaterialTheme.typography.labelSmall)
+            Text(if (isRead) "READ" else "UNREAD · TAP TO MARK READ", style = MaterialTheme.typography.labelSmall, color = if (isRead) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary)
             if (body.isNotBlank()) Text(body.take(500), style = MaterialTheme.typography.bodyMedium, maxLines = 2)
         }
     }
@@ -180,10 +221,21 @@ private fun CallRow(item: CallEntity) {
         6 -> "Blocked"
         else -> "Call"
     }
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             Text(label, style = MaterialTheme.typography.titleMedium)
-            Text(kind + " · " + item.durationSeconds.coerceAtLeast(0) + " sec")
+            Surface(shape = RoundedCornerShape(50), color = when (kind) {
+                "Missed", "Rejected", "Blocked" -> MaterialTheme.colorScheme.errorContainer
+                else -> MaterialTheme.colorScheme.secondaryContainer
+            }) {
+                Text(kind + " · " + item.durationSeconds.coerceAtLeast(0) + " sec",
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = when (kind) {
+                        "Missed", "Rejected", "Blocked" -> MaterialTheme.colorScheme.onErrorContainer
+                        else -> MaterialTheme.colorScheme.onSecondaryContainer
+                    })
+            }
             Text(DateUtils.getRelativeTimeSpanString(item.date, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString(),
                 style = MaterialTheme.typography.labelSmall)
         }
