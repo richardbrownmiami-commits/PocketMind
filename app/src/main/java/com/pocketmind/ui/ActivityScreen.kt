@@ -46,7 +46,8 @@ fun ActivityScreen() {
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         item {
-            Text("Activity", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 16.dp))
+            Text("Activity", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 16.dp))
+            Text("A timeline of actions PocketMind has performed.", style = MaterialTheme.typography.bodyMedium)
         }
         when {
             entries == null && !failed -> item { Text("Loading activity…") }
@@ -62,9 +63,9 @@ fun ActivityScreen() {
 @Composable
 private fun ActivityCard(entry: ToolLogEntity) {
     Card(modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(entry.toolName, style = MaterialTheme.typography.titleMedium)
-            Text(if (entry.succeeded) "Completed" else "Failed", style = MaterialTheme.typography.labelMedium)
+            Text(if (entry.succeeded) "✓  Completed" else "✕  Failed", style = MaterialTheme.typography.labelMedium, color = if (entry.succeeded) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
             if (entry.resultSummary.isNotBlank()) Text(entry.resultSummary, style = MaterialTheme.typography.bodyMedium)
             Text(
                 DateFormat.getMediumDateFormat(LocalContext.current).format(Date(entry.createdAt)),
