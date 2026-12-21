@@ -1,6 +1,7 @@
 package com.pocketmind.ui
 
 import android.app.Application
+import java.io.File
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.pocketmind.EncryptedProviderKeyStore
@@ -27,7 +28,9 @@ data class SettingsUiState(
     val webSearchProvider: String = "DUCKDUCKGO", val webSearchKey: String = "", val braveSearchKey: String = "", val tavilySearchKey: String = "",
     val blockPrivateData: Boolean = true, val redactPersonalData: Boolean = true,
     val status: String = "Settings are stored on this device.",
-    val models: List<String> = emptyList(), val loadingModels: Boolean = false
+    val models: List<String> = emptyList(), val loadingModels: Boolean = false,
+    val databaseBytes: Long = 0L, val attachmentBytes: Long = 0L, val cacheBytes: Long = 0L,
+    val refreshingStorage: Boolean = false, val storageStatus: String = "Storage information has not been refreshed."
 )
 
 class SettingsViewModel(application: Application) : AndroidViewModel(application) {
@@ -124,6 +127,50 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                 _state.value = _state.value.copy(status = "Connection failed: " + (e.message ?: e.javaClass.simpleName))
                 prefs.edit().putString("last_provider_error", e.message ?: e.javaClass.simpleName).apply()
             }
+        }
+    }
+
+
+    fun refreshStorage() {
+        val current = _state.value
+        _state.value = current.copy(refreshingStorage = true)
+        viewModelScope.launch(Dispatchers.IO) {
+            val context = getApplication<Application>()
+            fun sizeOf(file: File): Long = runCatching {
+                if (!file.exists()) 0L else if (file.isFile) file.length()
+                else file.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+            }.getOrDefault(0L)
+            val database = context.getDatabasePath("pocketmind.db")
+            val databaseSize = sizeOf(database) + sizeOf(File(database.path + "-wal")) + sizeOf(File(database.path + "-shm"))
+            val attachmentsSize = sizeOf(File(context.filesDir, "attachments"))
+            val cacheSize = sizeOf(context.cacheDir)
+            _state.value = _state.value.copy(
+                databaseBytes = databaseSize,
+                attachmentBytes = attachmentsSize,
+                cacheBytes = cacheSize,
+                refreshingStorage = false,
+                storageStatus = "Storage totals include SQLite journal files. Cache cleanup never touches saved data."
+            )
+        }
+    }
+
+    fun clearCache() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val cache = getApplication<Application>().cacheDir
+            val deleted = runCatching {
+                cache.listFiles()?.sumOf { entry ->
+                    val before = if (entry.isFile) entry.length() else entry.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+                    entry.deleteRecursively()
+                    before
+                } ?: 0L
+            }
+            refreshStorage()
+            _state.value = _state.value.copy(
+                storageStatus = deleted.fold(
+                    onSuccess = { "Cleared ${formatStorageSize(it)} of temporary cache. Saved data was not changed." },
+                    onFailure = { "Could not clear cache: ${it.message ?: "unknown error"}" }
+                )
+            )
         }
     }
 
