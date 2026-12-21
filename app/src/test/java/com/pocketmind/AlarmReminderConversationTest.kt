@@ -120,9 +120,6 @@ class AlarmReminderConversationTest {
         assertEquals(AlarmReminderFlowResult.Cancelled, flow.respond("No"))
         assertFalse(flow.hasPending)
     }
-}
-
-
     @Test fun explicitForTaskIsUsedDirectlyWithoutAskingForNotes() {
         val flow = AlarmReminderConversation(clock)
         val confirmation = flow.begin("Set alarm for test tomorrow at 3:57 PM") as AlarmReminderFlowResult.Reply
@@ -133,3 +130,4 @@ class AlarmReminderConversationTest {
         assertEquals("test", saved.draft.task)
         assertEquals("", saved.draft.notes)
     }
+}
