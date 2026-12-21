@@ -126,11 +126,27 @@ class ProviderClient(
         val req = Request.Builder().url(config.baseUrl + "chat/completions")
             .header("Authorization", "Bearer ${config.apiKey}")
             .post(body).build()
-        http.newCall(req).execute().use { response ->
-            val text = response.body?.string().orEmpty()
-            if (!response.isSuccessful) throw ProviderHttpException(response.code, "Provider HTTP ${response.code}")
-            try { ProviderToolCallParser.parse(JSONObject(text)) }
-            catch (e: JSONException) { throw IOException("Invalid provider response", e) }
+        val call = http.newCall(req)
+        suspendCancellableCoroutine { continuation ->
+            continuation.invokeOnCancellation { call.cancel() }
+            call.enqueue(object : Callback {
+                override fun onFailure(call: Call, e: IOException) {
+                    if (continuation.isActive) continuation.resumeWithException(e)
+                }
+                override fun onResponse(call: Call, response: Response) {
+                    try {
+                        response.use {
+                            val text = it.body?.string().orEmpty()
+                            if (!it.isSuccessful) throw ProviderHttpException(it.code, "Provider HTTP ${it.code}")
+                            val reply = try { ProviderToolCallParser.parse(JSONObject(text)) }
+                                catch (e: JSONException) { throw IOException("Invalid provider response", e) }
+                            if (continuation.isActive) continuation.resume(reply)
+                        }
+                    } catch (e: Exception) {
+                        if (continuation.isActive) continuation.resumeWithException(e)
+                    }
+                }
+            })
         }
     }
 }
