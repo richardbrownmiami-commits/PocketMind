@@ -157,7 +157,10 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 val batch = dao.chatMessagesBefore(beforeId, 100)
                 if (batch.isEmpty()) break
                 batch.forEach { item ->
-                    val safe = CaptureSanitizer.safeText(item.content, 8000)
+                    // Structured local call-history cards intentionally retain the caller number
+                    // for the user's on-device view. Provider-bound tool output is still redacted.
+                    val safe = if (isLocalCallHistoryCard(item.content)) item.content
+                        else CaptureSanitizer.safeText(item.content, 8000)
                     if (safe != item.content) dao.updateChatMessageContent(item.id, safe)
                 }
                 beforeId = batch.minOf { it.id }
@@ -280,10 +283,17 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private fun isLocalCallHistoryCard(content: String): Boolean {
+        if (!content.startsWith("PM_EVENT_V1:")) return false
+        return runCatching {
+            JSONObject(content.removePrefix("PM_EVENT_V1:")).optString("title") == "Call history"
+        }.getOrDefault(false)
+    }
+
     private suspend fun saveChatMessage(role: String, content: String): Long {
-        return dao.insertChatMessage(
-            ChatMessageEntity(role = role, content = CaptureSanitizer.safeText(content, 8000))
-        )
+        val safeContent = if (role == "assistant" && isLocalCallHistoryCard(content)) content.take(8000)
+            else CaptureSanitizer.safeText(content, 8000)
+        return dao.insertChatMessage(ChatMessageEntity(role = role, content = safeContent))
     }
 
     fun loadImportantMessages() {
