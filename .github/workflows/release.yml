@@ -37,7 +37,7 @@ jobs:
           set -euo pipefail
           APK="app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
-          apksigner verify --verbose "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
           entries="$(unzip -Z1 "$APK")"
           if grep -Eiq '(^|/)(pocketmind_engine\.py|libpocketmind_micropython\.so|micropython)' <<< "$entries"; then
             echo "Unexpected MicroPython runtime content found"
