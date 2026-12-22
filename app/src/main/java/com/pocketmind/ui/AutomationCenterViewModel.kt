@@ -76,10 +76,12 @@ class AutomationCenterViewModel(application:Application):AndroidViewModel(applic
  fun testDraft(id:Long){val d=_state.value.drafts.firstOrNull{it.id==id}?:return;_state.value=_state.value.copy(status="TEST PREVIEW: "+d.category+" · "+d.title+" · "+d.sources.joinToString()+" · no action executed.") }
  fun runNow(id:Long){testDraft(id)}
  fun setDraftEnabled(id:Long,enabled:Boolean){val d=_state.value.drafts.firstOrNull{it.id==id}?:return
-  if(enabled && d.prompt.isBlank()){_state.value=_state.value.copy(status="Manual rule saved. Activation is unavailable until source matching and actions are connected.");return}
-  if(enabled&&(runCatching{LocalTime.parse(d.scheduleTime)}.isFailure||d.daysOfWeek.isEmpty())){_state.value=_state.value.copy(status="Choose a valid time and at least one day.");return}
-  val next=_state.value.drafts.map{if(it.id==id)it.copy(enabled=enabled)else it};saveDrafts(next);_state.value=_state.value.copy(drafts=next,status=if(enabled)"Schedule activated." else "Automation paused.")
-  val changed=next.firstOrNull{it.id==id}?:return;if(enabled)AutomationAlarmScheduler.scheduleNext(getApplication(),changed)else AutomationAlarmScheduler.cancel(getApplication(),id)
+  if(enabled && d.prompt.isBlank() && d.scheduleMode=="On match"){_state.value=_state.value.copy(status="Source-triggered activation will be available after message and call matching is connected.");return}
+  if(enabled && d.scheduleMode!="On match" && (runCatching{LocalTime.parse(d.scheduleTime)}.isFailure||d.daysOfWeek.isEmpty())){_state.value=_state.value.copy(status="Choose a valid time and at least one day.");return}
+  val next=_state.value.drafts.map{if(it.id==id)it.copy(enabled=enabled)else it};saveDrafts(next)
+  _state.value=_state.value.copy(drafts=next,status=if(enabled)"Scheduled automation activated." else "Automation paused.")
+  val changed=next.firstOrNull{it.id==id}?:return
+  if(enabled && changed.scheduleMode!="On match")AutomationAlarmScheduler.scheduleNext(getApplication(),changed)else AutomationAlarmScheduler.cancel(getApplication(),id)
  }
  fun deleteDraft(id:Long){AutomationAlarmScheduler.cancel(getApplication(),id);val next=_state.value.drafts.filterNot{it.id==id};saveDrafts(next);_state.value=_state.value.copy(drafts=next,status="Automation deleted.")}
 }

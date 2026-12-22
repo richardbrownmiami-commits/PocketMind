@@ -30,7 +30,7 @@ object AutomationAlarmScheduler {
     private const val CHANNEL_ID = "pocketmind_automation_alerts"
 
     fun scheduleNext(context: Context, draft: AutomationDraft) {
-        if (!draft.enabled) return
+        if (!draft.enabled || !shouldReschedule(draft.scheduleMode)) return
         val time = runCatching { LocalTime.parse(draft.scheduleTime) }.getOrNull() ?: return
         val next = nextOccurrenceMillis(time, draft.daysOfWeek.toSet(), System.currentTimeMillis()) ?: return
         val manager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
@@ -47,6 +47,8 @@ object AutomationAlarmScheduler {
         (context.getSystemService(Context.ALARM_SERVICE) as AlarmManager).cancel(pending)
         pending.cancel()
     }
+
+    internal fun shouldReschedule(scheduleMode: String): Boolean = scheduleMode !in setOf("On match", "Once")
 
     internal fun nextOccurrenceMillis(time: LocalTime, days: Set<Int>, nowMillis: Long, zone: ZoneId = ZoneId.systemDefault()): Long? {
         if (days.isEmpty()) return null
@@ -151,6 +153,16 @@ class AutomationAlarmReceiver : BroadcastReceiver() {
                 val today = LocalDate.now().dayOfWeek.value
                 val selectedToday = (0 until days.length()).any { days.optInt(it) == today }
                 if (selectedToday) AutomationAlarmScheduler.executeDraft(app, draft, "Scheduled")
+                if (draft.optString("scheduleMode", "Daily") == "Once") {
+                    val prefs = app.getSharedPreferences("pocketmind_automations", Context.MODE_PRIVATE)
+                    val all = JSONArray(prefs.getString("drafts", "[]"))
+                    for (index in 0 until all.length()) {
+                        val item = all.optJSONObject(index) ?: continue
+                        if (item.optLong("id") == id) item.put("enabled", false)
+                    }
+                    prefs.edit().putString("drafts", all.toString()).apply()
+                    return@launch
+                }
                 val scheduleDays = (0 until days.length()).map { days.optInt(it) }.filter { it in 1..7 }
                 val schedule = AutomationDraft(
                     id = id, title = draft.optString("title"), trigger = draft.optString("trigger"),
@@ -181,6 +193,7 @@ class AutomationBootReceiver : BroadcastReceiver() {
                 for (i in 0 until array.length()) {
                     val item = array.optJSONObject(i) ?: continue
                     if (!item.optBoolean("enabled", false)) continue
+                    if (!AutomationAlarmScheduler.shouldReschedule(item.optString("scheduleMode", "Daily"))) continue
                     val days = item.optJSONArray("daysOfWeek") ?: JSONArray()
                     val schedule = AutomationDraft(
                         id = item.optLong("id"), title = item.optString("title"),
