@@ -28,8 +28,8 @@ import androidx.compose.ui.unit.dp
  Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp).testTag("automation_center"),verticalArrangement=Arrangement.spacedBy(12.dp)){
   Text("Automation Center",style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold)
   when(page){
-   "home"->{Text("Create and manage personal automations.");Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(20.dp),onClick={clear();page="create"}){Column(Modifier.padding(18.dp)){Text("Manual Automation",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold);Text("Choose Reminder, Alert, Focus, Task or Briefing.")}}
-    Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(20.dp),onClick={page="list"}){Column(Modifier.padding(18.dp)){Text("Automation List",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold);Text("Edit, test, pause and delete saved automations.")}}
+   "home"->{Text("Create and manage personal automations.");Card(onClick={clearAndOpen@{clear();page="create"}},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(20.dp)){Column(Modifier.padding(18.dp)){Text("Manual Automation",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold);Text("Choose Reminder, Alert, Focus, Task or Briefing.")}}
+    Card(onClick={page="list"},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(20.dp)){Column(Modifier.padding(18.dp)){Text("Automation List",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold);Text("Edit, test, pause and delete saved automations.")}}
     Text("Total: "+state.drafts.size+"   Active: "+state.drafts.count{it.enabled}+"   Paused: "+state.drafts.count{!it.enabled},color=MaterialTheme.colorScheme.primary)
     Text("Saved rules are local. Automatic source detection and action execution are not connected yet.",style=MaterialTheme.typography.bodySmall)
    }
@@ -46,8 +46,8 @@ import androidx.compose.ui.unit.dp
      "Briefing"->OutlinedTextField(details,{details=it},Modifier.fillMaxWidth(),label={Text("Briefing topics / instructions")},minLines=2)
     }
     HorizontalDivider();Text("DETECTION SOURCES — MULTI SELECT",fontWeight=FontWeight.Bold)
-    listOf("SMS","App notifications","Calls").forEach{CheckRow(it,it in sources){sources=if(it)sources+it else sources-it}}
-    if("Calls" in sources){Text("Call types");listOf("Incoming","Missed","Outgoing").forEach{CheckRow(it,it in calls){calls=if(it)calls+it else calls-it}}}
+    listOf("SMS","App notifications","Calls").forEach{source->CheckRow(source,source in sources){checked->sources=if(checked)sources+source else sources-source}}
+    if("Calls" in sources){Text("Call types");listOf("Incoming","Missed","Outgoing").forEach{callType->CheckRow(callType,callType in calls){checked->calls=if(checked)calls+callType else calls-callType}}}
     Text("OPTIONAL SOURCE FILTERS",fontWeight=FontWeight.Bold)
     OutlinedTextField(senderName,{senderName=it},Modifier.fillMaxWidth(),label={Text("Sender name")})
     OutlinedTextField(contact,{contact=it},Modifier.fillMaxWidth(),label={Text("Contact name")})
