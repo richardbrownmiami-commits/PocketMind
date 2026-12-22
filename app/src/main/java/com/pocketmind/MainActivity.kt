@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.ViewModelProvider
 import com.pocketmind.ui.ActivityScreen
 import com.pocketmind.ui.AutomationCenterScreen
+import com.pocketmind.ui.AutomationCenterViewModel
 import com.pocketmind.ui.ChatScreen
 import com.pocketmind.ui.ChatViewModel
 import com.pocketmind.ui.InboxScreen
@@ -43,6 +44,7 @@ class MainActivity : ComponentActivity() {
         val settingsViewModel = ViewModelProvider(this)[SettingsViewModel::class.java]
         val inboxViewModel = ViewModelProvider(this)[InboxViewModel::class.java]
         val managementViewModel = ViewModelProvider(this)[ManagementViewModel::class.java]
+        val automationViewModel = ViewModelProvider(this)[AutomationCenterViewModel::class.java]
         lifecycleScope.launch(Dispatchers.IO) {
             DataSync(applicationContext, com.pocketmind.data.PocketMindDatabase.get(applicationContext).dao()).sync("app_start")
         }
@@ -71,7 +73,7 @@ class MainActivity : ComponentActivity() {
                             0 -> ChatScreen(chatViewModel, onNavigate = { selectedTab = it })
                             1 -> InboxScreen(inboxViewModel, onFixPermissions = { selectedTab = 5 })
                             2 -> ActivityScreen()
-                            3 -> AutomationCenterScreen()
+                            3 -> AutomationCenterScreen(automationViewModel)
                             4 -> SettingsScreen(settingsViewModel, onOpenSetup = { selectedTab = 5 }, onOpenManagement = { selectedTab = 6 })
                             6 -> ManagementScreen(managementViewModel, onBack = { selectedTab = 4 })
                             else -> SetupScreen(onContinue = { selectedTab = 0 }, refreshKey = resumeRefresh)
