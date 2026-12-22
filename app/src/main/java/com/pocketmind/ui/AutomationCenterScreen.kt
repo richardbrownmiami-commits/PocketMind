@@ -16,6 +16,7 @@ private val automationDays = listOf(1 to "M", 2 to "T", 3 to "W", 4 to "T", 5 to
 @Composable
 fun AutomationCenterScreen(viewModel: AutomationCenterViewModel) {
     val state by viewModel.state.collectAsState()
+    LaunchedEffect(Unit) { viewModel.refreshHistory() }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp).testTag("automation_center"),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -91,6 +92,8 @@ fun AutomationCenterScreen(viewModel: AutomationCenterViewModel) {
                         Button(onClick = { viewModel.setDraftEnabled(draft.id, !draft.enabled) }, Modifier.weight(1f).testTag("automation_toggle_${draft.id}")) {
                             Text(if (draft.enabled) "Pause" else "Activate offline")
                         }
+                        OutlinedButton(onClick = { viewModel.runNow(draft.id) }, enabled = draft.enabled,
+                            modifier = Modifier.weight(1f).testTag("automation_run_now_${draft.id}")) { Text("Run now") }
                         OutlinedButton(onClick = { viewModel.deleteDraft(draft.id) }, Modifier.weight(1f).testTag("automation_delete_${draft.id}")) {
                             Text("Delete")
                         }
@@ -98,7 +101,21 @@ fun AutomationCenterScreen(viewModel: AutomationCenterViewModel) {
                 }
             }
         }
-        Text("AI planning requires internet. Activated time/day/battery checks run on-device. Android battery restrictions and force-stop behavior can affect delivery.",
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("EXECUTION HISTORY", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+            if (state.history.isEmpty()) Text("No automation runs recorded yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            state.history.take(20).forEach { item ->
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(item.title, fontWeight = FontWeight.SemiBold)
+                        Text("${item.source} · ${java.text.DateFormat.getDateTimeInstance().format(java.util.Date(item.executedAt))}",
+                            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(item.result, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+        }
+        Text("AI planning requires internet. The supported action is a local notification. Time/day/battery checks run on-device; PocketMind does not yet execute task summaries or arbitrary AI-generated actions. Android battery restrictions and force-stop behavior can affect delivery.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

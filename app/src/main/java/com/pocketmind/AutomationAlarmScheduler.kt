@@ -73,6 +73,48 @@ object AutomationAlarmScheduler {
         (0 until array.length()).mapNotNull { array.optJSONObject(it) }.firstOrNull { it.optLong("id") == id }
     }.getOrNull()
 
+    fun executeNow(context: Context, id: Long): String {
+        val draft = storedDraft(context, id) ?: return "Automation not found."
+        if (!draft.optBoolean("enabled", false)) return "Activate this automation before using Run now."
+        return executeDraft(context, draft, "Manual")
+    }
+
+    internal fun executeDraft(context: Context, draft: JSONObject, source: String): String {
+        val threshold = draft.optInt("batteryBelowPercent", 0).coerceIn(0, 100)
+        val battery = currentBatteryPercent(context)
+        val passed = batteryConditionMet(battery, threshold)
+        val title = draft.optString("title").ifBlank { "PocketMind automation" }
+        val result = if (!passed) {
+            "Skipped: battery condition not met" + (if (battery != null) " ($battery%)" else "") + "."
+        } else {
+            notifyDue(context, draft)
+            "Local notification posted."
+        }
+        recordExecution(context, draft.optLong("id"), title, source, result)
+        return result
+    }
+
+    internal fun currentBatteryPercent(context: Context): Int? {
+        val intent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) ?: return null
+        val level = intent.getIntExtra("level", -1)
+        val scale = intent.getIntExtra("scale", -1)
+        if (level < 0 || scale <= 0) return null
+        return (level * 100) / scale
+    }
+
+    internal fun batteryConditionMet(level: Int?, threshold: Int): Boolean =
+        threshold <= 0 || (level != null && level < threshold)
+
+    private fun recordExecution(context: Context, id: Long, title: String, source: String, result: String) {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val history = runCatching { JSONArray(prefs.getString("history", "[]")) }.getOrDefault(JSONArray())
+        history.put(JSONObject().put("id", id).put("title", title).put("source", source)
+            .put("result", result).put("executedAt", System.currentTimeMillis()))
+        val trimmed = JSONArray()
+        for (i in (history.length() - 50).coerceAtLeast(0) until history.length()) trimmed.put(history.getJSONObject(i))
+        prefs.edit().putString("history", trimmed.toString()).apply()
+    }
+
     internal fun notifyDue(context: Context, draft: JSONObject) {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -108,9 +150,7 @@ class AutomationAlarmReceiver : BroadcastReceiver() {
                 val days = draft.optJSONArray("daysOfWeek") ?: JSONArray()
                 val today = LocalDate.now().dayOfWeek.value
                 val selectedToday = (0 until days.length()).any { days.optInt(it) == today }
-                if (selectedToday && batteryConditionMet(app, draft.optInt("batteryBelowPercent", 0))) {
-                    AutomationAlarmScheduler.notifyDue(app, draft)
-                }
+                if (selectedToday) AutomationAlarmScheduler.executeDraft(app, draft, "Scheduled")
                 val scheduleDays = (0 until days.length()).map { days.optInt(it) }.filter { it in 1..7 }
                 val schedule = AutomationDraft(
                     id = id, title = draft.optString("title"), trigger = draft.optString("trigger"),
@@ -125,14 +165,7 @@ class AutomationAlarmReceiver : BroadcastReceiver() {
         }
     }
 
-    private fun batteryConditionMet(context: Context, threshold: Int): Boolean {
-        if (threshold <= 0) return true
-        val intent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) ?: return false
-        val level = intent.getIntExtra("level", -1)
-        val scale = intent.getIntExtra("scale", -1)
-        if (level < 0 || scale <= 0) return false
-        return (level * 100) / scale < threshold
-    }
+
 }
 
 class AutomationBootReceiver : BroadcastReceiver() {
