@@ -31,7 +31,7 @@ import androidx.compose.ui.unit.dp
    "home"->{Text("Create and manage personal automations.");Card(onClick={clear();page="create"},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(20.dp)){Column(Modifier.padding(18.dp)){Text("Manual Automation",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold);Text("Choose Reminder, Alert, Focus, Task or Briefing.")}}
     Card(onClick={page="list"},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(20.dp)){Column(Modifier.padding(18.dp)){Text("Automation List",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold);Text("Edit, test, pause and delete saved automations.")}}
     Text("Total: "+state.drafts.size+"   Active: "+state.drafts.count{it.enabled}+"   Paused: "+state.drafts.count{!it.enabled},color=MaterialTheme.colorScheme.primary)
-    Text("Saved rules are local. Automatic source detection and action execution are not connected yet.",style=MaterialTheme.typography.bodySmall)
+    Text("Enabled On match rules check incoming SMS, app notifications and recent calls against your filters on this device.",style=MaterialTheme.typography.bodySmall)
    }
    "create"->{
     TextButton(onClick={page="home"}){Text("‹ Back")}
@@ -65,7 +65,7 @@ import androidx.compose.ui.unit.dp
     OutlinedTextField(maxRuns,{maxRuns=it.filter(Char::isDigit)},Modifier.fillMaxWidth(),label={Text("Maximum runs (0 = unlimited)")})
     Button(onClick={
      val errors=mutableListOf<String>();if(name.isBlank())errors.add("Name required");if(sources.isEmpty())errors.add("Select a source")
-     if(keywords.isBlank()&&number.isBlank()&&contact.isBlank()&&senderName.isBlank()&&app.isBlank())errors.add("Add a keyword or source filter")
+     if(keywords.isBlank()&&number.isBlank()&&contact.isBlank()&&senderName.isBlank()&&app.isBlank()&&!("Calls" in sources&&calls.isNotEmpty()))errors.add("Add a keyword, source filter or call type")
      if(category in listOf("Reminder","Task")&&taskTitle.isBlank())errors.add("Title required")
      if(category=="Focus"&&(focus.toIntOrNull()?:0) !in 1..1440)errors.add("Focus duration must be 1–1440")
      if(schedule!="On match"&&!Regex("^([01]\\d|2[0-3]):[0-5]\\d$").matches(time))errors.add("Invalid time")
@@ -77,7 +77,7 @@ import androidx.compose.ui.unit.dp
      viewModel.addManualAutomation(name,sources.toList(),calls.toList(),senderName,app,keywords.split(","),number,contact,matchAll,excluded.split(","),listOf(action),
       taskTitle,details,priority,due,lead.toIntOrNull()?:0,alert,auto,duplicates,pause,maxRuns.toIntOrNull()?:0,category,schedule,time,
       if(schedule=="Weekdays")listOf(1,2,3,4,5)else days.toList(),focus.toIntOrNull()?:25,edit?.id)
-     if(name.isNotBlank()&&sources.isNotEmpty()&&(keywords.isNotBlank()||number.isNotBlank()||contact.isNotBlank()||senderName.isNotBlank()||app.isNotBlank())&&(category !in listOf("Reminder","Task")||taskTitle.isNotBlank())&&(category!="Focus"||(focus.toIntOrNull()?:0) in 1..1440)&&(schedule=="On match"||runCatching{java.time.LocalTime.parse(time)}.isSuccess)){clear();page="list"}
+     if(name.isNotBlank()&&sources.isNotEmpty()&&(keywords.isNotBlank()||number.isNotBlank()||contact.isNotBlank()||senderName.isNotBlank()||app.isNotBlank()||("Calls" in sources&&calls.isNotEmpty()))&&(category !in listOf("Reminder","Task")||taskTitle.isNotBlank())&&(category!="Focus"||(focus.toIntOrNull()?:0) in 1..1440)&&(schedule=="On match"||runCatching{java.time.LocalTime.parse(time)}.isSuccess)){clear();page="list"}
     },Modifier.fillMaxWidth().testTag("automation_save")){Text(if(edit==null)"Save Automation" else "Save Changes")}
     Text(state.status,style=MaterialTheme.typography.bodySmall)
    }

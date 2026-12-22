@@ -65,6 +65,11 @@ object NotificationIngestor {
             )
         )
         if (insertedId > 0L) {
+            AutomationEventMatcher.process(context, AutomationMatchEvent(
+                source = "App notifications", text = listOf(safeTitle, safeBody).filter { it.isNotBlank() }.joinToString(" "),
+                senderName = safeTitle, appName = CaptureSanitizer.safeText(appName, 120),
+                packageName = packageName.take(200), timestamp = postTime
+            ))
             // Keep only per-day counts; never store notification text or app identity in ML history.
             val day = Instant.ofEpochMilli(postTime).atZone(ZoneId.systemDefault()).toLocalDate()
             val activity = context.getSharedPreferences("pocketmind_ml_activity", Context.MODE_PRIVATE)
@@ -155,6 +160,10 @@ object SmsCapture {
                 val name = if (content.hasPermission(android.Manifest.permission.READ_CONTACTS))
                     runCatching { content.lookupContact(address) }.getOrNull() else null
                 dao.insertSms(SmsEntity(address = address.take(200), contactName = name, body = body, receivedAt = received))
+                AutomationEventMatcher.process(context, AutomationMatchEvent(
+                    source = "SMS", text = body, senderName = name.orEmpty(), contactName = name.orEmpty(),
+                    number = address, timestamp = received
+                ))
             }
         }
     }

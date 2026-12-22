@@ -33,7 +33,8 @@ class AutomationCenterViewModel(application:Application):AndroidViewModel(applic
   fun fail(s:String){_state.value=_state.value.copy(status=s)}
   if(t.isBlank())return fail("Enter an automation name.")
   if(src.isEmpty())return fail("Select at least one source.")
-  if(keys.isEmpty()&&senderFilter.isBlank()&&contactFilter.isBlank()&&senderNameFilter.isBlank()&&appFilter.isBlank())return fail("Add a keyword or source filter.")
+  val hasCallTypeCondition = "Calls" in src && callTypes.isNotEmpty()
+  if(keys.isEmpty()&&senderFilter.isBlank()&&contactFilter.isBlank()&&senderNameFilter.isBlank()&&appFilter.isBlank()&&!hasCallTypeCondition)return fail("Add a keyword, source filter or call type.")
   if(category !in listOf("Reminder","Alert","Focus","Task","Briefing"))return fail("Choose a category.")
   if(category in listOf("Reminder","Task")&&taskTitle.isBlank())return fail("Enter a ${category.lowercase()} title.")
   if(category=="Focus"&&focusDurationMinutes !in 1..1440)return fail("Focus duration must be 1–1440 minutes.")
@@ -76,10 +77,10 @@ class AutomationCenterViewModel(application:Application):AndroidViewModel(applic
  fun testDraft(id:Long){val d=_state.value.drafts.firstOrNull{it.id==id}?:return;_state.value=_state.value.copy(status="TEST PREVIEW: "+d.category+" · "+d.title+" · "+d.sources.joinToString()+" · no action executed.") }
  fun runNow(id:Long){testDraft(id)}
  fun setDraftEnabled(id:Long,enabled:Boolean){val d=_state.value.drafts.firstOrNull{it.id==id}?:return
-  if(enabled && d.prompt.isBlank() && d.scheduleMode=="On match"){_state.value=_state.value.copy(status="Source-triggered activation will be available after message and call matching is connected.");return}
+
   if(enabled && d.scheduleMode!="On match" && (runCatching{LocalTime.parse(d.scheduleTime)}.isFailure||d.daysOfWeek.isEmpty())){_state.value=_state.value.copy(status="Choose a valid time and at least one day.");return}
   val next=_state.value.drafts.map{if(it.id==id)it.copy(enabled=enabled)else it};saveDrafts(next)
-  _state.value=_state.value.copy(drafts=next,status=if(enabled)"Scheduled automation activated." else "Automation paused.")
+  _state.value=_state.value.copy(drafts=next,status=if(enabled){if(d.scheduleMode=="On match")"Source matching activated." else "Scheduled automation activated."}else "Automation paused.")
   val changed=next.firstOrNull{it.id==id}?:return
   if(enabled && changed.scheduleMode!="On match")AutomationAlarmScheduler.scheduleNext(getApplication(),changed)else AutomationAlarmScheduler.cancel(getApplication(),id)
  }

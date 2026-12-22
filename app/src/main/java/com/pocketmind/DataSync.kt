@@ -202,10 +202,25 @@ class DataSync(
                         val cached = if (cachedName >= 0 && !rows.isNull(cachedName))
                             CaptureSanitizer.safeText(rows.getString(cachedName), 120).takeIf(String::isNotBlank) else null
                         if (phone.isNotBlank() && !dao.hasCall(phone, calledAt)) {
-                            dao.insertCall(CallEntity(number = phone.take(80), contactName = cached ?: contact(phone), date = calledAt,
+                            val importedType = if (type >= 0 && !rows.isNull(type)) rows.getInt(type) else 0
+                            val importedContact = cached ?: contact(phone)
+                            dao.insertCall(CallEntity(number = phone.take(80), contactName = importedContact, date = calledAt,
                                 durationSeconds = if (duration >= 0 && !rows.isNull(duration)) rows.getLong(duration).coerceAtLeast(0) else 0L,
-                                callType = if (type >= 0 && !rows.isNull(type)) rows.getInt(type) else 0))
+                                callType = importedType))
                             callsImported++
+                            // Only evaluate newly imported, recent calls; never replay old call-log history.
+                            if (calledAt >= clock.millis() - 120_000L && calledAt <= clock.millis() + 60_000L) {
+                                val callTypeName = when (importedType) {
+                                    CallLog.Calls.INCOMING_TYPE -> "Incoming"
+                                    CallLog.Calls.MISSED_TYPE -> "Missed"
+                                    CallLog.Calls.OUTGOING_TYPE -> "Outgoing"
+                                    else -> "Other"
+                                }
+                                AutomationEventMatcher.process(context, AutomationMatchEvent(
+                                    source = "Calls", senderName = importedContact.orEmpty(), contactName = importedContact.orEmpty(),
+                                    number = phone, callType = callTypeName, timestamp = calledAt
+                                ))
+                            }
                         } else if (phone.isNotBlank() && calledAt > 0L) {
                             val stored = dao.findCallByNumberAndDate(phone, calledAt)
                             if (stored != null && stored.contactName == null) (cached ?: contact(phone))?.let {
