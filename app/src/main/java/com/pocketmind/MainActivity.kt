@@ -10,11 +10,20 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.ModalDrawerSheet
+import androidx.compose.material3.NavigationDrawerItem
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberDrawerState
+import androidx.compose.material3.DrawerValue
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider
 import com.pocketmind.ui.ActivityScreen
 import com.pocketmind.ui.AutomationCenterScreen
@@ -25,7 +34,6 @@ import com.pocketmind.ui.InboxScreen
 import com.pocketmind.ui.ManagementScreen
 import com.pocketmind.ui.ManagementViewModel
 import com.pocketmind.ui.InboxViewModel
-import com.pocketmind.ui.PocketMindNavigationBar
 import com.pocketmind.ui.PocketMindTheme
 import com.pocketmind.ui.PocketMindTopBar
 import com.pocketmind.ui.SettingsScreen
@@ -55,22 +63,39 @@ class MainActivity : ComponentActivity() {
             PocketMindTheme {
                 // Tabs 0..4 are the main destinations; setup and management use 5 and 6.
                 var selectedTab by rememberSaveable { mutableIntStateOf(if (hasProviderKey) 0 else 5) }
+                val drawerState = rememberDrawerState(DrawerValue.Closed)
+                val scope = rememberCoroutineScope()
+                val destinations = listOf("Chat", "Inbox", "Activity", "Agents", "Settings")
+                ModalNavigationDrawer(
+                    drawerState = drawerState,
+                    drawerContent = {
+                        ModalDrawerSheet {
+                            Text("PocketMind", style = androidx.compose.material3.MaterialTheme.typography.titleLarge, modifier = Modifier.padding(20.dp))
+                            destinations.forEachIndexed { index, label ->
+                                NavigationDrawerItem(
+                                    label = { Text(label) },
+                                    selected = selectedTab == index,
+                                    onClick = {
+                                        selectedTab = index
+                                        scope.launch { drawerState.close() }
+                                    },
+                                    modifier = Modifier.padding(horizontal = 12.dp)
+                                )
+                            }
+                        }
+                    }
+                ) {
                 Scaffold(
                     topBar = {
                         if (selectedTab != 0) PocketMindTopBar(
-                            title = when (selectedTab) { 5 -> "Set up PocketMind"; 6 -> "Manage saved items"; else -> listOf("Chat", "Inbox", "Activity", "Agents", "Settings")[selectedTab] }
-                        )
-                    },
-                    bottomBar = {
-                        PocketMindNavigationBar(
-                            selectedTab = selectedTab,
-                            onSelect = { selectedTab = it }
+                            title = when (selectedTab) { 5 -> "Set up PocketMind"; 6 -> "Manage saved items"; else -> destinations[selectedTab] },
+                            onMenuClick = { scope.launch { drawerState.open() } }
                         )
                     }
                 ) { innerPadding ->
                     Box(Modifier.padding(innerPadding)) {
                         when (selectedTab) {
-                            0 -> ChatScreen(chatViewModel, onNavigate = { selectedTab = it })
+                            0 -> ChatScreen(chatViewModel, onNavigate = { selectedTab = it }, onOpenDrawer = { scope.launch { drawerState.open() } })
                             1 -> InboxScreen(inboxViewModel, onFixPermissions = { selectedTab = 5 })
                             2 -> ActivityScreen()
                             3 -> AutomationCenterScreen(automationViewModel)
@@ -79,6 +104,7 @@ class MainActivity : ComponentActivity() {
                             else -> SetupScreen(onContinue = { selectedTab = 0 }, refreshKey = resumeRefresh)
                         }
                     }
+                }
                 }
             }
         }

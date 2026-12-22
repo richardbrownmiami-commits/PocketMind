@@ -32,6 +32,9 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.DisposableEffect
@@ -142,7 +145,7 @@ private fun StructuredEventMessage(payload: String) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}) {
+fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}, onOpenDrawer: () -> Unit = {}) {
     val messages by viewModel.messages.collectAsState()
     val sending by viewModel.sending.collectAsState()
     val status by viewModel.status.collectAsState()
@@ -221,6 +224,9 @@ fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
+            IconButton(onClick = onOpenDrawer, modifier = Modifier.testTag("hamburger_menu")) {
+                Text("☰", style = MaterialTheme.typography.titleLarge)
+            }
             Image(
                 painter = painterResource(R.drawable.mei_mei_portrait),
                 contentDescription = "Mei Mei",
@@ -244,6 +250,11 @@ fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}) {
                 )
             }
             TextButton(
+                onClick = { summaryOpen = true; viewModel.loadSummary(summaryPeriod) },
+                enabled = dbSessionActive,
+                modifier = Modifier.testTag("chat_db_summary")
+            ) { Text("Summary", style = MaterialTheme.typography.labelSmall) }
+            TextButton(
                 onClick = { viewModel.setDbSessionActive(!dbSessionActive) },
                 modifier = Modifier.testTag(if (dbSessionActive) "db_session_stop" else "db_session_start")
             ) { Text(if (dbSessionActive) "Stop" else "Start") }
@@ -255,12 +266,6 @@ fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}) {
                     DropdownMenuItem(text = { Text("Activity") }, onClick = { menuExpanded = false; onNavigate(2) })
                     DropdownMenuItem(text = { Text("Automation") }, onClick = { menuExpanded = false; onNavigate(3) })
                     DropdownMenuItem(text = { Text("Settings") }, onClick = { menuExpanded = false; onNavigate(4) })
-                    DropdownMenuItem(
-                        text = { Text("Activity summary") },
-                        onClick = { menuExpanded = false; if (dbSessionActive) { summaryOpen = true; viewModel.loadSummary(summaryPeriod) } },
-                        enabled = dbSessionActive,
-                        modifier = Modifier.testTag("activity_summary_button")
-                    )
                     DropdownMenuItem(
                         text = { Text("Clear conversation") },
                         onClick = { menuExpanded = false; viewModel.clearConversation() },
@@ -447,7 +452,7 @@ fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}) {
                 OutlinedTextField(
                     value = draft,
                     onValueChange = { if (it.length <= 4000) draft = it },
-                    modifier = Modifier.weight(1f).heightIn(min = 52.dp).testTag("chat_input"),
+                    modifier = Modifier.weight(1f).heightIn(min = 44.dp, max = 112.dp).testTag("chat_input"),
                     placeholder = { Text("Message PocketMind…", style = MaterialTheme.typography.bodyMedium) },
                     minLines = 1,
                     maxLines = 4,
@@ -455,12 +460,11 @@ fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}) {
                 )
                 if (selectedAttachment != null) TextButton(onClick = { selectedAttachment = null }) { Text("× " + selectedAttachment!!.displayName) }
                 if (sending) {
-                    Button(
+                    IconButton(
                         onClick = viewModel::stopGeneration,
-                        shape = RoundedCornerShape(16.dp),
-                        modifier = Modifier.heightIn(min = 54.dp).testTag("chat_stop")
-                    ) { Text("■ Stop", style = MaterialTheme.typography.labelLarge) }
-                } else Button(
+                        modifier = Modifier.size(44.dp).testTag("chat_stop").semantics { contentDescription = "Stop response" }
+                    ) { Text("■", style = MaterialTheme.typography.titleMedium) }
+                } else IconButton(
                     onClick = {
                         val text = draft.trim()
                         draft = ""
@@ -475,9 +479,8 @@ fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}) {
                         selectedAttachment = null
                     },
                     enabled = draft.isNotBlank() || selectedAttachment != null,
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier.heightIn(min = 54.dp).testTag("chat_send")
-                ) { Text("↑  Send", style = MaterialTheme.typography.labelLarge) }
+                    modifier = Modifier.size(44.dp).testTag("chat_send").semantics { contentDescription = "Send message" }
+                ) { Text("↑", style = MaterialTheme.typography.titleLarge) }
             }
         }
     }
