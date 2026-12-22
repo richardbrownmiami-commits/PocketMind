@@ -15,6 +15,7 @@ data class AutomationDraft(
     val prompt: String = "", val scheduleTime: String = "08:00",
     val daysOfWeek: List<Int> = listOf(1, 2, 3, 4, 5), val batteryBelowPercent: Int = 0,
     val enabled: Boolean = false, val sources: List<String> = listOf("SMS"),
+    val callTypes: List<String> = emptyList(), val senderNameFilter: String = "", val appFilter: String = "",
     val keywords: List<String> = emptyList(), val senderFilter: String = "", val contactFilter: String = "",
     val matchAll: Boolean = false, val excludedWords: List<String> = emptyList(),
     val actionTypes: List<String> = listOf("Alert"), val taskTitle: String = "", val taskDescription: String = "",
@@ -37,8 +38,8 @@ class AutomationCenterViewModel(application: Application) : AndroidViewModel(app
     val state = _state.asStateFlow()
 
     fun addManualAutomation(
-        title: String, sources: List<String>, keywords: List<String>, senderFilter: String,
-        contactFilter: String, matchAll: Boolean, excludedWords: List<String>, actionTypes: List<String>,
+        title: String, sources: List<String>, callTypes: List<String>, senderNameFilter: String,
+        appFilter: String, keywords: List<String>, senderFilter: String, contactFilter: String, matchAll: Boolean, excludedWords: List<String>, actionTypes: List<String>,
         taskTitle: String, taskDescription: String, priority: String, dueDate: String,
         reminderMinutesBefore: Int, alertTiming: String, autoCreate: Boolean, ignoreDuplicates: Boolean,
         pauseAfterMatch: Boolean, maxExecutions: Int
@@ -64,6 +65,7 @@ class AutomationCenterViewModel(application: Application) : AndroidViewModel(app
         val draft = AutomationDraft(
             id = System.currentTimeMillis(), title = cleanTitle, trigger = cleanSources.joinToString(", "),
             condition = conditionText, action = cleanActions.joinToString(", "), sources = cleanSources,
+            callTypes = callTypes.distinct(), senderNameFilter = senderNameFilter.trim(), appFilter = appFilter.trim(),
             keywords = cleanKeywords, senderFilter = senderFilter.trim(), contactFilter = contactFilter.trim(),
             matchAll = matchAll, excludedWords = cleanExcluded, actionTypes = cleanActions,
             taskTitle = taskTitle.trim().take(120), taskDescription = taskDescription.trim().take(1000),
@@ -86,7 +88,8 @@ class AutomationCenterViewModel(application: Application) : AndroidViewModel(app
                 item.optString("scheduleTime", "08:00"),
                 (0 until (item.optJSONArray("daysOfWeek") ?: JSONArray().put(1).put(2).put(3).put(4).put(5)).length()).map { i -> (item.optJSONArray("daysOfWeek") ?: JSONArray().put(1).put(2).put(3).put(4).put(5)).optInt(i) }.filter { it in 1..7 }.distinct(),
                 item.optInt("batteryBelowPercent", 0).coerceIn(0, 100), item.optBoolean("enabled", false),
-                stringList(item.optJSONArray("sources"), listOf("SMS")), stringList(item.optJSONArray("keywords")),
+                stringList(item.optJSONArray("sources"), listOf("SMS")), stringList(item.optJSONArray("callTypes")),
+                item.optString("senderNameFilter"), item.optString("appFilter"), stringList(item.optJSONArray("keywords")),
                 item.optString("senderFilter"), item.optString("contactFilter"), item.optBoolean("matchAll", false),
                 stringList(item.optJSONArray("excludedWords")), stringList(item.optJSONArray("actionTypes"), listOf("Alert")),
                 item.optString("taskTitle"), item.optString("taskDescription"), item.optString("priority", "Normal"),
@@ -107,8 +110,9 @@ class AutomationCenterViewModel(application: Application) : AndroidViewModel(app
                 .put("action", draft.action).put("prompt", draft.prompt)
                 .put("scheduleTime", draft.scheduleTime).put("daysOfWeek", JSONArray(draft.daysOfWeek))
                 .put("batteryBelowPercent", draft.batteryBelowPercent).put("enabled", draft.enabled)
-                .put("sources", JSONArray(draft.sources)).put("keywords", JSONArray(draft.keywords))
-                .put("senderFilter", draft.senderFilter).put("contactFilter", draft.contactFilter)
+                .put("sources", JSONArray(draft.sources)).put("callTypes", JSONArray(draft.callTypes))
+                .put("senderNameFilter", draft.senderNameFilter).put("appFilter", draft.appFilter)
+                .put("keywords", JSONArray(draft.keywords)).put("senderFilter", draft.senderFilter).put("contactFilter", draft.contactFilter)
                 .put("matchAll", draft.matchAll).put("excludedWords", JSONArray(draft.excludedWords))
                 .put("actionTypes", JSONArray(draft.actionTypes)).put("taskTitle", draft.taskTitle)
                 .put("taskDescription", draft.taskDescription).put("priority", draft.priority)

@@ -11,7 +11,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
-private val detectionSources = listOf("SMS", "App notifications", "Incoming calls", "Missed calls")
+private val detectionSources = listOf("SMS", "App notifications", "Calls")
+private val callTypeOptions = listOf("Incoming", "Missed", "Outgoing")
 private val automationActions = listOf("Create task", "Create reminder", "Send alert", "Morning briefing", "Evening briefing", "Save to history")
 
 @Composable
@@ -20,6 +21,9 @@ fun AutomationCenterScreen(viewModel: AutomationCenterViewModel) {
     LaunchedEffect(Unit) { viewModel.refreshHistory() }
     var name by remember { mutableStateOf("") }
     var selectedSources by remember { mutableStateOf(setOf("SMS")) }
+    var callTypes by remember { mutableStateOf(setOf("Incoming", "Missed")) }
+    var senderName by remember { mutableStateOf("") }
+    var appFilter by remember { mutableStateOf("") }
     var keywords by remember { mutableStateOf("") }
     var sender by remember { mutableStateOf("") }
     var contact by remember { mutableStateOf("") }
@@ -49,7 +53,8 @@ fun AutomationCenterScreen(viewModel: AutomationCenterViewModel) {
                 Text("1 · BASIC INFORMATION", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                 OutlinedTextField(name, { name = it.take(80) }, Modifier.fillMaxWidth().testTag("automation_name"),
                     label = { Text("Automation name") }, placeholder = { Text("Electricity bill alert") }, singleLine = true)
-                Text("2 · DETECTION SOURCE", fontWeight = FontWeight.SemiBold)
+                Text("2 · DETECTION SOURCES", fontWeight = FontWeight.SemiBold)
+                Text("Select any combination — SMS + notifications + calls can all be enabled together.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 detectionSources.forEach { source ->
                     Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                         Checkbox(source in selectedSources, { checked ->
@@ -58,6 +63,27 @@ fun AutomationCenterScreen(viewModel: AutomationCenterViewModel) {
                         Text(source)
                     }
                 }
+                if ("Calls" in selectedSources) {
+                    Text("CALL TYPE (OPTIONAL)", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                    callTypeOptions.forEach { type ->
+                        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            Checkbox(type in callTypes, { checked ->
+                                callTypes = if (checked) callTypes + type else callTypes - type
+                            })
+                            Text(type)
+                        }
+                    }
+                }
+                Text("SOURCE FILTERS (ALL OPTIONAL)", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                OutlinedTextField(senderName, { senderName = it.take(100) }, Modifier.fillMaxWidth(),
+                    label = { Text("Sender name") }, placeholder = { Text("Company or sender display name") }, singleLine = true)
+                OutlinedTextField(contact, { contact = it.take(100) }, Modifier.fillMaxWidth(),
+                    label = { Text("Contact name") }, placeholder = { Text("Match saved contact") }, singleLine = true)
+                OutlinedTextField(sender, { sender = it.take(100) }, Modifier.fillMaxWidth(),
+                    label = { Text("Phone number / sender address") }, singleLine = true)
+                OutlinedTextField(appFilter, { appFilter = it.take(160) }, Modifier.fillMaxWidth(),
+                    label = { Text("App name or package (notifications)") }, placeholder = { Text("Banking app or com.example.app") }, singleLine = true)
+
                 Text("3 · IF — CONDITIONS", fontWeight = FontWeight.SemiBold)
                 OutlinedTextField(keywords, { keywords = it.take(1000) }, Modifier.fillMaxWidth(),
                     label = { Text("Keywords or phrases") },
@@ -68,10 +94,6 @@ fun AutomationCenterScreen(viewModel: AutomationCenterViewModel) {
                     FilterChip(selected = !matchAll, onClick = { matchAll = false }, label = { Text("Match ANY") })
                     FilterChip(selected = matchAll, onClick = { matchAll = true }, label = { Text("Match ALL") })
                 }
-                OutlinedTextField(sender, { sender = it.take(100) }, Modifier.fillMaxWidth(),
-                    label = { Text("Sender phone number (optional)") }, singleLine = true)
-                OutlinedTextField(contact, { contact = it.take(100) }, Modifier.fillMaxWidth(),
-                    label = { Text("Contact name (optional)") }, singleLine = true)
                 OutlinedTextField(excluded, { excluded = it.take(500) }, Modifier.fillMaxWidth(),
                     label = { Text("Exclude words or phrases (optional)") }, placeholder = { Text("paid, cancelled, refunded") })
 
@@ -118,7 +140,8 @@ fun AutomationCenterScreen(viewModel: AutomationCenterViewModel) {
                     Modifier.fillMaxWidth(), label = { Text("Maximum executions (0 = unlimited)") }, singleLine = true)
                 Button(onClick = {
                     viewModel.addManualAutomation(
-                        title = name, sources = selectedSources.toList(), keywords = keywords.split(","),
+                        title = name, sources = selectedSources.toList(), callTypes = callTypes.toList(),
+                        senderNameFilter = senderName, appFilter = appFilter, keywords = keywords.split(","),
                         senderFilter = sender, contactFilter = contact, matchAll = matchAll,
                         excludedWords = excluded.split(","), actionTypes = actions.toList(), taskTitle = taskTitle,
                         taskDescription = taskDescription, priority = priority, dueDate = dueDate,
@@ -126,9 +149,9 @@ fun AutomationCenterScreen(viewModel: AutomationCenterViewModel) {
                         autoCreate = autoCreate, ignoreDuplicates = ignoreDuplicates,
                         pauseAfterMatch = pauseAfterMatch, maxExecutions = maxExecutions.toIntOrNull() ?: 0
                     )
-                    name = ""; keywords = ""; sender = ""; contact = ""; excluded = ""
+                    name = ""; keywords = ""; sender = ""; senderName = ""; appFilter = ""; contact = ""; excluded = ""
                     taskTitle = ""; taskDescription = ""; dueDate = ""; reminderMinutes = "0"
-                    selectedSources = setOf("SMS"); actions = setOf("Send alert")
+                    selectedSources = setOf("SMS"); callTypes = setOf("Incoming", "Missed"); actions = setOf("Send alert")
                     matchAll = false; priority = "Normal"; alertTiming = "Immediately"
                     autoCreate = false; ignoreDuplicates = true; pauseAfterMatch = false; maxExecutions = "0"
                 }, modifier = Modifier.fillMaxWidth().testTag("automation_save")) { Text("Save manual automation") }
@@ -148,7 +171,12 @@ fun AutomationCenterScreen(viewModel: AutomationCenterViewModel) {
                         Text(draft.title, Modifier.weight(1f), fontWeight = FontWeight.Bold)
                         Text("SAVED", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                     }
-                    RuleLine("SOURCE", draft.sources.joinToString(", "))
+                    RuleLine("SOURCES", draft.sources.joinToString(", "))
+                    if (draft.callTypes.isNotEmpty()) RuleLine("CALL TYPES", draft.callTypes.joinToString(", "))
+                    if (draft.senderNameFilter.isNotBlank()) RuleLine("SENDER NAME", draft.senderNameFilter)
+                    if (draft.contactFilter.isNotBlank()) RuleLine("CONTACT", draft.contactFilter)
+                    if (draft.senderFilter.isNotBlank()) RuleLine("NUMBER / ADDRESS", draft.senderFilter)
+                    if (draft.appFilter.isNotBlank()) RuleLine("APP", draft.appFilter)
                     RuleLine("MATCH", draft.condition)
                     RuleLine("ACTIONS", draft.actionTypes.joinToString(", "))
                     if (draft.taskTitle.isNotBlank()) RuleLine("TASK", draft.taskTitle)
