@@ -22,6 +22,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.width
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider
 import com.pocketmind.ui.ActivityScreen
@@ -68,7 +69,7 @@ class MainActivity : ComponentActivity() {
                 ModalNavigationDrawer(
                     drawerState = drawerState,
                     drawerContent = {
-                        ModalDrawerSheet {
+                        ModalDrawerSheet(modifier = Modifier.width(300.dp)) {
                             Text("PocketMind", style = androidx.compose.material3.MaterialTheme.typography.titleLarge, modifier = Modifier.padding(20.dp))
                             destinations.forEachIndexed { index, label ->
                                 NavigationDrawerItem(
