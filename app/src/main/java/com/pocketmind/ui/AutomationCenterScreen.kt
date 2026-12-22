@@ -84,7 +84,7 @@ import androidx.compose.ui.unit.dp
    "list"->{
     TextButton(onClick={page="home"}){Text("‹ Back")}
     Text("Automation List",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
-    Text("All: "+state.drafts.size+" · Active: "+state.drafts.count{it.enabled}+" · Paused: "+state.drafts.count{!it.enabled}")
+    Text("All: "+state.drafts.size+" · Active: "+state.drafts.count{it.enabled}+" · Paused: "+state.drafts.count{!it.enabled})
     if(state.drafts.isEmpty())Text("No automations saved yet.")
     state.drafts.forEach{d->Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp)){Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
      Text(d.title,fontWeight=FontWeight.Bold);Text(d.category+" · "+if(d.prompt.isNotBlank())"AI generated" else "Manual",color=MaterialTheme.colorScheme.primary)
