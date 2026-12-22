@@ -315,7 +315,7 @@ private fun StorageMetric(label: String, bytes: Long, detail: String) {
     }
 }
 
-private fun formatStorageSize(bytes: Long): String {
+internal fun formatStorageSize(bytes: Long): String {
     if (bytes < 1024L) return "$bytes B"
     val units = listOf("KB", "MB", "GB", "TB")
     var size = bytes.toDouble()

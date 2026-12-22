@@ -17,6 +17,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.ViewModelProvider
 import com.pocketmind.ui.ActivityScreen
+import com.pocketmind.ui.AutomationCenterScreen
 import com.pocketmind.ui.ChatScreen
 import com.pocketmind.ui.ChatViewModel
 import com.pocketmind.ui.InboxScreen
@@ -55,7 +56,7 @@ class MainActivity : ComponentActivity() {
                 Scaffold(
                     topBar = {
                         if (selectedTab != 0) PocketMindTopBar(
-                            title = when (selectedTab) { 4 -> "Set up PocketMind"; 5 -> "Manage saved items"; else -> listOf("Chat", "Inbox", "Activity", "Settings")[selectedTab] }
+                            title = when (selectedTab) { 5 -> "Set up PocketMind"; 6 -> "Manage saved items"; else -> listOf("Chat", "Inbox", "Activity", "Automation", "Settings")[selectedTab] }
                         )
                     },
                     bottomBar = {
@@ -68,10 +69,11 @@ class MainActivity : ComponentActivity() {
                     Box(Modifier.padding(innerPadding)) {
                         when (selectedTab) {
                             0 -> ChatScreen(chatViewModel, onNavigate = { selectedTab = it })
-                            1 -> InboxScreen(inboxViewModel, onFixPermissions = { selectedTab = 4 })
+                            1 -> InboxScreen(inboxViewModel, onFixPermissions = { selectedTab = 5 })
                             2 -> ActivityScreen()
-                            3 -> SettingsScreen(settingsViewModel, onOpenSetup = { selectedTab = 4 }, onOpenManagement = { selectedTab = 5 })
-                            5 -> ManagementScreen(managementViewModel, onBack = { selectedTab = 3 })
+                            3 -> AutomationCenterScreen()
+                            4 -> SettingsScreen(settingsViewModel, onOpenSetup = { selectedTab = 5 }, onOpenManagement = { selectedTab = 6 })
+                            6 -> ManagementScreen(managementViewModel, onBack = { selectedTab = 4 })
                             else -> SetupScreen(onContinue = { selectedTab = 0 }, refreshKey = resumeRefresh)
                         }
                     }
