@@ -245,7 +245,7 @@ fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}, onOpenD
                 }
             },
             actions = {
-                IconButton(onClick = { viewModel.setDbSessionActive(!dbSessionActive) }, modifier = Modifier.size(36.dp).testTag(if (dbSessionActive) "db_session_stop" else "db_session_start")) {
+                IconButton(onClick = {}, modifier = Modifier.size(36.dp).testTag(if (dbSessionActive) "db_session_active" else "db_session_stopped")) {
                     Text("▤", color = if (dbSessionActive) Color(0xFF00F0FF) else Color(0xFF71829D))
                 }
                 IconButton(onClick = { summaryOpen = true; viewModel.loadSummary(summaryPeriod) }, enabled = dbSessionActive, modifier = Modifier.size(36.dp).testTag("chat_db_summary")) {
