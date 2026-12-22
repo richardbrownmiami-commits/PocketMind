@@ -1,8 +1,6 @@
 package com.pocketmind.ui
-
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
-import androidx.lifecycle.viewModelScope
 import com.pocketmind.AutomationAlarmScheduler
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -11,172 +9,77 @@ import org.json.JSONObject
 import java.time.LocalTime
 
 data class AutomationDraft(
-    val id: Long, val title: String, val trigger: String, val condition: String, val action: String,
-    val prompt: String = "", val scheduleTime: String = "08:00",
-    val daysOfWeek: List<Int> = listOf(1, 2, 3, 4, 5), val batteryBelowPercent: Int = 0,
-    val enabled: Boolean = false, val sources: List<String> = listOf("SMS"),
-    val callTypes: List<String> = emptyList(), val senderNameFilter: String = "", val appFilter: String = "",
-    val keywords: List<String> = emptyList(), val senderFilter: String = "", val contactFilter: String = "",
-    val matchAll: Boolean = false, val excludedWords: List<String> = emptyList(),
-    val actionTypes: List<String> = listOf("Alert"), val taskTitle: String = "", val taskDescription: String = "",
-    val priority: String = "Normal", val dueDate: String = "", val reminderMinutesBefore: Int = 0,
-    val alertTiming: String = "Immediately", val autoCreate: Boolean = false,
-    val ignoreDuplicates: Boolean = true, val pauseAfterMatch: Boolean = false, val maxExecutions: Int = 0
+ val id:Long,val title:String,val trigger:String,val condition:String,val action:String,val prompt:String="",val scheduleTime:String="08:00",
+ val daysOfWeek:List<Int> = listOf(1,2,3,4,5),val batteryBelowPercent:Int=0,val enabled:Boolean=false,val sources:List<String> = listOf("SMS"),
+ val callTypes:List<String> = emptyList(),val senderNameFilter:String="",val appFilter:String="",val keywords:List<String> = emptyList(),
+ val senderFilter:String="",val contactFilter:String="",val matchAll:Boolean=false,val excludedWords:List<String> = emptyList(),
+ val actionTypes:List<String> = listOf("Alert"),val taskTitle:String="",val taskDescription:String="",val priority:String="Normal",
+ val dueDate:String="",val reminderMinutesBefore:Int=0,val alertTiming:String="Immediately",val autoCreate:Boolean=false,
+ val ignoreDuplicates:Boolean=true,val pauseAfterMatch:Boolean=false,val maxExecutions:Int=0,
+ val category:String="Alert",val scheduleMode:String="Daily",val focusDurationMinutes:Int=25
 )
+data class AutomationExecutionRecord(val id:Long,val title:String,val source:String,val result:String,val executedAt:Long)
+data class AutomationCenterState(val drafts:List<AutomationDraft> = emptyList(),val history:List<AutomationExecutionRecord> = emptyList(),val status:String="Choose a category to create an automation.")
 
-data class AutomationExecutionRecord(val id: Long, val title: String, val source: String, val result: String, val executedAt: Long)
-
-data class AutomationCenterState(
-    val drafts: List<AutomationDraft> = emptyList(),
-    val history: List<AutomationExecutionRecord> = emptyList(),
-    val status: String = "Create a manual rule by choosing its detection source, conditions and actions."
-)
-
-class AutomationCenterViewModel(application: Application) : AndroidViewModel(application) {
-    private val prefs = application.getSharedPreferences("pocketmind_automations", Application.MODE_PRIVATE)
-    private val _state = MutableStateFlow(AutomationCenterState(drafts = loadDrafts(), history = loadHistory()))
-    val state = _state.asStateFlow()
-
-    fun addManualAutomation(
-        title: String, sources: List<String>, callTypes: List<String>, senderNameFilter: String,
-        appFilter: String, keywords: List<String>, senderFilter: String, contactFilter: String, matchAll: Boolean, excludedWords: List<String>, actionTypes: List<String>,
-        taskTitle: String, taskDescription: String, priority: String, dueDate: String,
-        reminderMinutesBefore: Int, alertTiming: String, autoCreate: Boolean, ignoreDuplicates: Boolean,
-        pauseAfterMatch: Boolean, maxExecutions: Int
-    ) {
-        val cleanTitle = title.trim().take(80)
-        val cleanSources = sources.distinct()
-        val cleanKeywords = keywords.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
-        val cleanActions = actionTypes.distinct()
-        if (cleanTitle.isBlank()) { _state.value = _state.value.copy(status = "Enter an automation name."); return }
-        if (cleanSources.isEmpty()) { _state.value = _state.value.copy(status = "Select at least one detection source."); return }
-        if (cleanKeywords.isEmpty() && senderFilter.isBlank() && contactFilter.isBlank()) {
-            _state.value = _state.value.copy(status = "Add a keyword, sender number or contact filter."); return
-        }
-        if (cleanActions.isEmpty()) { _state.value = _state.value.copy(status = "Select at least one action."); return }
-        val cleanExcluded = excludedWords.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
-        val conditionText = buildList {
-            add(if (matchAll) "Match ALL" else "Match ANY")
-            if (cleanKeywords.isNotEmpty()) add("keywords: ${cleanKeywords.joinToString(", ")}")
-            if (senderFilter.isNotBlank()) add("sender: ${senderFilter.trim()}")
-            if (contactFilter.isNotBlank()) add("contact: ${contactFilter.trim()}")
-            if (cleanExcluded.isNotEmpty()) add("exclude: ${cleanExcluded.joinToString(", ")}")
-        }.joinToString(" · ")
-        val draft = AutomationDraft(
-            id = System.currentTimeMillis(), title = cleanTitle, trigger = cleanSources.joinToString(", "),
-            condition = conditionText, action = cleanActions.joinToString(", "), sources = cleanSources,
-            callTypes = callTypes.distinct(), senderNameFilter = senderNameFilter.trim(), appFilter = appFilter.trim(),
-            keywords = cleanKeywords, senderFilter = senderFilter.trim(), contactFilter = contactFilter.trim(),
-            matchAll = matchAll, excludedWords = cleanExcluded, actionTypes = cleanActions,
-            taskTitle = taskTitle.trim().take(120), taskDescription = taskDescription.trim().take(1000),
-            priority = priority, dueDate = dueDate.trim().take(40),
-            reminderMinutesBefore = reminderMinutesBefore.coerceIn(0, 10080), alertTiming = alertTiming,
-            autoCreate = autoCreate, ignoreDuplicates = ignoreDuplicates, pauseAfterMatch = pauseAfterMatch,
-            maxExecutions = maxExecutions.coerceIn(0, 10000)
-        )
-        val updated = listOf(draft) + _state.value.drafts
-        saveDrafts(updated)
-        _state.value = _state.value.copy(drafts = updated, status = "Manual automation rule saved on this device.")
-    }
-
-    private fun loadDrafts(): List<AutomationDraft> = runCatching {
-        val array = JSONArray(prefs.getString("drafts", "[]"))
-        (0 until array.length()).mapNotNull { index ->
-            val item = array.optJSONObject(index) ?: return@mapNotNull null
-            AutomationDraft(item.optLong("id"), item.optString("title"), item.optString("trigger"),
-                item.optString("condition"), item.optString("action"), item.optString("prompt"),
-                item.optString("scheduleTime", "08:00"),
-                (0 until (item.optJSONArray("daysOfWeek") ?: JSONArray().put(1).put(2).put(3).put(4).put(5)).length()).map { i -> (item.optJSONArray("daysOfWeek") ?: JSONArray().put(1).put(2).put(3).put(4).put(5)).optInt(i) }.filter { it in 1..7 }.distinct(),
-                item.optInt("batteryBelowPercent", 0).coerceIn(0, 100), item.optBoolean("enabled", false),
-                stringList(item.optJSONArray("sources"), listOf("SMS")), stringList(item.optJSONArray("callTypes")),
-                item.optString("senderNameFilter"), item.optString("appFilter"), stringList(item.optJSONArray("keywords")),
-                item.optString("senderFilter"), item.optString("contactFilter"), item.optBoolean("matchAll", false),
-                stringList(item.optJSONArray("excludedWords")), stringList(item.optJSONArray("actionTypes"), listOf("Alert")),
-                item.optString("taskTitle"), item.optString("taskDescription"), item.optString("priority", "Normal"),
-                item.optString("dueDate"), item.optInt("reminderMinutesBefore", 0), item.optString("alertTiming", "Immediately"),
-                item.optBoolean("autoCreate", false), item.optBoolean("ignoreDuplicates", true),
-                item.optBoolean("pauseAfterMatch", false), item.optInt("maxExecutions", 0))
-        }
-    }.getOrDefault(emptyList())
-
-    private fun stringList(array: JSONArray?, fallback: List<String> = emptyList()): List<String> =
-        array?.let { values -> (0 until values.length()).map { values.optString(it) }.filter { it.isNotBlank() } } ?: fallback
-
-    private fun saveDrafts(drafts: List<AutomationDraft>) {
-        val array = JSONArray()
-        drafts.take(50).forEach { draft ->
-            array.put(JSONObject().put("id", draft.id).put("title", draft.title)
-                .put("trigger", draft.trigger).put("condition", draft.condition)
-                .put("action", draft.action).put("prompt", draft.prompt)
-                .put("scheduleTime", draft.scheduleTime).put("daysOfWeek", JSONArray(draft.daysOfWeek))
-                .put("batteryBelowPercent", draft.batteryBelowPercent).put("enabled", draft.enabled)
-                .put("sources", JSONArray(draft.sources)).put("callTypes", JSONArray(draft.callTypes))
-                .put("senderNameFilter", draft.senderNameFilter).put("appFilter", draft.appFilter)
-                .put("keywords", JSONArray(draft.keywords)).put("senderFilter", draft.senderFilter).put("contactFilter", draft.contactFilter)
-                .put("matchAll", draft.matchAll).put("excludedWords", JSONArray(draft.excludedWords))
-                .put("actionTypes", JSONArray(draft.actionTypes)).put("taskTitle", draft.taskTitle)
-                .put("taskDescription", draft.taskDescription).put("priority", draft.priority)
-                .put("dueDate", draft.dueDate).put("reminderMinutesBefore", draft.reminderMinutesBefore)
-                .put("alertTiming", draft.alertTiming).put("autoCreate", draft.autoCreate)
-                .put("ignoreDuplicates", draft.ignoreDuplicates).put("pauseAfterMatch", draft.pauseAfterMatch)
-                .put("maxExecutions", draft.maxExecutions))
-        }
-        prefs.edit().putString("drafts", array.toString()).apply()
-    }
-
-    private fun loadHistory(): List<AutomationExecutionRecord> = runCatching {
-        val array = JSONArray(prefs.getString("history", "[]"))
-        (0 until array.length()).mapNotNull { index ->
-            val item = array.optJSONObject(index) ?: return@mapNotNull null
-            AutomationExecutionRecord(item.optLong("id"), item.optString("title"), item.optString("source"),
-                item.optString("result"), item.optLong("executedAt"))
-        }
-    }.getOrDefault(emptyList())
-
-    fun refreshHistory() {
-        _state.value = _state.value.copy(history = loadHistory())
-    }
-
-    fun runNow(id: Long) {
-        val result = AutomationAlarmScheduler.executeNow(getApplication(), id)
-        _state.value = _state.value.copy(status = result, history = loadHistory())
-    }
-
-    fun updateSchedule(id: Long, time: String? = null, days: List<Int>? = null, batteryBelowPercent: Int? = null) {
-        val updated = _state.value.drafts.map { draft ->
-            if (draft.id != id) draft else draft.copy(
-                scheduleTime = (time ?: draft.scheduleTime).take(5),
-                daysOfWeek = (days ?: draft.daysOfWeek).filter { it in 1..7 }.distinct().sorted(),
-                batteryBelowPercent = (batteryBelowPercent ?: draft.batteryBelowPercent).coerceIn(0, 100)
-            )
-        }
-        saveDrafts(updated)
-        _state.value = _state.value.copy(drafts = updated, status = "Schedule settings saved on this device.")
-        updated.firstOrNull { it.id == id && it.enabled }?.let { AutomationAlarmScheduler.scheduleNext(getApplication(), it) }
-    }
-
-    fun setDayEnabled(id: Long, day: Int) {
-        val draft = _state.value.drafts.firstOrNull { it.id == id } ?: return
-        updateSchedule(id, days = if (day in draft.daysOfWeek) draft.daysOfWeek - day else draft.daysOfWeek + day)
-    }
-
-    fun setDraftEnabled(id: Long, enabled: Boolean) {
-        val draft = _state.value.drafts.firstOrNull { it.id == id } ?: return
-        if (enabled && (runCatching { LocalTime.parse(draft.scheduleTime) }.isFailure || draft.daysOfWeek.isEmpty())) {
-            _state.value = _state.value.copy(status = "Choose a valid time and at least one day before activating.")
-            return
-        }
-        val updated = _state.value.drafts.map { if (it.id == id) it.copy(enabled = enabled) else it }
-        saveDrafts(updated)
-        _state.value = _state.value.copy(drafts = updated, status = if (enabled) "Offline schedule activated." else "Automation paused.")
-        val changed = updated.firstOrNull { it.id == id } ?: return
-        if (enabled) AutomationAlarmScheduler.scheduleNext(getApplication(), changed) else AutomationAlarmScheduler.cancel(getApplication(), id)
-    }
-
-    fun deleteDraft(id: Long) {
-        AutomationAlarmScheduler.cancel(getApplication(), id)
-        val drafts = _state.value.drafts.filterNot { it.id == id }
-        saveDrafts(drafts)
-        _state.value = _state.value.copy(drafts = drafts, status = "Automation draft deleted.")
-    }
+class AutomationCenterViewModel(application:Application):AndroidViewModel(application){
+ private val prefs=application.getSharedPreferences("pocketmind_automations",Application.MODE_PRIVATE)
+ private val _state=MutableStateFlow(AutomationCenterState(drafts=loadDrafts(),history=loadHistory()))
+ val state=_state.asStateFlow()
+ fun addManualAutomation(title:String,sources:List<String>,callTypes:List<String>,senderNameFilter:String,appFilter:String,keywords:List<String>,
+ senderFilter:String,contactFilter:String,matchAll:Boolean,excludedWords:List<String>,actionTypes:List<String>,taskTitle:String,taskDescription:String,
+ priority:String,dueDate:String,reminderMinutesBefore:Int,alertTiming:String,autoCreate:Boolean,ignoreDuplicates:Boolean,pauseAfterMatch:Boolean,maxExecutions:Int,
+ category:String="Alert",scheduleMode:String="Daily",scheduleTime:String="08:00",daysOfWeek:List<Int> = listOf(1,2,3,4,5),focusDurationMinutes:Int=25,editId:Long?=null){
+  val t=title.trim().take(80);val src=sources.distinct();val keys=keywords.map{it.trim()}.filter{it.isNotEmpty()}.distinct();val acts=actionTypes.distinct()
+  fun fail(s:String){_state.value=_state.value.copy(status=s)}
+  if(t.isBlank())return fail("Enter an automation name.")
+  if(src.isEmpty())return fail("Select at least one source.")
+  if(keys.isEmpty()&&senderFilter.isBlank()&&contactFilter.isBlank()&&senderNameFilter.isBlank()&&appFilter.isBlank())return fail("Add a keyword or source filter.")
+  if(category !in listOf("Reminder","Alert","Focus","Task","Briefing"))return fail("Choose a category.")
+  if(category in listOf("Reminder","Task")&&taskTitle.isBlank())return fail("Enter a ${category.lowercase()} title.")
+  if(category=="Focus"&&focusDurationMinutes !in 1..1440)return fail("Focus duration must be 1–1440 minutes.")
+  if(scheduleMode!="On match"&&runCatching{LocalTime.parse(scheduleTime)}.isFailure)return fail("Enter a valid schedule time.")
+  if(acts.isEmpty())return fail("Choose an action.")
+  val exclude=excludedWords.map{it.trim()}.filter{it.isNotEmpty()}.distinct()
+  val condition=buildList{add(if(matchAll)"Match ALL" else "Match ANY");if(keys.isNotEmpty())add("keywords: ${keys.joinToString(", ")}");if(senderFilter.isNotBlank())add("number: ${senderFilter.trim()}");if(contactFilter.isNotBlank())add("contact: ${contactFilter.trim()}");if(senderNameFilter.isNotBlank())add("sender: ${senderNameFilter.trim()}");if(appFilter.isNotBlank())add("app: ${appFilter.trim()}");if(exclude.isNotEmpty())add("exclude: ${exclude.joinToString(", ")}")}.joinToString(" · ")
+  val old=editId?.let{id->_state.value.drafts.firstOrNull{it.id==id}}
+  val d=AutomationDraft(old?.id?:System.currentTimeMillis(),t,src.joinToString(", "),condition,acts.joinToString(", "),old?.prompt.orEmpty(),scheduleTime,daysOfWeek,
+   old?.batteryBelowPercent?:0,old?.enabled?:false,src,callTypes.distinct(),senderNameFilter.trim(),appFilter.trim(),keys,senderFilter.trim(),contactFilter.trim(),
+   matchAll,exclude,acts,taskTitle.trim().take(120),taskDescription.trim().take(1000),priority,dueDate.trim().take(40),reminderMinutesBefore.coerceIn(0,10080),
+   alertTiming,autoCreate,ignoreDuplicates,pauseAfterMatch,maxExecutions.coerceIn(0,10000),category,scheduleMode,focusDurationMinutes.coerceIn(1,1440))
+  val next=if(old==null)listOf(d)+_state.value.drafts else _state.value.drafts.map{if(it.id==editId)d else it}
+  saveDrafts(next);_state.value=_state.value.copy(drafts=next,status=if(old==null)"Saved as paused. Activate it from Automation List when ready." else "Automation updated.")
+ }
+ private fun loadDrafts():List<AutomationDraft> = runCatching{
+  val a=JSONArray(prefs.getString("drafts","[]"));(0 until a.length()).mapNotNull{i->val o=a.optJSONObject(i)?:return@mapNotNull null
+   val days=o.optJSONArray("daysOfWeek")?:JSONArray().put(1).put(2).put(3).put(4).put(5)
+   fun list(k:String,fb:List<String> = emptyList()):List<String>{val x=o.optJSONArray(k)?:return fb;return (0 until x.length()).map{x.optString(it)}.filter{it.isNotBlank()}}
+   AutomationDraft(o.optLong("id"),o.optString("title"),o.optString("trigger"),o.optString("condition"),o.optString("action"),o.optString("prompt"),
+    o.optString("scheduleTime","08:00"),(0 until days.length()).map{days.optInt(it)}.filter{it in 1..7},o.optInt("batteryBelowPercent"),o.optBoolean("enabled"),
+    list("sources",listOf("SMS")),list("callTypes"),o.optString("senderNameFilter"),o.optString("appFilter"),list("keywords"),o.optString("senderFilter"),o.optString("contactFilter"),
+    o.optBoolean("matchAll"),list("excludedWords"),list("actionTypes",listOf("Alert")),o.optString("taskTitle"),o.optString("taskDescription"),o.optString("priority","Normal"),
+    o.optString("dueDate"),o.optInt("reminderMinutesBefore"),o.optString("alertTiming","Immediately"),o.optBoolean("autoCreate"),o.optBoolean("ignoreDuplicates",true),
+    o.optBoolean("pauseAfterMatch"),o.optInt("maxExecutions"),o.optString("category","Alert"),o.optString("scheduleMode","Daily"),o.optInt("focusDurationMinutes",25))
+  }
+ }.getOrDefault(emptyList())
+ private fun saveDrafts(ds:List<AutomationDraft>){val a=JSONArray();ds.take(50).forEach{d->a.put(JSONObject().put("id",d.id).put("title",d.title).put("trigger",d.trigger)
+  .put("condition",d.condition).put("action",d.action).put("prompt",d.prompt).put("scheduleTime",d.scheduleTime).put("daysOfWeek",JSONArray(d.daysOfWeek))
+  .put("batteryBelowPercent",d.batteryBelowPercent).put("enabled",d.enabled).put("sources",JSONArray(d.sources)).put("callTypes",JSONArray(d.callTypes))
+  .put("senderNameFilter",d.senderNameFilter).put("appFilter",d.appFilter).put("keywords",JSONArray(d.keywords)).put("senderFilter",d.senderFilter).put("contactFilter",d.contactFilter)
+  .put("matchAll",d.matchAll).put("excludedWords",JSONArray(d.excludedWords)).put("actionTypes",JSONArray(d.actionTypes)).put("taskTitle",d.taskTitle)
+  .put("taskDescription",d.taskDescription).put("priority",d.priority).put("dueDate",d.dueDate).put("reminderMinutesBefore",d.reminderMinutesBefore)
+  .put("alertTiming",d.alertTiming).put("autoCreate",d.autoCreate).put("ignoreDuplicates",d.ignoreDuplicates).put("pauseAfterMatch",d.pauseAfterMatch)
+  .put("maxExecutions",d.maxExecutions).put("category",d.category).put("scheduleMode",d.scheduleMode).put("focusDurationMinutes",d.focusDurationMinutes))}
+  prefs.edit().putString("drafts",a.toString()).apply()
+ }
+ private fun loadHistory():List<AutomationExecutionRecord> = runCatching{val a=JSONArray(prefs.getString("history","[]"));(0 until a.length()).mapNotNull{i->a.optJSONObject(i)?.let{o->AutomationExecutionRecord(o.optLong("id"),o.optString("title"),o.optString("source"),o.optString("result"),o.optLong("executedAt"))}}}.getOrDefault(emptyList())
+ fun refreshHistory(){_state.value=_state.value.copy(history=loadHistory())}
+ fun testDraft(id:Long){val d=_state.value.drafts.firstOrNull{it.id==id}?:return;_state.value=_state.value.copy(status="TEST PREVIEW: "+d.category+" · "+d.title+" · "+d.sources.joinToString()+" · no action executed.") }
+ fun runNow(id:Long){testDraft(id)}
+ fun setDraftEnabled(id:Long,enabled:Boolean){val d=_state.value.drafts.firstOrNull{it.id==id}?:return
+  if(enabled && d.prompt.isBlank()){_state.value=_state.value.copy(status="Manual rule saved. Activation is unavailable until source matching and actions are connected.");return}
+  if(enabled&&(runCatching{LocalTime.parse(d.scheduleTime)}.isFailure||d.daysOfWeek.isEmpty())){_state.value=_state.value.copy(status="Choose a valid time and at least one day.");return}
+  val next=_state.value.drafts.map{if(it.id==id)it.copy(enabled=enabled)else it};saveDrafts(next);_state.value=_state.value.copy(drafts=next,status=if(enabled)"Schedule activated." else "Automation paused.")
+  val changed=next.firstOrNull{it.id==id}?:return;if(enabled)AutomationAlarmScheduler.scheduleNext(getApplication(),changed)else AutomationAlarmScheduler.cancel(getApplication(),id)
+ }
+ fun deleteDraft(id:Long){AutomationAlarmScheduler.cancel(getApplication(),id);val next=_state.value.drafts.filterNot{it.id==id};saveDrafts(next);_state.value=_state.value.copy(drafts=next,status="Automation deleted.")}
 }
