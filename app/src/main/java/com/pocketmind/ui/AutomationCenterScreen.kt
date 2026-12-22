@@ -28,7 +28,7 @@ import androidx.compose.ui.unit.dp
  Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp).testTag("automation_center"),verticalArrangement=Arrangement.spacedBy(12.dp)){
   Text("Automation Center",style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold)
   when(page){
-   "home"->{Text("Create and manage personal automations.");Card(onClick={clearAndOpen@{clear();page="create"}},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(20.dp)){Column(Modifier.padding(18.dp)){Text("Manual Automation",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold);Text("Choose Reminder, Alert, Focus, Task or Briefing.")}}
+   "home"->{Text("Create and manage personal automations.");Card(onClick={clear();page="create"},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(20.dp)){Column(Modifier.padding(18.dp)){Text("Manual Automation",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold);Text("Choose Reminder, Alert, Focus, Task or Briefing.")}}
     Card(onClick={page="list"},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(20.dp)){Column(Modifier.padding(18.dp)){Text("Automation List",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold);Text("Edit, test, pause and delete saved automations.")}}
     Text("Total: "+state.drafts.size+"   Active: "+state.drafts.count{it.enabled}+"   Paused: "+state.drafts.count{!it.enabled},color=MaterialTheme.colorScheme.primary)
     Text("Saved rules are local. Automatic source detection and action execution are not connected yet.",style=MaterialTheme.typography.bodySmall)
