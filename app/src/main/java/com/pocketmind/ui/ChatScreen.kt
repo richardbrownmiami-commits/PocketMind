@@ -219,59 +219,70 @@ fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}, onOpenD
             )
         }
         Column(Modifier.fillMaxSize()) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
-            IconButton(onClick = onOpenDrawer, modifier = Modifier.testTag("hamburger_menu")) {
-                Text("☰", style = MaterialTheme.typography.titleLarge)
-            }
-            Image(
-                painter = painterResource(R.drawable.mei_mei_portrait),
-                contentDescription = "Mei Mei",
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.size(42.dp).clip(CircleShape)
-            )
-            Column(Modifier.weight(1f)) {
-                Text("PocketMind", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-                Text("Private assistant", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Surface(
-                color = if (dbSessionActive) Color(0xFF123D35) else Color(0xFF421F2B),
-                shape = RoundedCornerShape(50),
-                modifier = Modifier.testTag(if (dbSessionActive) "db_session_active" else "db_session_stopped")
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Text(
-                    if (dbSessionActive) "● DB ON" else "● DB OFF",
-                    color = if (dbSessionActive) Color(0xFF70E5C2) else Color(0xFFFF8C9B),
-                    style = MaterialTheme.typography.labelSmall,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                IconButton(onClick = onOpenDrawer, modifier = Modifier.size(44.dp).testTag("hamburger_menu")) {
+                    Text("☰", style = MaterialTheme.typography.titleLarge)
+                }
+                Image(
+                    painter = painterResource(R.drawable.mei_mei_portrait),
+                    contentDescription = "Mei Mei",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.size(38.dp).clip(CircleShape)
                 )
-            }
-            TextButton(
-                onClick = { summaryOpen = true; viewModel.loadSummary(summaryPeriod) },
-                enabled = dbSessionActive,
-                modifier = Modifier.testTag("chat_db_summary")
-            ) { Text("Summary", style = MaterialTheme.typography.labelSmall) }
-            TextButton(
-                onClick = { viewModel.setDbSessionActive(!dbSessionActive) },
-                modifier = Modifier.testTag(if (dbSessionActive) "db_session_stop" else "db_session_start")
-            ) { Text(if (dbSessionActive) "Stop" else "Start") }
-            Box {
+                Column(Modifier.weight(1f)) {
+                    Text("PocketMind", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                    Text("Private assistant", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 TextButton(onClick = { searchOpen = !searchOpen }, modifier = Modifier.testTag("chat_search_toggle")) { Text("⌕") }
-            TextButton(onClick = { menuExpanded = true }, modifier = Modifier.testTag("chat_menu")) { Text("⋮") }
-                DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
-                    DropdownMenuItem(text = { Text("Inbox") }, onClick = { menuExpanded = false; onNavigate(1) })
-                    DropdownMenuItem(text = { Text("Activity") }, onClick = { menuExpanded = false; onNavigate(2) })
-                    DropdownMenuItem(text = { Text("Automation") }, onClick = { menuExpanded = false; onNavigate(3) })
-                    DropdownMenuItem(text = { Text("Settings") }, onClick = { menuExpanded = false; onNavigate(4) })
-                    DropdownMenuItem(
-                        text = { Text("Clear conversation") },
-                        onClick = { menuExpanded = false; viewModel.clearConversation() },
-                        modifier = Modifier.testTag("chat_clear")
+                Box {
+                    TextButton(onClick = { menuExpanded = true }, modifier = Modifier.testTag("chat_menu")) { Text("⋮") }
+                    DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                        DropdownMenuItem(text = { Text("Inbox") }, onClick = { menuExpanded = false; onNavigate(1) })
+                        DropdownMenuItem(text = { Text("Activity") }, onClick = { menuExpanded = false; onNavigate(2) })
+                        DropdownMenuItem(text = { Text("Automation") }, onClick = { menuExpanded = false; onNavigate(3) })
+                        DropdownMenuItem(text = { Text("Settings") }, onClick = { menuExpanded = false; onNavigate(4) })
+                        DropdownMenuItem(
+                            text = { Text("Clear conversation") },
+                            onClick = { menuExpanded = false; viewModel.clearConversation() },
+                            modifier = Modifier.testTag("chat_clear")
+                        )
+                    }
+                }
+            }
+            Row(
+                Modifier.fillMaxWidth().padding(start = 48.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Surface(
+                    color = if (dbSessionActive) Color(0xFF123D35) else Color(0xFF421F2B),
+                    shape = RoundedCornerShape(50),
+                    modifier = Modifier.testTag(if (dbSessionActive) "db_session_active" else "db_session_stopped")
+                ) {
+                    Text(
+                        if (dbSessionActive) "● DB ON" else "● DB OFF",
+                        color = if (dbSessionActive) Color(0xFF70E5C2) else Color(0xFFFF8C9B),
+                        style = MaterialTheme.typography.labelSmall,
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp)
                     )
                 }
+                TextButton(
+                    onClick = { summaryOpen = true; viewModel.loadSummary(summaryPeriod) },
+                    enabled = dbSessionActive,
+                    modifier = Modifier.testTag("chat_db_summary")
+                ) { Text("Summary", style = MaterialTheme.typography.labelSmall) }
+                TextButton(
+                    onClick = { viewModel.setDbSessionActive(!dbSessionActive) },
+                    modifier = Modifier.testTag(if (dbSessionActive) "db_session_stop" else "db_session_start")
+                ) { Text(if (dbSessionActive) "Stop" else "Start") }
             }
         }
         AnimatedVisibility(visible = searchOpen, enter = fadeIn(), exit = fadeOut()) {
