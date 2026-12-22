@@ -250,7 +250,8 @@ fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}) {
                 DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
                     DropdownMenuItem(text = { Text("Inbox") }, onClick = { menuExpanded = false; onNavigate(1) })
                     DropdownMenuItem(text = { Text("Activity") }, onClick = { menuExpanded = false; onNavigate(2) })
-                    DropdownMenuItem(text = { Text("Settings") }, onClick = { menuExpanded = false; onNavigate(3) })
+                    DropdownMenuItem(text = { Text("Automation") }, onClick = { menuExpanded = false; onNavigate(3) })
+                    DropdownMenuItem(text = { Text("Settings") }, onClick = { menuExpanded = false; onNavigate(4) })
                     DropdownMenuItem(
                         text = { Text("Activity summary") },
                         onClick = { menuExpanded = false; if (dbSessionActive) { summaryOpen = true; viewModel.loadSummary(summaryPeriod) } },

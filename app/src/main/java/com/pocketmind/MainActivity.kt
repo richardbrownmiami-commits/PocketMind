@@ -51,8 +51,8 @@ class MainActivity : ComponentActivity() {
         }
         setContent {
             PocketMindTheme {
-                // Tab 4 is a saveable setup destination; normal navigation remains tabs 0..3.
-                var selectedTab by rememberSaveable { mutableIntStateOf(if (hasProviderKey) 0 else 4) }
+                // Tabs 0..4 are the main destinations; setup and management use 5 and 6.
+                var selectedTab by rememberSaveable { mutableIntStateOf(if (hasProviderKey) 0 else 5) }
                 Scaffold(
                     topBar = {
                         if (selectedTab != 0) PocketMindTopBar(
