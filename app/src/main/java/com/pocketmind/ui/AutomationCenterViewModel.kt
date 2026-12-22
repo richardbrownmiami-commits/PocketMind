@@ -3,6 +3,7 @@ package com.pocketmind.ui
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.pocketmind.AutomationAlarmScheduler
 import com.pocketmind.EncryptedProviderKeyStore
 import com.pocketmind.ProviderClient
 import com.pocketmind.ProviderConfig
@@ -15,6 +16,7 @@ import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import org.json.JSONArray
 import org.json.JSONObject
+import java.time.LocalTime
 
 data class AutomationDraft(
     val id: Long,
@@ -22,7 +24,11 @@ data class AutomationDraft(
     val trigger: String,
     val condition: String,
     val action: String,
-    val prompt: String
+    val prompt: String,
+    val scheduleTime: String = "08:00",
+    val daysOfWeek: List<Int> = listOf(1, 2, 3, 4, 5),
+    val batteryBelowPercent: Int = 0,
+    val enabled: Boolean = false
 )
 
 data class AutomationCenterState(
@@ -105,7 +111,10 @@ class AutomationCenterViewModel(application: Application) : AndroidViewModel(app
         (0 until array.length()).mapNotNull { index ->
             val item = array.optJSONObject(index) ?: return@mapNotNull null
             AutomationDraft(item.optLong("id"), item.optString("title"), item.optString("trigger"),
-                item.optString("condition"), item.optString("action"), item.optString("prompt"))
+                item.optString("condition"), item.optString("action"), item.optString("prompt"),
+                item.optString("scheduleTime", "08:00"),
+                (0 until (item.optJSONArray("daysOfWeek") ?: JSONArray().put(1).put(2).put(3).put(4).put(5)).length()).map { i -> (item.optJSONArray("daysOfWeek") ?: JSONArray().put(1).put(2).put(3).put(4).put(5)).optInt(i) }.filter { it in 1..7 }.distinct(),
+                item.optInt("batteryBelowPercent", 0).coerceIn(0, 100), item.optBoolean("enabled", false))
         }
     }.getOrDefault(emptyList())
 
@@ -114,12 +123,46 @@ class AutomationCenterViewModel(application: Application) : AndroidViewModel(app
         drafts.take(50).forEach { draft ->
             array.put(JSONObject().put("id", draft.id).put("title", draft.title)
                 .put("trigger", draft.trigger).put("condition", draft.condition)
-                .put("action", draft.action).put("prompt", draft.prompt))
+                .put("action", draft.action).put("prompt", draft.prompt)
+                .put("scheduleTime", draft.scheduleTime).put("daysOfWeek", JSONArray(draft.daysOfWeek))
+                .put("batteryBelowPercent", draft.batteryBelowPercent).put("enabled", draft.enabled))
         }
         prefs.edit().putString("drafts", array.toString()).apply()
     }
 
+    fun updateSchedule(id: Long, time: String? = null, days: List<Int>? = null, batteryBelowPercent: Int? = null) {
+        val updated = _state.value.drafts.map { draft ->
+            if (draft.id != id) draft else draft.copy(
+                scheduleTime = (time ?: draft.scheduleTime).take(5),
+                daysOfWeek = (days ?: draft.daysOfWeek).filter { it in 1..7 }.distinct().sorted(),
+                batteryBelowPercent = (batteryBelowPercent ?: draft.batteryBelowPercent).coerceIn(0, 100)
+            )
+        }
+        saveDrafts(updated)
+        _state.value = _state.value.copy(drafts = updated, status = "Schedule settings saved on this device.")
+        updated.firstOrNull { it.id == id && it.enabled }?.let { AutomationAlarmScheduler.scheduleNext(getApplication(), it) }
+    }
+
+    fun setDayEnabled(id: Long, day: Int) {
+        val draft = _state.value.drafts.firstOrNull { it.id == id } ?: return
+        updateSchedule(id, days = if (day in draft.daysOfWeek) draft.daysOfWeek - day else draft.daysOfWeek + day)
+    }
+
+    fun setDraftEnabled(id: Long, enabled: Boolean) {
+        val draft = _state.value.drafts.firstOrNull { it.id == id } ?: return
+        if (enabled && (runCatching { LocalTime.parse(draft.scheduleTime) }.isFailure || draft.daysOfWeek.isEmpty())) {
+            _state.value = _state.value.copy(status = "Choose a valid time and at least one day before activating.")
+            return
+        }
+        val updated = _state.value.drafts.map { if (it.id == id) it.copy(enabled = enabled) else it }
+        saveDrafts(updated)
+        _state.value = _state.value.copy(drafts = updated, status = if (enabled) "Offline schedule activated." else "Automation paused.")
+        val changed = updated.firstOrNull { it.id == id } ?: return
+        if (enabled) AutomationAlarmScheduler.scheduleNext(getApplication(), changed) else AutomationAlarmScheduler.cancel(getApplication(), id)
+    }
+
     fun deleteDraft(id: Long) {
+        AutomationAlarmScheduler.cancel(getApplication(), id)
         val drafts = _state.value.drafts.filterNot { it.id == id }
         saveDrafts(drafts)
         _state.value = _state.value.copy(drafts = drafts, status = "Automation draft deleted.")
