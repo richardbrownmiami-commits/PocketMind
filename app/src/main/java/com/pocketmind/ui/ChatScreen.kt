@@ -158,6 +158,8 @@ fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}) {
     var selectedAttachment by remember { mutableStateOf<ChatAttachment?>(null) }
     var ttsEngine by remember { mutableStateOf<TextToSpeech?>(null) }
     var menuExpanded by remember { mutableStateOf(false) }
+    var searchOpen by remember { mutableStateOf(false) }
+    var attachmentMenuExpanded by remember { mutableStateOf(false) }
     val dbSessionActive by viewModel.dbSessionActive.collectAsState()
     val summary by viewModel.summary.collectAsState()
     val summaryLoading by viewModel.summaryLoading.collectAsState()
@@ -246,7 +248,8 @@ fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}) {
                 modifier = Modifier.testTag(if (dbSessionActive) "db_session_stop" else "db_session_start")
             ) { Text(if (dbSessionActive) "Stop" else "Start") }
             Box {
-                TextButton(onClick = { menuExpanded = true }, modifier = Modifier.testTag("chat_menu")) { Text("⋮") }
+                TextButton(onClick = { searchOpen = !searchOpen }, modifier = Modifier.testTag("chat_search_toggle")) { Text("⌕") }
+            TextButton(onClick = { menuExpanded = true }, modifier = Modifier.testTag("chat_menu")) { Text("⋮") }
                 DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
                     DropdownMenuItem(text = { Text("Inbox") }, onClick = { menuExpanded = false; onNavigate(1) })
                     DropdownMenuItem(text = { Text("Activity") }, onClick = { menuExpanded = false; onNavigate(2) })
@@ -266,11 +269,15 @@ fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}) {
                 }
             }
         }
-        OutlinedTextField(
-            value = searchQuery, onValueChange = { searchQuery = it },
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).testTag("chat_search"),
-            placeholder = { Text("Search this conversation…") }, singleLine = true
-        )
+        AnimatedVisibility(visible = searchOpen, enter = fadeIn(), exit = fadeOut()) {
+            OutlinedTextField(
+                value = searchQuery, onValueChange = { searchQuery = it },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 3.dp)
+                    .heightIn(min = 48.dp).testTag("chat_search"),
+                placeholder = { Text("Search messages", style = MaterialTheme.typography.bodyMedium) },
+                singleLine = true
+            )
+        }
         if (messages.isEmpty()) {
             Column(
                 Modifier.weight(1f).fillMaxWidth().padding(24.dp),
@@ -346,19 +353,28 @@ fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}) {
                                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f),
                                     modifier = Modifier.align(if (isUser) Alignment.End else Alignment.Start)
                                 )
-                                Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    TextButton(onClick = { clipboard.setText(AnnotatedString(message.content)) }) { Text("Copy") }
-                                    if (!isUser) TextButton(onClick = { ttsEngine?.speak(message.content, TextToSpeech.QUEUE_FLUSH, null, "pm_message_" + message.id) }) { Text("Read aloud") }
-                                    TextButton(onClick = {
-                                        val sendIntent = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, message.content)
-                                        context.startActivity(Intent.createChooser(sendIntent, "Share message"))
-                                    }) { Text("Share") }
-                                    if (isUser) TextButton(onClick = { editingMessageId = message.id; editingText = message.content }) { Text("Edit") }
-                                    TextButton(onClick = {
-                                        val key = message.id.toString()
-                                        pinnedIds = if (key in pinnedIds) pinnedIds - key else pinnedIds + key
-                                        context.getSharedPreferences("chat_ui", android.content.Context.MODE_PRIVATE).edit().putStringSet("pinned_ids", pinnedIds).apply()
-                                    }) { Text(if (message.id.toString() in pinnedIds) "Unpin" else "Pin") }
+                                var actionsExpanded by remember(message.id) { mutableStateOf(false) }
+                                Box {
+                                    TextButton(
+                                        onClick = { actionsExpanded = true },
+                                        modifier = Modifier.testTag("message_actions_${message.id}")
+                                    ) { Text("•••  Actions", style = MaterialTheme.typography.labelMedium) }
+                                    DropdownMenu(expanded = actionsExpanded, onDismissRequest = { actionsExpanded = false }) {
+                                        DropdownMenuItem(text = { Text("Copy") }, onClick = { actionsExpanded = false; clipboard.setText(AnnotatedString(message.content)) })
+                                        if (!isUser) DropdownMenuItem(text = { Text("Read aloud") }, onClick = { actionsExpanded = false; ttsEngine?.speak(message.content, TextToSpeech.QUEUE_FLUSH, null, "pm_message_" + message.id) })
+                                        DropdownMenuItem(text = { Text("Share") }, onClick = {
+                                            actionsExpanded = false
+                                            val sendIntent = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, message.content)
+                                            context.startActivity(Intent.createChooser(sendIntent, "Share message"))
+                                        })
+                                        if (isUser) DropdownMenuItem(text = { Text("Edit") }, onClick = { actionsExpanded = false; editingMessageId = message.id; editingText = message.content })
+                                        DropdownMenuItem(text = { Text(if (message.id.toString() in pinnedIds) "Unpin" else "Pin") }, onClick = {
+                                            actionsExpanded = false
+                                            val key = message.id.toString()
+                                            pinnedIds = if (key in pinnedIds) pinnedIds - key else pinnedIds + key
+                                            context.getSharedPreferences("chat_ui", android.content.Context.MODE_PRIVATE).edit().putStringSet("pinned_ids", pinnedIds).apply()
+                                        })
+                                    }
                                 }
                                 if (message.id.toString() in pinnedIds) Text("📌 Pinned", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
                                 if (!isUser && dbSessionActive && message.id == importantButtonMessageId &&
@@ -412,21 +428,29 @@ fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}) {
                 verticalAlignment = Alignment.Bottom,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
-                    TextButton(onClick = { imagePicker.launch("image/*") }, enabled = !sending) { Text("Image") }
-                    TextButton(onClick = { filePicker.launch(arrayOf("text/plain", "text/markdown", "application/json")) }, enabled = !sending) { Text("File") }
-                    TextButton(onClick = {
-                        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                        runCatching { speechLauncher.launch(intent) }
-                    }, enabled = !sending) { Text("Voice") }
+                Box {
+                    TextButton(
+                        onClick = { attachmentMenuExpanded = true },
+                        enabled = !sending,
+                        modifier = Modifier.testTag("chat_attachment_menu")
+                    ) { Text("＋", style = MaterialTheme.typography.titleLarge) }
+                    DropdownMenu(expanded = attachmentMenuExpanded, onDismissRequest = { attachmentMenuExpanded = false }) {
+                        DropdownMenuItem(text = { Text("Image") }, onClick = { attachmentMenuExpanded = false; imagePicker.launch("image/*") })
+                        DropdownMenuItem(text = { Text("File") }, onClick = { attachmentMenuExpanded = false; filePicker.launch(arrayOf("text/plain", "text/markdown", "application/json")) })
+                        DropdownMenuItem(text = { Text("Voice") }, onClick = {
+                            attachmentMenuExpanded = false
+                            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                            runCatching { speechLauncher.launch(intent) }
+                        })
+                    }
                 }
                 OutlinedTextField(
                     value = draft,
                     onValueChange = { if (it.length <= 4000) draft = it },
-                    modifier = Modifier.weight(1f).testTag("chat_input"),
-                    placeholder = { Text("Message PocketMind…") },
+                    modifier = Modifier.weight(1f).heightIn(min = 52.dp).testTag("chat_input"),
+                    placeholder = { Text("Message PocketMind…", style = MaterialTheme.typography.bodyMedium) },
                     minLines = 1,
-                    maxLines = 5,
+                    maxLines = 4,
                     enabled = !sending
                 )
                 if (selectedAttachment != null) TextButton(onClick = { selectedAttachment = null }) { Text("× " + selectedAttachment!!.displayName) }
