@@ -4,113 +4,77 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.pocketmind.AutomationAlarmScheduler
-import com.pocketmind.EncryptedProviderKeyStore
-import com.pocketmind.ProviderClient
-import com.pocketmind.ProviderConfig
-import com.pocketmind.ProviderKind
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.LocalTime
 
 data class AutomationDraft(
-    val id: Long,
-    val title: String,
-    val trigger: String,
-    val condition: String,
-    val action: String,
-    val prompt: String,
-    val scheduleTime: String = "08:00",
-    val daysOfWeek: List<Int> = listOf(1, 2, 3, 4, 5),
-    val batteryBelowPercent: Int = 0,
-    val enabled: Boolean = false
+    val id: Long, val title: String, val trigger: String, val condition: String, val action: String,
+    val prompt: String = "", val scheduleTime: String = "08:00",
+    val daysOfWeek: List<Int> = listOf(1, 2, 3, 4, 5), val batteryBelowPercent: Int = 0,
+    val enabled: Boolean = false, val sources: List<String> = listOf("SMS"),
+    val keywords: List<String> = emptyList(), val senderFilter: String = "", val contactFilter: String = "",
+    val matchAll: Boolean = false, val excludedWords: List<String> = emptyList(),
+    val actionTypes: List<String> = listOf("Alert"), val taskTitle: String = "", val taskDescription: String = "",
+    val priority: String = "Normal", val dueDate: String = "", val reminderMinutesBefore: Int = 0,
+    val alertTiming: String = "Immediately", val autoCreate: Boolean = false,
+    val ignoreDuplicates: Boolean = true, val pauseAfterMatch: Boolean = false, val maxExecutions: Int = 0
 )
 
 data class AutomationExecutionRecord(val id: Long, val title: String, val source: String, val result: String, val executedAt: Long)
 
 data class AutomationCenterState(
-    val prompt: String = "",
     val drafts: List<AutomationDraft> = emptyList(),
     val history: List<AutomationExecutionRecord> = emptyList(),
-    val busy: Boolean = false,
-    val status: String = "Describe a task in your own words. AI will turn it into an automation draft."
+    val status: String = "Create a manual rule by choosing its detection source, conditions and actions."
 )
 
 class AutomationCenterViewModel(application: Application) : AndroidViewModel(application) {
     private val prefs = application.getSharedPreferences("pocketmind_automations", Application.MODE_PRIVATE)
-    private val settings = application.getSharedPreferences("agent_settings", Application.MODE_PRIVATE)
-    private val keyStore = EncryptedProviderKeyStore(application.applicationContext)
-    private val provider = ProviderClient(OkHttpClient())
     private val _state = MutableStateFlow(AutomationCenterState(drafts = loadDrafts(), history = loadHistory()))
     val state = _state.asStateFlow()
 
-    fun setPrompt(value: String) { _state.value = _state.value.copy(prompt = value.take(2000)) }
-
-    fun generateDraft() {
-        val prompt = _state.value.prompt.trim()
-        if (prompt.length < 8) {
-            _state.value = _state.value.copy(status = "Describe what should trigger the automation and what PocketMind should do.")
-            return
+    fun addManualAutomation(
+        title: String, sources: List<String>, keywords: List<String>, senderFilter: String,
+        contactFilter: String, matchAll: Boolean, excludedWords: List<String>, actionTypes: List<String>,
+        taskTitle: String, taskDescription: String, priority: String, dueDate: String,
+        reminderMinutesBefore: Int, alertTiming: String, autoCreate: Boolean, ignoreDuplicates: Boolean,
+        pauseAfterMatch: Boolean, maxExecutions: Int
+    ) {
+        val cleanTitle = title.trim().take(80)
+        val cleanSources = sources.distinct()
+        val cleanKeywords = keywords.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        val cleanActions = actionTypes.distinct()
+        if (cleanTitle.isBlank()) { _state.value = _state.value.copy(status = "Enter an automation name."); return }
+        if (cleanSources.isEmpty()) { _state.value = _state.value.copy(status = "Select at least one detection source."); return }
+        if (cleanKeywords.isEmpty() && senderFilter.isBlank() && contactFilter.isBlank()) {
+            _state.value = _state.value.copy(status = "Add a keyword, sender number or contact filter."); return
         }
-        if (_state.value.busy) return
-        viewModelScope.launch {
-            _state.value = _state.value.copy(busy = true, status = "AI is designing your automation…")
-            try {
-                val kind = runCatching {
-                    ProviderKind.valueOf(settings.getString("provider", "OPENROUTER")!!)
-                }.getOrDefault(ProviderKind.OPENROUTER)
-                val keyName = when (kind) {
-                    ProviderKind.GEMINI -> "gemini"
-                    ProviderKind.GROQ -> "groq"
-                    ProviderKind.OPENROUTER -> "openrouter"
-                    ProviderKind.OPENAI -> "openai"
-                    ProviderKind.CUSTOM -> "custom"
-                }
-                val key = keyStore.read(keyName) ?: keyStore.read("primary").orEmpty()
-                val model = settings.getString("model", "").orEmpty().ifBlank {
-                    when (kind) {
-                        ProviderKind.GEMINI -> "gemini-2.0-flash"
-                        ProviderKind.GROQ -> "llama-3.3-70b-versatile"
-                        ProviderKind.OPENROUTER -> "meta-llama/llama-3.3-70b-instruct:free"
-                        ProviderKind.OPENAI -> "gpt-4o-mini"
-                        ProviderKind.CUSTOM -> ""
-                    }
-                }
-                val baseUrl = settings.getString("base_url", kind.endpoint).orEmpty().ifBlank { kind.endpoint }
-                val config = ProviderConfig(kind, baseUrl, model, key).validated()
-                val messages = JSONArray()
-                    .put(JSONObject().put("role", "system").put("content",
-                        "Convert the user's idea into a PocketMind automation that this app can actually execute. Return ONLY valid JSON with keys title, trigger, condition, action, scheduleTime, daysOfWeek, batteryBelowPercent, notificationMessage. The ONLY supported action is a local notification: notificationMessage must be a concise reminder describing the requested task, not a claim that PocketMind completed it. Do not invent unsupported actions such as reading tasks, generating summaries, sending messages, making calls, deleting data, or spending money. scheduleTime must be HH:mm 24-hour format; if unspecified use 08:00. daysOfWeek must be an array of Java day numbers Monday=1 through Sunday=7; if unspecified use weekdays [1,2,3,4,5]. batteryBelowPercent must be an integer 0 through 100; use 0 when no battery condition is requested. condition must describe only the supported battery threshold or say Always. Do not claim the automation is running."))
-                    .put(JSONObject().put("role", "user").put("content", prompt))
-                val reply = withContext(Dispatchers.IO) { provider.complete(config, messages) }
-                val raw = reply.content.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
-                val json = JSONObject(raw)
-                val draft = AutomationDraft(
-                    id = System.currentTimeMillis(),
-                    title = json.optString("title").ifBlank { "New automation" }.take(80),
-                    trigger = json.optString("trigger").ifBlank { "Not specified" }.take(240),
-                    condition = json.optString("condition").ifBlank { "No condition specified" }.take(240),
-                    action = json.optString("notificationMessage").ifBlank { json.optString("action") }.ifBlank { "Your scheduled reminder is due." }.take(400),
-                    prompt = prompt,
-                    scheduleTime = runCatching { LocalTime.parse(json.optString("scheduleTime", "08:00")) }.getOrDefault(LocalTime.of(8, 0)).toString(),
-                    daysOfWeek = (json.optJSONArray("daysOfWeek")?.let { days -> (0 until days.length()).map { i -> days.optInt(i) } }
-                        ?: listOf(1, 2, 3, 4, 5)).filter { it in 1..7 }.distinct().ifEmpty { listOf(1, 2, 3, 4, 5) },
-                    batteryBelowPercent = json.optInt("batteryBelowPercent", 0).coerceIn(0, 100)
-                )
-                val drafts = listOf(draft) + _state.value.drafts
-                saveDrafts(drafts)
-                _state.value = _state.value.copy(drafts = drafts, busy = false,
-                    status = "AI created a draft. Review it before any scheduling or actions are enabled.")
-            } catch (error: Exception) {
-                _state.value = _state.value.copy(busy = false,
-                    status = "Could not create an AI draft: ${error.message ?: error.javaClass.simpleName}. Check your AI provider settings.")
-            }
-        }
+        if (cleanActions.isEmpty()) { _state.value = _state.value.copy(status = "Select at least one action."); return }
+        val cleanExcluded = excludedWords.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        val conditionText = buildList {
+            add(if (matchAll) "Match ALL" else "Match ANY")
+            if (cleanKeywords.isNotEmpty()) add("keywords: ${cleanKeywords.joinToString(", ")}")
+            if (senderFilter.isNotBlank()) add("sender: ${senderFilter.trim()}")
+            if (contactFilter.isNotBlank()) add("contact: ${contactFilter.trim()}")
+            if (cleanExcluded.isNotEmpty()) add("exclude: ${cleanExcluded.joinToString(", ")}")
+        }.joinToString(" · ")
+        val draft = AutomationDraft(
+            id = System.currentTimeMillis(), title = cleanTitle, trigger = cleanSources.joinToString(", "),
+            condition = conditionText, action = cleanActions.joinToString(", "), sources = cleanSources,
+            keywords = cleanKeywords, senderFilter = senderFilter.trim(), contactFilter = contactFilter.trim(),
+            matchAll = matchAll, excludedWords = cleanExcluded, actionTypes = cleanActions,
+            taskTitle = taskTitle.trim().take(120), taskDescription = taskDescription.trim().take(1000),
+            priority = priority, dueDate = dueDate.trim().take(40),
+            reminderMinutesBefore = reminderMinutesBefore.coerceIn(0, 10080), alertTiming = alertTiming,
+            autoCreate = autoCreate, ignoreDuplicates = ignoreDuplicates, pauseAfterMatch = pauseAfterMatch,
+            maxExecutions = maxExecutions.coerceIn(0, 10000)
+        )
+        val updated = listOf(draft) + _state.value.drafts
+        saveDrafts(updated)
+        _state.value = _state.value.copy(drafts = updated, status = "Manual automation rule saved on this device.")
     }
 
     private fun loadDrafts(): List<AutomationDraft> = runCatching {
@@ -121,9 +85,19 @@ class AutomationCenterViewModel(application: Application) : AndroidViewModel(app
                 item.optString("condition"), item.optString("action"), item.optString("prompt"),
                 item.optString("scheduleTime", "08:00"),
                 (0 until (item.optJSONArray("daysOfWeek") ?: JSONArray().put(1).put(2).put(3).put(4).put(5)).length()).map { i -> (item.optJSONArray("daysOfWeek") ?: JSONArray().put(1).put(2).put(3).put(4).put(5)).optInt(i) }.filter { it in 1..7 }.distinct(),
-                item.optInt("batteryBelowPercent", 0).coerceIn(0, 100), item.optBoolean("enabled", false))
+                item.optInt("batteryBelowPercent", 0).coerceIn(0, 100), item.optBoolean("enabled", false),
+                stringList(item.optJSONArray("sources"), listOf("SMS")), stringList(item.optJSONArray("keywords")),
+                item.optString("senderFilter"), item.optString("contactFilter"), item.optBoolean("matchAll", false),
+                stringList(item.optJSONArray("excludedWords")), stringList(item.optJSONArray("actionTypes"), listOf("Alert")),
+                item.optString("taskTitle"), item.optString("taskDescription"), item.optString("priority", "Normal"),
+                item.optString("dueDate"), item.optInt("reminderMinutesBefore", 0), item.optString("alertTiming", "Immediately"),
+                item.optBoolean("autoCreate", false), item.optBoolean("ignoreDuplicates", true),
+                item.optBoolean("pauseAfterMatch", false), item.optInt("maxExecutions", 0))
         }
     }.getOrDefault(emptyList())
+
+    private fun stringList(array: JSONArray?, fallback: List<String> = emptyList()): List<String> =
+        array?.let { values -> (0 until values.length()).map { values.optString(it) }.filter { it.isNotBlank() } } ?: fallback
 
     private fun saveDrafts(drafts: List<AutomationDraft>) {
         val array = JSONArray()
@@ -132,7 +106,16 @@ class AutomationCenterViewModel(application: Application) : AndroidViewModel(app
                 .put("trigger", draft.trigger).put("condition", draft.condition)
                 .put("action", draft.action).put("prompt", draft.prompt)
                 .put("scheduleTime", draft.scheduleTime).put("daysOfWeek", JSONArray(draft.daysOfWeek))
-                .put("batteryBelowPercent", draft.batteryBelowPercent).put("enabled", draft.enabled))
+                .put("batteryBelowPercent", draft.batteryBelowPercent).put("enabled", draft.enabled)
+                .put("sources", JSONArray(draft.sources)).put("keywords", JSONArray(draft.keywords))
+                .put("senderFilter", draft.senderFilter).put("contactFilter", draft.contactFilter)
+                .put("matchAll", draft.matchAll).put("excludedWords", JSONArray(draft.excludedWords))
+                .put("actionTypes", JSONArray(draft.actionTypes)).put("taskTitle", draft.taskTitle)
+                .put("taskDescription", draft.taskDescription).put("priority", draft.priority)
+                .put("dueDate", draft.dueDate).put("reminderMinutesBefore", draft.reminderMinutesBefore)
+                .put("alertTiming", draft.alertTiming).put("autoCreate", draft.autoCreate)
+                .put("ignoreDuplicates", draft.ignoreDuplicates).put("pauseAfterMatch", draft.pauseAfterMatch)
+                .put("maxExecutions", draft.maxExecutions))
         }
         prefs.edit().putString("drafts", array.toString()).apply()
     }
