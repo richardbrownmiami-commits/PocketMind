@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -113,7 +114,7 @@ private fun ActivityTimelineItem(entry: ToolLogEntity) {
                 if (entry.succeeded) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.error,
                 CircleShape
             ))
-            Box(Modifier.padding(top = 5.dp).widthCompat(1.dp).height(62.dp).background(MaterialTheme.colorScheme.outlineVariant))
+            Box(Modifier.padding(top = 5.dp).width(1.dp).height(62.dp).background(MaterialTheme.colorScheme.outlineVariant))
         }
         Surface(
             modifier = Modifier.weight(1f),
@@ -137,5 +138,3 @@ private fun ActivityTimelineItem(entry: ToolLogEntity) {
         }
     }
 }
-
-private fun Modifier.widthCompat(width: Int): Modifier = this.then(Modifier.size(width.dp, 1.dp))
