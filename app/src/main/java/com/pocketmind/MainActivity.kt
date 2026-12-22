@@ -58,7 +58,7 @@ class MainActivity : ComponentActivity() {
                 Scaffold(
                     topBar = {
                         if (selectedTab != 0) PocketMindTopBar(
-                            title = when (selectedTab) { 5 -> "Set up PocketMind"; 6 -> "Manage saved items"; else -> listOf("Chat", "Inbox", "Activity", "Automation", "Settings")[selectedTab] }
+                            title = when (selectedTab) { 5 -> "Set up PocketMind"; 6 -> "Manage saved items"; else -> listOf("Chat", "Inbox", "Activity", "Agents", "Settings")[selectedTab] }
                         )
                     },
                     bottomBar = {
