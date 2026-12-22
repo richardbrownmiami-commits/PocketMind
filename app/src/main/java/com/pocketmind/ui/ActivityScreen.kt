@@ -67,10 +67,12 @@ fun ActivityScreen() {
         }
         if (entries != null) {
             item {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    ActivityMetric("RECENT RUNS", entries!!.size.toString(), Modifier.weight(1f))
-                    ActivityMetric("COMPLETED", completed.toString(), Modifier.weight(1f))
-                    ActivityMetric("NEEDS ATTENTION", issues.toString(), Modifier.weight(1f))
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ActivityMetric("RECENT RUNS", entries!!.size.toString(), Modifier.weight(1f))
+                        ActivityMetric("COMPLETED", completed.toString(), Modifier.weight(1f))
+                    }
+                    ActivityMetric("NEEDS ATTENTION", issues.toString(), Modifier.fillMaxWidth())
                 }
             }
         }

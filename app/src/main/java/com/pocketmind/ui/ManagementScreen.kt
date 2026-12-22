@@ -16,6 +16,8 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -35,6 +37,7 @@ import java.util.Date
 fun ManagementScreen(viewModel: ManagementViewModel, onBack: () -> Unit) {
     val state by viewModel.state.collectAsState()
     var confirmClear by remember { mutableStateOf(false) }
+    var selectedSection by remember { mutableStateOf(0) }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)
             .testTag("management_screen"),
@@ -46,26 +49,43 @@ fun ManagementScreen(viewModel: ManagementViewModel, onBack: () -> Unit) {
         }
         Text("Manage reminders, alarms and memories stored locally on this device.")
         Card(Modifier.fillMaxWidth()) { Text(state.status, modifier = Modifier.padding(14.dp).testTag("management_status"), style = MaterialTheme.typography.bodyMedium) }
-        Divider()
-        Text("Reminders (${state.reminders.size})", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
-        if (state.reminders.isEmpty()) EmptySection("No reminders saved.")
-        state.reminders.forEach { item -> ReminderRow(item, viewModel) }
-        Divider()
-        Text("Alarms and timers (${state.alarms.size})", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
-        if (state.alarms.isEmpty()) EmptySection("No alarms or timers saved.")
-        state.alarms.forEach { item -> AlarmRow(item, viewModel) }
-        Divider()
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("Saved memories (${state.memories.size})", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
-            if (state.memories.isNotEmpty()) {
-                TextButton(onClick = { confirmClear = true }, modifier = Modifier.testTag("management_clear_memories")) {
-                    Text("Clear all")
-                }
+        TabRow(selectedTabIndex = selectedSection, modifier = Modifier.fillMaxWidth().testTag("management_sections")) {
+            listOf("Reminders", "Alarms", "Memories").forEachIndexed { index, label ->
+                Tab(selected = selectedSection == index, onClick = { selectedSection = index },
+                    text = { Text(label + " · " + when (index) { 0 -> state.reminders.size; 1 -> state.alarms.size; else -> state.memories.size }) },
+                    modifier = Modifier.testTag("management_section_$index"))
             }
         }
-        Text("These are facts the assistant has stored for future conversations.")
-        if (state.memories.isEmpty()) EmptySection("No saved memories.")
-        state.memories.forEach { item -> MemoryRow(item, viewModel) }
+        when (selectedSection) {
+            0 -> {
+                Text("Things you asked PocketMind to remind you about.", style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (state.reminders.isEmpty()) EmptySection("No reminders saved.")
+                state.reminders.forEach { item -> ReminderRow(item, viewModel) }
+            }
+            1 -> {
+                Text("Scheduled alarms and timers on this device.", style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (state.alarms.isEmpty()) EmptySection("No alarms or timers saved.")
+                state.alarms.forEach { item -> AlarmRow(item, viewModel) }
+            }
+            else -> {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Saved memories", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
+                        Text("Facts PocketMind can use in future conversations.", style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    if (state.memories.isNotEmpty()) {
+                        TextButton(onClick = { confirmClear = true }, modifier = Modifier.testTag("management_clear_memories")) {
+                            Text("Clear all")
+                        }
+                    }
+                }
+                if (state.memories.isEmpty()) EmptySection("No saved memories.")
+                state.memories.forEach { item -> MemoryRow(item, viewModel) }
+            }
+        }
     }
     if (confirmClear) {
         AlertDialog(

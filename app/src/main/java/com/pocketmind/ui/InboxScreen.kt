@@ -47,6 +47,7 @@ fun InboxScreen(viewModel: InboxViewModel, onFixPermissions: () -> Unit) {
     val state by viewModel.state.collectAsState()
     val context = LocalContext.current
     var selectedTab by remember { mutableStateOf(0) }
+    var showDeviceDetails by remember { mutableStateOf(false) }
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp).testTag("inbox_screen"),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item { Text("Inbox", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 16.dp)) }
@@ -55,27 +56,39 @@ fun InboxScreen(viewModel: InboxViewModel, onFixPermissions: () -> Unit) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("DEVICE STATUS", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                     Text("Device sync status", style = MaterialTheme.typography.titleLarge)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        StatusDot("SMS", state.readSms && state.receiveSms)
-                        StatusDot("Calls", state.readCalls)
-                        StatusDot("Contacts", state.readContacts)
-                        StatusDot("Notification access", state.notificationAccess)
-                    }
-                    Text("Stored on this device", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         CountPill("Alerts", state.notificationCount, Modifier.weight(1f))
                         CountPill("SMS", state.smsCount, Modifier.weight(1f))
                         CountPill("Calls", state.callCount, Modifier.weight(1f))
                     }
-                    val last = state.lastSync
-                    val lastText = when {
-                        last == null -> "Never imported"
-                        last.errors.isNotEmpty() -> "Last import error: " + last.errors.joinToString("; ")
-                        else -> "Last import: " + DateUtils.getRelativeTimeSpanString(last.finishedAt, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS) +
-                            ", ${last.smsImported} SMS, ${last.callsImported} calls"
+                    Text("Stored privately on this device", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    TextButton(onClick = { showDeviceDetails = !showDeviceDetails }, modifier = Modifier.testTag("inbox_device_details")) {
+                        Text(if (showDeviceDetails) "Hide device details" else "View device details")
                     }
-                    Text(lastText, color = if (last?.errors?.isNotEmpty() == true) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.testTag("inbox_last_import"))
+                    if (showDeviceDetails) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                StatusDot("SMS", state.readSms && state.receiveSms)
+                                StatusDot("Calls", state.readCalls)
+                            }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                StatusDot("Contacts", state.readContacts)
+                                StatusDot("Notification access", state.notificationAccess)
+                            }
+                            val last = state.lastSync
+                            val lastText = when {
+                                last == null -> "Never imported"
+                                last.errors.isNotEmpty() -> "Last import error: " + last.errors.joinToString("; ")
+                                else -> "Last import: " + DateUtils.getRelativeTimeSpanString(last.finishedAt, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS) +
+                                    ", ${last.smsImported} SMS, ${last.callsImported} calls"
+                            }
+                            Text(lastText, color = if (last?.errors?.isNotEmpty() == true) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.testTag("inbox_last_import"))
+                            OutlinedButton(onClick = { copyDiagnostics(context, state) }, modifier = Modifier.testTag("inbox_copy_diagnostics")) {
+                                Text("Copy diagnostics")
+                            }
+                        }
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = viewModel::importNow, enabled = !state.syncing, modifier = Modifier.testTag("inbox_import_now")) { Text("Import now") }
                         OutlinedButton(onClick = onFixPermissions, modifier = Modifier.testTag("inbox_fix_permissions")) { Text("Fix permissions") }
@@ -86,7 +99,6 @@ fun InboxScreen(viewModel: InboxViewModel, onFixPermissions: () -> Unit) {
                             Text("Importing device activity…", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
                         }
                     }
-                    OutlinedButton(onClick = { copyDiagnostics(context, state) }, modifier = Modifier.testTag("inbox_copy_diagnostics")) { Text("Copy diagnostics") }
                 }
             }
         }

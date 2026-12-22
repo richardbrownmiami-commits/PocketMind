@@ -53,8 +53,25 @@ import androidx.compose.ui.unit.dp
     Surface(onClick={page="list"},modifier=Modifier.fillMaxWidth(),color=MaterialTheme.colorScheme.surface,shape=RoundedCornerShape(18.dp)){
      Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
       Text("YOUR AUTOMATIONS",style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.primary,fontWeight=FontWeight.Bold)
-      Text("Manage rules",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold)
+      Text("Manage rules · ${state.drafts.size}",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold)
       Text("Review conditions, test, pause or remove saved rules.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+     }
+    }
+    if(state.drafts.any{it.enabled}){
+     Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+      Text("ACTIVE RULES",style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.primary,fontWeight=FontWeight.Bold)
+      state.drafts.filter{it.enabled}.take(3).forEach{draft->
+       Surface(Modifier.fillMaxWidth(),color=MaterialTheme.colorScheme.surface,shape=RoundedCornerShape(14.dp)){
+        Row(Modifier.padding(horizontal=14.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+         Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)){
+          Text(draft.title,style=MaterialTheme.typography.titleSmall,fontWeight=FontWeight.SemiBold)
+          Text(draft.category+" · "+draft.sources.joinToString(),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+         }
+         Switch(checked=draft.enabled,onCheckedChange={viewModel.setDraftEnabled(draft.id,it)})
+        }
+       }
+      }
+      if(state.drafts.count{it.enabled}>3) TextButton(onClick={page="list"}){Text("View all active rules")}
      }
     }
     Surface(Modifier.fillMaxWidth(),color=MaterialTheme.colorScheme.surfaceVariant.copy(alpha=0.55f),shape=RoundedCornerShape(14.dp)){

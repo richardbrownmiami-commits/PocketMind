@@ -22,7 +22,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider
 import com.pocketmind.ui.ActivityScreen
@@ -65,11 +65,11 @@ class MainActivity : ComponentActivity() {
                 var selectedTab by rememberSaveable { mutableIntStateOf(if (hasProviderKey) 0 else 5) }
                 val drawerState = rememberDrawerState(DrawerValue.Closed)
                 val scope = rememberCoroutineScope()
-                val destinations = listOf("Chat", "Inbox", "Activity", "Agents", "Settings")
+                val destinations = listOf("Chat", "Inbox", "Activity", "Agents", "Settings", "Setup", "Saved items")
                 ModalNavigationDrawer(
                     drawerState = drawerState,
                     drawerContent = {
-                        ModalDrawerSheet(modifier = Modifier.width(300.dp)) {
+                        ModalDrawerSheet(modifier = Modifier.fillMaxWidth(0.88f).widthIn(max = 340.dp)) {
                             Text("PocketMind", style = androidx.compose.material3.MaterialTheme.typography.titleLarge, modifier = Modifier.padding(20.dp))
                             destinations.forEachIndexed { index, label ->
                                 NavigationDrawerItem(
@@ -88,7 +88,7 @@ class MainActivity : ComponentActivity() {
                 Scaffold(
                     topBar = {
                         if (selectedTab != 0) PocketMindTopBar(
-                            title = when (selectedTab) { 5 -> "Set up PocketMind"; 6 -> "Manage saved items"; else -> destinations[selectedTab] },
+                            title = when (selectedTab) { 5 -> "Set up PocketMind"; 6 -> "Saved items"; else -> destinations[selectedTab] },
                             onMenuClick = { scope.launch { drawerState.open() } }
                         )
                     }
