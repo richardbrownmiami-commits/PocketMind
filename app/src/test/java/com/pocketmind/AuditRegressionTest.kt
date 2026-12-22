@@ -47,13 +47,16 @@ class AuditRegressionTest {
     }
 
     @Test fun nativeClockAlarmIntentsUseStablePocketMindIdentifier() {
-        val triggerAt = Instant.parse("2026-12-22T09:15:00Z").toEpochMilli()
+        // Clock intents use the device's local timezone. Build a near-future local
+        // time so this regression test is stable on runners in any timezone.
+        val target = java.time.ZonedDateTime.now(java.time.ZoneId.systemDefault()).plusMinutes(5)
+        val triggerAt = target.toInstant().toEpochMilli()
         val create = ReminderAlarmScheduler.buildClockAlarmIntent(42L, triggerAt, "Morning alarm")
         assertNotNull(create)
         assertEquals(android.provider.AlarmClock.ACTION_SET_ALARM, create!!.action)
         assertEquals("Morning alarm [PocketMind:42]", create.getStringExtra(android.provider.AlarmClock.EXTRA_MESSAGE))
-        assertEquals(9, create.getIntExtra(android.provider.AlarmClock.EXTRA_HOUR, -1))
-        assertEquals(15, create.getIntExtra(android.provider.AlarmClock.EXTRA_MINUTES, -1))
+        assertEquals(target.hour, create.getIntExtra(android.provider.AlarmClock.EXTRA_HOUR, -1))
+        assertEquals(target.minute, create.getIntExtra(android.provider.AlarmClock.EXTRA_MINUTES, -1))
 
         val dismiss = ReminderAlarmScheduler.buildDismissClockAlarmIntent(42L)
         assertEquals(android.provider.AlarmClock.ACTION_DISMISS_ALARM, dismiss.action)
