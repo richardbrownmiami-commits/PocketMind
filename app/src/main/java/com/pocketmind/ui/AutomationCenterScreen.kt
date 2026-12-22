@@ -77,7 +77,7 @@ import androidx.compose.ui.unit.dp
      viewModel.addManualAutomation(name,sources.toList(),calls.toList(),senderName,app,keywords.split(","),number,contact,matchAll,excluded.split(","),listOf(action),
       taskTitle,details,priority,due,lead.toIntOrNull()?:0,alert,auto,duplicates,pause,maxRuns.toIntOrNull()?:0,category,schedule,time,
       if(schedule=="Weekdays")listOf(1,2,3,4,5)else days.toList(),focus.toIntOrNull()?:25,edit?.id)
-     if(state.status.contains("saved",true)||state.status.contains("updated",true)){clear();page="list"}
+     if(name.isNotBlank()&&sources.isNotEmpty()&&(keywords.isNotBlank()||number.isNotBlank()||contact.isNotBlank()||senderName.isNotBlank()||app.isNotBlank())&&(category !in listOf("Reminder","Task")||taskTitle.isNotBlank())&&(category!="Focus"||(focus.toIntOrNull()?:0) in 1..1440)&&(schedule=="On match"||runCatching{java.time.LocalTime.parse(time)}.isSuccess)){clear();page="list"}
     },Modifier.fillMaxWidth().testTag("automation_save")){Text(if(edit==null)"Save Automation" else "Save Changes")}
     Text(state.status,style=MaterialTheme.typography.bodySmall)
    }
