@@ -10,12 +10,12 @@ class AutomationRuleEngineTest {
         assertTrue(AutomationAlarmScheduler.batteryConditionMet(87, 0))
     }
 
-    @Test fun onMatchAndOnceSchedulesDoNotRepeat() {
-        assertFalse(AutomationAlarmScheduler.shouldReschedule("On match"))
-        assertFalse(AutomationAlarmScheduler.shouldReschedule("Once"))
-        assertTrue(AutomationAlarmScheduler.shouldReschedule("Daily"))
-        assertTrue(AutomationAlarmScheduler.shouldReschedule("Weekdays"))
-        assertTrue(AutomationAlarmScheduler.shouldReschedule("Custom"))
+    @Test fun onceSchedulesAreRestoredAfterRebootButOnMatchRulesAreNotScheduled() {
+        assertFalse(AutomationAlarmScheduler.shouldSchedule("On match"))
+        assertTrue(AutomationAlarmScheduler.shouldSchedule("Once"))
+        assertTrue(AutomationAlarmScheduler.shouldSchedule("Daily"))
+        assertTrue(AutomationAlarmScheduler.shouldSchedule("Weekdays"))
+        assertTrue(AutomationAlarmScheduler.shouldSchedule("Custom"))
     }
 
     @Test fun batteryThresholdRequiresKnownLevelBelowLimit() {

@@ -30,7 +30,7 @@ object AutomationAlarmScheduler {
     private const val CHANNEL_ID = "pocketmind_automation_alerts"
 
     fun scheduleNext(context: Context, draft: AutomationDraft) {
-        if (!draft.enabled || !shouldReschedule(draft.scheduleMode)) return
+        if (!draft.enabled || !shouldSchedule(draft.scheduleMode)) return
         val time = runCatching { LocalTime.parse(draft.scheduleTime) }.getOrNull() ?: return
         val next = nextOccurrenceMillis(time, draft.daysOfWeek.toSet(), System.currentTimeMillis()) ?: return
         val manager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
@@ -48,7 +48,7 @@ object AutomationAlarmScheduler {
         pending.cancel()
     }
 
-    internal fun shouldReschedule(scheduleMode: String): Boolean = scheduleMode !in setOf("On match", "Once")
+    internal fun shouldSchedule(scheduleMode: String): Boolean = scheduleMode != "On match"
 
     internal fun nextOccurrenceMillis(time: LocalTime, days: Set<Int>, nowMillis: Long, zone: ZoneId = ZoneId.systemDefault()): Long? {
         if (days.isEmpty()) return null
@@ -193,7 +193,7 @@ class AutomationBootReceiver : BroadcastReceiver() {
                 for (i in 0 until array.length()) {
                     val item = array.optJSONObject(i) ?: continue
                     if (!item.optBoolean("enabled", false)) continue
-                    if (!AutomationAlarmScheduler.shouldReschedule(item.optString("scheduleMode", "Daily"))) continue
+                    if (!AutomationAlarmScheduler.shouldSchedule(item.optString("scheduleMode", "Daily"))) continue
                     val days = item.optJSONArray("daysOfWeek") ?: JSONArray()
                     val schedule = AutomationDraft(
                         id = item.optLong("id"), title = item.optString("title"),
