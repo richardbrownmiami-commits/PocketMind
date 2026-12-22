@@ -62,7 +62,7 @@ class MainActivity : ComponentActivity() {
                         )
                     },
                     bottomBar = {
-                        if (selectedTab != 0) PocketMindNavigationBar(
+                        PocketMindNavigationBar(
                             selectedTab = selectedTab,
                             onSelect = { selectedTab = it }
                         )
