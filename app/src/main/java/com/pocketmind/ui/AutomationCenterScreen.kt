@@ -26,12 +26,40 @@ import androidx.compose.ui.unit.dp
  fun clear(){edit=null;category="Reminder";name="";sources=setOf("SMS");calls=setOf("Incoming","Missed");senderName="";contact="";number="";app="";keywords="";excluded="";matchAll=false;taskTitle="";details="";priority="Normal";due="";lead="0";alert="Immediately";schedule="On match";time="08:00";days=setOf(1,2,3,4,5);focus="25";auto=false;duplicates=true;pause=false;maxRuns="0";test=""}
  fun load(d:AutomationDraft){edit=d;category=d.category;name=d.title;sources=d.sources.toSet();calls=d.callTypes.toSet();senderName=d.senderNameFilter;contact=d.contactFilter;number=d.senderFilter;app=d.appFilter;keywords=d.keywords.joinToString(", ");excluded=d.excludedWords.joinToString(", ");matchAll=d.matchAll;taskTitle=d.taskTitle;details=d.taskDescription;priority=d.priority;due=d.dueDate;lead=d.reminderMinutesBefore.toString();alert=d.alertTiming;schedule=d.scheduleMode;time=d.scheduleTime;days=d.daysOfWeek.toSet();focus=d.focusDurationMinutes.toString();auto=d.autoCreate;duplicates=d.ignoreDuplicates;pause=d.pauseAfterMatch;maxRuns=d.maxExecutions.toString();test=""}
  Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp).testTag("automation_center"),verticalArrangement=Arrangement.spacedBy(12.dp)){
-  Text("Automation Center",style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold)
+  Text("Agents",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold)
   when(page){
-   "home"->{Text("Create and manage personal automations.");Card(onClick={clear();page="create"},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(20.dp)){Column(Modifier.padding(18.dp)){Text("Manual Automation",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold);Text("Choose Reminder, Alert, Focus, Task or Briefing.")}}
-    Card(onClick={page="list"},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(20.dp)){Column(Modifier.padding(18.dp)){Text("Automation List",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold);Text("Edit, test, pause and delete saved automations.")}}
-    Text("Total: "+state.drafts.size+"   Active: "+state.drafts.count{it.enabled}+"   Paused: "+state.drafts.count{!it.enabled},color=MaterialTheme.colorScheme.primary)
-    Text("Enabled On match rules check incoming SMS, app notifications and recent calls against your filters on this device.",style=MaterialTheme.typography.bodySmall)
+   "home"->{
+    Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
+     Text("Agent workspace",style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.SemiBold)
+     Text("Control local automations and monitor their triggers.",style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    Surface(Modifier.fillMaxWidth(),color=MaterialTheme.colorScheme.surface,shape=RoundedCornerShape(18.dp)){
+     Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+      Text("AUTOMATION STATUS",style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.primary,fontWeight=FontWeight.Bold)
+      Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+       Column(Modifier.weight(1f)){Text(state.drafts.size.toString(),style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.SemiBold);Text("Total",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
+       Column(Modifier.weight(1f)){Text(state.drafts.count{it.enabled}.toString(),style=MaterialTheme.typography.headlineMedium,color=MaterialTheme.colorScheme.tertiary,fontWeight=FontWeight.SemiBold);Text("Active",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
+       Column(Modifier.weight(1f)){Text(state.drafts.count{!it.enabled}.toString(),style=MaterialTheme.typography.headlineMedium,color=MaterialTheme.colorScheme.onSurfaceVariant,fontWeight=FontWeight.SemiBold);Text("Paused",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
+      }
+     }
+    }
+    Surface(onClick={clear();page="create"},modifier=Modifier.fillMaxWidth(),color=MaterialTheme.colorScheme.primaryContainer,shape=RoundedCornerShape(18.dp)){
+     Row(Modifier.padding(17.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
+      Surface(color=MaterialTheme.colorScheme.primary.copy(alpha=0.16f),shape=RoundedCornerShape(12.dp)){Text("+",Modifier.padding(horizontal=13.dp,vertical=8.dp),style=MaterialTheme.typography.headlineSmall,color=MaterialTheme.colorScheme.primary)}
+      Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){Text("Create an automation",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold);Text("Build a local trigger and response",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
+      Text("→",style=MaterialTheme.typography.titleLarge,color=MaterialTheme.colorScheme.primary)
+     }
+    }
+    Surface(onClick={page="list"},modifier=Modifier.fillMaxWidth(),color=MaterialTheme.colorScheme.surface,shape=RoundedCornerShape(18.dp)){
+     Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+      Text("YOUR AUTOMATIONS",style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.primary,fontWeight=FontWeight.Bold)
+      Text("Manage rules",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold)
+      Text("Review conditions, test, pause or remove saved rules.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+     }
+    }
+    Surface(Modifier.fillMaxWidth(),color=MaterialTheme.colorScheme.surfaceVariant.copy(alpha=0.55f),shape=RoundedCornerShape(14.dp)){
+     Text("Local matching checks incoming SMS, app notifications and recent calls on this device. Actions currently surface as alerts and execution history.",Modifier.padding(13.dp),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+    }
    }
    "create"->{
     TextButton(onClick={page="home"}){Text("‹ Back")}
