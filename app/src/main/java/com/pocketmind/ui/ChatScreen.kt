@@ -246,7 +246,7 @@ fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}, onOpenD
             actions = {
                 Surface(
                     color = Color(0xFF14243A), shape = RoundedCornerShape(13.dp),
-                    border = androidx.compose.foundation.BorderStroke(0.75.dp, Color(0xFF52627A).copy(alpha = 0.65f))
+                    border = androidx.compose.foundation.BorderStroke(0.5.dp, Color(0xFF52627A).copy(alpha = 0.42f))
                 ) {
                     IconButton(onClick = {}, modifier = Modifier.size(40.dp).testTag(if (dbSessionActive) "db_session_active" else "db_session_stopped")) {
                         Text("▤", style = MaterialTheme.typography.headlineMedium, color = if (dbSessionActive) Color(0xFF00F0FF) else Color(0xFF9AAFCB))
@@ -254,7 +254,7 @@ fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}, onOpenD
                 }
                 Surface(
                     color = Color(0xFF14243A), shape = RoundedCornerShape(13.dp),
-                    border = androidx.compose.foundation.BorderStroke(0.75.dp, Color(0xFF52627A).copy(alpha = 0.65f))
+                    border = androidx.compose.foundation.BorderStroke(0.5.dp, Color(0xFF52627A).copy(alpha = 0.42f))
                 ) {
                     IconButton(onClick = { summaryOpen = true; viewModel.loadSummary(summaryPeriod) }, enabled = dbSessionActive, modifier = Modifier.size(40.dp).testTag("chat_db_summary")) {
                         Text("▧", style = MaterialTheme.typography.headlineMedium, color = Color(0xFFE2D8FF))
