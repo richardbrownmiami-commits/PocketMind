@@ -8,6 +8,7 @@ import kotlinx.coroutines.launch
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
@@ -71,9 +72,9 @@ class MainActivity : ComponentActivity() {
                     drawerState = drawerState,
                     drawerContent = {
                         ModalDrawerSheet(
-                            modifier = Modifier.fillMaxWidth(0.78f).widthIn(max = 310.dp)
+                            modifier = Modifier.fillMaxWidth(0.78f).widthIn(max = 280.dp)
                                 .border(1.dp, androidx.compose.ui.graphics.Color(0xFF00DFF5).copy(alpha = 0.45f), androidx.compose.foundation.shape.RoundedCornerShape(topEnd = 24.dp, bottomEnd = 24.dp)),
-                            drawerContainerColor = androidx.compose.ui.graphics.Color(0xF2112036),
+                            drawerContainerColor = androidx.compose.ui.graphics.Color(0xE6112036),
                             drawerShape = androidx.compose.foundation.shape.RoundedCornerShape(topEnd = 24.dp, bottomEnd = 24.dp)
                         ) {
                             Text("PocketMind", style = androidx.compose.material3.MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 20.dp, top = 24.dp, bottom = 18.dp))
