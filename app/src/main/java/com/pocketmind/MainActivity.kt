@@ -70,17 +70,24 @@ class MainActivity : ComponentActivity() {
                 ModalNavigationDrawer(
                     drawerState = drawerState,
                     drawerContent = {
-                        ModalDrawerSheet(modifier = Modifier.fillMaxWidth(0.88f).widthIn(max = 340.dp)) {
-                            Text("PocketMind", style = androidx.compose.material3.MaterialTheme.typography.titleLarge, modifier = Modifier.padding(20.dp))
+                        ModalDrawerSheet(
+                            modifier = Modifier.fillMaxWidth(0.78f).widthIn(max = 310.dp)
+                                .border(1.dp, androidx.compose.ui.graphics.Color(0xFF00DFF5).copy(alpha = 0.45f), androidx.compose.foundation.shape.RoundedCornerShape(topEnd = 24.dp, bottomEnd = 24.dp)),
+                            drawerContainerColor = androidx.compose.ui.graphics.Color(0xF2112036),
+                            drawerShape = androidx.compose.foundation.shape.RoundedCornerShape(topEnd = 24.dp, bottomEnd = 24.dp)
+                        ) {
+                            Text("PocketMind", style = androidx.compose.material3.MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 20.dp, top = 24.dp, bottom = 18.dp))
+                            val destinationIcons = listOf("⌂", "✉", "◷", "✦", "⚙", "✧", "▣")
                             destinations.forEachIndexed { index, label ->
                                 NavigationDrawerItem(
-                                    label = { Text(label) },
+                                    label = { Text(if (label == "Saved items") "Saved\nItems" else label, maxLines = 2) },
+                                    icon = { Text(destinationIcons[index], style = androidx.compose.material3.MaterialTheme.typography.titleMedium, color = if (selectedTab == index) androidx.compose.ui.graphics.Color(0xFF00F0FF) else androidx.compose.ui.graphics.Color(0xFF9EB4D0)) },
                                     selected = selectedTab == index,
                                     onClick = {
                                         selectedTab = index
                                         scope.launch { drawerState.close() }
                                     },
-                                    modifier = Modifier.padding(horizontal = 12.dp)
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
                                 )
                             }
                         }
