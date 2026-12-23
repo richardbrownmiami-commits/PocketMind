@@ -86,7 +86,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     val importantMessages: StateFlow<ImportantMessagesSnapshot?> = _importantMessages.asStateFlow()
     private val _importantMessagesLoading = MutableStateFlow(false)
     val importantMessagesLoading: StateFlow<Boolean> = _importantMessagesLoading.asStateFlow()
-    private val _summaryPeriod = MutableStateFlow(SummaryPeriod.TODAY)
+    private val _summaryPeriod = MutableStateFlow(SummaryPeriod.LAST_2_HOURS)
     val summaryPeriod: StateFlow<SummaryPeriod> = _summaryPeriod.asStateFlow()
 
     fun loadSummary(period: SummaryPeriod = _summaryPeriod.value) {
