@@ -25,6 +25,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider
 import com.pocketmind.ui.ActivityScreen
@@ -72,23 +73,29 @@ class MainActivity : ComponentActivity() {
                     drawerState = drawerState,
                     drawerContent = {
                         ModalDrawerSheet(
-                            modifier = Modifier.fillMaxWidth(0.78f).widthIn(max = 280.dp)
-                                .border(1.dp, androidx.compose.ui.graphics.Color(0xFF00DFF5).copy(alpha = 0.45f), androidx.compose.foundation.shape.RoundedCornerShape(topEnd = 24.dp, bottomEnd = 24.dp)),
+                            modifier = Modifier.widthIn(min = 232.dp, max = 280.dp).wrapContentWidth(unbounded = true)
+                                .border(1.dp, androidx.compose.ui.graphics.Color(0xFF40516A).copy(alpha = 0.65f), androidx.compose.foundation.shape.RoundedCornerShape(topEnd = 24.dp, bottomEnd = 24.dp)),
                             drawerContainerColor = androidx.compose.ui.graphics.Color(0xE6112036),
                             drawerShape = androidx.compose.foundation.shape.RoundedCornerShape(topEnd = 24.dp, bottomEnd = 24.dp)
                         ) {
-                            Text("PocketMind", style = androidx.compose.material3.MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 20.dp, top = 24.dp, bottom = 18.dp))
+                            Text("PocketMind", style = androidx.compose.material3.MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 18.dp, top = 20.dp, bottom = 14.dp))
+                            androidx.compose.material3.HorizontalDivider(color = androidx.compose.ui.graphics.Color(0xFF52627A).copy(alpha = 0.45f), thickness = 0.7.dp)
                             val destinationIcons = listOf("⌂", "✉", "◷", "✦", "⚙", "✧", "▣")
                             destinations.forEachIndexed { index, label ->
                                 NavigationDrawerItem(
-                                    label = { Text(if (label == "Saved items") "Saved\nItems" else label, maxLines = 2) },
+                                    label = { Text(label, maxLines = 1, softWrap = false) },
                                     icon = { Text(destinationIcons[index], style = androidx.compose.material3.MaterialTheme.typography.titleMedium, color = if (selectedTab == index) androidx.compose.ui.graphics.Color(0xFF00F0FF) else androidx.compose.ui.graphics.Color(0xFF9EB4D0)) },
                                     selected = selectedTab == index,
                                     onClick = {
                                         selectedTab = index
                                         scope.launch { drawerState.close() }
                                     },
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 2.dp)
+                                )
+                                if (index < destinations.lastIndex) androidx.compose.material3.HorizontalDivider(
+                                    modifier = Modifier.padding(horizontal = 18.dp),
+                                    color = androidx.compose.ui.graphics.Color(0xFF52627A).copy(alpha = 0.28f),
+                                    thickness = 0.6.dp
                                 )
                             }
                         }
