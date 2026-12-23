@@ -155,7 +155,6 @@ fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}, onOpenD
     val confirmation by viewModel.confirmation.collectAsState()
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
-    var searchQuery by remember { mutableStateOf("") }
     var editingMessageId by remember { mutableStateOf<Long?>(null) }
     var editingText by remember { mutableStateOf("") }
     var pinnedIds by remember { mutableStateOf(context.getSharedPreferences("chat_ui", android.content.Context.MODE_PRIVATE).getStringSet("pinned_ids", emptySet())?.toSet() ?: emptySet()) }
@@ -305,71 +304,118 @@ fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}, onOpenD
                 state = listState,
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                items(messages.filter { searchQuery.isBlank() || it.content.contains(searchQuery, ignoreCase = true) }, key = { it.id }) { message ->
+                items(messages, key = { it.id }) { message ->
                     val isUser = message.role == "user"
+                    var actionsExpanded by remember(message.id) { mutableStateOf(false) }
                     Row(
                         Modifier.fillMaxWidth(),
                         horizontalArrangement = if (isUser) Arrangement.End else Arrangement.Start
                     ) {
-                        val bubbleShape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomEnd = if (isUser) 7.dp else 20.dp, bottomStart = if (isUser) 20.dp else 7.dp)
-                        val bubbleModifier = Modifier.widthIn(max = 320.dp).animateContentSize()
-                            .then(if (isUser) Modifier.background(
-                                androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF00C9E8), Color(0xFF1675D1))), bubbleShape
-                            ) else Modifier.background(Color(0xD916243D), bubbleShape).border(1.dp, Color(0xFF5D8CC0).copy(alpha = 0.28f), bubbleShape))
-                            .combinedClickable(onClick = {}, onLongClick = { clipboard.setText(AnnotatedString(message.content)) })
-                            .testTag(if (isUser) "user_message" else "assistant_message")
-                        Surface(color = Color.Transparent, contentColor = Color(0xFFEAF3FF), shape = bubbleShape, modifier = bubbleModifier) {
-                            Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text(
-                                    if (isUser) "YOU" else "POCKETMIND",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = if (isUser) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primary
-                                )
-                                if (!isUser && message.content.startsWith("PM_SCHEDULE_V1:")) {
-                                    ScheduledActionCard(message.content.removePrefix("PM_SCHEDULE_V1:"))
-                                } else if (!isUser && message.content.startsWith("PM_EVENT_V1:")) {
-                                    StructuredEventMessage(message.content.removePrefix("PM_EVENT_V1:"))
-                                } else {
-                                    SelectionContainer { Text(message.content, style = MaterialTheme.typography.bodyLarge) }
-                                }
-                                Text(
-                                    SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(message.createdAt)),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f),
-                                    modifier = Modifier.align(if (isUser) Alignment.End else Alignment.Start)
-                                )
-                                var actionsExpanded by remember(message.id) { mutableStateOf(false) }
-                                Box {
-                                    TextButton(
-                                        onClick = { actionsExpanded = true },
-                                        modifier = Modifier.testTag("message_actions_${message.id}")
-                                    ) { Text("•••  Actions", style = MaterialTheme.typography.labelMedium) }
-                                    DropdownMenu(expanded = actionsExpanded, onDismissRequest = { actionsExpanded = false }) {
-                                        DropdownMenuItem(text = { Text("Copy") }, onClick = { actionsExpanded = false; clipboard.setText(AnnotatedString(message.content)) })
-                                        if (!isUser) DropdownMenuItem(text = { Text("Read aloud") }, onClick = { actionsExpanded = false; ttsEngine?.speak(message.content, TextToSpeech.QUEUE_FLUSH, null, "pm_message_" + message.id) })
-                                        DropdownMenuItem(text = { Text("Share") }, onClick = {
-                                            actionsExpanded = false
-                                            val sendIntent = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, message.content)
-                                            context.startActivity(Intent.createChooser(sendIntent, "Share message"))
-                                        })
-                                        if (isUser) DropdownMenuItem(text = { Text("Edit") }, onClick = { actionsExpanded = false; editingMessageId = message.id; editingText = message.content })
-                                        DropdownMenuItem(text = { Text(if (message.id.toString() in pinnedIds) "Unpin" else "Pin") }, onClick = {
-                                            actionsExpanded = false
-                                            val key = message.id.toString()
-                                            pinnedIds = if (key in pinnedIds) pinnedIds - key else pinnedIds + key
-                                            context.getSharedPreferences("chat_ui", android.content.Context.MODE_PRIVATE).edit().putStringSet("pinned_ids", pinnedIds).apply()
-                                        })
+                        Column(
+                            horizontalAlignment = if (isUser) Alignment.End else Alignment.Start,
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            val bubbleShape = RoundedCornerShape(
+                                topStart = 18.dp, topEnd = 18.dp,
+                                bottomEnd = if (isUser) 6.dp else 18.dp,
+                                bottomStart = if (isUser) 18.dp else 6.dp
+                            )
+                            Box {
+                                Surface(
+                                    color = Color.Transparent,
+                                    contentColor = Color(0xFFEAF3FF),
+                                    shape = bubbleShape,
+                                    modifier = Modifier
+                                        .widthIn(max = 320.dp)
+                                        .animateContentSize()
+                                        .then(
+                                            if (isUser) Modifier.background(
+                                                androidx.compose.ui.graphics.Brush.linearGradient(
+                                                    listOf(Color(0xFF00C9E8), Color(0xFF1675D1))
+                                                ), bubbleShape
+                                            ) else Modifier
+                                                .background(Color(0xD916243D), bubbleShape)
+                                                .border(1.dp, Color(0xFF5D8CC0).copy(alpha = 0.28f), bubbleShape)
+                                        )
+                                        .combinedClickable(
+                                            onClick = {},
+                                            onLongClick = { actionsExpanded = true }
+                                        )
+                                        .testTag(if (isUser) "user_message" else "assistant_message")
+                                ) {
+                                    Column(
+                                        Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
+                                        if (!isUser && message.content.startsWith("PM_SCHEDULE_V1:")) {
+                                            ScheduledActionCard(message.content.removePrefix("PM_SCHEDULE_V1:"))
+                                        } else if (!isUser && message.content.startsWith("PM_EVENT_V1:")) {
+                                            StructuredEventMessage(message.content.removePrefix("PM_EVENT_V1:"))
+                                        } else {
+                                            SelectionContainer {
+                                                Text(message.content, style = MaterialTheme.typography.bodyMedium)
+                                            }
+                                        }
                                     }
                                 }
-                                if (message.id.toString() in pinnedIds) Text("📌 Pinned", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
-                                if (!isUser && dbSessionActive && message.id == importantButtonMessageId &&
-                                    importantButtonKind in setOf(com.pocketmind.LocalIntentKind.NOTIFICATIONS, com.pocketmind.LocalIntentKind.SMS)
+                                DropdownMenu(
+                                    expanded = actionsExpanded,
+                                    onDismissRequest = { actionsExpanded = false },
+                                    shape = RoundedCornerShape(14.dp),
+                                    containerColor = Color(0xF21A2A43),
+                                    tonalElevation = 0.dp,
+                                    modifier = Modifier.border(
+                                        1.dp, Color(0xFF00DFF5).copy(alpha = 0.55f),
+                                        RoundedCornerShape(14.dp)
+                                    )
                                 ) {
-                                    TextButton(
-                                        onClick = { importantDialogOpen = true; viewModel.loadImportantMessages() },
-                                        modifier = Modifier.testTag("important_messages_button")
-                                    ) { Text("Important messages · 24h") }
+                                    DropdownMenuItem(text = { Text("Copy") }, onClick = {
+                                        actionsExpanded = false
+                                        clipboard.setText(AnnotatedString(message.content))
+                                    })
+                                    if (!isUser) DropdownMenuItem(text = { Text("Read aloud") }, onClick = {
+                                        actionsExpanded = false
+                                        ttsEngine?.speak(message.content, TextToSpeech.QUEUE_FLUSH, null, "pm_message_" + message.id)
+                                    })
+                                    DropdownMenuItem(text = { Text("Share") }, onClick = {
+                                        actionsExpanded = false
+                                        val sendIntent = Intent(Intent.ACTION_SEND).setType("text/plain")
+                                            .putExtra(Intent.EXTRA_TEXT, message.content)
+                                        context.startActivity(Intent.createChooser(sendIntent, "Share message"))
+                                    })
+                                    if (isUser) DropdownMenuItem(text = { Text("Edit") }, onClick = {
+                                        actionsExpanded = false
+                                        editingMessageId = message.id
+                                        editingText = message.content
+                                    })
+                                    DropdownMenuItem(text = {
+                                        Text(if (message.id.toString() in pinnedIds) "Unpin" else "Pin")
+                                    }, onClick = {
+                                        actionsExpanded = false
+                                        val key = message.id.toString()
+                                        pinnedIds = if (key in pinnedIds) pinnedIds - key else pinnedIds + key
+                                        context.getSharedPreferences("chat_ui", android.content.Context.MODE_PRIVATE)
+                                            .edit().putStringSet("pinned_ids", pinnedIds).apply()
+                                    })
                                 }
+                            }
+                            Text(
+                                SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(message.createdAt)),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color(0xFF9DB2CC).copy(alpha = 0.8f),
+                                modifier = Modifier.padding(horizontal = 4.dp)
+                            )
+                            if (message.id.toString() in pinnedIds) {
+                                Text("📌 Pinned", style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.tertiary)
+                            }
+                            if (!isUser && dbSessionActive && message.id == importantButtonMessageId &&
+                                importantButtonKind in setOf(com.pocketmind.LocalIntentKind.NOTIFICATIONS, com.pocketmind.LocalIntentKind.SMS)
+                            ) {
+                                TextButton(
+                                    onClick = { importantDialogOpen = true; viewModel.loadImportantMessages() },
+                                    modifier = Modifier.testTag("important_messages_button")
+                                ) { Text("Important messages · 24h") }
                             }
                         }
                     }
