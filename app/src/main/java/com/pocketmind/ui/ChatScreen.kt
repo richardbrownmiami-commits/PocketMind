@@ -2,8 +2,6 @@ package com.pocketmind.ui
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -17,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -163,7 +162,6 @@ fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}, onOpenD
     var draft by remember { mutableStateOf("") }
     var selectedAttachment by remember { mutableStateOf<ChatAttachment?>(null) }
     var ttsEngine by remember { mutableStateOf<TextToSpeech?>(null) }
-    var searchOpen by remember { mutableStateOf(false) }
     var attachmentMenuExpanded by remember { mutableStateOf(false) }
     val dbSessionActive by viewModel.dbSessionActive.collectAsState()
     val summary by viewModel.summary.collectAsState()
@@ -245,29 +243,33 @@ fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}, onOpenD
                 }
             },
             actions = {
-                IconButton(onClick = {}, modifier = Modifier.size(36.dp).testTag(if (dbSessionActive) "db_session_active" else "db_session_stopped")) {
-                    Text("▤", color = if (dbSessionActive) Color(0xFF00F0FF) else Color(0xFF71829D))
+                Surface(
+                    color = Color(0xFF14243A), shape = RoundedCornerShape(13.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF00DFF5).copy(alpha = 0.65f))
+                ) {
+                    IconButton(onClick = {}, modifier = Modifier.size(44.dp).testTag(if (dbSessionActive) "db_session_active" else "db_session_stopped")) {
+                        Text("▤", style = MaterialTheme.typography.titleMedium, color = if (dbSessionActive) Color(0xFF00F0FF) else Color(0xFF9AAFCB))
+                    }
                 }
-                IconButton(onClick = { summaryOpen = true; viewModel.loadSummary(summaryPeriod) }, enabled = dbSessionActive, modifier = Modifier.size(36.dp).testTag("chat_db_summary")) {
-                    Text("▧", color = Color(0xFFB7C8E6))
+                Surface(
+                    color = Color(0xFF14243A), shape = RoundedCornerShape(13.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF8B5CF6).copy(alpha = 0.75f))
+                ) {
+                    IconButton(onClick = { summaryOpen = true; viewModel.loadSummary(summaryPeriod) }, enabled = dbSessionActive, modifier = Modifier.size(44.dp).testTag("chat_db_summary")) {
+                        Text("▧", style = MaterialTheme.typography.titleMedium, color = Color(0xFFE2D8FF))
+                    }
                 }
-                IconButton(onClick = { viewModel.setDbSessionActive(!dbSessionActive) }, modifier = Modifier.size(36.dp)) {
-                    Text(if (dbSessionActive) "■" else "▶", color = Color(0xFF00F0FF))
-                }
-                IconButton(onClick = { searchOpen = !searchOpen }, modifier = Modifier.size(36.dp).testTag("chat_search_toggle")) {
-                    Text("⌕", style = MaterialTheme.typography.titleLarge, color = Color(0xFFEAF6FF))
+                Surface(
+                    color = Color(0xFF14243A), shape = RoundedCornerShape(13.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF00DFF5).copy(alpha = 0.65f))
+                ) {
+                    IconButton(onClick = { viewModel.setDbSessionActive(!dbSessionActive) }, modifier = Modifier.size(44.dp)) {
+                        Text(if (dbSessionActive) "■" else "▶", style = MaterialTheme.typography.titleMedium, color = Color(0xFF00F0FF))
+                    }
                 }
             },
             colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF0B1220), titleContentColor = Color(0xFFEAF6FF))
         )
-        AnimatedVisibility(visible = searchOpen, enter = fadeIn(), exit = fadeOut()) {
-            OutlinedTextField(
-                value = searchQuery, onValueChange = { searchQuery = it },
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 3.dp).heightIn(min = 48.dp).testTag("chat_search"),
-                placeholder = { Text("Search messages", style = MaterialTheme.typography.bodyMedium) },
-                singleLine = true
-            )
-        }
         if (messages.isEmpty()) {
             Column(
                 Modifier.weight(1f).fillMaxWidth().padding(24.dp),
@@ -310,7 +312,7 @@ fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}, onOpenD
                         horizontalArrangement = if (isUser) Arrangement.End else Arrangement.Start
                     ) {
                         val bubbleShape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomEnd = if (isUser) 7.dp else 20.dp, bottomStart = if (isUser) 20.dp else 7.dp)
-                        val bubbleModifier = Modifier.fillMaxWidth(0.80f).animateContentSize()
+                        val bubbleModifier = Modifier.widthIn(max = 320.dp).animateContentSize()
                             .then(if (isUser) Modifier.background(
                                 androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF00C9E8), Color(0xFF1675D1))), bubbleShape
                             ) else Modifier.background(Color(0xD916243D), bubbleShape).border(1.dp, Color(0xFF5D8CC0).copy(alpha = 0.28f), bubbleShape))
@@ -410,7 +412,15 @@ fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}, onOpenD
                     IconButton(onClick = { attachmentMenuExpanded = true }, enabled = !sending, modifier = Modifier.size(38.dp).testTag("chat_attachment_menu")) {
                         Text("＋", style = MaterialTheme.typography.titleLarge, color = Color(0xFFB8C9E3))
                     }
-                    DropdownMenu(expanded = attachmentMenuExpanded, onDismissRequest = { attachmentMenuExpanded = false }) {
+                    DropdownMenu(
+                        expanded = attachmentMenuExpanded,
+                        onDismissRequest = { attachmentMenuExpanded = false },
+                        shape = RoundedCornerShape(16.dp),
+                        containerColor = Color(0xF21A2A43),
+                        tonalElevation = 0.dp,
+                        shadowElevation = 14.dp,
+                        modifier = Modifier.border(1.dp, Color(0xFF00DFF5).copy(alpha = 0.55f), RoundedCornerShape(16.dp))
+                    ) {
                         DropdownMenuItem(text = { Text("Image") }, onClick = { attachmentMenuExpanded = false; imagePicker.launch("image/*") })
                         DropdownMenuItem(text = { Text("File") }, onClick = { attachmentMenuExpanded = false; filePicker.launch(arrayOf("text/plain", "text/markdown", "application/json")) })
                     }
