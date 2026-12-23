@@ -7,17 +7,20 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -560,60 +563,131 @@ fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}, onOpenD
     }
 
     if (summaryOpen) {
-        AlertDialog(
-            onDismissRequest = { summaryOpen = false },
-            title = { Text("Activity summary") },
-            text = {
+        androidx.compose.ui.window.Dialog(onDismissRequest = { summaryOpen = false }) {
+            Surface(
+                color = Color(0xFF0E1A2E).copy(alpha = 0.97f),
+                contentColor = Color(0xFFEAF3FF),
+                shape = RoundedCornerShape(28.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF526B8B).copy(alpha = 0.55f)),
+                modifier = Modifier.fillMaxWidth().widthIn(max = 440.dp)
+            ) {
                 Column(
-                    Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    Modifier.fillMaxWidth().heightIn(max = 620.dp).padding(18.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
-                        listOf(
-                            listOf(SummaryPeriod.LAST_2_HOURS, SummaryPeriod.LAST_5_HOURS),
-                            listOf(SummaryPeriod.TODAY, SummaryPeriod.YESTERDAY)
-                        ).forEach { rowPeriods ->
-                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                rowPeriods.forEach { period ->
-                                    TextButton(
-                                        onClick = { viewModel.loadSummary(period) },
-                                        modifier = Modifier.testTag("summary_period_${period.name.lowercase()}")
-                                    ) {
-                                        Text(if (summaryPeriod == period) "• ${period.title}" else period.title)
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text("📊", style = MaterialTheme.typography.headlineMedium)
+                        Text("Activity summary", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                        Text(
+                            "✕",
+                            color = Color(0xFFB8C9E3),
+                            modifier = Modifier.clip(CircleShape).clickable { summaryOpen = false }.padding(8.dp)
+                        )
+                    }
+
+                    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                            listOf(SummaryPeriod.LAST_2_HOURS, SummaryPeriod.LAST_5_HOURS, SummaryPeriod.TODAY).forEach { period ->
+                                FilterPill(
+                                    text = period.title,
+                                    selected = summaryPeriod == period,
+                                    modifier = Modifier.weight(1f),
+                                    onClick = { viewModel.loadSummary(period) }
+                                )
+                            }
+                        }
+                        Row(Modifier.fillMaxWidth()) {
+                            FilterPill(
+                                text = SummaryPeriod.YESTERDAY.title,
+                                selected = summaryPeriod == SummaryPeriod.YESTERDAY,
+                                modifier = Modifier.weight(1f),
+                                onClick = { viewModel.loadSummary(SummaryPeriod.YESTERDAY) }
+                            )
+                            Spacer(Modifier.weight(2f))
+                        }
+                    }
+
+                    if (summaryLoading) {
+                        Text("Loading summary…", color = Color(0xFF9DB2CC))
+                    }
+                    summaryError?.let {
+                        Text("Summary unavailable: $it", color = MaterialTheme.colorScheme.error)
+                    }
+
+                    summary?.let { data ->
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("NOTIFICATIONS  ·  ${data.notificationTotal}", style = MaterialTheme.typography.labelLarge, color = Color(0xFFB8C9E3))
+                            if (data.notificationsByApp.isEmpty()) {
+                                Text("No notifications", color = Color(0xFF9DB2CC), style = MaterialTheme.typography.bodySmall)
+                            } else {
+                                data.notificationsByApp.forEach { item ->
+                                    DotRow(Color(0xFF00F0FF), item.label, item.count.toString())
+                                }
+                            }
+                        }
+
+                        androidx.compose.material3.HorizontalDivider(color = Color(0xFF526B8B).copy(alpha = 0.35f))
+
+                        Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                            Text("SMS  ·  ${data.smsTotal}", style = MaterialTheme.typography.labelLarge, color = Color(0xFFB8C9E3))
+                            if (data.smsByCategoryAndSender.isEmpty()) {
+                                Text("No SMS", color = Color(0xFF9DB2CC), style = MaterialTheme.typography.bodySmall)
+                            } else {
+                                data.smsByCategoryAndSender.groupBy { it.category }.forEach { (category, rows) ->
+                                    rows.forEachIndexed { index, item ->
+                                        TwoColumnRow(
+                                            dotColor = Color(0xFF8B5CF6),
+                                            left = if (index == 0) category else "",
+                                            right = "${item.sender}: ${item.count}"
+                                        )
                                     }
                                 }
                             }
                         }
-                    }
-                    if (summaryLoading) Text("Loading summary…")
-                    summaryError?.let { Text("Summary unavailable: $it", color = MaterialTheme.colorScheme.error) }
-                    summary?.let { data ->
-                        Text("Notifications — ${data.notificationTotal}", style = MaterialTheme.typography.titleSmall)
-                        if (data.notificationsByApp.isEmpty()) Text("No notifications")
-                        data.notificationsByApp.forEach { Text("• ${it.label}: ${it.count}") }
 
-                        Text("SMS — ${data.smsTotal}", style = MaterialTheme.typography.titleSmall)
-                        if (data.smsByCategoryAndSender.isEmpty()) Text("No SMS")
-                        data.smsByCategoryAndSender.groupBy { it.category }.forEach { (category, rows) ->
-                            Text("$category")
-                            rows.forEach { Text("• ${it.sender}: ${it.count}") }
+                        androidx.compose.material3.HorizontalDivider(color = Color(0xFF526B8B).copy(alpha = 0.35f))
+
+                        Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                            Text("CALLS  ·  ${data.callsTotal}", style = MaterialTheme.typography.labelLarge, color = Color(0xFFB8C9E3))
+                            if (data.callsByTypeAndCaller.isEmpty()) {
+                                Text("No calls", color = Color(0xFF9DB2CC), style = MaterialTheme.typography.bodySmall)
+                            } else {
+                                data.callsByTypeAndCaller.groupBy { it.category }.forEach { (category, rows) ->
+                                    rows.forEachIndexed { index, item ->
+                                        TwoColumnRow(
+                                            dotColor = Color(0xFFFFB86B),
+                                            left = if (index == 0) category else "",
+                                            right = "${item.caller}: ${item.count}"
+                                        )
+                                    }
+                                }
+                            }
                         }
 
-                        Text("Calls — ${data.callsTotal}", style = MaterialTheme.typography.titleSmall)
-                        if (data.callsByTypeAndCaller.isEmpty()) Text("No calls")
-                        data.callsByTypeAndCaller.groupBy { it.category }.forEach { (category, rows) ->
-                            Text("$category")
-                            rows.forEach { Text("• ${it.caller}: ${it.count}") }
-                        }
+                        androidx.compose.material3.HorizontalDivider(color = Color(0xFF526B8B).copy(alpha = 0.35f))
 
-                        Text("Alarms: ${data.alarms}")
-                        Text("Reminders: ${data.reminders}")
-                        Text("Notes / Memory: ${data.memories}")
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            BottomItem("⏰", "Alarms", data.alarms.toString(), Modifier.weight(1f))
+                            BottomItem("🔔", "Reminders", data.reminders.toString(), Modifier.weight(1f))
+                            BottomItem("📝", "Notes / Memory", data.memories.toString(), Modifier.weight(1f))
+                        }
                     }
+
+                    Text(
+                        "Close",
+                        color = Color(0xFF00DDF0),
+                        style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.align(Alignment.End).clip(RoundedCornerShape(12.dp))
+                            .clickable { summaryOpen = false }.padding(horizontal = 14.dp, vertical = 9.dp)
+                    )
                 }
-            },
-            confirmButton = { TextButton(onClick = { summaryOpen = false }) { Text("Close") } }
-        )
+            }
+        }
     }
 
     confirmation?.let { prompt ->
@@ -633,6 +707,83 @@ fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}, onOpenD
             confirmButton = { Button(onClick = { viewModel.resolveConfirmation(true) }) { Text("Allow") } },
             dismissButton = { TextButton(onClick = { viewModel.resolveConfirmation(false) }) { Text("Not now") } }
         )
+        }
+    }
+}
+
+
+@Composable
+private fun FilterPill(
+    text: String,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Surface(
+        color = if (selected) Color(0xFF123C50) else Color(0xFF17263B),
+        shape = RoundedCornerShape(18.dp),
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            if (selected) Color(0xFF00DDF0) else Color(0xFF526B8B).copy(alpha = 0.45f)
+        ),
+        modifier = modifier.clip(RoundedCornerShape(18.dp)).clickable(onClick = onClick)
+    ) {
+        Row(
+            Modifier.padding(horizontal = 7.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            if (selected) {
+                Surface(color = Color(0xFF00F0FF), shape = CircleShape, modifier = Modifier.size(6.dp)) {}
+                Spacer(Modifier.size(5.dp))
+            }
+            Text(
+                text,
+                color = if (selected) Color(0xFF7DEEFF) else Color(0xFFB8C9E3),
+                style = MaterialTheme.typography.labelSmall,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+@Composable
+private fun DotRow(dotColor: Color, label: String, value: String) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Surface(color = dotColor, shape = CircleShape, modifier = Modifier.size(7.dp)) {}
+        Text(label, color = Color(0xFFDCE8F8), style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.weight(1f).padding(start = 9.dp))
+        Text(value, color = Color(0xFF9DB2CC), style = MaterialTheme.typography.labelMedium)
+    }
+}
+
+@Composable
+private fun TwoColumnRow(dotColor: Color, left: String, right: String) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Surface(color = dotColor, shape = CircleShape, modifier = Modifier.size(6.dp)) {}
+        Text(left, color = Color(0xFF9DB2CC), style = MaterialTheme.typography.labelSmall,
+            modifier = Modifier.width(92.dp).padding(start = 8.dp))
+        Text(right, color = Color(0xFFDCE8F8), style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.weight(1f))
+    }
+}
+
+@Composable
+private fun BottomItem(icon: String, label: String, value: String, modifier: Modifier = Modifier) {
+    Surface(
+        color = Color(0xFF17263B),
+        shape = RoundedCornerShape(15.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF526B8B).copy(alpha = 0.35f)),
+        modifier = modifier
+    ) {
+        Column(
+            Modifier.padding(horizontal = 5.dp, vertical = 10.dp).fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            Text(icon, style = MaterialTheme.typography.titleMedium)
+            Text(value, color = Color(0xFF7DEEFF), style = MaterialTheme.typography.titleMedium)
+            Text(label, color = Color(0xFF9DB2CC), style = MaterialTheme.typography.labelSmall, maxLines = 1)
         }
     }
 }
