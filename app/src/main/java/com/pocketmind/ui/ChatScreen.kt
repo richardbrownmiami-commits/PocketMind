@@ -246,26 +246,26 @@ fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}, onOpenD
             actions = {
                 Surface(
                     color = Color(0xFF14243A), shape = RoundedCornerShape(13.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF00DFF5).copy(alpha = 0.65f))
+                    border = androidx.compose.foundation.BorderStroke(0.75.dp, Color(0xFF52627A).copy(alpha = 0.65f))
                 ) {
-                    IconButton(onClick = {}, modifier = Modifier.size(44.dp).testTag(if (dbSessionActive) "db_session_active" else "db_session_stopped")) {
-                        Text("▤", style = MaterialTheme.typography.titleMedium, color = if (dbSessionActive) Color(0xFF00F0FF) else Color(0xFF9AAFCB))
+                    IconButton(onClick = {}, modifier = Modifier.size(40.dp).testTag(if (dbSessionActive) "db_session_active" else "db_session_stopped")) {
+                        Text("▤", style = MaterialTheme.typography.headlineSmall, color = if (dbSessionActive) Color(0xFF00F0FF) else Color(0xFF9AAFCB))
                     }
                 }
                 Surface(
                     color = Color(0xFF14243A), shape = RoundedCornerShape(13.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF8B5CF6).copy(alpha = 0.75f))
+                    border = androidx.compose.foundation.BorderStroke(0.75.dp, Color(0xFF52627A).copy(alpha = 0.65f))
                 ) {
-                    IconButton(onClick = { summaryOpen = true; viewModel.loadSummary(summaryPeriod) }, enabled = dbSessionActive, modifier = Modifier.size(44.dp).testTag("chat_db_summary")) {
-                        Text("▧", style = MaterialTheme.typography.titleMedium, color = Color(0xFFE2D8FF))
+                    IconButton(onClick = { summaryOpen = true; viewModel.loadSummary(summaryPeriod) }, enabled = dbSessionActive, modifier = Modifier.size(40.dp).testTag("chat_db_summary")) {
+                        Text("▧", style = MaterialTheme.typography.headlineSmall, color = Color(0xFFE2D8FF))
                     }
                 }
                 Surface(
                     color = Color(0xFF14243A), shape = RoundedCornerShape(13.dp),
                     border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF00DFF5).copy(alpha = 0.65f))
                 ) {
-                    IconButton(onClick = { viewModel.setDbSessionActive(!dbSessionActive) }, modifier = Modifier.size(44.dp)) {
-                        Text(if (dbSessionActive) "■" else "▶", style = MaterialTheme.typography.titleMedium, color = Color(0xFF00F0FF))
+                    IconButton(onClick = { viewModel.setDbSessionActive(!dbSessionActive) }, modifier = Modifier.size(40.dp)) {
+                        Text(if (dbSessionActive) "■" else "▶", style = MaterialTheme.typography.headlineSmall, color = Color(0xFF00F0FF))
                     }
                 }
             },
@@ -467,9 +467,14 @@ fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}, onOpenD
                         containerColor = Color(0xF21A2A43),
                         tonalElevation = 0.dp,
                         shadowElevation = 14.dp,
-                        modifier = Modifier.border(1.dp, Color(0xFF00DFF5).copy(alpha = 0.55f), RoundedCornerShape(16.dp))
+                        modifier = Modifier.border(0.75.dp, Color(0xFF52627A).copy(alpha = 0.7f), RoundedCornerShape(16.dp))
                     ) {
                         DropdownMenuItem(text = { Text("Image") }, onClick = { attachmentMenuExpanded = false; imagePicker.launch("image/*") })
+                        androidx.compose.material3.HorizontalDivider(
+                            modifier = Modifier.padding(horizontal = 12.dp),
+                            color = Color(0xFF71829A).copy(alpha = 0.42f),
+                            thickness = 0.7.dp
+                        )
                         DropdownMenuItem(text = { Text("File") }, onClick = { attachmentMenuExpanded = false; filePicker.launch(arrayOf("text/plain", "text/markdown", "application/json")) })
                     }
                 }
