@@ -163,7 +163,6 @@ fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}, onOpenD
     var draft by remember { mutableStateOf("") }
     var selectedAttachment by remember { mutableStateOf<ChatAttachment?>(null) }
     var ttsEngine by remember { mutableStateOf<TextToSpeech?>(null) }
-    var menuExpanded by remember { mutableStateOf(false) }
     var searchOpen by remember { mutableStateOf(false) }
     var attachmentMenuExpanded by remember { mutableStateOf(false) }
     val dbSessionActive by viewModel.dbSessionActive.collectAsState()
@@ -258,18 +257,6 @@ fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}, onOpenD
                 IconButton(onClick = { searchOpen = !searchOpen }, modifier = Modifier.size(36.dp).testTag("chat_search_toggle")) {
                     Text("⌕", style = MaterialTheme.typography.titleLarge, color = Color(0xFFEAF6FF))
                 }
-                Box {
-                    IconButton(onClick = { menuExpanded = true }, modifier = Modifier.size(36.dp).testTag("chat_menu")) {
-                        Text("⋮", style = MaterialTheme.typography.titleLarge, color = Color(0xFFEAF6FF))
-                    }
-                    DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
-                        DropdownMenuItem(text = { Text("Inbox") }, onClick = { menuExpanded = false; onNavigate(1) })
-                        DropdownMenuItem(text = { Text("Activity") }, onClick = { menuExpanded = false; onNavigate(2) })
-                        DropdownMenuItem(text = { Text("Automation") }, onClick = { menuExpanded = false; onNavigate(3) })
-                        DropdownMenuItem(text = { Text("Settings") }, onClick = { menuExpanded = false; onNavigate(4) })
-                        DropdownMenuItem(text = { Text("Clear conversation") }, onClick = { menuExpanded = false; viewModel.clearConversation() }, modifier = Modifier.testTag("chat_clear"))
-                    }
-                }
             },
             colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF0B1220), titleContentColor = Color(0xFFEAF6FF))
         )
@@ -314,7 +301,7 @@ fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}, onOpenD
             LazyColumn(
                 modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp),
                 state = listState,
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 items(messages.filter { searchQuery.isBlank() || it.content.contains(searchQuery, ignoreCase = true) }, key = { it.id }) { message ->
                     val isUser = message.role == "user"
@@ -323,14 +310,14 @@ fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}, onOpenD
                         horizontalArrangement = if (isUser) Arrangement.End else Arrangement.Start
                     ) {
                         val bubbleShape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomEnd = if (isUser) 7.dp else 20.dp, bottomStart = if (isUser) 20.dp else 7.dp)
-                        val bubbleModifier = Modifier.fillMaxWidth(0.88f).animateContentSize()
+                        val bubbleModifier = Modifier.fillMaxWidth(0.80f).animateContentSize()
                             .then(if (isUser) Modifier.background(
                                 androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF00C9E8), Color(0xFF1675D1))), bubbleShape
                             ) else Modifier.background(Color(0xD916243D), bubbleShape).border(1.dp, Color(0xFF5D8CC0).copy(alpha = 0.28f), bubbleShape))
                             .combinedClickable(onClick = {}, onLongClick = { clipboard.setText(AnnotatedString(message.content)) })
                             .testTag(if (isUser) "user_message" else "assistant_message")
                         Surface(color = Color.Transparent, contentColor = Color(0xFFEAF3FF), shape = bubbleShape, modifier = bubbleModifier) {
-                            Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text(
                                     if (isUser) "YOU" else "POCKETMIND",
                                     style = MaterialTheme.typography.labelSmall,
