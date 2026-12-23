@@ -77,6 +77,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.Image
 import com.pocketmind.R
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -257,7 +258,7 @@ fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}, onOpenD
                     border = androidx.compose.foundation.BorderStroke(0.5.dp, Color(0xFF52627A).copy(alpha = 0.42f))
                 ) {
                     IconButton(onClick = { summaryOpen = true; viewModel.loadSummary(summaryPeriod) }, enabled = dbSessionActive, modifier = Modifier.size(40.dp).testTag("chat_db_summary")) {
-                        Text("▧", style = MaterialTheme.typography.headlineMedium, color = Color(0xFFE2D8FF))
+                        Text("📋", style = MaterialTheme.typography.headlineMedium.copy(fontSize = 28.sp), color = Color(0xFFE2D8FF))
                     }
                 }
                 Surface(
