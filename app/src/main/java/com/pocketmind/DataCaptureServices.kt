@@ -61,10 +61,9 @@ object NotificationIngestor {
         senderName: String? = null,
         category: String? = null,
         isMessagingStyle: Boolean = false,
-        hasMediaSession: Boolean = false,
-        isOngoing: Boolean = false
+        hasMediaSession: Boolean = false
     ) = ingestMutex.withLock {
-        if (!NotificationCapturePolicy.shouldCapture(category, isMessagingStyle, hasMediaSession, isOngoing)) return@withLock
+        if (!NotificationCapturePolicy.shouldCapture(category, isMessagingStyle, hasMediaSession)) return@withLock
         val safeTitle = CaptureSanitizer.safeText(title, 300)
         val safeBody = CaptureSanitizer.safeText(text, 2000)
         if (safeTitle.isBlank() && safeBody.isBlank()) return
@@ -159,10 +158,9 @@ class PocketMindNotificationListener : NotificationListenerService() {
             ?: extras.getCharSequence(Notification.EXTRA_TEXT)
         if (title.isNullOrBlank() && text.isNullOrBlank()) return
         val postTime = sbn.postTime
-        val isOngoing = (sbn.notification.flags and Notification.FLAG_ONGOING_EVENT) != 0
         val hasMediaSession = extras.containsKey(Notification.EXTRA_MEDIA_SESSION)
         if (!NotificationCapturePolicy.shouldCapture(
-                sbn.notification.category, messagingStyle != null, hasMediaSession, isOngoing
+                sbn.notification.category, messagingStyle != null, hasMediaSession
             )) return
         val possibleSender = messagingStyle?.senderPerson?.name?.toString()?.trim()
             ?: title?.toString()?.trim()
@@ -186,8 +184,7 @@ class PocketMindNotificationListener : NotificationListenerService() {
                     senderName = savedContactSender,
                     category = sbn.notification.category,
                     isMessagingStyle = messagingStyle != null,
-                    hasMediaSession = hasMediaSession,
-                    isOngoing = isOngoing
+                    hasMediaSession = hasMediaSession
                 )
             }
         }
