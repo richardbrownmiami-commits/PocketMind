@@ -20,6 +20,7 @@ import android.service.notification.StatusBarNotification
 import androidx.core.app.NotificationCompat
 import com.pocketmind.data.CallEntity
 import com.pocketmind.attention.AttentionCandidateRecorder
+import com.pocketmind.attention.NotificationCapturePolicy
 import com.pocketmind.data.NotificationEntity
 import com.pocketmind.data.PocketMindDao
 import com.pocketmind.data.PocketMindDatabase
@@ -29,6 +30,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.time.Instant
 import java.time.ZoneId
 
@@ -44,6 +47,9 @@ object CaptureSanitizer {
 
 /** Persists already-extracted notification fields; independent of Android callback classes. */
 object NotificationIngestor {
+    private val ingestMutex = Mutex()
+    private const val DUPLICATE_WINDOW_MILLIS = 3 * 60 * 1000L
+
     suspend fun ingest(
         context: Context,
         dao: PocketMindDao,
@@ -52,14 +58,23 @@ object NotificationIngestor {
         title: CharSequence?,
         text: CharSequence?,
         postTime: Long,
-        senderName: String? = null
-    ) {
+        senderName: String? = null,
+        category: String? = null,
+        isMessagingStyle: Boolean = false,
+        hasMediaSession: Boolean = false,
+        isOngoing: Boolean = false
+    ) = ingestMutex.withLock {
+        if (!NotificationCapturePolicy.shouldCapture(category, isMessagingStyle, hasMediaSession, isOngoing)) return@withLock
         val safeTitle = CaptureSanitizer.safeText(title, 300)
         val safeBody = CaptureSanitizer.safeText(text, 2000)
         if (safeTitle.isBlank() && safeBody.isBlank()) return
-        if (dao.hasNotification(packageName.take(200), postTime, safeTitle, safeBody)) return
+        val safePackageName = packageName.take(200)
+        if (dao.hasRecentNotification(
+                safePackageName, safeTitle, safeBody,
+                postTime - DUPLICATE_WINDOW_MILLIS, postTime + DUPLICATE_WINDOW_MILLIS
+            )) return@withLock
         val notification = NotificationEntity(
-            packageName = packageName.take(200),
+            packageName = safePackageName,
             appName = CaptureSanitizer.safeText(appName, 120),
             title = safeTitle,
             body = safeBody,
@@ -144,6 +159,11 @@ class PocketMindNotificationListener : NotificationListenerService() {
             ?: extras.getCharSequence(Notification.EXTRA_TEXT)
         if (title.isNullOrBlank() && text.isNullOrBlank()) return
         val postTime = sbn.postTime
+        val isOngoing = (sbn.notification.flags and Notification.FLAG_ONGOING_EVENT) != 0
+        val hasMediaSession = extras.containsKey(Notification.EXTRA_MEDIA_SESSION)
+        if (!NotificationCapturePolicy.shouldCapture(
+                sbn.notification.category, messagingStyle != null, hasMediaSession, isOngoing
+            )) return
         val possibleSender = messagingStyle?.senderPerson?.name?.toString()?.trim()
             ?: title?.toString()?.trim()
         val appName = try {
@@ -163,7 +183,11 @@ class PocketMindNotificationListener : NotificationListenerService() {
                     title = title,
                     text = text,
                     postTime = postTime,
-                    senderName = savedContactSender
+                    senderName = savedContactSender,
+                    category = sbn.notification.category,
+                    isMessagingStyle = messagingStyle != null,
+                    hasMediaSession = hasMediaSession,
+                    isOngoing = isOngoing
                 )
             }
         }
