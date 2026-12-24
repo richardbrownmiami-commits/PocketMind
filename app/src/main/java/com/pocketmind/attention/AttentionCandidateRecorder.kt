@@ -28,10 +28,6 @@ object AttentionCandidateRecorder {
                 matchedTerms = detection.matchedTerms.joinToString(", ").take(500),
                 detectedAt = source.receivedAt,
                 proposedDueAt = detection.dueAt,
-                senderName = sender,
-                extractedAmount = detection.amount,
-                paymentUrl = detection.paymentUrl,
-                proposedDueAt = detection.dueAt,
                 senderName = senderName,
                 extractedAmount = detection.amount,
                 paymentUrl = detection.paymentUrl
@@ -54,7 +50,11 @@ object AttentionCandidateRecorder {
                 preview = source.body.take(240),
                 sourceLabel = (source.contactName ?: source.address).take(120),
                 matchedTerms = detection.matchedTerms.joinToString(", ").take(500),
-                detectedAt = source.receivedAt
+                detectedAt = source.receivedAt,
+                proposedDueAt = detection.dueAt,
+                senderName = sender,
+                extractedAmount = detection.amount,
+                paymentUrl = detection.paymentUrl
             )
         )
     }
