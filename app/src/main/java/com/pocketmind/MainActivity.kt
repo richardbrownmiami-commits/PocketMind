@@ -32,6 +32,8 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.lifecycle.ViewModelProvider
 import com.pocketmind.ui.ActivityScreen
+import com.pocketmind.ui.AttentionScreen
+import com.pocketmind.ui.AttentionViewModel
 import com.pocketmind.ui.AutomationCenterScreen
 import com.pocketmind.ui.AutomationCenterViewModel
 import com.pocketmind.ui.ChatScreen
@@ -58,6 +60,7 @@ class MainActivity : ComponentActivity() {
         val settingsViewModel = ViewModelProvider(this)[SettingsViewModel::class.java]
         val inboxViewModel = ViewModelProvider(this)[InboxViewModel::class.java]
         val managementViewModel = ViewModelProvider(this)[ManagementViewModel::class.java]
+        val attentionViewModel = ViewModelProvider(this)[AttentionViewModel::class.java]
         val automationViewModel = ViewModelProvider(this)[AutomationCenterViewModel::class.java]
         lifecycleScope.launch(Dispatchers.IO) {
             DataSync(applicationContext, com.pocketmind.data.PocketMindDatabase.get(applicationContext).dao()).sync("app_start")
@@ -71,7 +74,7 @@ class MainActivity : ComponentActivity() {
                 var selectedTab by rememberSaveable { mutableIntStateOf(if (hasProviderKey) 0 else 5) }
                 val drawerState = rememberDrawerState(DrawerValue.Closed)
                 val scope = rememberCoroutineScope()
-                val destinations = listOf("Chat", "Inbox", "Activity", "Agents", "Settings", "Setup", "Saved items")
+                val destinations = listOf("Chat", "Inbox", "Activity", "Agents", "Settings", "Setup", "Saved items", "Attention")
                 ModalNavigationDrawer(
                     drawerState = drawerState,
                     drawerContent = {
@@ -94,7 +97,7 @@ class MainActivity : ComponentActivity() {
                             ) {
                                 Text("PocketMind", style = androidx.compose.material3.MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 18.dp, top = 20.dp, bottom = 14.dp))
                                 androidx.compose.material3.HorizontalDivider(color = androidx.compose.ui.graphics.Color(0xFF52627A).copy(alpha = 0.45f), thickness = 0.7.dp)
-                                val destinationIcons = listOf("⌂", "✉", "◷", "✦", "⚙", "✧", "▣")
+                                val destinationIcons = listOf("⌂", "✉", "◷", "✦", "⚙", "✧", "▣", "◎")
                                 destinations.forEachIndexed { index, label ->
                                     NavigationDrawerItem(
                                         label = { Text(label, maxLines = 1, softWrap = false) },
@@ -132,6 +135,7 @@ class MainActivity : ComponentActivity() {
                             3 -> AutomationCenterScreen(automationViewModel)
                             4 -> SettingsScreen(settingsViewModel, onOpenSetup = { selectedTab = 5 }, onOpenManagement = { selectedTab = 6 })
                             6 -> ManagementScreen(managementViewModel, onBack = { selectedTab = 4 })
+                            7 -> AttentionScreen(attentionViewModel)
                             else -> SetupScreen(onContinue = { selectedTab = 0 }, refreshKey = resumeRefresh)
                         }
                     }
