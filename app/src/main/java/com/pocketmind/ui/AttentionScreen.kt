@@ -61,7 +61,7 @@ fun AttentionScreen(viewModel: AttentionViewModel) {
         items(dueScheduled, key = { "scheduled-${it.id}" }) { item ->
             AttentionCard(item, primary = "Done", onPrimary = { viewModel.complete(item) },
                 onSecondary = { rescheduleItem = item }, secondary = "Not done · reschedule",
-                onLater = { viewModel.later(item) }, scheduled = true)
+                onLater = { viewModel.later(item) }, onSaveNote = { viewModel.saveNote(item, it) }, scheduled = true)
         }
         item { Text("Message & call candidates · ${otherReview.size}", style = MaterialTheme.typography.titleLarge) }
         if (otherReview.isEmpty()) item { Text("No new message or call candidates to review.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -124,9 +124,11 @@ private fun AttentionCard(
     onSecondary: () -> Unit,
     secondary: String?,
     onLater: (() -> Unit)? = null,
-    scheduled: Boolean = false
+    scheduled: Boolean = false,
+    onSaveNote: ((String) -> Unit)? = null
 ) {
     val uriHandler = LocalUriHandler.current
+    var noteDraft by remember(item.id) { mutableStateOf(item.userNote) }
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
@@ -140,6 +142,11 @@ private fun AttentionCard(
             if (item.preview.isNotBlank() && !scheduled) Text(item.preview, style = MaterialTheme.typography.bodyMedium)
             if (scheduled && item.proposedDueAt != null) Text("Scheduled: ${DateFormat.getDateTimeInstance().format(Date(item.proposedDueAt))}", style = MaterialTheme.typography.bodyMedium)
             if (item.sourceNotes.isNotBlank()) Text("Notes: ${item.sourceNotes}", style = MaterialTheme.typography.bodyMedium)
+            if (item.userNote.isNotBlank()) Text("Your note: ${item.userNote}", style = MaterialTheme.typography.bodyMedium)
+            if (onSaveNote != null) {
+                OutlinedTextField(value = noteDraft, onValueChange = { noteDraft = it }, label = { Text("Add a note") }, modifier = Modifier.fillMaxWidth())
+                TextButton(onClick = { onSaveNote(noteDraft) }) { Text("Save note") }
+            }
             if (item.proposedDueAt != null) Text(
                 "Due: ${DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(item.proposedDueAt))}",
                 style = MaterialTheme.typography.bodyMedium
