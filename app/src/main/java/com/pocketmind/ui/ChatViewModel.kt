@@ -75,6 +75,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private var pendingDeckDelete: PendingDeckDelete? = null
     private val _dbSessionActive = MutableStateFlow(false)
     val dbSessionActive: StateFlow<Boolean> = _dbSessionActive.asStateFlow()
+    private val _pendingMessageReviewCount = MutableStateFlow(0)
+    val pendingMessageReviewCount: StateFlow<Int> = _pendingMessageReviewCount.asStateFlow()
     private val _summary = MutableStateFlow<ActivitySummary?>(null)
     val summary: StateFlow<ActivitySummary?> = _summary.asStateFlow()
     private val _summaryLoading = MutableStateFlow(false)
@@ -165,6 +167,11 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     init {
+        viewModelScope.launch {
+            dao.observePendingMessageAttentionCount().collect { count ->
+                _pendingMessageReviewCount.value = count
+            }
+        }
         viewModelScope.launch {
             // Scrub all legacy history in bounded pages before exposing it to the UI or providers.
             var beforeId = Long.MAX_VALUE
