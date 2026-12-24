@@ -11,7 +11,7 @@ data class MakeNotesCommand(
  */
 object MakeNotesParser {
     private val commandPrefix = Regex(
-        "^\\s*(?:please\\s+)?make\\s+(?:a\\s+)?notes?\\b",
+        "^\\s*make\\s+(?:a\\s+)?notes?\\b",
         RegexOption.IGNORE_CASE
     )
     private val forPrefix = Regex("^for\\b", RegexOption.IGNORE_CASE)
