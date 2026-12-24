@@ -8,8 +8,15 @@ import com.pocketmind.data.SmsEntity
 
 /** Converts captured source rows into deduplicated review-only candidates. */
 object AttentionCandidateRecorder {
-    suspend fun recordNotification(dao: PocketMindDao, source: NotificationEntity) {
-        val detection = AttentionClassifier.detect(source.title, source.body) ?: return
+    suspend fun recordNotification(
+        dao: PocketMindDao,
+        source: NotificationEntity,
+        senderName: String? = null,
+        fromSavedContact: Boolean = false
+    ) {
+        val detection = AttentionClassifier.detect(
+            source.title, source.body, source.receivedAt, senderName, fromSavedContact
+        ) ?: return
         dao.insertAttentionItem(
             AttentionItemEntity(
                 sourceType = AttentionItemEntity.SOURCE_NOTIFICATION,
@@ -19,14 +26,25 @@ object AttentionCandidateRecorder {
                 preview = listOf(source.title, source.body).filter(String::isNotBlank).joinToString(" — ").take(240),
                 sourceLabel = source.appName.ifBlank { source.packageName }.take(120),
                 matchedTerms = detection.matchedTerms.joinToString(", ").take(500),
-                detectedAt = source.receivedAt
+                detectedAt = source.receivedAt,
+                proposedDueAt = detection.dueAt,
+                senderName = sender,
+                extractedAmount = detection.amount,
+                paymentUrl = detection.paymentUrl,
+                proposedDueAt = detection.dueAt,
+                senderName = senderName,
+                extractedAmount = detection.amount,
+                paymentUrl = detection.paymentUrl
             )
         )
     }
 
     suspend fun recordSms(dao: PocketMindDao, source: SmsEntity) {
         if (source.messageType != android.provider.Telephony.Sms.MESSAGE_TYPE_INBOX) return
-        val detection = AttentionClassifier.detect("", source.body) ?: return
+        val sender = source.contactName?.takeIf(String::isNotBlank)
+        val detection = AttentionClassifier.detect(
+            "", source.body, source.receivedAt, sender, fromSavedContact = sender != null
+        ) ?: return
         dao.insertAttentionItem(
             AttentionItemEntity(
                 sourceType = AttentionItemEntity.SOURCE_SMS,
