@@ -38,6 +38,10 @@ class AttentionViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    fun saveNote(item: AttentionItemEntity, note: String) {
+        viewModelScope.launch { dao.updateAttentionNote(item.id, note.trim()) }
+    }
+
     fun later(item: AttentionItemEntity) {
         viewModelScope.launch { dao.deferAttentionItem(item.id, System.currentTimeMillis() + ONE_HOUR) }
     }
