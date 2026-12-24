@@ -284,6 +284,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                                 makeNotesCommand.tasks.forEach { task ->
                                     dao.insertAttentionTask(AttentionTaskEntity(title = task))
                                 }
+                                com.pocketmind.TaskPromptScheduler.scheduleNext(getApplication())
                             }
                             "Saved to Tasks and Attention Center:\n" +
                                 makeNotesCommand.tasks.joinToString("\n") { "☐ $it" }
