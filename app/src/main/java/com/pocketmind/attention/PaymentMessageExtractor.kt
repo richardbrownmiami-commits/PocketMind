@@ -14,22 +14,22 @@ data class PaymentMessageDetails(
 /** Conservative extraction: dates require a due/pay-by context and URLs must be explicit. */
 object PaymentMessageExtractor {
     private val numericDueDate = Regex(
-        """(?:due(?: date)?|pay by|pay before|last date)\\s*[:\\-]?\\s*(\\d{1,2})[/-](\\d{1,2})(?:[/-](\\d{2,4}))?""",
+        """(?:due(?: date)?(?: is| on)?|pay by|pay before|last date(?: to pay)?)\s*[:\-]?\s*(\d{1,2})[/-](\d{1,2})(?:[/-](\d{2,4}))?""",
         RegexOption.IGNORE_CASE
     )
     private val namedDueDate = Regex(
-        """(?:due(?: date)?|pay by|pay before|last date)\\s*[:\\-]?\\s*(\\d{1,2})(?:st|nd|rd|th)?\\s+(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)(?:\\s+(\\d{4}))?""",
+        """(?:due(?: date)?|pay by|pay before|last date)\s*[:\-]?\s*(\d{1,2})(?:st|nd|rd|th)?\s+(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)(?:\s+(\d{4}))?""",
         RegexOption.IGNORE_CASE
     )
     private val amountWithCurrency = Regex(
-        """(?:₹|rs\\.?\\s*|inr\\s*)([0-9][0-9,]*(?:\\.[0-9]{1,2})?)""",
+        """(?:₹|rs\.?\s*|inr\s*)([0-9][0-9,]*(?:\.[0-9]{1,2})?)""",
         RegexOption.IGNORE_CASE
     )
     private val explicitAmount = Regex(
-        """(?:amount due|total due|payable amount)\\s*(?:is|of|:)?\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)""",
+        """(?:amount due|total due|payable amount)\s*(?:is|of|:)?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)""",
         RegexOption.IGNORE_CASE
     )
-    private val url = Regex("""https?://[^\\s<>]+""", RegexOption.IGNORE_CASE)
+    private val url = Regex("""https?://[^\s<>]+""", RegexOption.IGNORE_CASE)
 
     fun extract(message: String, receivedAt: Long): PaymentMessageDetails {
         val dueAt = extractDueDate(message, receivedAt)
@@ -46,9 +46,9 @@ object PaymentMessageExtractor {
         val messageDate = Instant.ofEpochMilli(receivedAt).atZone(zone).toLocalDate()
         val lower = message.lowercase(Locale.ROOT)
         val relative = when {
-            Regex("""\\bday after tomorrow\\b""").containsMatchIn(lower) -> messageDate.plusDays(2)
-            Regex("""\\btomorrow\\b""").containsMatchIn(lower) -> messageDate.plusDays(1)
-            Regex("""\\btoday\\b""").containsMatchIn(lower) && Regex("""\\b(due|pay|payment)\\b""").containsMatchIn(lower) -> messageDate
+            Regex("""\bday after tomorrow\b""").containsMatchIn(lower) -> messageDate.plusDays(2)
+            Regex("""\btomorrow\b""").containsMatchIn(lower) -> messageDate.plusDays(1)
+            Regex("""\btoday\b""").containsMatchIn(lower) && Regex("""\b(due|pay|payment)\b""").containsMatchIn(lower) -> messageDate
             else -> null
         }
         if (relative != null) return relative.atStartOfDay(zone).toInstant().toEpochMilli()
