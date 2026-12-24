@@ -25,6 +25,7 @@ import com.pocketmind.ReminderAlarmScheduler
 import com.pocketmind.ToolRegistry
 import com.pocketmind.WebToolService
 import com.pocketmind.data.ChatMessageEntity
+import com.pocketmind.data.AttentionItemEntity
 import com.pocketmind.data.AttentionTaskEntity
 import com.pocketmind.data.NotificationEntity
 import com.pocketmind.data.SmsEntity
@@ -50,6 +51,7 @@ data class ImportantMessageGroup(val label: String, val count: Int)
 data class ImportantMessageItem(val group: String, val body: String, val receivedAt: Long, val keywords: List<String>)
 data class ImportantMessagesSnapshot(val kind: String, val totalMatches: Int, val groups: List<ImportantMessageGroup>, val items: List<ImportantMessageItem>)
 private data class DeckItem(val kind: String, val id: Long, val title: String, val triggerAt: Long, val isTimer: Boolean = false)
+private data class DeckSnapshot(val schedules: List<DeckItem>, val attention: List<AttentionItemEntity>)
 private data class PendingDeckDelete(val matches: List<DeckItem>)
 
 class ChatViewModel(application: Application) : AndroidViewModel(application) {
@@ -214,9 +216,12 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 // "On Deck" is an explicit local command; it lists future active items only.
                 if (OnDeckLanguage.isOnDeckRequest(text)) {
                     pendingDeckDelete = null
-                    val items = loadUpcomingDeckItems()
+                    val deck = DeckSnapshot(
+                        schedules = loadUpcomingDeckItems(),
+                        attention = dao.pendingOnDeckAttentionItems()
+                    )
                     saveChatMessage("user", text)
-                    saveChatMessage("assistant", formatDeck(items))
+                    saveChatMessage("assistant", formatDeck(deck))
                     _status.value = "Loaded upcoming items from this device"
                     lastFailedMessage = null
                     return@launch
@@ -492,12 +497,39 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private fun formatDeckTime(at: Long): String =
         java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT).format(java.util.Date(at))
 
-    private fun formatDeck(items: List<DeckItem>): String {
-        if (items.isEmpty()) return "Your deck is clear. No upcoming active alarms or reminders."
-        return "ON DECK — Upcoming only\n" + items.mapIndexed { index, item ->
-            val icon = when (item.kind) { "reminder" -> "🔔"; "timer" -> "⏱️"; else -> "⏰" }
-            "${index + 1}. $icon ${item.title} — ${item.kind.replaceFirstChar { it.uppercase() }} · ${formatDeckTime(item.triggerAt)}"
-        }.joinToString("\n")
+    private fun formatDeck(deck: DeckSnapshot): String {
+        if (deck.schedules.isEmpty() && deck.attention.isEmpty()) {
+            return "Your deck is clear. No upcoming alarms or reminders and no pending calls, SMS, or notification attention items."
+        }
+
+        val sections = mutableListOf<String>()
+        sections += "ON DECK"
+
+        if (deck.schedules.isNotEmpty()) {
+            sections += "Upcoming alarms & reminders"
+            sections += deck.schedules.mapIndexed { index, item ->
+                val icon = when (item.kind) { "reminder" -> "🔔"; "timer" -> "⏱️"; else -> "⏰" }
+                "\${index + 1}. $icon \${item.title} — \${item.kind.replaceFirstChar { it.uppercase() }} · \${formatDeckTime(item.triggerAt)}"
+            }
+        }
+
+        if (deck.attention.isNotEmpty()) {
+            sections += "Needs attention"
+            sections += deck.attention.mapIndexed { index, item ->
+                val source = when (item.sourceType) {
+                    AttentionItemEntity.SOURCE_CALL -> "📞 Missed call"
+                    AttentionItemEntity.SOURCE_SMS -> "💬 SMS"
+                    AttentionItemEntity.SOURCE_NOTIFICATION -> "🔔 Notification"
+                    else -> "Attention item"
+                }
+                val state = if (item.status == AttentionItemEntity.STATUS_REVIEW) "Needs review" else "Needs attention"
+                val sender = item.sourceLabel.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty()
+                val preview = item.preview.takeIf { it.isNotBlank() }?.let { "\n   $it" }.orEmpty()
+                "\${index + 1}. $source — \${item.title}$sender · $state · \${formatDeckTime(item.detectedAt)}$preview"
+            }
+        }
+
+        return sections.joinToString("\n")
     }
 
     private fun findDeckMatches(command: String, items: List<DeckItem>): List<DeckItem> {
