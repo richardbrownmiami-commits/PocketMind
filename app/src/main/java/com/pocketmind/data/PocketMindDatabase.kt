@@ -165,6 +165,15 @@ interface PocketMindDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertMemory(item: MemoryEntity): Long
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertToolLog(item: ToolLogEntity): Long
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertLearningExample(item: LearningExampleEntity): Long
+    @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insertAttentionItem(item: AttentionItemEntity): Long
+    @Query("SELECT * FROM attention_items WHERE sourceType = :sourceType AND sourceId = :sourceId LIMIT 1")
+    suspend fun findAttentionItem(sourceType: String, sourceId: Long): AttentionItemEntity?
+    @Query("SELECT * FROM attention_items WHERE status = :status ORDER BY detectedAt DESC, id DESC")
+    fun observeAttentionItems(status: String = AttentionItemEntity.STATUS_REVIEW): Flow<List<AttentionItemEntity>>
+    @Query("SELECT * FROM attention_items ORDER BY detectedAt DESC, id DESC LIMIT 200")
+    fun observeAllAttentionItems(): Flow<List<AttentionItemEntity>>
+    @Query("UPDATE attention_items SET status = :status, userNote = :userNote, updatedAt = :updatedAt WHERE id = :id")
+    suspend fun updateAttentionStatus(id: Long, status: String, userNote: String, updatedAt: Long = System.currentTimeMillis())
     @Query("SELECT * FROM learning_examples ORDER BY createdAt DESC, id DESC LIMIT 80") suspend fun recentLearningExamples(): List<LearningExampleEntity>
     @Query("DELETE FROM learning_examples WHERE id NOT IN (SELECT id FROM learning_examples ORDER BY createdAt DESC, id DESC LIMIT 80)") suspend fun trimLearningExamples()
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertChatMessage(item: ChatMessageEntity): Long
@@ -386,9 +395,10 @@ interface PocketMindDao {
         ReminderEntity::class, AlarmEntity::class, CalcHistoryEntity::class,
         MemoryEntity::class, ToolLogEntity::class, ChatMessageEntity::class,
         NotificationFtsEntity::class, SmsFtsEntity::class,
-        CallFtsEntity::class, MemoryFtsEntity::class, LearningExampleEntity::class
+        CallFtsEntity::class, MemoryFtsEntity::class, LearningExampleEntity::class,
+        AttentionItemEntity::class
     ],
-    version = 7,
+    version = 8,
     exportSchema = true
 )
 abstract class PocketMindDatabase : RoomDatabase() {
@@ -429,12 +439,34 @@ abstract class PocketMindDatabase : RoomDatabase() {
                 db.execSQL("ALTER TABLE alarms ADD COLUMN notes TEXT NOT NULL DEFAULT ''")
             }
         }
+        internal val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""CREATE TABLE IF NOT EXISTS attention_items (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    sourceType TEXT NOT NULL,
+                    sourceId INTEGER NOT NULL,
+                    category TEXT NOT NULL,
+                    title TEXT NOT NULL,
+                    preview TEXT NOT NULL,
+                    sourceLabel TEXT NOT NULL,
+                    matchedTerms TEXT NOT NULL,
+                    detectedAt INTEGER NOT NULL,
+                    proposedDueAt INTEGER,
+                    status TEXT NOT NULL,
+                    userNote TEXT NOT NULL,
+                    updatedAt INTEGER NOT NULL
+                )""")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_attention_items_sourceType_sourceId ON attention_items(sourceType, sourceId)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_attention_items_status_detectedAt ON attention_items(status, detectedAt)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_attention_items_category_detectedAt ON attention_items(category, detectedAt)")
+            }
+        }
         @Volatile private var INSTANCE: PocketMindDatabase? = null
         fun get(context: Context): PocketMindDatabase =
             INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
                     context.applicationContext, PocketMindDatabase::class.java, "pocketmind.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7).build().also { INSTANCE = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8).build().also { INSTANCE = it }
             }
 
         fun inMemory(context: Context): PocketMindDatabase =
