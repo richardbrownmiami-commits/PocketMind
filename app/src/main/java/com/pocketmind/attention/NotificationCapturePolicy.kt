@@ -8,13 +8,12 @@ object NotificationCapturePolicy {
     fun shouldCapture(
         category: String?,
         isMessagingStyle: Boolean,
-        hasMediaSession: Boolean,
-        isOngoing: Boolean
+        hasMediaSession: Boolean
     ): Boolean {
-        if (isMessagingStyle) return false
+        if (isMessagingStyle || hasMediaSession) return false
         return when (category) {
             "msg", "call", "transport" -> false
-            else -> !(isOngoing && hasMediaSession)
+            else -> true
         }
     }
 }
