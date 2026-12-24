@@ -6,33 +6,33 @@ import java.time.LocalDate
 import java.util.Locale
 
 /**
- * Resolves explicit calendar dates used in local SMS/call/notification questions.
- * A missing year means the current calendar year; "last year" means current year - 1.
- * Returned bounds are local-midnight inclusive / next-local-midnight exclusive.
+ * Resolves explicit calendar dates for local SMS, call and notification questions.
+ * A missing year means the current year. "Last year" means current year minus one.
+ * Bounds use local midnight at the start and exclusive midnight after the final day.
  */
 internal object LocalDateRangeParser {
-    private const val MONTH = "(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t|tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)"
-    private const val YEAR = "(?:\\\\d{4}|last\\\\s+year|this\\\\s+year)"
-    private const val TEXT_DATE = "\\\\d{1,2}(?:st|nd|rd|th)?\\\\s+$MONTH(?:\\\\s+$YEAR)?"
-    private const val NUMERIC_DATE = "\\\\d{1,2}[/-]\\\\d{1,2}(?:[/-]\\\\d{2,4})?"
-    private const val DATE_ATOM = "(?:today|yesterday|$TEXT_DATE|$NUMERIC_DATE)"
+    private const val MONTH = """(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t|tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)"""
+    private const val YEAR = """(?:\d{4}|last\s+year|this\s+year)"""
+    private const val TEXT_DATE = """\d{1,2}(?:st|nd|rd|th)?\s+$MONTH(?:\s+$YEAR)?"""
+    private const val NUMERIC_DATE = """\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?"""
+    private const val DATE_ATOM = """(?:today|yesterday|$TEXT_DATE|$NUMERIC_DATE)"""
 
     fun extractExpression(normalizedText: String): String? {
         val range = Regex(
-            "\\\\bfrom\\\\s+($DATE_ATOM)\\\\s+(?:to|till|until)\\\\s+($DATE_ATOM)\\\\b",
+            """\bfrom\s+($DATE_ATOM)\s+(?:to|till|until)\s+($DATE_ATOM)\b""",
             RegexOption.IGNORE_CASE
         ).find(normalizedText)
         if (range != null) return "from \${range.groupValues[1]} to \${range.groupValues[2]}"
 
-        val date = Regex("\\\\b$DATE_ATOM\\\\b", RegexOption.IGNORE_CASE).find(normalizedText)
-        return date?.value
+        return Regex("""\b$DATE_ATOM\b""", RegexOption.IGNORE_CASE)
+            .find(normalizedText)?.value
     }
 
     fun resolve(expression: String, clock: Clock): Pair<Long, Long>? {
         val zone = clock.zone
         val today = Instant.ofEpochMilli(clock.millis()).atZone(zone).toLocalDate()
         val rangeMatch = Regex(
-            "^\\\\s*from\\\\s+($DATE_ATOM)\\\\s+(?:to|till|until)\\\\s+($DATE_ATOM)\\\\s*$",
+            """^\s*from\s+($DATE_ATOM)\s+(?:to|till|until)\s+($DATE_ATOM)\s*$""",
             RegexOption.IGNORE_CASE
         ).matchEntire(expression)
         val start: LocalDate
@@ -54,17 +54,16 @@ internal object LocalDateRangeParser {
         if (value == "today") return today
         if (value == "yesterday") return today.minusDays(1)
 
-        val numeric = Regex("^(\\\\d{1,2})[/-](\\\\d{1,2})(?:[/-](\\\\d{2,4}))?$").matchEntire(value)
+        val numeric = Regex("""^(\d{1,2})[/-](\d{1,2})(?:[/-](\d{2,4}))?$""").matchEntire(value)
         if (numeric != null) {
             val day = numeric.groupValues[1].toInt()
             val month = numeric.groupValues[2].toInt()
-            val yearText = numeric.groupValues[3]
-            val year = resolveYear(yearText, today.year) ?: today.year
+            val year = resolveYear(numeric.groupValues[3], today.year) ?: today.year
             return runCatching { LocalDate.of(year, month, day) }.getOrNull()
         }
 
         val textual = Regex(
-            "^(\\\\d{1,2})(?:st|nd|rd|th)?\\\\s+($MONTH)(?:\\\\s+(\\\\d{4}|last\\\\s+year|this\\\\s+year))?$",
+            """^(\d{1,2})(?:st|nd|rd|th)?\s+($MONTH)(?:\s+(\d{4}|last\s+year|this\s+year))?$""",
             RegexOption.IGNORE_CASE
         ).matchEntire(value) ?: return null
         val day = textual.groupValues[1].toInt()
@@ -77,7 +76,7 @@ internal object LocalDateRangeParser {
         "" -> currentYear
         "last year" -> currentYear - 1
         "this year" -> currentYear
-        else -> raw.toIntOrNull()?.let { if (it in 100..999) 2000 + it else it }
+        else -> raw.toIntOrNull()?.let { if (it < 100) 2000 + it else it }
     }
 
     private fun monthNumber(raw: String): Int? = when (raw.lowercase(Locale.ROOT).take(3)) {
