@@ -234,6 +234,56 @@ class AttentionClassifierTest {
         assertTrue(smsId > 0L && notificationId > 0L && callId > 0L && approvedSmsId > 0L)
     }
 
+    @Test fun onDeckIncludesPendingCallsSmsAndNotificationsOnly() = runBlocking {
+        val now = System.currentTimeMillis()
+        val items = listOf(
+            AttentionItemEntity(
+                sourceType = AttentionItemEntity.SOURCE_CALL, sourceId = 501L,
+                category = AttentionItemEntity.CATEGORY_CALLBACK, title = "Missed call from Alex",
+                preview = "Missed call", sourceLabel = "Alex", matchedTerms = "missed call",
+                detectedAt = now, status = AttentionItemEntity.STATUS_APPROVED
+            ),
+            AttentionItemEntity(
+                sourceType = AttentionItemEntity.SOURCE_SMS, sourceId = 502L,
+                category = AttentionItemEntity.CATEGORY_ACTION, title = "Please reply",
+                preview = "Please reply today", sourceLabel = "Asha", matchedTerms = "please reply",
+                detectedAt = now - 1L, status = AttentionItemEntity.STATUS_REVIEW
+            ),
+            AttentionItemEntity(
+                sourceType = AttentionItemEntity.SOURCE_NOTIFICATION, sourceId = 503L,
+                category = AttentionItemEntity.CATEGORY_BILL, title = "Electricity bill due",
+                preview = "Payment due tomorrow", sourceLabel = "Utility", matchedTerms = "payment due",
+                detectedAt = now - 2L, status = AttentionItemEntity.STATUS_REVIEW
+            ),
+            AttentionItemEntity(
+                sourceType = AttentionItemEntity.SOURCE_CALL, sourceId = 504L,
+                category = AttentionItemEntity.CATEGORY_CALLBACK, title = "Dismissed call",
+                preview = "Old call", sourceLabel = "Unknown", matchedTerms = "missed call",
+                detectedAt = now, status = AttentionItemEntity.STATUS_DISMISSED
+            ),
+            AttentionItemEntity(
+                sourceType = AttentionItemEntity.SOURCE_SMS, sourceId = 505L,
+                category = AttentionItemEntity.CATEGORY_ACTION, title = "Completed SMS",
+                preview = "Done", sourceLabel = "Asha", matchedTerms = "reply",
+                detectedAt = now, status = AttentionItemEntity.STATUS_COMPLETED
+            ),
+            AttentionItemEntity(
+                sourceType = AttentionItemEntity.SOURCE_NOTIFICATION, sourceId = 506L,
+                category = AttentionItemEntity.CATEGORY_CONTACT_MESSAGE, title = "Legacy contact",
+                preview = "Hello", sourceLabel = "Asha", matchedTerms = "contact",
+                detectedAt = now, status = AttentionItemEntity.STATUS_REVIEW
+            )
+        )
+        items.forEach { assertTrue(dao.insertAttentionItem(it) > 0L) }
+
+        val deck = dao.pendingOnDeckAttentionItems()
+        assertEquals(3, deck.size)
+        assertTrue(deck.any { it.sourceType == AttentionItemEntity.SOURCE_CALL && it.sourceId == 501L })
+        assertTrue(deck.any { it.sourceType == AttentionItemEntity.SOURCE_SMS && it.sourceId == 502L })
+        assertTrue(deck.any { it.sourceType == AttentionItemEntity.SOURCE_NOTIFICATION && it.sourceId == 503L })
+        assertFalse(deck.any { it.sourceId == 504L || it.sourceId == 505L || it.sourceId == 506L })
+    }
+
     @Test fun attentionSourceReferenceIsUniqueAndObservable() = runBlocking {
         val sourceId = dao.insertNotification(NotificationEntity(
             packageName = "com.example.utility", appName = "Utility", title = "Bill due",
