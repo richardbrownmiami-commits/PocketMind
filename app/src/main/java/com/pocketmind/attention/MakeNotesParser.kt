@@ -24,11 +24,12 @@ object MakeNotesParser {
     fun parse(text: String): MakeNotesCommand? {
         val match = commandPrefix.find(text) ?: return null
         val remainder = text.substring(match.range.last + 1).trim()
-        if (!forPrefix.containsMatchIn(remainder)) {
+        val forMatch = forPrefix.find(remainder)
+        if (forMatch?.range?.first != 0) {
             return MakeNotesCommand(emptyList(), needsForPhrase = true)
         }
 
-        val content = remainder.replaceFirst(forPrefix, "").trim()
+        val content = remainder.substring(forMatch.range.last + 1).trim()
             .trimStart(':', '-', ' ')
         val tasks = content.split(separators)
             .mapNotNull(::normalizeTask)
