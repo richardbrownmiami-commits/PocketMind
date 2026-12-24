@@ -32,6 +32,7 @@ object TaskPromptScheduler {
     private const val CHANNEL = "pocketmind_task_checkins"
     private const val SERVICE_NOTIFICATION_ID = 4208
     private const val SLOT_COUNT = 2
+    private const val TEST_DELAY_MILLIS = 2 * 60 * 1000L
     private const val WINDOW_START_HOUR = 9
     private const val WINDOW_END_HOUR = 22
 
@@ -42,6 +43,26 @@ object TaskPromptScheduler {
                 scheduleTaskSlot(context.applicationContext, task, 0, nowMillis)
                 scheduleTaskSlot(context.applicationContext, task, 1, nowMillis)
             }
+        }
+    }
+
+    internal fun hasRepeatedTestKeyword(text: String): Boolean =
+        Regex("\\btest\\b", RegexOption.IGNORE_CASE).findAll(text).count() >= 2
+
+    internal fun testPromptAt(nowMillis: Long): Long = nowMillis + TEST_DELAY_MILLIS
+
+    fun scheduleTestPrompt(context: Context, taskId: Long) {
+        if (taskId <= 0L) return
+        val pending = PendingIntent.getBroadcast(
+            context, testRequestCode(taskId), promptIntent(context, taskId, 2),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val alarm = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val triggerAt = testPromptAt(System.currentTimeMillis())
+        try {
+            alarm.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending)
+        } catch (_: SecurityException) {
+            alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending)
         }
     }
 
@@ -60,6 +81,12 @@ object TaskPromptScheduler {
                 .remove(key(taskId, slot, "fired_date"))
                 .apply()
         }
+        val testPending = PendingIntent.getBroadcast(
+            context, testRequestCode(taskId), promptIntent(context, taskId, 2),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        (context.getSystemService(Context.ALARM_SERVICE) as AlarmManager).cancel(testPending)
+        testPending.cancel()
     }
 
     private fun scheduleTaskSlot(context: Context, task: AttentionTaskEntity, slot: Int, now: Long) {
@@ -141,6 +168,9 @@ object TaskPromptScheduler {
     private fun requestCode(taskId: Long, slot: Int): Int =
         ((taskId % 1_000_000L).toInt() * SLOT_COUNT) + slot
 
+    private fun testRequestCode(taskId: Long): Int =
+        2_000_000 + (taskId % 1_000_000L).toInt()
+
     private fun key(taskId: Long, slot: Int, suffix: String) = "task_" + taskId + "_" + slot + "_" + suffix
 
     internal fun prefsName() = PREFS
@@ -154,7 +184,7 @@ class TaskPromptReceiver : BroadcastReceiver() {
         if (intent?.action != TaskPromptScheduler.ACTION_FIRE) return
         val taskId = intent.getLongExtra("task_id", -1L)
         val slot = intent.getIntExtra("task_slot", -1)
-        if (taskId <= 0L || slot !in 0..1) return
+        if (taskId <= 0L || slot !in 0..2) return
         val pendingResult = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
