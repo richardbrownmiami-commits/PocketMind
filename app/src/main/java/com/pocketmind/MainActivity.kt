@@ -46,6 +46,7 @@ import com.pocketmind.ui.PocketMindTheme
 import com.pocketmind.ui.PocketMindTopBar
 import com.pocketmind.ui.SettingsScreen
 import com.pocketmind.ui.SettingsViewModel
+import com.pocketmind.ui.TaskScreen
 import com.pocketmind.ui.SetupScreen
 
 class MainActivity : ComponentActivity() {
@@ -74,7 +75,7 @@ class MainActivity : ComponentActivity() {
                 var selectedTab by rememberSaveable { mutableIntStateOf(if (hasProviderKey) 0 else 5) }
                 val drawerState = rememberDrawerState(DrawerValue.Closed)
                 val scope = rememberCoroutineScope()
-                val destinations = listOf("Chat", "Inbox", "Activity", "Agents", "Settings", "Setup", "Saved items", "Attention")
+                val destinations = listOf("Chat", "Inbox", "Activity", "Agents", "Settings", "Setup", "Saved items", "Attention", "Tasks")
                 ModalNavigationDrawer(
                     drawerState = drawerState,
                     drawerContent = {
@@ -97,7 +98,7 @@ class MainActivity : ComponentActivity() {
                             ) {
                                 Text("PocketMind", style = androidx.compose.material3.MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 18.dp, top = 20.dp, bottom = 14.dp))
                                 androidx.compose.material3.HorizontalDivider(color = androidx.compose.ui.graphics.Color(0xFF52627A).copy(alpha = 0.45f), thickness = 0.7.dp)
-                                val destinationIcons = listOf("⌂", "✉", "◷", "✦", "⚙", "✧", "▣", "◎")
+                                val destinationIcons = listOf("⌂", "✉", "◷", "✦", "⚙", "✧", "▣", "◎", "☑")
                                 destinations.forEachIndexed { index, label ->
                                     NavigationDrawerItem(
                                         label = { Text(label, maxLines = 1, softWrap = false) },
@@ -136,6 +137,7 @@ class MainActivity : ComponentActivity() {
                             4 -> SettingsScreen(settingsViewModel, onOpenSetup = { selectedTab = 5 }, onOpenManagement = { selectedTab = 6 })
                             6 -> ManagementScreen(managementViewModel, onBack = { selectedTab = 4 })
                             7 -> AttentionScreen(attentionViewModel)
+                            8 -> TaskScreen(attentionViewModel)
                             else -> SetupScreen(onContinue = { selectedTab = 0 }, refreshKey = resumeRefresh)
                         }
                     }
