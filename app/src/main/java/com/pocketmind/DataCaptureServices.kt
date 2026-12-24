@@ -141,7 +141,6 @@ class PocketMindNotificationListener : NotificationListenerService() {
         if (title.isNullOrBlank() && text.isNullOrBlank()) return
         val postTime = sbn.postTime
         val possibleSender = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim()
-        val savedContactSender = resolveSavedContactName(applicationContext, possibleSender)
         val appName = try {
             val info = packageManager.getApplicationInfo(packageName, 0)
             packageManager.getApplicationLabel(info).toString()
@@ -150,6 +149,7 @@ class PocketMindNotificationListener : NotificationListenerService() {
         }
         scope.launch {
             runCatching {
+                val savedContactSender = resolveSavedContactName(applicationContext, possibleSender)
                 NotificationIngestor.ingest(
                     context = applicationContext,
                     dao = PocketMindDatabase.get(applicationContext).dao(),
