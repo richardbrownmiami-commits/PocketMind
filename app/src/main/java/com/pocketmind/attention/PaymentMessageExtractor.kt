@@ -18,7 +18,7 @@ object PaymentMessageExtractor {
         RegexOption.IGNORE_CASE
     )
     private val namedDueDate = Regex(
-        """(?:due(?: date)?|pay by|pay before|last date)\s*[:\-]?\s*(\d{1,2})(?:st|nd|rd|th)?\s+(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)(?:\s+(\d{4}))?""",
+        """(?:due(?: date)?(?: is| on)?|pay by|pay before|last date(?: to pay)?)\s*[:\-]?\s*(\d{1,2})(?:st|nd|rd|th)?\s+(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)(?:\s+(\d{4}))?""",
         RegexOption.IGNORE_CASE
     )
     private val amountWithCurrency = Regex(
