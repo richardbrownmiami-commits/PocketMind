@@ -11,6 +11,7 @@ import android.provider.CallLog
 import android.provider.ContactsContract
 import android.provider.Telephony
 import com.pocketmind.data.CallEntity
+import com.pocketmind.attention.AttentionCandidateRecorder
 import com.pocketmind.data.PocketMindDao
 import com.pocketmind.data.SmsEntity
 import kotlinx.coroutines.sync.Mutex
@@ -152,10 +153,14 @@ class DataSync(
                         val received = if (rows.isNull(date)) 0L else rows.getLong(date)
                         val providerRead = if (read >= 0 && !rows.isNull(read)) rows.getInt(read) != 0 else null
                         if (number.isNotBlank() && safeBody.isNotBlank() && !dao.hasSms(number, received, safeBody)) {
-                            dao.insertSms(SmsEntity(address = number.take(200), contactName = contact(number), body = safeBody, receivedAt = received,
+                            val sms = SmsEntity(address = number.take(200), contactName = contact(number), body = safeBody, receivedAt = received,
                                 messageType = if (type >= 0 && !rows.isNull(type)) rows.getInt(type) else 1,
-                                isRead = providerRead ?: false))
-                            smsImported++
+                                isRead = providerRead ?: false)
+                            val insertedId = dao.insertSms(sms)
+                            if (insertedId > 0L) {
+                                AttentionCandidateRecorder.recordSms(dao, sms.copy(id = insertedId))
+                                smsImported++
+                            }
                         } else if (number.isNotBlank() && received > 0L) {
                             val stored = dao.findSmsByAddressAndDate(number, received)
                             if (stored != null) {
@@ -204,10 +209,14 @@ class DataSync(
                         if (phone.isNotBlank() && !dao.hasCall(phone, calledAt)) {
                             val importedType = if (type >= 0 && !rows.isNull(type)) rows.getInt(type) else 0
                             val importedContact = cached ?: contact(phone)
-                            dao.insertCall(CallEntity(number = phone.take(80), contactName = importedContact, date = calledAt,
+                            val call = CallEntity(number = phone.take(80), contactName = importedContact, date = calledAt,
                                 durationSeconds = if (duration >= 0 && !rows.isNull(duration)) rows.getLong(duration).coerceAtLeast(0) else 0L,
-                                callType = importedType))
-                            callsImported++
+                                callType = importedType)
+                            val insertedId = dao.insertCall(call)
+                            if (insertedId > 0L) {
+                                AttentionCandidateRecorder.recordMissedCall(dao, call.copy(id = insertedId), clock.millis())
+                                callsImported++
+                            }
                             // Only evaluate newly imported, recent calls; never replay old call-log history.
                             if (calledAt >= clock.millis() - 120_000L && calledAt <= clock.millis() + 60_000L) {
                                 val callTypeName = when (importedType) {
