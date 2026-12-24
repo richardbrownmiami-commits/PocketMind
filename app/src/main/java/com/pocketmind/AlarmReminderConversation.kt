@@ -56,7 +56,7 @@ class AlarmReminderConversation(
     private var pending: Pending? = null
     val hasPending: Boolean get() = pending != null
 
-    private val commandPattern = Regex("(?i)^(set\\s+alarm|set\\s+alaram|set\\s+reminder|remind\\s+me)\\b")
+    private val commandPattern = Regex("(?i)^(set\\s+alarm|set\\s+alaram|set\\s+reminder)\\b")
     private val timePattern = Regex(
         "(?i)\\bin\\s+\\d{1,6}\\s+(?:minutes?|hours?)\\b|\\b(?:(?:today|tomorrow|tonight)\\s+)?(?:at\\s+)?(?:\\d{1,2}(?::\\d{2})?\\s*(?:am|pm)|(?:[01]?\\d|2[0-3]):[0-5]\\d)\\b"
     )
