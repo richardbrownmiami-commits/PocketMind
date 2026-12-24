@@ -3,8 +3,10 @@ package com.pocketmind
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.pocketmind.attention.AttentionClassifier
+import com.pocketmind.attention.AttentionCandidateRecorder
 import com.pocketmind.data.AttentionItemEntity
 import com.pocketmind.data.NotificationEntity
+import com.pocketmind.data.SmsEntity
 import com.pocketmind.data.PocketMindDatabase
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -78,7 +80,96 @@ class AttentionClassifierTest {
         assertNull(AttentionClassifier.detectMissedKnownCall("Alex", android.provider.CallLog.Calls.INCOMING_TYPE))
     }
 
-    @Test fun attentionSourceReferenceIsUniqueAndObservable() = runBlocking {
+
+    @Test fun matchingSmsAndItsNotificationCreateOnlyOneAttentionCandidate() = runBlocking {
+        val body = "Your electricity bill due date is 28 December 2026. Amount due Rs 1250."
+        val smsId = dao.insertSms(SmsEntity(
+            address = "1800123456", contactName = null, body = body, receivedAt = 1_000_000L
+        ))
+        AttentionCandidateRecorder.recordSms(
+            dao, SmsEntity(id = smsId, address = "1800123456", contactName = null,
+                body = body, receivedAt = 1_000_000L)
+        )
+
+        val notificationId = dao.insertNotification(NotificationEntity(
+            packageName = "com.google.android.apps.messaging", appName = "Messages",
+            title = "1800123456", body = body, receivedAt = 1_045_000L
+        ))
+        AttentionCandidateRecorder.recordNotification(
+            dao, NotificationEntity(id = notificationId,
+                packageName = "com.google.android.apps.messaging", appName = "Messages",
+                title = "1800123456", body = body, receivedAt = 1_045_000L)
+        )
+
+        val candidates = dao.messageAttentionCandidatesBetween(
+            0L, 2_000_000L, AttentionItemEntity.SOURCE_SMS, AttentionItemEntity.SOURCE_NOTIFICATION
+        )
+        assertEquals(1, candidates.size)
+        assertEquals(AttentionItemEntity.SOURCE_SMS, candidates.single().sourceType)
+    }
+
+    @Test fun notificationArrivingBeforeMatchingSmsStillCreatesOnlyOneCandidate() = runBlocking {
+        val body = "Your water service payment is due on 29 December 2026."
+        val notificationId = dao.insertNotification(NotificationEntity(
+            packageName = "com.example.messages", appName = "Messages",
+            title = "Water account", body = body, receivedAt = 2_000_000L
+        ))
+        AttentionCandidateRecorder.recordNotification(
+            dao, NotificationEntity(id = notificationId,
+                packageName = "com.example.messages", appName = "Messages",
+                title = "Water account", body = body, receivedAt = 2_000_000L)
+        )
+
+        val smsId = dao.insertSms(SmsEntity(
+            address = "18005550100", contactName = null, body = body, receivedAt = 2_030_000L
+        ))
+        AttentionCandidateRecorder.recordSms(
+            dao, SmsEntity(id = smsId, address = "18005550100", contactName = null,
+                body = body, receivedAt = 2_030_000L)
+        )
+
+        val candidates = dao.messageAttentionCandidatesBetween(
+            0L, 3_000_000L, AttentionItemEntity.SOURCE_SMS, AttentionItemEntity.SOURCE_NOTIFICATION
+        )
+        assertEquals(1, candidates.size)
+        assertEquals(AttentionItemEntity.SOURCE_NOTIFICATION, candidates.single().sourceType)
+    }
+
+    @Test fun differentMessagesOrMessagesOutsideDeliveryWindowAreNotMerged() = runBlocking {
+        val firstBody = "Your electricity bill due date is 28 December 2026."
+        val firstId = dao.insertSms(SmsEntity(
+            address = "1800123456", contactName = null, body = firstBody, receivedAt = 1_000_000L
+        ))
+        AttentionCandidateRecorder.recordSms(dao, SmsEntity(
+            id = firstId, address = "1800123456", contactName = null,
+            body = firstBody, receivedAt = 1_000_000L
+        ))
+
+        val differentBody = "Your electricity bill due date is 30 December 2026."
+        val differentId = dao.insertNotification(NotificationEntity(
+            packageName = "com.example.messages", appName = "Messages",
+            title = "Utility", body = differentBody, receivedAt = 1_030_000L
+        ))
+        AttentionCandidateRecorder.recordNotification(dao, NotificationEntity(
+            id = differentId, packageName = "com.example.messages", appName = "Messages",
+            title = "Utility", body = differentBody, receivedAt = 1_030_000L
+        ))
+
+        val sameBodyLaterId = dao.insertNotification(NotificationEntity(
+            packageName = "com.example.messages", appName = "Messages",
+            title = "Utility", body = firstBody, receivedAt = 1_400_000L
+        ))
+        AttentionCandidateRecorder.recordNotification(dao, NotificationEntity(
+            id = sameBodyLaterId, packageName = "com.example.messages", appName = "Messages",
+            title = "Utility", body = firstBody, receivedAt = 1_400_000L
+        ))
+
+        val candidates = dao.messageAttentionCandidatesBetween(
+            0L, 2_000_000L, AttentionItemEntity.SOURCE_SMS, AttentionItemEntity.SOURCE_NOTIFICATION
+        )
+        assertEquals(3, candidates.size)
+    }
+\n    @Test fun attentionSourceReferenceIsUniqueAndObservable() = runBlocking {
         val sourceId = dao.insertNotification(NotificationEntity(
             packageName = "com.example.utility", appName = "Utility", title = "Bill due",
             body = "Your payment due date is tomorrow", receivedAt = 1000L
