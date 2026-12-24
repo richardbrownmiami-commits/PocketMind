@@ -37,6 +37,8 @@ import java.util.Date
 @Composable
 fun AttentionScreen(viewModel: AttentionViewModel) {
     val items by viewModel.items.collectAsState()
+    val tasks by viewModel.tasks.collectAsState()
+    val pendingTasks = tasks.filterNot { it.completed }
     val review = items.filter { it.status == AttentionItemEntity.STATUS_REVIEW }
     val approved = items.filter { it.status == AttentionItemEntity.STATUS_APPROVED }
     val completed = items.filter { it.status == AttentionItemEntity.STATUS_COMPLETED }
@@ -54,6 +56,18 @@ fun AttentionScreen(viewModel: AttentionViewModel) {
                 Text("Attention Center", style = MaterialTheme.typography.headlineMedium)
                 Text("Local suggestions from messages, notifications and missed calls. Nothing is approved automatically.",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Your tasks · ${pendingTasks.size}", style = MaterialTheme.typography.titleLarge)
+                if (pendingTasks.isEmpty()) {
+                    Text("No pending personal tasks.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else {
+                    pendingTasks.forEach { task ->
+                        AttentionTaskRow(task) { checked -> viewModel.setTaskCompleted(task, checked) }
+                    }
+                }
             }
         }
         item { Text("Overdue alarms & reminders · ${dueScheduled.size}", style = MaterialTheme.typography.titleLarge) }
