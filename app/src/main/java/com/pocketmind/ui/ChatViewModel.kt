@@ -220,8 +220,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                                     dao.insertAttentionTask(AttentionTaskEntity(title = task))
                                 }
                             }
-                            "Saved to Tasks and Attention Center:\\n" +
-                                makeNotesCommand.tasks.joinToString("\\n") { "☐ $it" }
+                            "Saved to Tasks and Attention Center:\n" +
+                                makeNotesCommand.tasks.joinToString("\n") { "☐ $it" }
                         }
                     }
                     saveChatMessage("assistant", response)
