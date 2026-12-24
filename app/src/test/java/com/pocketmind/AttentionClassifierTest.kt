@@ -278,7 +278,7 @@ class AttentionClassifierTest {
                 category = AttentionItemEntity.CATEGORY_ACTION, title = "Unreviewed SMS",
                 preview = "Please call me", sourceLabel = "Asha", matchedTerms = "call me",
                 detectedAt = now, status = AttentionItemEntity.STATUS_REVIEW
-            ,
+            ),
             AttentionItemEntity(
                 sourceType = AttentionItemEntity.SOURCE_NOTIFICATION, sourceId = 508L,
                 category = AttentionItemEntity.CATEGORY_ACTION, title = "Unreviewed notification",
@@ -293,7 +293,7 @@ class AttentionClassifierTest {
         assertTrue(deck.any { it.sourceType == AttentionItemEntity.SOURCE_CALL && it.sourceId == 501L })
         assertTrue(deck.any { it.sourceType == AttentionItemEntity.SOURCE_SMS && it.sourceId == 502L })
         assertTrue(deck.any { it.sourceType == AttentionItemEntity.SOURCE_NOTIFICATION && it.sourceId == 503L })
-        assertFalse(deck.any { it.sourceId == 504L || it.sourceId == 505L || it.sourceId == 506L || it.sourceId == 507L })
+        assertFalse(deck.any { it.sourceId in setOf(504L, 505L, 506L, 507L, 508L) })
     }
 
     @Test fun attentionSourceReferenceIsUniqueAndObservable() = runBlocking {
