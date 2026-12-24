@@ -1,6 +1,6 @@
 # Personal Attention & Memory System — Implementation Plan
 
-**Status:** SMS/notification contact capture and payment-field extraction added; CI validation pending.
+**Status:** SMS/notification contact capture, payment extraction, and overdue alarm/reminder follow-up foundation added; CI validation pending.
 **Target:** PocketMind on Android 11 (API 30), 32-bit ARMv7a (armeabi-v7a).  
 **Operating principle:** The subsystem must work locally without an AI provider. Chat may query its data, but AI is not responsible for collection, classification, scheduling, or follow-up decisions.
 
@@ -161,8 +161,13 @@ Inspected the existing Room entities/DAO and version-7 migrations, notification 
 ### Phase 1 — Data model and state transitions (foundation added; validation pending)
 Added `attention_items` to the existing Room database with a unique source-type/source-ID index, review/approved/dismissed/completed states, and migration 7→8. Added a deterministic local classifier and source-linked candidate recorder. Initial review UI and approval/dismissal/completion actions are in place. Migration and full CI validation remain required before calling this phase complete.
 
-### Phase 2 — Past reminder/alarm reconciliation
-Reconcile records at app start/resume and after reboot. Only surface records at least two hours past their scheduled time. Verify shutdown/restart recovery, duplicate suppression, Later (+1 hour), Done, and confirmed rescheduling. Upcoming records must remain in the existing scheduler and must not appear prematurely in Attention Center.
+### Phase 2 — Past reminder/alarm reconciliation (implemented; CI validation pending)
+- Reconcile persisted, incomplete reminders and eligible one-shot alarms at app launch and resume.
+- Only surface records at least two hours past their scheduled time; upcoming items stay in their existing scheduler.
+- Preserve alarm/reminder notes and show them in the Attention card.
+- Firing a reminder no longer marks its task completed. Firing an alarm records a separate fired timestamp before disabling its one-shot schedule.
+- Provide Done, Not done/reschedule (explicit date/time confirmation), and Later (+1 hour) actions. Done is the only action that marks the linked reminder complete.
+- Additive Room migration 9→10 stores fired timestamps and Attention source notes/defer times; existing personal-memory schema remains untouched.
 
 ### Phase 3 — SMS/notification review candidates
 - Capture incoming SMS from saved contacts as review-only contact-message candidates, retaining the original SMS row as the source of truth.
