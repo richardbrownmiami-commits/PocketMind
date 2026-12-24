@@ -21,6 +21,7 @@ import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material3.DrawerValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -50,10 +51,13 @@ import com.pocketmind.ui.TaskScreen
 import com.pocketmind.ui.SetupScreen
 
 class MainActivity : ComponentActivity() {
+    companion object { const val EXTRA_OPEN_TASKS = "com.pocketmind.extra.OPEN_TASKS" }
+    private var requestedTab by mutableIntStateOf(-1)
     private var resumeRefresh by mutableIntStateOf(0)
     private var dataObservers: DeviceDataObservers? = null
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (intent.getBooleanExtra(EXTRA_OPEN_TASKS, false)) requestedTab = 8
         val keyStore = EncryptedProviderKeyStore(applicationContext)
         val hasProviderKey = listOf("gemini", "groq", "openrouter", "openai", "primary")
             .any { runCatching { !keyStore.read(it).isNullOrBlank() }.getOrDefault(false) }
@@ -73,7 +77,13 @@ class MainActivity : ComponentActivity() {
         setContent {
             PocketMindTheme {
                 // Tabs 0..4 are the main destinations; setup and management use 5 and 6.
-                var selectedTab by rememberSaveable { mutableIntStateOf(if (hasProviderKey) 0 else 5) }
+                var selectedTab by rememberSaveable { mutableIntStateOf(requestedTab.takeIf { it >= 0 } ?: if (hasProviderKey) 0 else 5) }
+                LaunchedEffect(requestedTab) {
+                    if (requestedTab >= 0) {
+                        selectedTab = requestedTab
+                        requestedTab = -1
+                    }
+                }
                 val drawerState = rememberDrawerState(DrawerValue.Closed)
                 val scope = rememberCoroutineScope()
                 val destinations = listOf("Chat", "Inbox", "Activity", "Agents", "Settings", "Setup", "Saved items", "Attention", "Tasks")
@@ -146,6 +156,12 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.getBooleanExtra(EXTRA_OPEN_TASKS, false)) requestedTab = 8
     }
 
     override fun onResume() {
