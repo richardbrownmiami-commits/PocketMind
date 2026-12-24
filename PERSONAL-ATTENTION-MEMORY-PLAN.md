@@ -1,6 +1,6 @@
 # Personal Attention & Memory System — Implementation Plan
 
-**Status:** SMS/notification contact capture, payment extraction, and overdue alarm/reminder follow-up foundation added; CI validation pending.
+**Status:** SMS/notification capture, payment extraction, overdue alarm/reminder follow-up, and explicit chat-to-task capture added; current CI validation pending.
 **Target:** PocketMind on Android 11 (API 30), 32-bit ARMv7a (armeabi-v7a).  
 **Operating principle:** The subsystem must work locally without an AI provider. Chat may query its data, but AI is not responsible for collection, classification, scheduling, or follow-up decisions.
 
@@ -202,7 +202,7 @@ Run unit tests, Room migration tests, Kotlin compilation, debug/release APK buil
 - Rejecting a candidate leaves no approved task.
 - Approving a candidate creates one linked item and preserves source navigation.
 - Missed call from a known contact prompts for follow-up; unknown caller is not assigned an identity.
-- Chat queries and approved state-changing commands work with AI/network disabled.
+- Chat queries and approved state-changing commands work with AI/network disabled.\n- "Make a note for to work on this and read a book" creates two separate pending checklist tasks in the Tasks page and Attention Center; checking either task persists completion.
 - Existing Saved Items memories and memory_save / memory_recall behavior remain unchanged.
 
 ## Current implementation notes
@@ -213,7 +213,7 @@ Run unit tests, Room migration tests, Kotlin compilation, debug/release APK buil
 - Promotional phrases veto generic payment/date matches, while explicit service interruption/payment failure language remains reviewable.
 - Missed calls create a callback candidate only when a contact name is known and the call is recent (24-hour capture window). Unknown callers are not assigned identities.
 - Attention candidates store source IDs and a short already-sanitized preview; original source rows remain authoritative.
-- The first Attention Center screen exposes review, approved and completed sections. Opening the original Inbox source directly and richer follow-up scheduling are still pending.
+- The Attention Center exposes review, approved and completed message/scheduled items, plus pending user-created checklist tasks. The dedicated Tasks page shows pending and completed tasks with persistent checkboxes. Chat make-notes parsing is local and explicit; opening original Inbox sources, broader Attention chat intents, and random task check-in notifications remain pending.
 - Existing personal-memory entity, save/recall tools and behavior are unchanged.
 
 ## 12. Explicit non-goals for this version
