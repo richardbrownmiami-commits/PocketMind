@@ -149,6 +149,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         resumeRefresh++
         ViewModelProvider(this)[InboxViewModel::class.java].refreshStatus()
+        ViewModelProvider(this)[AttentionViewModel::class.java].reconcileScheduledItems()
         dataObservers?.unregister()
         dataObservers = DeviceDataObservers(this) {
             lifecycleScope.launch(Dispatchers.IO) {
