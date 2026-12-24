@@ -42,6 +42,12 @@ class AttentionViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    fun clearAllPendingMessageCandidates() {
+        viewModelScope.launch {
+            dao.dismissAllPendingMessageAttention()
+        }
+    }
+
     fun approve(item: AttentionItemEntity) = update(item, AttentionItemEntity.STATUS_APPROVED)
     fun dismiss(item: AttentionItemEntity) = update(item, AttentionItemEntity.STATUS_DISMISSED)
 
