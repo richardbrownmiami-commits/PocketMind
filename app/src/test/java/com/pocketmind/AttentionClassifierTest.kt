@@ -9,6 +9,7 @@ import com.pocketmind.data.NotificationEntity
 import com.pocketmind.data.SmsEntity
 import com.pocketmind.data.PocketMindDatabase
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.flow.first
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
@@ -190,6 +191,47 @@ class AttentionClassifierTest {
         val item = dao.findAttentionItem(AttentionItemEntity.SOURCE_CALL, 77L)
         assertNotNull(item)
         assertEquals(AttentionItemEntity.STATUS_APPROVED, item!!.status)
+    }
+
+    @Test fun clearAllDismissesOnlyPendingSmsAndNotificationCandidates() = runBlocking {
+        val now = System.currentTimeMillis()
+        val smsId = dao.insertAttentionItem(AttentionItemEntity(
+            sourceType = AttentionItemEntity.SOURCE_SMS, sourceId = 101L,
+            category = AttentionItemEntity.CATEGORY_ACTION, title = "SMS task",
+            preview = "Please reply", sourceLabel = "Asha", matchedTerms = "please reply",
+            detectedAt = now
+        ))
+        val notificationId = dao.insertAttentionItem(AttentionItemEntity(
+            sourceType = AttentionItemEntity.SOURCE_NOTIFICATION, sourceId = 202L,
+            category = AttentionItemEntity.CATEGORY_BILL, title = "Bill due",
+            preview = "Payment due", sourceLabel = "Utility", matchedTerms = "payment due",
+            detectedAt = now
+        ))
+        val callId = dao.insertAttentionItem(AttentionItemEntity(
+            sourceType = AttentionItemEntity.SOURCE_CALL, sourceId = 303L,
+            category = AttentionItemEntity.CATEGORY_CALLBACK, title = "Missed call",
+            preview = "Call back", sourceLabel = "Alex", matchedTerms = "missed call",
+            detectedAt = now
+        ))
+        val approvedSmsId = dao.insertAttentionItem(AttentionItemEntity(
+            sourceType = AttentionItemEntity.SOURCE_SMS, sourceId = 404L,
+            category = AttentionItemEntity.CATEGORY_ACTION, title = "Already approved",
+            preview = "Please reply", sourceLabel = "Asha", matchedTerms = "please reply",
+            detectedAt = now, status = AttentionItemEntity.STATUS_APPROVED
+        ))
+
+        assertEquals(2, dao.observePendingMessageAttentionCount().first())
+        assertEquals(2, dao.dismissAllPendingMessageAttention(updatedAt = now + 1L))
+        assertEquals(0, dao.observePendingMessageAttentionCount().first())
+        assertEquals(AttentionItemEntity.STATUS_DISMISSED,
+            dao.findAttentionItem(AttentionItemEntity.SOURCE_SMS, 101L)!!.status)
+        assertEquals(AttentionItemEntity.STATUS_DISMISSED,
+            dao.findAttentionItem(AttentionItemEntity.SOURCE_NOTIFICATION, 202L)!!.status)
+        assertEquals(AttentionItemEntity.STATUS_REVIEW,
+            dao.findAttentionItem(AttentionItemEntity.SOURCE_CALL, 303L)!!.status)
+        assertEquals(AttentionItemEntity.STATUS_APPROVED,
+            dao.findAttentionItem(AttentionItemEntity.SOURCE_SMS, 404L)!!.status)
+        assertTrue(smsId > 0L && notificationId > 0L && callId > 0L && approvedSmsId > 0L)
     }
 
     @Test fun attentionSourceReferenceIsUniqueAndObservable() = runBlocking {
