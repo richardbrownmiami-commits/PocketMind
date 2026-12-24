@@ -47,6 +47,30 @@ class AttentionClassifierTest {
         assertEquals(AttentionItemEntity.CATEGORY_ACTION, detected!!.category)
     }
 
+    @Test fun savedContactMessageIsCapturedForReview() {
+        val detected = AttentionClassifier.detect(
+            "", "Hi, please call me when free.", 1_000L,
+            senderName = "Asha", fromSavedContact = true
+        )
+        assertNotNull(detected)
+        assertEquals(AttentionItemEntity.CATEGORY_CONTACT_MESSAGE, detected!!.category)
+        assertTrue(detected.title.contains("Asha"))
+    }
+
+    @Test fun paymentMessageExtractsDueDateAmountAndExplicitLink() {
+        val receivedAt = java.time.LocalDate.of(2026, 12, 24)
+            .atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val detected = AttentionClassifier.detect(
+            "", "Your electricity bill due date is 28/12/2026. Amount due ₹1,250.50. Pay at https://pay.example.in/invoice/42",
+            receivedAt
+        )
+        assertNotNull(detected)
+        assertEquals(AttentionItemEntity.CATEGORY_BILL, detected!!.category)
+        assertNotNull(detected.dueAt)
+        assertEquals("₹1,250.50", detected.amount)
+        assertEquals("https://pay.example.in/invoice/42", detected.paymentUrl)
+    }
+
     @Test fun missedCallRequiresKnownContact() {
         assertNull(AttentionClassifier.detectMissedKnownCall(null, android.provider.CallLog.Calls.MISSED_TYPE))
         assertNull(AttentionClassifier.detectMissedKnownCall("Unknown caller", android.provider.CallLog.Calls.MISSED_TYPE))
