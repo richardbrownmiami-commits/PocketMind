@@ -24,6 +24,9 @@ data class AttentionItemEntity(
     val matchedTerms: String,
     val detectedAt: Long,
     val proposedDueAt: Long? = null,
+    val senderName: String = "",
+    val extractedAmount: String = "",
+    val paymentUrl: String = "",
     val status: String = STATUS_REVIEW,
     val userNote: String = "",
     val updatedAt: Long = System.currentTimeMillis()
@@ -35,6 +38,7 @@ data class AttentionItemEntity(
         const val CATEGORY_BILL = "BILL_OR_SERVICE"
         const val CATEGORY_ACTION = "ACTION_REQUIRED"
         const val CATEGORY_CALLBACK = "CALL_BACK"
+        const val CATEGORY_CONTACT_MESSAGE = "CONTACT_MESSAGE"
         const val STATUS_REVIEW = "REVIEW"
         const val STATUS_APPROVED = "APPROVED"
         const val STATUS_DISMISSED = "DISMISSED"
