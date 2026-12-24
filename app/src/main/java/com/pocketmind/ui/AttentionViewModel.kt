@@ -22,39 +22,7 @@ class AttentionViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun reconcileScheduledItems(now: Long = System.currentTimeMillis()) {
         viewModelScope.launch {
-            val cutoff = now - TWO_HOURS
-            dao.overdueReminders(cutoff).forEach { reminder ->
-                dao.insertAttentionItem(
-                    AttentionItemEntity(
-                        sourceType = AttentionItemEntity.SOURCE_REMINDER,
-                        sourceId = reminder.id,
-                        category = AttentionItemEntity.CATEGORY_SCHEDULED_FOLLOW_UP,
-                        title = reminder.title,
-                        preview = "Reminder was scheduled for " + reminder.triggerAt,
-                        sourceLabel = "Reminder",
-                        matchedTerms = "overdue reminder",
-                        detectedAt = reminder.triggerAt,
-                        proposedDueAt = reminder.triggerAt,
-                        sourceNotes = reminder.notes
-                    )
-                )
-            }
-            dao.overdueAlarms(cutoff).forEach { alarm ->
-                dao.insertAttentionItem(
-                    AttentionItemEntity(
-                        sourceType = AttentionItemEntity.SOURCE_ALARM,
-                        sourceId = alarm.id,
-                        category = AttentionItemEntity.CATEGORY_SCHEDULED_FOLLOW_UP,
-                        title = alarm.label,
-                        preview = "Alarm was scheduled for " + alarm.triggerAt,
-                        sourceLabel = "Alarm",
-                        matchedTerms = "overdue alarm",
-                        detectedAt = alarm.triggerAt,
-                        proposedDueAt = alarm.triggerAt,
-                        sourceNotes = alarm.notes
-                    )
-                )
-            }
+            com.pocketmind.attention.ScheduledAttentionReconciler.reconcile(dao, now)
         }
     }
 
