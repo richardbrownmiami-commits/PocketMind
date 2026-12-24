@@ -19,6 +19,12 @@ class AlarmReminderConversationTest {
         assertNull(flow.begin("Set reminder taking medicine"))
     }
 
+    @Test fun remindMeIsNoLongerAnAlarmOrReminderCommand() {
+        val flow = AlarmReminderConversation(clock)
+        assertNull(flow.begin("Remind me for take medicine tomorrow at 8 AM"))
+        assertFalse(flow.hasPending)
+    }
+
     @Test fun taskWithoutTimeAsksForDateAndTimeThenConfirmation() {
         val flow = AlarmReminderConversation(clock)
         val first = flow.begin("Set reminder for taking medicine") as AlarmReminderFlowResult.Reply
@@ -36,7 +42,7 @@ class AlarmReminderConversationTest {
 
     @Test fun dateWithoutClockTimeIsKeptAndOnlyTimeIsRequested() {
         val flow = AlarmReminderConversation(clock)
-        val first = flow.begin("Remind me for take bath tomorrow") as AlarmReminderFlowResult.Reply
+        val first = flow.begin("Set reminder for take bath tomorrow") as AlarmReminderFlowResult.Reply
         assertTrue(first.message.contains("time tomorrow", ignoreCase = true))
 
         val confirm = flow.respond("8 AM") as AlarmReminderFlowResult.Reply
