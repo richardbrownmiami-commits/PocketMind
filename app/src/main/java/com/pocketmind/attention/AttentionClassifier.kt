@@ -53,7 +53,7 @@ object AttentionClassifier {
         if (promotional.isNotEmpty() && !strongAction) {
             return if (fromSavedContact) AttentionDetection(
                 AttentionItemEntity.CATEGORY_CONTACT_MESSAGE,
-                "Message from \${senderName?.takeIf { it.isNotBlank() } ?: "saved contact"}",
+                "Message from ${senderName?.takeIf { it.isNotBlank() } ?: "saved contact"}",
                 listOf("saved contact")
             ) else null
         }
@@ -70,7 +70,7 @@ object AttentionClassifier {
             )
             fromSavedContact -> AttentionDetection(
                 AttentionItemEntity.CATEGORY_CONTACT_MESSAGE,
-                "Message from \${senderName?.takeIf { it.isNotBlank() } ?: "saved contact"}",
+                "Message from ${senderName?.takeIf { it.isNotBlank() } ?: "saved contact"}",
                 listOf("saved contact")
             )
             else -> null
