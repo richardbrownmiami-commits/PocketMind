@@ -169,7 +169,8 @@ class AttentionClassifierTest {
         )
         assertEquals(3, candidates.size)
     }
-\n    @Test fun attentionSourceReferenceIsUniqueAndObservable() = runBlocking {
+
+    @Test fun attentionSourceReferenceIsUniqueAndObservable() = runBlocking {
         val sourceId = dao.insertNotification(NotificationEntity(
             packageName = "com.example.utility", appName = "Utility", title = "Bill due",
             body = "Your payment due date is tomorrow", receivedAt = 1000L
