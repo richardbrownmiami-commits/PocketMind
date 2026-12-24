@@ -398,7 +398,7 @@ interface PocketMindDao {
         CallFtsEntity::class, MemoryFtsEntity::class, LearningExampleEntity::class,
         AttentionItemEntity::class
     ],
-    version = 8,
+    version = 9,
     exportSchema = true
 )
 abstract class PocketMindDatabase : RoomDatabase() {
@@ -461,12 +461,19 @@ abstract class PocketMindDatabase : RoomDatabase() {
                 db.execSQL("CREATE INDEX IF NOT EXISTS index_attention_items_category_detectedAt ON attention_items(category, detectedAt)")
             }
         }
+        internal val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE attention_items ADD COLUMN senderName TEXT")
+                db.execSQL("ALTER TABLE attention_items ADD COLUMN extractedAmount TEXT")
+                db.execSQL("ALTER TABLE attention_items ADD COLUMN paymentUrl TEXT")
+            }
+        }
         @Volatile private var INSTANCE: PocketMindDatabase? = null
         fun get(context: Context): PocketMindDatabase =
             INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
                     context.applicationContext, PocketMindDatabase::class.java, "pocketmind.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8).build().also { INSTANCE = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9).build().also { INSTANCE = it }
             }
 
         fun inMemory(context: Context): PocketMindDatabase =
