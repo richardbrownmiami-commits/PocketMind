@@ -14,16 +14,16 @@ class NotificationCapturePolicyTest {
 
     @Test fun excludesMediaControlsAndOngoingMediaPlayback() {
         assertFalse(NotificationCapturePolicy.shouldCapture("transport", false, true))
-        assertFalse(NotificationCapturePolicy.shouldCapture("service", false, true, true))
+        assertFalse(NotificationCapturePolicy.shouldCapture("service", false, true))
     }
 
     @Test fun retainsOrdinaryUsefulNotificationsIncludingNonMediaOngoingOnes() {
-        assertTrue(NotificationCapturePolicy.shouldCapture("email", false, false, false))
+        assertTrue(NotificationCapturePolicy.shouldCapture("email", false, false))
         assertTrue(NotificationCapturePolicy.shouldCapture("service", false, false))
-        assertTrue(NotificationCapturePolicy.shouldCapture(null, false, false, false))
+        assertTrue(NotificationCapturePolicy.shouldCapture(null, false, false))
     }
 
-    @Test fun mediaSessionAloneDoesNotSuppressNonOngoingNotification() {
-        assertTrue(NotificationCapturePolicy.shouldCapture("service", false, true))
+    @Test fun anyMediaSessionNotificationIsExcludedEvenWhenNotOngoing() {
+        assertFalse(NotificationCapturePolicy.shouldCapture("service", false, true))
     }
 }
