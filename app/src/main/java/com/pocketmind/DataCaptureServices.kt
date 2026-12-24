@@ -7,6 +7,7 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.content.ComponentName
 import android.content.pm.PackageManager
 import android.database.Cursor
@@ -50,7 +51,8 @@ object NotificationIngestor {
         appName: String,
         title: CharSequence?,
         text: CharSequence?,
-        postTime: Long
+        postTime: Long,
+        senderName: String? = null
     ) {
         val safeTitle = CaptureSanitizer.safeText(title, 300)
         val safeBody = CaptureSanitizer.safeText(text, 2000)
@@ -65,7 +67,10 @@ object NotificationIngestor {
         )
         val insertedId = dao.insertNotification(notification)
         if (insertedId > 0L) {
-            AttentionCandidateRecorder.recordNotification(dao, notification.copy(id = insertedId))
+            val safeSender = CaptureSanitizer.safeText(senderName, 120).takeIf(String::isNotBlank)
+            AttentionCandidateRecorder.recordNotification(
+                dao, notification.copy(id = insertedId), safeSender, fromSavedContact = safeSender != null
+            )
             AutomationEventMatcher.process(context, AutomationMatchEvent(
                 source = "App notifications", text = listOf(safeTitle, safeBody).filter { it.isNotBlank() }.joinToString(" "),
                 senderName = safeTitle, appName = CaptureSanitizer.safeText(appName, 120),
@@ -80,6 +85,34 @@ object NotificationIngestor {
             editor.apply()
         }
     }
+}
+
+/** Resolve notification conversation titles only when they exactly match a saved contact. */
+private fun resolveSavedContactName(context: Context, possibleName: String?): String? {
+    if (possibleName.isNullOrBlank() ||
+        context.checkSelfPermission(android.Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED
+    ) return null
+    val uri = Uri.withAppendedPath(
+        ContactsContract.Contacts.CONTENT_FILTER_URI, Uri.encode(possibleName)
+    )
+    return runCatching {
+        context.contentResolver.query(
+            uri, arrayOf(ContactsContract.Contacts.DISPLAY_NAME), null, null, null
+        )?.use { cursor ->
+            val index = cursor.getColumnIndex(ContactsContract.Contacts.DISPLAY_NAME)
+            if (index < 0) null else {
+                var match: String? = null
+                while (cursor.moveToNext()) {
+                    val candidate = cursor.getString(index)
+                    if (candidate.equals(possibleName, ignoreCase = true)) {
+                        match = candidate
+                        break
+                    }
+                }
+                match
+            }
+        }
+    }.getOrNull()
 }
 
 /** Captures notifications only after the user enables notification access in Android Settings. */
@@ -107,6 +140,8 @@ class PocketMindNotificationListener : NotificationListenerService() {
             ?: extras.getCharSequence(Notification.EXTRA_TEXT)
         if (title.isNullOrBlank() && text.isNullOrBlank()) return
         val postTime = sbn.postTime
+        val possibleSender = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim()
+        val savedContactSender = resolveSavedContactName(applicationContext, possibleSender)
         val appName = try {
             val info = packageManager.getApplicationInfo(packageName, 0)
             packageManager.getApplicationLabel(info).toString()
@@ -122,7 +157,8 @@ class PocketMindNotificationListener : NotificationListenerService() {
                     appName = appName,
                     title = title,
                     text = text,
-                    postTime = postTime
+                    postTime = postTime,
+                    senderName = savedContactSender
                 )
             }
         }
