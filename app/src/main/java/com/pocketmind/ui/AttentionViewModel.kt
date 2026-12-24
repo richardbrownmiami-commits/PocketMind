@@ -93,12 +93,13 @@ class AttentionViewModel(application: Application) : AndroidViewModel(applicatio
                         getApplication(), ReminderAlarmScheduler.KIND_ALARM, item.sourceId, triggerAt,
                         listOf(item.title, item.sourceNotes).filter(String::isNotBlank).joinToString(" — ")
                     )
+                    ReminderAlarmScheduler.dismissClockAlarm(getApplication(), item.sourceId)
                     ReminderAlarmScheduler.launchClockIntent(
                         getApplication(), item.sourceId, triggerAt, item.title, false
                     )
                 }
             }
-            dao.updateAttentionStatus(item.id, AttentionItemEntity.STATUS_DISMISSED, "Rescheduled by user")
+            dao.updateAttentionSchedule(item.id, triggerAt)
         }
     }
 
