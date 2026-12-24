@@ -24,9 +24,9 @@ data class AttentionItemEntity(
     val matchedTerms: String,
     val detectedAt: Long,
     val proposedDueAt: Long? = null,
-    val senderName: String = "",
-    val extractedAmount: String = "",
-    val paymentUrl: String = "",
+    val senderName: String? = null,
+    val extractedAmount: String? = null,
+    val paymentUrl: String? = null,
     val status: String = STATUS_REVIEW,
     val userNote: String = "",
     val updatedAt: Long = System.currentTimeMillis()
