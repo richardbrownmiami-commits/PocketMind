@@ -65,4 +65,20 @@ class LocalDateRangeParserTest {
         assertNotNull(value)
         assertEquals("from 1 dec to today", value)
     }
+
+    @Test fun chatParserMarksDateRangeCountAsCountIntent() {
+        val intent = LocalQuestionParser().parse("how many sms from 1 dec till yesterday")
+        assertNotNull(intent)
+        assertEquals(LocalIntentKind.SMS, intent!!.kind)
+        assertEquals(LocalQueryAction.COUNT, intent.action)
+        assertEquals("from 1 dec to yesterday", intent.datePhrase)
+    }
+
+    @Test fun chatParserRecognizesExplicitPreviousYear() {
+        val intent = LocalQuestionParser().parse("count calls from 22 dec last year")
+        assertNotNull(intent)
+        assertEquals(LocalIntentKind.CALLS, intent!!.kind)
+        assertEquals(LocalQueryAction.COUNT, intent.action)
+        assertEquals("22 dec last year", intent.datePhrase)
+    }
 }
