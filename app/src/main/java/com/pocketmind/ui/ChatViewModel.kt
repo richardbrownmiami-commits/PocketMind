@@ -509,7 +509,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             sections += "Upcoming alarms & reminders"
             sections += deck.schedules.mapIndexed { index, item ->
                 val icon = when (item.kind) { "reminder" -> "🔔"; "timer" -> "⏱️"; else -> "⏰" }
-                "\${index + 1}. $icon \${item.title} — \${item.kind.replaceFirstChar { it.uppercase() }} · \${formatDeckTime(item.triggerAt)}"
+                "${index + 1}. $icon ${item.title} — ${item.kind.replaceFirstChar { it.uppercase() }} · ${formatDeckTime(item.triggerAt)}"
             }
         }
 
@@ -525,7 +525,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 val state = if (item.status == AttentionItemEntity.STATUS_REVIEW) "Needs review" else "Needs attention"
                 val sender = item.sourceLabel.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty()
                 val preview = item.preview.takeIf { it.isNotBlank() }?.let { "\n   $it" }.orEmpty()
-                "\${index + 1}. $source — \${item.title}$sender · $state · \${formatDeckTime(item.detectedAt)}$preview"
+                "${index + 1}. $source — ${item.title}$sender · $state · ${formatDeckTime(item.detectedAt)}$preview"
             }
         }
 
