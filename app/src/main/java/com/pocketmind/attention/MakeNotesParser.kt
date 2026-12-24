@@ -6,18 +6,18 @@ data class MakeNotesCommand(
 )
 
 /**
- * Recognizes only explicit commands that begin with "make notes" or "make a note".
+ * Recognizes explicit task commands beginning with "make note", "make a note", or "remind me".
  * The text after "for" is split into checklist tasks without using an AI provider.
  */
 object MakeNotesParser {
     private val commandPrefix = Regex(
-        "^\\s*make\\s+(?:a\\s+)?notes?\\b",
+        "^\\s*(?:make\\s+(?:a\\s+)?notes?|remind\\s+me)\\b",
         RegexOption.IGNORE_CASE
     )
     private val forPrefix = Regex("^for\\b", RegexOption.IGNORE_CASE)
     private val separators = Regex("\\s+and\\s+|[,;\\n]+" , RegexOption.IGNORE_CASE)
     private val leadingInstruction = Regex(
-        "^(?:to\\s+|i\\s+need\\s+to\\s+|need\\s+to\\s+|please\\s+)",
+        "^(?:to\\b|i\\s+need\\s+to\\b|need\\s+to\\b|please\\b)(?:\\s+|$)",
         RegexOption.IGNORE_CASE
     )
 
