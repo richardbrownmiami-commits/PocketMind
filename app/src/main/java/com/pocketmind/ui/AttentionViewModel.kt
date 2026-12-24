@@ -82,7 +82,6 @@ class AttentionViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     companion object {
-        private const val TWO_HOURS = 2L * 60L * 60L * 1000L
         private const val ONE_HOUR = 60L * 60L * 1000L
     }
 }
