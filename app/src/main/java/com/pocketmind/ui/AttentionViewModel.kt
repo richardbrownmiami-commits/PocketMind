@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.pocketmind.ReminderAlarmScheduler
+import com.pocketmind.TaskPromptScheduler
 import com.pocketmind.data.AttentionItemEntity
 import com.pocketmind.data.AttentionTaskEntity
 import com.pocketmind.data.PocketMindDatabase
@@ -36,6 +37,8 @@ class AttentionViewModel(application: Application) : AndroidViewModel(applicatio
                 task.id, completed,
                 if (completed) System.currentTimeMillis() else null
             )
+            if (completed) TaskPromptScheduler.cancelTask(getApplication(), task.id)
+            else TaskPromptScheduler.scheduleNext(getApplication())
         }
     }
 
