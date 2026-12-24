@@ -282,7 +282,10 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                         else -> {
                             withContext(Dispatchers.IO) {
                                 makeNotesCommand.tasks.forEach { task ->
-                                    dao.insertAttentionTask(AttentionTaskEntity(title = task))
+                                    val taskId = dao.insertAttentionTask(AttentionTaskEntity(title = task))
+                                    if (taskId > 0L && com.pocketmind.TaskPromptScheduler.hasRepeatedTestKeyword(task)) {
+                                        com.pocketmind.TaskPromptScheduler.scheduleTestPrompt(getApplication(), taskId)
+                                    }
                                 }
                                 com.pocketmind.TaskPromptScheduler.scheduleNext(getApplication())
                             }
