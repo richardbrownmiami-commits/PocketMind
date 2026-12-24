@@ -51,6 +51,17 @@
             </intent-filter>
         </receiver>
 
+        <receiver android:name=".TaskPromptReceiver" android:exported="false" />
+        <receiver android:name=".TaskPromptActionReceiver" android:exported="false" />
+        <receiver android:name=".TaskPromptBootReceiver" android:enabled="true" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+        <service android:name=".TaskPromptSpeechService" android:exported="false" />
         <receiver android:name=".ReminderNotificationReceiver" android:exported="false" />
         <receiver android:name=".AutomationAlarmReceiver" android:exported="false" />
         <receiver android:name=".AutomationBootReceiver" android:enabled="true" android:exported="false">
