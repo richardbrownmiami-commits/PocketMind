@@ -187,7 +187,7 @@ Use existing call/contact data to identify missed calls from known contacts. Ask
 - Added the `attention_tasks` table in the existing `pocketmind.db` using additive Room migration 10→11. Task completion timestamps and prompt-count fields are persisted; the existing memory schema and reminder/alarm tables are unchanged.
 - Chat recognizes only messages beginning with "make notes" or "make a note". It extracts text immediately after "for", splits conjunction/comma/semicolon-separated tasks, and stores each locally as a "Need to ..." checklist item.
 - This command is deterministic and works without a DB session or AI provider. It does not create a timed reminder or a personal-memory fact.
-- Remaining: source-open actions, broader Attention chat queries/commands, and random task check-in notifications. Random prompts must run only inside a user-approved window, respect quiet hours, and have bounded frequency; do not choose a time window without the user's approval.
+- Random task check-ins are approved for 09:00–22:00 local device time, at most once per day. Pending tasks are presented in full (up to three per alert) and read aloud by Android TextToSpeech by default. Notifications provide per-task Done actions; tasks can be unchecked again on the Tasks page. Alerts use a randomized local AlarmManager time and are rebuilt on app start, reboot, and time/time-zone changes.
 
 ### Phase 6 — Regression and release validation
 Run unit tests, Room migration tests, Kotlin compilation, debug/release APK builds, and the configured ARMv7a/native-library checks. Review CI artifacts and logs. Physical Android 11 32-bit device checks remain a separate acceptance step; do not claim device validation from emulator/JVM CI.
@@ -220,7 +220,7 @@ Run unit tests, Room migration tests, Kotlin compilation, debug/release APK buil
 - Promotional phrases veto generic payment/date matches, while explicit service interruption/payment failure language remains reviewable.
 - Missed calls create a callback candidate only when a contact name is known and the call is recent (24-hour capture window). Unknown callers are not assigned identities.
 - Attention candidates store source IDs and a short already-sanitized preview; original source rows remain authoritative.
-- The Attention Center exposes review, approved and completed message/scheduled items, plus pending user-created checklist tasks. The dedicated Tasks page shows pending and completed tasks with persistent checkboxes. Chat make-notes parsing is local and explicit; opening original Inbox sources, broader Attention chat intents, and random task check-in notifications remain pending.
+- The Attention Center exposes review, approved and completed message/scheduled items, plus pending user-created checklist tasks. The dedicated Tasks page shows pending and completed tasks with persistent checkboxes. Chat make-notes parsing is local and explicit. Random task alerts run once daily at a randomized local time from 09:00 to 22:00, display up to three full pending tasks, and read them aloud using Android TextToSpeech by default. Opening original Inbox sources and broader Attention chat intents remain pending.
 - Existing personal-memory entity, save/recall tools and behavior are unchanged.
 
 ## 12. Explicit non-goals for this version
