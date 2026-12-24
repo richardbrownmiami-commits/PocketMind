@@ -50,6 +50,14 @@ fun AttentionScreen(viewModel: AttentionViewModel) {
         it.category != AttentionItemEntity.CATEGORY_SCHEDULED_FOLLOW_UP &&
             it.category != AttentionItemEntity.CATEGORY_CONTACT_MESSAGE
     }
+    val messageReview = otherReview.filter {
+        it.sourceType == AttentionItemEntity.SOURCE_SMS ||
+            it.sourceType == AttentionItemEntity.SOURCE_NOTIFICATION
+    }
+    val callReview = otherReview.filter {
+        it.sourceType != AttentionItemEntity.SOURCE_SMS &&
+            it.sourceType != AttentionItemEntity.SOURCE_NOTIFICATION
+    }
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -80,9 +88,31 @@ fun AttentionScreen(viewModel: AttentionViewModel) {
                 onSecondary = { rescheduleItem = item }, secondary = "Not done · reschedule",
                 onLater = { viewModel.later(item) }, onSaveNote = { viewModel.saveNote(item, it) }, scheduled = true)
         }
-        item { Text("Message & call candidates · ${otherReview.size}", style = MaterialTheme.typography.titleLarge) }
-        if (otherReview.isEmpty()) item { Text("No new message or call candidates to review.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        items(otherReview, key = { "review-${it.id}" }) { item ->
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("SMS & notification review · ${messageReview.size}", style = MaterialTheme.typography.titleLarge)
+                if (messageReview.isNotEmpty()) {
+                    TextButton(onClick = viewModel::clearAllPendingMessageCandidates) {
+                        Text("Clear All")
+                    }
+                }
+            }
+        }
+        if (messageReview.isEmpty()) item {
+            Text("No new SMS or notification candidates to review.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        items(messageReview, key = { "message-review-${it.id}" }) { item ->
+            AttentionCard(item,
+                primary = if (item.category == AttentionItemEntity.CATEGORY_CALLBACK) "I need to call back" else "Add to attention",
+                onPrimary = { viewModel.approve(item) },
+                onSecondary = { viewModel.dismiss(item) },
+                secondary = "Not relevant")
+        }
+        item { Text("Call candidates · ${callReview.size}", style = MaterialTheme.typography.titleLarge) }
+        if (callReview.isEmpty()) item {
+            Text("No call candidates to review.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        items(callReview, key = { "call-review-${it.id}" }) { item ->
             AttentionCard(item,
                 primary = if (item.category == AttentionItemEntity.CATEGORY_CALLBACK) "I need to call back" else "Add to attention",
                 onPrimary = { viewModel.approve(item) },
