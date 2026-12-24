@@ -181,7 +181,12 @@ Added `attention_items` to the existing Room database with a unique source-type/
 Use existing call/contact data to identify missed calls from known contacts. Ask whether the user followed up. Unknown callers must remain explicitly unknown. Do not infer call-back completion.
 
 ### Phase 5 — Attention Center UI and chat intents
-Add the page, status filters, item detail/source-open actions, confirmation controls, and local chat questions/commands. Verify all functionality without network/provider credentials.
+- The existing Attention Center displays pending user-created checklist tasks and lets the user tick them complete.
+- Added a dedicated Tasks page with pending and completed sections and persistent checkboxes.
+- Added the `attention_tasks` table in the existing `pocketmind.db` using additive Room migration 10→11. Task completion timestamps and prompt-count fields are persisted; the existing memory schema and reminder/alarm tables are unchanged.
+- Chat recognizes only messages beginning with "make notes" or "make a note". It extracts text immediately after "for", splits conjunction/comma/semicolon-separated tasks, and stores each locally as a "Need to ..." checklist item.
+- This command is deterministic and works without a DB session or AI provider. It does not create a timed reminder or a personal-memory fact.
+- Remaining: source-open actions, broader Attention chat queries/commands, and random task check-in notifications. Random prompts must run only inside a user-approved window, respect quiet hours, and have bounded frequency; do not choose a time window without the user's approval.
 
 ### Phase 6 — Regression and release validation
 Run unit tests, Room migration tests, Kotlin compilation, debug/release APK builds, and the configured ARMv7a/native-library checks. Review CI artifacts and logs. Physical Android 11 32-bit device checks remain a separate acceptance step; do not claim device validation from emulator/JVM CI.
