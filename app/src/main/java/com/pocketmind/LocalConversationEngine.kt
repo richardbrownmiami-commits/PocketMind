@@ -135,9 +135,11 @@ class LocalQuestionParser {
         if (!explicitAction && !questionIntent && !latestIntent) return null
 
         val durationPhrase = Regex("\\b(?:last|past)\\s+\\d{1,5}\\s+(?:hours?|minutes?|days?)\\b").find(normalized)?.value
-        val date = durationPhrase ?: datePhrases.firstOrNull {
-            Regex("\\b" + Regex.escape(it) + "\\b").containsMatchIn(normalized)
-        }
+        val date = durationPhrase
+            ?: LocalDateRangeParser.extractExpression(normalized)
+            ?: datePhrases.firstOrNull {
+                Regex("\\b" + Regex.escape(it) + "\\b").containsMatchIn(normalized)
+            }
         val missed = Regex("\\bmissed\\b|\\bdidn't answer\\b|\\bdid not answer\\b").containsMatchIn(normalized)
         val contact = extractPerson(normalized, kind, knownCallerNames)
         val source = if (kind == LocalIntentKind.NOTIFICATIONS) extractSource(normalized) else null
