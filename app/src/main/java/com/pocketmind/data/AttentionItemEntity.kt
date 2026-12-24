@@ -27,6 +27,8 @@ data class AttentionItemEntity(
     val senderName: String? = null,
     val extractedAmount: String? = null,
     val paymentUrl: String? = null,
+    val sourceNotes: String = "",
+    val followUpAt: Long? = null,
     val status: String = STATUS_REVIEW,
     val userNote: String = "",
     val updatedAt: Long = System.currentTimeMillis()
@@ -35,10 +37,13 @@ data class AttentionItemEntity(
         const val SOURCE_SMS = "SMS"
         const val SOURCE_NOTIFICATION = "NOTIFICATION"
         const val SOURCE_CALL = "CALL"
+        const val SOURCE_REMINDER = "REMINDER"
+        const val SOURCE_ALARM = "ALARM"
         const val CATEGORY_BILL = "BILL_OR_SERVICE"
         const val CATEGORY_ACTION = "ACTION_REQUIRED"
         const val CATEGORY_CALLBACK = "CALL_BACK"
         const val CATEGORY_CONTACT_MESSAGE = "CONTACT_MESSAGE"
+        const val CATEGORY_SCHEDULED_FOLLOW_UP = "SCHEDULED_FOLLOW_UP"
         const val STATUS_REVIEW = "REVIEW"
         const val STATUS_APPROVED = "APPROVED"
         const val STATUS_DISMISSED = "DISMISSED"
