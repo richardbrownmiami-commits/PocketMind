@@ -7,7 +7,6 @@ import com.pocketmind.data.PocketMindDao
 import com.pocketmind.data.SmsEntity
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlin.math.abs
 
 /** Converts captured source rows into deduplicated review-only candidates. */
 object AttentionCandidateRecorder {
@@ -110,7 +109,7 @@ object AttentionCandidateRecorder {
 
             val existingBody = when (candidate.sourceType) {
                 AttentionItemEntity.SOURCE_SMS -> dao.smsById(candidate.sourceId)?.body
-                AttentionItemEntity.SOURCE_NOTIFICATION -> dao.notificationById(candidate.sourceId)?.body
+                AttentionItemEntity.SOURCE_NOTIFICATION -> dao.notificationById(candidate.sourceId)?.let { it.body.ifBlank { it.title } }
                 else -> null
             } ?: continue
             if (normalizeMessage(existingBody) != normalizedIncoming) continue
