@@ -15,6 +15,16 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -31,6 +41,11 @@ fun AttentionScreen(viewModel: AttentionViewModel) {
     val review = items.filter { it.status == AttentionItemEntity.STATUS_REVIEW }
     val approved = items.filter { it.status == AttentionItemEntity.STATUS_APPROVED }
     val completed = items.filter { it.status == AttentionItemEntity.STATUS_COMPLETED }
+    var rescheduleItem by remember { mutableStateOf<AttentionItemEntity?>(null) }
+    var newDateTime by remember { mutableStateOf("") }
+    val now = System.currentTimeMillis()
+    val dueScheduled = review.filter { it.category == AttentionItemEntity.CATEGORY_SCHEDULED_FOLLOW_UP && (it.followUpAt == null || it.followUpAt <= now) }
+    val otherReview = review.filter { it.category != AttentionItemEntity.CATEGORY_SCHEDULED_FOLLOW_UP }
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -42,9 +57,16 @@ fun AttentionScreen(viewModel: AttentionViewModel) {
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        item { Text("Needs your review · ${review.size}", style = MaterialTheme.typography.titleLarge) }
-        if (review.isEmpty()) item { Text("No new candidates to review.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        items(review, key = { "review-${it.id}" }) { item ->
+        item { Text("Overdue alarms & reminders · ${dueScheduled.size}", style = MaterialTheme.typography.titleLarge) }
+        if (dueScheduled.isEmpty()) item { Text("No overdue alarms or reminders need confirmation.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        items(dueScheduled, key = { "scheduled-${it.id}" }) { item ->
+            AttentionCard(item, primary = "Done", onPrimary = { viewModel.complete(item) },
+                onSecondary = { rescheduleItem = item }, secondary = "Not done · reschedule",
+                onLater = { viewModel.later(item) }, scheduled = true)
+        }
+        item { Text("Message & call candidates · ${otherReview.size}", style = MaterialTheme.typography.titleLarge) }
+        if (otherReview.isEmpty()) item { Text("No new message or call candidates to review.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        items(otherReview, key = { "review-${it.id}" }) { item ->
             AttentionCard(item,
                 primary = if (item.category == AttentionItemEntity.CATEGORY_CALLBACK) "I need to call back" else "Add to attention",
                 onPrimary = { viewModel.approve(item) },
@@ -65,6 +87,34 @@ fun AttentionScreen(viewModel: AttentionViewModel) {
             }
         }
     }
+    rescheduleItem?.let { item ->
+        AlertDialog(
+            onDismissRequest = { rescheduleItem = null },
+            title = { Text("Choose a new date and time") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("The existing item will be rescheduled only after you confirm.")
+                    OutlinedTextField(value = newDateTime, onValueChange = { newDateTime = it },
+                        label = { Text("yyyy-MM-dd HH:mm") }, singleLine = true)
+                    if (item.sourceNotes.isNotBlank()) Text("Notes: ${item.sourceNotes}")
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val parsed = runCatching {
+                        LocalDateTime.parse(newDateTime.trim(), DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))
+                            .atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+                    }.getOrNull()
+                    if (parsed != null && parsed > System.currentTimeMillis()) {
+                        viewModel.reschedule(item, parsed)
+                        rescheduleItem = null
+                        newDateTime = ""
+                    }
+                }) { Text("Confirm reschedule") }
+            },
+            dismissButton = { TextButton(onClick = { rescheduleItem = null; newDateTime = "" }) { Text("Cancel") } }
+        )
+    }
 }
 
 @Composable
@@ -73,7 +123,9 @@ private fun AttentionCard(
     primary: String?,
     onPrimary: () -> Unit,
     onSecondary: () -> Unit,
-    secondary: String?
+    secondary: String?,
+    onLater: (() -> Unit)? = null,
+    scheduled: Boolean = false
 ) {
     val uriHandler = LocalUriHandler.current
     Card(
@@ -86,7 +138,9 @@ private fun AttentionCard(
                 style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             val sender = item.senderName?.takeIf(String::isNotBlank) ?: item.sourceLabel
             Text("From: $sender", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (item.preview.isNotBlank()) Text(item.preview, style = MaterialTheme.typography.bodyMedium)
+            if (item.preview.isNotBlank() && !scheduled) Text(item.preview, style = MaterialTheme.typography.bodyMedium)
+            if (scheduled && item.proposedDueAt != null) Text("Scheduled: ${DateFormat.getDateTimeInstance().format(Date(item.proposedDueAt))}", style = MaterialTheme.typography.bodyMedium)
+            if (item.sourceNotes.isNotBlank()) Text("Notes: ${item.sourceNotes}", style = MaterialTheme.typography.bodyMedium)
             if (item.proposedDueAt != null) Text(
                 "Due: ${DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(item.proposedDueAt))}",
                 style = MaterialTheme.typography.bodyMedium
@@ -105,6 +159,7 @@ private fun AttentionCard(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (primary != null) Button(onClick = onPrimary) { Text(primary) }
                     if (secondary != null) OutlinedButton(onClick = onSecondary) { Text(secondary) }
+                    if (onLater != null) OutlinedButton(onClick = onLater) { Text("Later (+1 hour)") }
                 }
             } else {
                 Text("Completed by user", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
