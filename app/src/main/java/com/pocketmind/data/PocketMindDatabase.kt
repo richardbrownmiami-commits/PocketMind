@@ -45,7 +45,8 @@ data class ReminderEntity(
     val notes: String = "",
     val triggerAt: Long,
     val createdAt: Long = System.currentTimeMillis(),
-    val completed: Boolean = false
+    val completed: Boolean = false,
+    val firedAt: Long? = null
 )
 
 @Entity(tableName = "alarms", indices = [Index("triggerAt"), Index("createdAt")])
@@ -56,7 +57,8 @@ data class AlarmEntity(
     val notes: String = "",
     val isTimer: Boolean = false,
     val enabled: Boolean = true,
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    val firedAt: Long? = null
 )
 
 data class SummaryGroup(val label: String, val count: Int)
@@ -174,6 +176,10 @@ interface PocketMindDao {
     fun observeAllAttentionItems(): Flow<List<AttentionItemEntity>>
     @Query("UPDATE attention_items SET status = :status, userNote = :userNote, updatedAt = :updatedAt WHERE id = :id")
     suspend fun updateAttentionStatus(id: Long, status: String, userNote: String, updatedAt: Long = System.currentTimeMillis())
+    @Query("UPDATE attention_items SET followUpAt = :followUpAt, updatedAt = :updatedAt WHERE id = :id")
+    suspend fun deferAttentionItem(id: Long, followUpAt: Long, updatedAt: Long = System.currentTimeMillis())
+    @Query("SELECT * FROM attention_items WHERE sourceType = :sourceType AND sourceId = :sourceId LIMIT 1")
+    suspend fun findScheduledAttentionItem(sourceType: String, sourceId: Long): AttentionItemEntity?
     @Query("SELECT * FROM learning_examples ORDER BY createdAt DESC, id DESC LIMIT 80") suspend fun recentLearningExamples(): List<LearningExampleEntity>
     @Query("DELETE FROM learning_examples WHERE id NOT IN (SELECT id FROM learning_examples ORDER BY createdAt DESC, id DESC LIMIT 80)") suspend fun trimLearningExamples()
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertChatMessage(item: ChatMessageEntity): Long
@@ -322,9 +328,19 @@ interface PocketMindDao {
     @Query("SELECT * FROM reminders WHERE completed = 0 ORDER BY triggerAt ASC, id ASC")
     suspend fun pendingReminders(): List<ReminderEntity>
     @Query("UPDATE reminders SET completed = 1 WHERE id = :id") suspend fun completeReminder(id: Long)
+    @Query("UPDATE reminders SET firedAt = :firedAt WHERE id = :id") suspend fun markReminderFired(id: Long, firedAt: Long)
+    @Query("SELECT * FROM reminders WHERE completed = 0 AND triggerAt <= :cutoff ORDER BY triggerAt ASC")
+    suspend fun overdueReminders(cutoff: Long): List<ReminderEntity>
+    @Query("UPDATE reminders SET triggerAt = :triggerAt, completed = 0, firedAt = NULL WHERE id = :id")
+    suspend fun rescheduleReminder(id: Long, triggerAt: Long)
     @Query("SELECT * FROM alarms WHERE enabled = 1 ORDER BY triggerAt ASC, id ASC")
     suspend fun enabledAlarms(): List<AlarmEntity>
     @Query("UPDATE alarms SET enabled = 0 WHERE id = :id") suspend fun disableAlarm(id: Long)
+    @Query("UPDATE alarms SET firedAt = :firedAt WHERE id = :id") suspend fun markAlarmFired(id: Long, firedAt: Long)
+    @Query("SELECT * FROM alarms WHERE isTimer = 0 AND triggerAt <= :cutoff AND (enabled = 1 OR firedAt IS NOT NULL) ORDER BY triggerAt ASC")
+    suspend fun overdueAlarms(cutoff: Long): List<AlarmEntity>
+    @Query("UPDATE alarms SET triggerAt = :triggerAt, enabled = 1, firedAt = NULL WHERE id = :id")
+    suspend fun rescheduleAlarm(id: Long, triggerAt: Long)
     @Query("SELECT * FROM calc_history ORDER BY createdAt DESC LIMIT MIN(:limit, 20)")
     suspend fun recentCalcHistory(limit: Int = 20): List<CalcHistoryEntity>
     @Query("SELECT * FROM memory WHERE `key` = :key LIMIT 1")
@@ -398,7 +414,7 @@ interface PocketMindDao {
         CallFtsEntity::class, MemoryFtsEntity::class, LearningExampleEntity::class,
         AttentionItemEntity::class
     ],
-    version = 9,
+    version = 10,
     exportSchema = true
 )
 abstract class PocketMindDatabase : RoomDatabase() {
@@ -468,12 +484,20 @@ abstract class PocketMindDatabase : RoomDatabase() {
                 db.execSQL("ALTER TABLE attention_items ADD COLUMN paymentUrl TEXT")
             }
         }
+        internal val MIGRATION_9_10 = object : Migration(9, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE reminders ADD COLUMN firedAt INTEGER")
+                db.execSQL("ALTER TABLE alarms ADD COLUMN firedAt INTEGER")
+                db.execSQL("ALTER TABLE attention_items ADD COLUMN sourceNotes TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE attention_items ADD COLUMN followUpAt INTEGER")
+            }
+        }
         @Volatile private var INSTANCE: PocketMindDatabase? = null
         fun get(context: Context): PocketMindDatabase =
             INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
                     context.applicationContext, PocketMindDatabase::class.java, "pocketmind.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9).build().also { INSTANCE = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10).build().also { INSTANCE = it }
             }
 
         fun inMemory(context: Context): PocketMindDatabase =
