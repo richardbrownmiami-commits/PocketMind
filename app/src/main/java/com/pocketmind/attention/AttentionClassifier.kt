@@ -24,7 +24,11 @@ object AttentionClassifier {
     private val actionTerms = listOf(
         "action required", "please respond", "document required", "verification required",
         "account will be suspended", "service will be disconnected", "payment failed",
-        "renew immediately", "renewal required"
+        "renew immediately", "renewal required", "please call", "call me", "call back",
+        "please reply", "reply by", "respond by", "action needed", "task required",
+        "deadline", "due today", "due tomorrow", "submit by", "upload by",
+        "complete by", "confirm by", "follow up", "follow-up", "do not forget",
+        "urgent", "emergency"
     )
     private val promotionalTerms = listOf(
         "limited time offer", "exclusive offer", "shop now", "buy now", "cashback",
@@ -50,13 +54,8 @@ object AttentionClassifier {
         }
         val paymentDetails = if (bills.isNotEmpty() || actions.isNotEmpty())
             PaymentMessageExtractor.extract(title + " " + body, receivedAt) else PaymentMessageDetails()
-        if (promotional.isNotEmpty() && !strongAction) {
-            return if (fromSavedContact) AttentionDetection(
-                AttentionItemEntity.CATEGORY_CONTACT_MESSAGE,
-                "Message from ${senderName?.takeIf { it.isNotBlank() } ?: "saved contact"}",
-                listOf("saved contact")
-            ) else null
-        }
+        // Sender identity alone is never an attention signal.
+        if (promotional.isNotEmpty() && !strongAction) return null
         return when {
             bills.isNotEmpty() -> AttentionDetection(
                 AttentionItemEntity.CATEGORY_BILL, "Possible bill or service follow-up", bills,
@@ -67,11 +66,6 @@ object AttentionClassifier {
                 AttentionItemEntity.CATEGORY_ACTION, "Possible action required", actions,
                 paymentDetails.dueAt, paymentDetails.amount.takeIf(String::isNotBlank),
                 paymentDetails.paymentUrl.takeIf(String::isNotBlank)
-            )
-            fromSavedContact -> AttentionDetection(
-                AttentionItemEntity.CATEGORY_CONTACT_MESSAGE,
-                "Message from ${senderName?.takeIf { it.isNotBlank() } ?: "saved contact"}",
-                listOf("saved contact")
             )
             else -> null
         }
