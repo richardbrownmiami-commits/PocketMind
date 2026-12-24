@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.pocketmind.ReminderAlarmScheduler
 import com.pocketmind.data.AttentionItemEntity
+import com.pocketmind.data.AttentionTaskEntity
 import com.pocketmind.data.PocketMindDatabase
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -14,15 +15,27 @@ class AttentionViewModel(application: Application) : AndroidViewModel(applicatio
     private val dao = PocketMindDatabase.get(application).dao()
     private val _items = MutableStateFlow<List<AttentionItemEntity>>(emptyList())
     val items = _items.asStateFlow()
+    private val _tasks = MutableStateFlow<List<AttentionTaskEntity>>(emptyList())
+    val tasks = _tasks.asStateFlow()
 
     init {
         viewModelScope.launch { dao.observeAllAttentionItems().collect { _items.value = it } }
+        viewModelScope.launch { dao.observeAttentionTasks().collect { _tasks.value = it } }
         reconcileScheduledItems()
     }
 
     fun reconcileScheduledItems(now: Long = System.currentTimeMillis()) {
         viewModelScope.launch {
             com.pocketmind.attention.ScheduledAttentionReconciler.reconcile(dao, now)
+        }
+    }
+
+    fun setTaskCompleted(task: AttentionTaskEntity, completed: Boolean) {
+        viewModelScope.launch {
+            dao.setAttentionTaskCompleted(
+                task.id, completed,
+                if (completed) System.currentTimeMillis() else null
+            )
         }
     }
 
