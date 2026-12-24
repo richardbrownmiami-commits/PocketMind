@@ -169,6 +169,7 @@ fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}, onOpenD
     var ttsEngine by remember { mutableStateOf<TextToSpeech?>(null) }
     var attachmentMenuExpanded by remember { mutableStateOf(false) }
     val dbSessionActive by viewModel.dbSessionActive.collectAsState()
+    val pendingMessageReviewCount by viewModel.pendingMessageReviewCount.collectAsState()
     val summary by viewModel.summary.collectAsState()
     val summaryLoading by viewModel.summaryLoading.collectAsState()
     val summaryError by viewModel.summaryError.collectAsState()
@@ -252,24 +253,56 @@ fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}, onOpenD
                     color = Color(0xFF14243A), shape = RoundedCornerShape(13.dp),
                     border = androidx.compose.foundation.BorderStroke(0.5.dp, Color(0xFF52627A).copy(alpha = 0.42f))
                 ) {
-                    IconButton(onClick = {}, modifier = Modifier.size(40.dp).testTag(if (dbSessionActive) "db_session_active" else "db_session_stopped")) {
-                        Text("▤", style = MaterialTheme.typography.headlineMedium, color = if (dbSessionActive) Color(0xFF00F0FF) else Color(0xFF9AAFCB))
+                    IconButton(
+                        onClick = { viewModel.setDbSessionActive(!dbSessionActive) },
+                        modifier = Modifier.size(40.dp).testTag(if (dbSessionActive) "db_session_active" else "db_session_stopped")
+                    ) {
+                        Text(
+                            "▤",
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = if (dbSessionActive) Color(0xFF00E676) else Color(0xFFFF5252)
+                        )
                     }
                 }
                 Surface(
                     color = Color(0xFF14243A), shape = RoundedCornerShape(13.dp),
                     border = androidx.compose.foundation.BorderStroke(0.5.dp, Color(0xFF52627A).copy(alpha = 0.42f))
                 ) {
-                    IconButton(onClick = { summaryOpen = true; viewModel.loadSummary(SummaryPeriod.LAST_2_HOURS) }, enabled = dbSessionActive, modifier = Modifier.size(40.dp).testTag("chat_db_summary")) {
+                    IconButton(
+                        onClick = { summaryOpen = true; viewModel.loadSummary(SummaryPeriod.LAST_2_HOURS) },
+                        enabled = dbSessionActive,
+                        modifier = Modifier.size(40.dp).testTag("chat_db_summary")
+                    ) {
                         Text("📋", style = MaterialTheme.typography.headlineMedium.copy(fontSize = 28.sp), color = Color(0xFFE2D8FF))
                     }
                 }
                 Surface(
                     color = Color(0xFF14243A), shape = RoundedCornerShape(13.dp),
-                    border = androidx.compose.foundation.BorderStroke(0.5.dp, Color(0xFF52627A).copy(alpha = 0.42f))
+                    border = androidx.compose.foundation.BorderStroke(0.5.dp, Color(0xFFFF8A00).copy(alpha = 0.62f))
                 ) {
-                    IconButton(onClick = { viewModel.setDbSessionActive(!dbSessionActive) }, modifier = Modifier.size(40.dp)) {
-                        Text(if (dbSessionActive) "■" else "▶", style = MaterialTheme.typography.headlineMedium, color = Color(0xFF00F0FF))
+                    IconButton(
+                        onClick = { onNavigate(7) },
+                        modifier = Modifier.size(40.dp)
+                            .testTag("chat_pending_review")
+                            .semantics { contentDescription = "Pending review $pendingMessageReviewCount" }
+                    ) {
+                        Box(modifier = Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+                            Text("✉", style = MaterialTheme.typography.headlineMedium, color = Color(0xFFFF8A00))
+                            if (pendingMessageReviewCount > 0) {
+                                Surface(
+                                    modifier = Modifier.align(Alignment.TopEnd),
+                                    color = Color(0xFFFF8A00),
+                                    contentColor = Color(0xFF0B1220),
+                                    shape = CircleShape
+                                ) {
+                                    Text(
+                                        if (pendingMessageReviewCount > 99) "99+" else pendingMessageReviewCount.toString(),
+                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
+                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp)
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             },
