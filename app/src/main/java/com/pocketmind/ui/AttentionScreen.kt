@@ -27,7 +27,6 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
@@ -44,7 +43,7 @@ fun AttentionScreen(viewModel: AttentionViewModel) {
     var rescheduleItem by remember { mutableStateOf<AttentionItemEntity?>(null) }
     var newDateTime by remember { mutableStateOf("") }
     val now = System.currentTimeMillis()
-    val dueScheduled = review.filter { it.category == AttentionItemEntity.CATEGORY_SCHEDULED_FOLLOW_UP && (it.followUpAt == null || it.followUpAt <= now) }
+    val dueScheduled = review.filter { it.category == AttentionItemEntity.CATEGORY_SCHEDULED_FOLLOW_UP && it.proposedDueAt != null && it.proposedDueAt <= now - 2L * 60L * 60L * 1000L && (it.followUpAt == null || it.followUpAt <= now) }
     val otherReview = review.filter { it.category != AttentionItemEntity.CATEGORY_SCHEDULED_FOLLOW_UP }
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
