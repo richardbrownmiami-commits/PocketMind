@@ -1,6 +1,6 @@
 # Personal Attention & Memory System — Implementation Plan
 
-**Status:** Design approved for planning; implementation not started.  
+**Status:** Implementation started — notification/SMS/call candidate foundation added; CI validation pending.
 **Target:** PocketMind on Android 11 (API 30), 32-bit ARMv7a (armeabi-v7a).  
 **Operating principle:** The subsystem must work locally without an AI provider. Chat may query its data, but AI is not responsible for collection, classification, scheduling, or follow-up decisions.
 
