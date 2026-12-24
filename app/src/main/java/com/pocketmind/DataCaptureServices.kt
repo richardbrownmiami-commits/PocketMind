@@ -135,12 +135,17 @@ class PocketMindNotificationListener : NotificationListenerService() {
         if (sbn == null || sbn.packageName == packageName) return
         val packageName = sbn.packageName
         val extras = sbn.notification.extras
+        val messagingStyle = extras.getParcelableArray(Notification.EXTRA_MESSAGES)
+            ?.let { runCatching { Notification.MessagingStyle.Message.getMessagesFromBundleArray(it) }.getOrNull() }
+            ?.lastOrNull()
         val title = extras.getCharSequence(Notification.EXTRA_TITLE)
-        val text = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)
+        val text = messagingStyle?.text
+            ?: extras.getCharSequence(Notification.EXTRA_BIG_TEXT)
             ?: extras.getCharSequence(Notification.EXTRA_TEXT)
         if (title.isNullOrBlank() && text.isNullOrBlank()) return
         val postTime = sbn.postTime
-        val possibleSender = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim()
+        val possibleSender = messagingStyle?.senderPerson?.name?.toString()?.trim()
+            ?: title?.toString()?.trim()
         val appName = try {
             val info = packageManager.getApplicationInfo(packageName, 0)
             packageManager.getApplicationLabel(info).toString()
