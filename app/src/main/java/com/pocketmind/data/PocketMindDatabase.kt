@@ -181,14 +181,13 @@ interface PocketMindDao {
     suspend fun findAttentionItem(sourceType: String, sourceId: Long): AttentionItemEntity?
     @Query("""
         SELECT * FROM attention_items
-        WHERE status IN (:reviewStatus, :approvedStatus)
+        WHERE status = :approvedStatus
           AND sourceType IN (:callType, :smsType, :notificationType)
           AND category != :hiddenCategory
         ORDER BY detectedAt DESC, id DESC
         LIMIT 100
     """)
     suspend fun pendingOnDeckAttentionItems(
-        reviewStatus: String = AttentionItemEntity.STATUS_REVIEW,
         approvedStatus: String = AttentionItemEntity.STATUS_APPROVED,
         callType: String = AttentionItemEntity.SOURCE_CALL,
         smsType: String = AttentionItemEntity.SOURCE_SMS,
