@@ -49,14 +49,24 @@ class AttentionClassifierTest {
         assertEquals(AttentionItemEntity.CATEGORY_ACTION, detected!!.category)
     }
 
-    @Test fun savedContactMessageIsCapturedForReview() {
-        val detected = AttentionClassifier.detect(
-            "", "Hi, please call me when free.", 1_000L,
+    @Test fun savedContactAloneNeverCreatesAttentionCandidate() {
+        assertNull(AttentionClassifier.detect(
+            "", "Hi, how are you? Let's catch up soon.", 1_000L,
             senderName = "Asha", fromSavedContact = true
-        )
-        assertNotNull(detected)
-        assertEquals(AttentionItemEntity.CATEGORY_CONTACT_MESSAGE, detected!!.category)
-        assertTrue(detected.title.contains("Asha"))
+        ))
+    }
+
+    @Test fun genuineResponseOrTaskLanguageCreatesAttentionCandidateRegardlessOfSender() {
+        assertNotNull(AttentionClassifier.detect("", "Please call me back when you can."))
+        assertNotNull(AttentionClassifier.detect("", "Please submit the signed form by Friday."))
+        assertNotNull(AttentionClassifier.detect("", "Your task deadline is tomorrow."))
+        assertNull(AttentionClassifier.detect("", "Good morning, hope you have a nice day.",
+            senderName = "Asha", fromSavedContact = true))
+    }
+
+    @Test fun savedContactPromotionalMessageDoesNotCreateAttentionCandidate() {
+        assertNull(AttentionClassifier.detect("", "Exclusive offer! Cashback and discount.",
+            senderName = "Asha", fromSavedContact = true))
     }
 
     @Test fun paymentMessageExtractsDueDateAmountAndExplicitLink() {
@@ -168,6 +178,18 @@ class AttentionClassifierTest {
             0L, 2_000_000L, AttentionItemEntity.SOURCE_SMS, AttentionItemEntity.SOURCE_NOTIFICATION
         )
         assertEquals(3, candidates.size)
+    }
+
+    @Test fun missedKnownCallIsInsertedDirectlyAsApproved() = runBlocking {
+        val call = com.pocketmind.data.CallEntity(
+            id = 77L, number = "123456789", contactName = "Alex",
+            date = System.currentTimeMillis(), durationSeconds = 0L,
+            callType = android.provider.CallLog.Calls.MISSED_TYPE
+        )
+        AttentionCandidateRecorder.recordMissedCall(dao, call)
+        val item = dao.findAttentionItem(AttentionItemEntity.SOURCE_CALL, 77L)
+        assertNotNull(item)
+        assertEquals(AttentionItemEntity.STATUS_APPROVED, item!!.status)
     }
 
     @Test fun attentionSourceReferenceIsUniqueAndObservable() = runBlocking {
