@@ -272,11 +272,17 @@ class AttentionClassifierTest {
                 category = AttentionItemEntity.CATEGORY_CONTACT_MESSAGE, title = "Legacy contact",
                 preview = "Hello", sourceLabel = "Asha", matchedTerms = "contact",
                 detectedAt = now, status = AttentionItemEntity.STATUS_REVIEW
-            )
-,            AttentionItemEntity(
+            ),
+            AttentionItemEntity(
                 sourceType = AttentionItemEntity.SOURCE_SMS, sourceId = 507L,
                 category = AttentionItemEntity.CATEGORY_ACTION, title = "Unreviewed SMS",
                 preview = "Please call me", sourceLabel = "Asha", matchedTerms = "call me",
+                detectedAt = now, status = AttentionItemEntity.STATUS_REVIEW
+            ,
+            AttentionItemEntity(
+                sourceType = AttentionItemEntity.SOURCE_NOTIFICATION, sourceId = 508L,
+                category = AttentionItemEntity.CATEGORY_ACTION, title = "Unreviewed notification",
+                preview = "Please respond", sourceLabel = "Mail", matchedTerms = "respond",
                 detectedAt = now, status = AttentionItemEntity.STATUS_REVIEW
             )
         )
