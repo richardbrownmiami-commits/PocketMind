@@ -63,6 +63,7 @@ class MainActivity : ComponentActivity() {
         val managementViewModel = ViewModelProvider(this)[ManagementViewModel::class.java]
         val attentionViewModel = ViewModelProvider(this)[AttentionViewModel::class.java]
         val automationViewModel = ViewModelProvider(this)[AutomationCenterViewModel::class.java]
+        TaskPromptScheduler.scheduleNext(applicationContext)
         lifecycleScope.launch(Dispatchers.IO) {
             DataSync(applicationContext, com.pocketmind.data.PocketMindDatabase.get(applicationContext).dao()).sync("app_start")
         }
