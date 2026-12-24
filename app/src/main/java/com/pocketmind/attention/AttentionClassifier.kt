@@ -25,7 +25,7 @@ object AttentionClassifier {
         "action required", "please respond", "document required", "verification required",
         "account will be suspended", "service will be disconnected", "payment failed",
         "renew immediately", "renewal required", "please call", "call me", "call back",
-        "please reply", "reply by", "respond by", "action needed", "task required",
+        "please reply", "reply by", "respond by", "please submit", "please complete", "must submit", "must complete", "you need to", "needs your response", "action needed", "task required",
         "deadline", "due today", "due tomorrow", "submit by", "upload by",
         "complete by", "confirm by", "follow up", "follow-up", "do not forget",
         "urgent", "emergency"
