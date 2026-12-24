@@ -194,8 +194,12 @@ class ReminderNotificationReceiver : BroadcastReceiver() {
             try {
                 val dao = ReminderAlarmRuntime.databaseProvider(context.applicationContext).dao()
                 when (kind) {
-                    ReminderAlarmScheduler.KIND_REMINDER -> dao.completeReminder(id)
-                    ReminderAlarmScheduler.KIND_ALARM, ReminderAlarmScheduler.KIND_TIMER -> dao.disableAlarm(id)
+                    ReminderAlarmScheduler.KIND_REMINDER -> dao.markReminderFired(id, System.currentTimeMillis())
+                    ReminderAlarmScheduler.KIND_ALARM -> {
+                        dao.markAlarmFired(id, System.currentTimeMillis())
+                        dao.disableAlarm(id)
+                    }
+                    ReminderAlarmScheduler.KIND_TIMER -> dao.disableAlarm(id)
                     else -> return@launch
                 }
                 ReminderAlarmScheduler.postNotification(context, kind, id, title)
