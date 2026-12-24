@@ -175,6 +175,8 @@ interface PocketMindDao {
     suspend fun pendingAttentionTasks(): List<AttentionTaskEntity>
     @Query("UPDATE attention_tasks SET completed = :completed, completedAt = :completedAt WHERE id = :id")
     suspend fun setAttentionTaskCompleted(id: Long, completed: Boolean, completedAt: Long?)
+    @Query("UPDATE attention_tasks SET lastPromptedAt = :promptedAt, promptCount = promptCount + 1 WHERE id = :id AND completed = 0")
+    suspend fun markAttentionTaskPrompted(id: Long, promptedAt: Long)
     @Query("SELECT * FROM attention_items WHERE sourceType = :sourceType AND sourceId = :sourceId LIMIT 1")
     suspend fun findAttentionItem(sourceType: String, sourceId: Long): AttentionItemEntity?
     @Query("SELECT * FROM attention_items WHERE sourceType IN (:smsType, :notificationType) AND detectedAt BETWEEN :from AND :until ORDER BY detectedAt DESC")
