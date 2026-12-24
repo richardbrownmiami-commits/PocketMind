@@ -87,10 +87,10 @@ class TaskPromptReceiver : BroadcastReceiver() {
             try {
                 val app = context.applicationContext
                 val dao = PocketMindDatabase.get(app).dao()
+                app.getSharedPreferences(TaskPromptScheduler.prefsName(), Context.MODE_PRIVATE)
+                    .edit().putString("last_alert_date", LocalDate.now().toString()).apply()
                 val tasks = dao.pendingAttentionTasks().take(3)
                 if (tasks.isNotEmpty()) {
-                    app.getSharedPreferences(TaskPromptScheduler.prefsName(), Context.MODE_PRIVATE)
-                        .edit().putString("last_alert_date", LocalDate.now().toString()).apply()
                     tasks.forEach { dao.markAttentionTaskPrompted(it.id, System.currentTimeMillis()) }
                     val fullText = tasks.mapIndexed { index, task -> "${index + 1}. ${task.title}" }.joinToString("\n")
                     val manager = app.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
