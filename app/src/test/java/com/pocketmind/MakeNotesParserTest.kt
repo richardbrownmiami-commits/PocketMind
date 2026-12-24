@@ -2,6 +2,7 @@ package com.pocketmind
 
 import com.pocketmind.attention.MakeNotesParser
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -51,5 +52,13 @@ class MakeNotesParserTest {
     @Test fun doesNotCreateBlankTasks() {
         val parsed = MakeNotesParser.parse("make a note for to and ,")
         assertTrue(parsed!!.tasks.isEmpty())
+    }
+
+    @Test fun repeatedTestKeywordSchedulesTwoMinuteTestPrompt() {
+        assertTrue(TaskPromptScheduler.hasRepeatedTestKeyword("Need to test test"))
+        assertTrue(TaskPromptScheduler.hasRepeatedTestKeyword("TEST something test"))
+        assertFalse(TaskPromptScheduler.hasRepeatedTestKeyword("Need to test this"))
+        assertFalse(TaskPromptScheduler.hasRepeatedTestKeyword("Need to contest this"))
+        assertEquals(122_000L, TaskPromptScheduler.testPromptAt(2_000L))
     }
 }
