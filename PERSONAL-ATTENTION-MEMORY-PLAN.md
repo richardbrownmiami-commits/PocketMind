@@ -173,7 +173,8 @@ Added `attention_items` to the existing Room database with a unique source-type/
 - Capture incoming SMS from saved contacts as review-only contact-message candidates, retaining the original SMS row as the source of truth.
 - Resolve notification conversation titles against the user's saved contacts and capture matching contact notifications as review-only candidates.
 - For payment/bill/action candidates, extract a contextual due date, explicit currency amount, and explicit HTTP(S) payment URL when present.
-- Display sender, received date, message preview, due date, amount, and payment link in Attention Center. Links are opened only when the user taps them.\n- Deduplicate the same SMS mirrored by the messaging app notification: compare normalized full message bodies across SMS/notification sources within a three-minute delivery window, while retaining distinct messages and the original source reference.
+- Display sender, received date, message preview, due date, amount, and payment link in Attention Center. Links are opened only when the user taps them.
+- Deduplicate the same SMS mirrored by the messaging app notification: compare normalized full message bodies across SMS/notification sources within a three-minute delivery window, while retaining distinct messages and the original source reference.
 - Extend the existing Room database additively with nullable extraction fields; keep the original SMS/notification rows authoritative.
 - Verify that promotional messages do not become payment tasks, extracted values remain candidates pending user approval, no inferred payment URL/date/amount is fabricated, and a mirrored SMS/notification creates only one Attention candidate.
 
@@ -207,7 +208,8 @@ Run unit tests, Room migration tests, Kotlin compilation, debug/release APK buil
 - Rejecting a candidate leaves no approved task.
 - Approving a candidate creates one linked item and preserves source navigation.
 - Missed call from a known contact prompts for follow-up; unknown caller is not assigned an identity.
-- Chat queries and approved state-changing commands work with AI/network disabled.\n- "Make a note for to work on this and read a book" creates two separate pending checklist tasks in the Tasks page and Attention Center; checking either task persists completion.
+- Chat queries and approved state-changing commands work with AI/network disabled.
+- "Make a note for to work on this and read a book" creates two separate pending checklist tasks in the Tasks page and Attention Center; checking either task persists completion.
 - Existing Saved Items memories and memory_save / memory_recall behavior remain unchanged.
 
 ## Current implementation notes
