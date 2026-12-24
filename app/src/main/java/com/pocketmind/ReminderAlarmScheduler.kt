@@ -13,6 +13,7 @@ import android.media.RingtoneManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import com.pocketmind.data.PocketMindDatabase
+import com.pocketmind.attention.ScheduledAttentionReconciler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -228,6 +229,8 @@ class ReminderBootReceiver : BroadcastReceiver() {
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
                 val dao = ReminderAlarmRuntime.databaseProvider(context.applicationContext).dao()
+                // Reconcile overdue items on boot/time changes as well as app resume.
+                ScheduledAttentionReconciler.reconcile(dao)
                 // Isolate individual rows: one malformed/expired item must not prevent
                 // every later alarm or reminder from being restored.
                 dao.pendingReminders().forEach { reminder ->
