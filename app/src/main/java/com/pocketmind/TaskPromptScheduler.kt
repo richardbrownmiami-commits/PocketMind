@@ -8,11 +8,12 @@ import android.app.Service
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.os.IBinder
 import android.os.Build
+import android.os.IBinder
 import android.speech.tts.TextToSpeech
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
+import com.pocketmind.data.AttentionTaskEntity
 import com.pocketmind.data.PocketMindDatabase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -29,96 +30,173 @@ object TaskPromptScheduler {
     const val EXTRA_SPEECH = "speech"
     private const val PREFS = "pocketmind_task_prompts"
     private const val CHANNEL = "pocketmind_task_checkins"
-    private const val NOTIFICATION_ID = 4207
     private const val SERVICE_NOTIFICATION_ID = 4208
+    private const val SLOT_COUNT = 2
+    private const val WINDOW_START_HOUR = 9
+    private const val WINDOW_END_HOUR = 22
 
     fun scheduleNext(context: Context, nowMillis: Long = System.currentTimeMillis()) {
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            val tasks = PocketMindDatabase.get(context.applicationContext).dao().pendingAttentionTasks()
+            tasks.forEach { task ->
+                scheduleTaskSlot(context.applicationContext, task, 0, nowMillis)
+                scheduleTaskSlot(context.applicationContext, task, 1, nowMillis)
+            }
+        }
+    }
+
+    fun cancelTask(context: Context, taskId: Long) {
+        repeat(SLOT_COUNT) { slot ->
+            val intent = promptIntent(context, taskId, slot)
+            val pending = PendingIntent.getBroadcast(
+                context, requestCode(taskId, slot), intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            (context.getSystemService(Context.ALARM_SERVICE) as AlarmManager).cancel(pending)
+            pending.cancel()
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .remove(key(taskId, slot, "scheduled_at"))
+                .remove(key(taskId, slot, "scheduled_date"))
+                .remove(key(taskId, slot, "fired_date"))
+                .apply()
+        }
+    }
+
+    private fun scheduleTaskSlot(context: Context, task: AttentionTaskEntity, slot: Int, now: Long) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val zone = ZoneId.systemDefault()
-        val today = Instant.ofEpochMilli(nowMillis).atZone(zone).toLocalDate()
-        if (prefs.getString("last_alert_date", null) == today.toString()) {
-            scheduleForDate(context, today.plusDays(1), zone, nowMillis, prefs)
+        val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+        val firedDate = prefs.getString(key(task.id, slot, "fired_date"), null)
+        val storedDate = prefs.getString(key(task.id, slot, "scheduled_date"), null)
+        val storedAt = prefs.getLong(key(task.id, slot, "scheduled_at"), 0L)
+
+        if (firedDate == today.toString()) {
+            if (storedDate == today.plusDays(1).toString() && storedAt > now) return
+            scheduleSlotForDate(context, task.id, slot, today.plusDays(1), now, prefs, zone)
             return
         }
-        val existing = prefs.getLong("scheduled_at", 0L)
-        if (existing > nowMillis && prefs.getString("scheduled_date", null) == today.toString()) return
-        scheduleForDate(context, today, zone, nowMillis, prefs)
+        if (storedDate == today.toString() && storedAt > now) return
+        if (storedDate == today.plusDays(1).toString() && storedAt > now) return
+
+        val startToday = today.atTime(WINDOW_START_HOUR, 0).atZone(zone).toInstant().toEpochMilli()
+        val endToday = today.atTime(WINDOW_END_HOUR, 0).atZone(zone).toInstant().toEpochMilli()
+        val targetDate = if (now + 60_000L < endToday) today else today.plusDays(1)
+        scheduleSlotForDate(context, task.id, slot, targetDate, now, prefs, zone)
     }
 
-    private fun scheduleForDate(context: Context, date: LocalDate, zone: ZoneId, now: Long,
-        prefs: android.content.SharedPreferences) {
-        val start = date.atTime(9, 0).atZone(zone).toInstant().toEpochMilli()
-        val end = date.atTime(22, 0).atZone(zone).toInstant().toEpochMilli()
+    private fun scheduleSlotForDate(
+        context: Context, taskId: Long, slot: Int, date: LocalDate, now: Long,
+        prefs: android.content.SharedPreferences, zone: ZoneId
+    ) {
+        val start = date.atTime(WINDOW_START_HOUR, 0).atZone(zone).toInstant().toEpochMilli()
+        val end = date.atTime(WINDOW_END_HOUR, 0).atZone(zone).toInstant().toEpochMilli()
         val lower = maxOf(start, now + 60_000L)
         if (lower >= end) {
-            scheduleForDate(context, date.plusDays(1), zone, now, prefs)
+            scheduleSlotForDate(context, taskId, slot, date.plusDays(1), now, prefs, zone)
             return
         }
-        val at = lower + (Random().nextDouble() * (end - lower).coerceAtLeast(1L).toDouble()).toLong()
-        prefs.edit().putLong("scheduled_at", at).putString("scheduled_date", date.toString()).apply()
-        val intent = Intent(context, TaskPromptReceiver::class.java).setAction(ACTION_FIRE)
-            .setData(android.net.Uri.parse("pocketmind://task-prompt/daily"))
-        val pending = PendingIntent.getBroadcast(context, 4207, intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        var at = lower + (Random().nextDouble() * (end - lower).coerceAtLeast(1L).toDouble()).toLong()
+        val otherSlot = 1 - slot
+        val otherDate = prefs.getString(key(taskId, otherSlot, "scheduled_date"), null)
+        val otherAt = prefs.getLong(key(taskId, otherSlot, "scheduled_at"), 0L)
+        if (otherDate == date.toString() && kotlin.math.abs(otherAt - at) < 60_000L) {
+            at = if (at + 60_000L < end) at + 60_000L else maxOf(lower, at - 60_000L)
+        }
+
+        prefs.edit()
+            .putLong(key(taskId, slot, "scheduled_at"), at)
+            .putString(key(taskId, slot, "scheduled_date"), date.toString())
+            .apply()
+        val pending = PendingIntent.getBroadcast(
+            context, requestCode(taskId, slot), promptIntent(context, taskId, slot),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
         val alarm = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        try { alarm.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending) }
-        catch (_: SecurityException) { alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending) }
+        try {
+            alarm.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
+        } catch (_: SecurityException) {
+            alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
+        }
     }
 
-    fun cancel(context: Context) {
-        val intent = Intent(context, TaskPromptReceiver::class.java).setAction(ACTION_FIRE)
-            .setData(android.net.Uri.parse("pocketmind://task-prompt/daily"))
-        val pending = PendingIntent.getBroadcast(context, 4207, intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        (context.getSystemService(Context.ALARM_SERVICE) as AlarmManager).cancel(pending)
-        pending.cancel()
-    }
+    private fun promptIntent(context: Context, taskId: Long, slot: Int) =
+        Intent(context, TaskPromptReceiver::class.java)
+            .setAction(ACTION_FIRE)
+            .setData(android.net.Uri.parse("pocketmind://task-prompt/" + taskId + "/" + slot))
+            .putExtra("task_id", taskId)
+            .putExtra("task_slot", slot)
+
+    private fun requestCode(taskId: Long, slot: Int): Int =
+        ((taskId % 1_000_000L).toInt() * SLOT_COUNT) + slot
+
+    private fun key(taskId: Long, slot: Int, suffix: String) = "task_" + taskId + "_" + slot + "_" + suffix
+
     internal fun prefsName() = PREFS
     internal fun channelId() = CHANNEL
-    internal fun notificationId() = NOTIFICATION_ID
     internal fun serviceNotificationId() = SERVICE_NOTIFICATION_ID
+    internal fun taskNotificationId(taskId: Long) = 100_000 + (taskId % 1_000_000L).toInt()
 }
 
 class TaskPromptReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         if (intent?.action != TaskPromptScheduler.ACTION_FIRE) return
-        val pending = goAsync()
+        val taskId = intent.getLongExtra("task_id", -1L)
+        val slot = intent.getIntExtra("task_slot", -1)
+        if (taskId <= 0L || slot !in 0..1) return
+        val pendingResult = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
                 val app = context.applicationContext
                 val dao = PocketMindDatabase.get(app).dao()
-                app.getSharedPreferences(TaskPromptScheduler.prefsName(), Context.MODE_PRIVATE)
-                    .edit().putString("last_alert_date", LocalDate.now().toString()).apply()
-                val tasks = dao.pendingAttentionTasks().take(3)
-                if (tasks.isNotEmpty()) {
-                    tasks.forEach { dao.markAttentionTaskPrompted(it.id, System.currentTimeMillis()) }
-                    val fullText = tasks.mapIndexed { index, task -> "${index + 1}. ${task.title}" }.joinToString("\n")
+                val task = dao.pendingAttentionTasks().firstOrNull { it.id == taskId }
+                if (task != null) {
+                    app.getSharedPreferences(TaskPromptScheduler.prefsName(), Context.MODE_PRIVATE).edit()
+                        .putString("task_" + taskId + "_" + slot + "_fired_date", LocalDate.now(ZoneId.systemDefault()).toString())
+                        .apply()
+                    dao.markAttentionTaskPrompted(taskId, System.currentTimeMillis())
+
                     val manager = app.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                        manager.createNotificationChannel(NotificationChannel(TaskPromptScheduler.channelId(),
-                            "Task check-ins", NotificationManager.IMPORTANCE_HIGH))
+                        manager.createNotificationChannel(
+                            NotificationChannel(TaskPromptScheduler.channelId(), "Task check-ins", NotificationManager.IMPORTANCE_HIGH)
+                        )
                     }
-                    val open = PendingIntent.getActivity(app, 4207, Intent(app, MainActivity::class.java),
-                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-                    val builder = NotificationCompat.Builder(app, TaskPromptScheduler.channelId())
-                        .setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle("Your pending tasks")
-                        .setContentText(tasks.first().title).setStyle(NotificationCompat.BigTextStyle().bigText(fullText))
-                        .setContentIntent(open).setAutoCancel(true).setPriority(NotificationCompat.PRIORITY_HIGH)
-                    tasks.forEach { task ->
-                        val action = Intent(app, TaskPromptActionReceiver::class.java)
-                            .setAction("com.pocketmind.action.COMPLETE_PROMPTED_TASK").putExtra("task_id", task.id)
-                        val actionPending = PendingIntent.getBroadcast(app, task.id.hashCode(), action,
-                            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-                        builder.addAction(android.R.drawable.checkbox_on_background, "Done: ${task.title.take(24)}", actionPending)
-                    }
-                    manager.notify(TaskPromptScheduler.notificationId(), builder.build())
-                    val speech = "Your pending tasks. " + tasks.joinToString(". ") { it.title }
-                    ContextCompat.startForegroundService(app,
-                        Intent(app, TaskPromptSpeechService::class.java).putExtra(TaskPromptScheduler.EXTRA_SPEECH, speech))
+                    val openTasks = Intent(app, MainActivity::class.java)
+                        .putExtra(MainActivity.EXTRA_OPEN_TASKS, true)
+                        .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                    val contentIntent = PendingIntent.getActivity(
+                        app, 4207, openTasks,
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                    )
+                    val doneIntent = Intent(app, TaskPromptActionReceiver::class.java)
+                        .setAction("com.pocketmind.action.COMPLETE_PROMPTED_TASK")
+                        .setData(android.net.Uri.parse("pocketmind://task-done/" + taskId))
+                        .putExtra("task_id", taskId)
+                    val donePending = PendingIntent.getBroadcast(
+                        app, (taskId % 1_000_000L).toInt(), doneIntent,
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                    )
+                    val notification = NotificationCompat.Builder(app, TaskPromptScheduler.channelId())
+                        .setSmallIcon(android.R.drawable.ic_dialog_info)
+                        .setContentTitle("Task reminder")
+                        .setContentText(task.title)
+                        .setStyle(NotificationCompat.BigTextStyle().bigText(task.title))
+                        .setContentIntent(contentIntent)
+                        .setAutoCancel(true)
+                        .setPriority(NotificationCompat.PRIORITY_HIGH)
+                        .addAction(android.R.drawable.checkbox_on_background, "Done", donePending)
+                        .build()
+                    manager.notify(TaskPromptScheduler.taskNotificationId(taskId), notification)
+
+                    ContextCompat.startForegroundService(
+                        app,
+                        Intent(app, TaskPromptSpeechService::class.java)
+                            .putExtra(TaskPromptScheduler.EXTRA_SPEECH, "Task reminder. " + task.title)
+                    )
                 }
+                TaskPromptScheduler.scheduleNext(app)
             } finally {
-                TaskPromptScheduler.scheduleNext(context.applicationContext)
-                pending.finish()
+                pendingResult.finish()
             }
         }
     }
@@ -129,9 +207,17 @@ class TaskPromptActionReceiver : BroadcastReceiver() {
         if (intent?.action != "com.pocketmind.action.COMPLETE_PROMPTED_TASK") return
         val id = intent.getLongExtra("task_id", -1L)
         if (id <= 0L) return
+        val pendingResult = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-            PocketMindDatabase.get(context.applicationContext).dao()
-                .setAttentionTaskCompleted(id, true, System.currentTimeMillis())
+            try {
+                PocketMindDatabase.get(context.applicationContext).dao()
+                    .setAttentionTaskCompleted(id, true, System.currentTimeMillis())
+                TaskPromptScheduler.cancelTask(context.applicationContext, id)
+                val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                manager.cancel(TaskPromptScheduler.taskNotificationId(id))
+            } finally {
+                pendingResult.finish()
+            }
         }
     }
 }
@@ -139,23 +225,33 @@ class TaskPromptActionReceiver : BroadcastReceiver() {
 class TaskPromptSpeechService : Service(), TextToSpeech.OnInitListener {
     private var tts: TextToSpeech? = null
     private var speech = ""
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         speech = intent?.getStringExtra(TaskPromptScheduler.EXTRA_SPEECH).orEmpty()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             getSystemService(NotificationManager::class.java).createNotificationChannel(
-                NotificationChannel(TaskPromptScheduler.channelId(), "Task check-ins", NotificationManager.IMPORTANCE_LOW))
+                NotificationChannel(TaskPromptScheduler.channelId(), "Task check-ins", NotificationManager.IMPORTANCE_LOW)
+            )
         }
         val notification = NotificationCompat.Builder(this, TaskPromptScheduler.channelId())
-            .setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle("Reading your tasks aloud")
-            .setContentText("PocketMind is reading your pending task list.").setOngoing(true).build()
+            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setContentTitle("Reading task aloud")
+            .setContentText("PocketMind is reading your task.")
+            .setOngoing(true)
+            .build()
         startForeground(TaskPromptScheduler.serviceNotificationId(), notification)
+        tts?.stop()
         tts?.shutdown()
         tts = TextToSpeech(applicationContext, this)
         return START_NOT_STICKY
     }
+
     override fun onInit(status: Int) {
         val engine = tts ?: return
-        if (status != TextToSpeech.SUCCESS || speech.isBlank()) { stopSelf(); return }
+        if (status != TextToSpeech.SUCCESS || speech.isBlank()) {
+            stopSelf()
+            return
+        }
         engine.language = Locale.getDefault()
         engine.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
             override fun onStart(utteranceId: String?) = Unit
@@ -165,6 +261,7 @@ class TaskPromptSpeechService : Service(), TextToSpeech.OnInitListener {
         })
         engine.speak(speech, TextToSpeech.QUEUE_FLUSH, null, "pocketmind-task-checkin")
     }
+
     override fun onDestroy() {
         tts?.stop()
         tts?.shutdown()
@@ -172,13 +269,19 @@ class TaskPromptSpeechService : Service(), TextToSpeech.OnInitListener {
         stopForeground(true)
         super.onDestroy()
     }
+
     override fun onBind(intent: Intent?): IBinder? = null
 }
 
 class TaskPromptBootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
-        if (intent?.action !in setOf(Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_TIME_CHANGED,
-                Intent.ACTION_TIMEZONE_CHANGED, Intent.ACTION_MY_PACKAGE_REPLACED)) return
+        if (intent?.action !in setOf(
+                Intent.ACTION_BOOT_COMPLETED,
+                Intent.ACTION_TIME_CHANGED,
+                Intent.ACTION_TIMEZONE_CHANGED,
+                Intent.ACTION_MY_PACKAGE_REPLACED
+            )
+        ) return
         TaskPromptScheduler.scheduleNext(context.applicationContext)
     }
 }
