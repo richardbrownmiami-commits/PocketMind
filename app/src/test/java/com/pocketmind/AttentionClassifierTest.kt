@@ -189,4 +189,30 @@ class AttentionClassifierTest {
         assertEquals(-1L, dao.insertAttentionItem(item))
         assertEquals(sourceId, dao.findAttentionItem(AttentionItemEntity.SOURCE_NOTIFICATION, sourceId)!!.sourceId)
     }
+
+    @Test fun repeatedNotificationFromSameAppWithinThreeMinutesIsRecognizedAsDuplicate() = runBlocking {
+        val notification = NotificationEntity(
+            packageName = "com.example.mail", appName = "Mail",
+            title = "Payment received", body = "Your payment was received",
+            receivedAt = 1_000_000L
+        )
+        dao.insertNotification(notification)
+
+        assertTrue(dao.hasRecentNotification(
+            "com.example.mail", "payment received", "Your payment was received",
+            820_000L, 1_180_000L
+        ))
+        assertFalse(dao.hasRecentNotification(
+            "com.example.other", "Payment received", "Your payment was received",
+            820_000L, 1_180_000L
+        ))
+        assertFalse(dao.hasRecentNotification(
+            "com.example.mail", "Payment received", "Different message",
+            820_000L, 1_180_000L
+        ))
+        assertFalse(dao.hasRecentNotification(
+            "com.example.mail", "Payment received", "Your payment was received",
+            1_180_001L, 1_360_000L
+        ))
+    }
 }
