@@ -46,7 +46,10 @@ fun AttentionScreen(viewModel: AttentionViewModel) {
     var newDateTime by remember { mutableStateOf("") }
     val now = System.currentTimeMillis()
     val dueScheduled = review.filter { it.category == AttentionItemEntity.CATEGORY_SCHEDULED_FOLLOW_UP && it.proposedDueAt != null && it.proposedDueAt <= now - 2L * 60L * 60L * 1000L && (it.followUpAt == null || it.followUpAt <= now) }
-    val otherReview = review.filter { it.category != AttentionItemEntity.CATEGORY_SCHEDULED_FOLLOW_UP }
+    val otherReview = review.filter {
+        it.category != AttentionItemEntity.CATEGORY_SCHEDULED_FOLLOW_UP &&
+            it.category != AttentionItemEntity.CATEGORY_CONTACT_MESSAGE
+    }
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
