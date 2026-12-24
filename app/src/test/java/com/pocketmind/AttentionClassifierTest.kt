@@ -247,13 +247,13 @@ class AttentionClassifierTest {
                 sourceType = AttentionItemEntity.SOURCE_SMS, sourceId = 502L,
                 category = AttentionItemEntity.CATEGORY_ACTION, title = "Please reply",
                 preview = "Please reply today", sourceLabel = "Asha", matchedTerms = "please reply",
-                detectedAt = now - 1L, status = AttentionItemEntity.STATUS_REVIEW
+                detectedAt = now - 1L, status = AttentionItemEntity.STATUS_APPROVED
             ),
             AttentionItemEntity(
                 sourceType = AttentionItemEntity.SOURCE_NOTIFICATION, sourceId = 503L,
                 category = AttentionItemEntity.CATEGORY_BILL, title = "Electricity bill due",
                 preview = "Payment due tomorrow", sourceLabel = "Utility", matchedTerms = "payment due",
-                detectedAt = now - 2L, status = AttentionItemEntity.STATUS_REVIEW
+                detectedAt = now - 2L, status = AttentionItemEntity.STATUS_APPROVED
             ),
             AttentionItemEntity(
                 sourceType = AttentionItemEntity.SOURCE_CALL, sourceId = 504L,
@@ -273,6 +273,12 @@ class AttentionClassifierTest {
                 preview = "Hello", sourceLabel = "Asha", matchedTerms = "contact",
                 detectedAt = now, status = AttentionItemEntity.STATUS_REVIEW
             )
+,            AttentionItemEntity(
+                sourceType = AttentionItemEntity.SOURCE_SMS, sourceId = 507L,
+                category = AttentionItemEntity.CATEGORY_ACTION, title = "Unreviewed SMS",
+                preview = "Please call me", sourceLabel = "Asha", matchedTerms = "call me",
+                detectedAt = now, status = AttentionItemEntity.STATUS_REVIEW
+            )
         )
         items.forEach { assertTrue(dao.insertAttentionItem(it) > 0L) }
 
@@ -281,7 +287,7 @@ class AttentionClassifierTest {
         assertTrue(deck.any { it.sourceType == AttentionItemEntity.SOURCE_CALL && it.sourceId == 501L })
         assertTrue(deck.any { it.sourceType == AttentionItemEntity.SOURCE_SMS && it.sourceId == 502L })
         assertTrue(deck.any { it.sourceType == AttentionItemEntity.SOURCE_NOTIFICATION && it.sourceId == 503L })
-        assertFalse(deck.any { it.sourceId == 504L || it.sourceId == 505L || it.sourceId == 506L })
+        assertFalse(deck.any { it.sourceId == 504L || it.sourceId == 505L || it.sourceId == 506L || it.sourceId == 507L })
     }
 
     @Test fun attentionSourceReferenceIsUniqueAndObservable() = runBlocking {
