@@ -174,6 +174,9 @@ class DataSync(
                                     }
                                 }
                                 if (updated != stored) dao.updateSms(updated)
+                                if (updated.messageType == Telephony.Sms.MESSAGE_TYPE_INBOX &&
+                                    !updated.contactName.isNullOrBlank()
+                                ) AttentionCandidateRecorder.recordSms(dao, updated)
                             }
                         }
                     }
