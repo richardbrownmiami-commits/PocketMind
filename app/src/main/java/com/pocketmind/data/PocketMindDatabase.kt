@@ -182,8 +182,6 @@ interface PocketMindDao {
     suspend fun deferAttentionItem(id: Long, followUpAt: Long, updatedAt: Long = System.currentTimeMillis())
     @Query("UPDATE attention_items SET proposedDueAt = :triggerAt, status = 'REVIEW', followUpAt = NULL, updatedAt = :updatedAt WHERE id = :id")
     suspend fun updateAttentionSchedule(id: Long, triggerAt: Long, updatedAt: Long = System.currentTimeMillis())
-    @Query("SELECT * FROM attention_items WHERE sourceType = :sourceType AND sourceId = :sourceId LIMIT 1")
-    suspend fun findScheduledAttentionItem(sourceType: String, sourceId: Long): AttentionItemEntity?
     @Query("SELECT * FROM learning_examples ORDER BY createdAt DESC, id DESC LIMIT 80") suspend fun recentLearningExamples(): List<LearningExampleEntity>
     @Query("DELETE FROM learning_examples WHERE id NOT IN (SELECT id FROM learning_examples ORDER BY createdAt DESC, id DESC LIMIT 80)") suspend fun trimLearningExamples()
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertChatMessage(item: ChatMessageEntity): Long
