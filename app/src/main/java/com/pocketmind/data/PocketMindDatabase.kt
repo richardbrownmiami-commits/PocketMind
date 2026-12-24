@@ -170,6 +170,12 @@ interface PocketMindDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insertAttentionItem(item: AttentionItemEntity): Long
     @Query("SELECT * FROM attention_items WHERE sourceType = :sourceType AND sourceId = :sourceId LIMIT 1")
     suspend fun findAttentionItem(sourceType: String, sourceId: Long): AttentionItemEntity?
+    @Query("SELECT * FROM attention_items WHERE sourceType IN (:smsType, :notificationType) AND detectedAt BETWEEN :from AND :until ORDER BY detectedAt DESC")
+    suspend fun messageAttentionCandidatesBetween(from: Long, until: Long, smsType: String, notificationType: String): List<AttentionItemEntity>
+    @Query("SELECT * FROM sms WHERE id = :id LIMIT 1")
+    suspend fun smsById(id: Long): SmsEntity?
+    @Query("SELECT * FROM notifications WHERE id = :id LIMIT 1")
+    suspend fun notificationById(id: Long): NotificationEntity?
     @Query("SELECT * FROM attention_items WHERE status = :status ORDER BY detectedAt DESC, id DESC")
     fun observeAttentionItems(status: String = AttentionItemEntity.STATUS_REVIEW): Flow<List<AttentionItemEntity>>
     @Query("SELECT * FROM attention_items ORDER BY detectedAt DESC, id DESC LIMIT 200")
