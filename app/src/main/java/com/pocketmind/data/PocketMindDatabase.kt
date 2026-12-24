@@ -181,6 +181,20 @@ interface PocketMindDao {
     suspend fun findAttentionItem(sourceType: String, sourceId: Long): AttentionItemEntity?
     @Query("SELECT * FROM attention_items WHERE sourceType IN (:smsType, :notificationType) AND detectedAt BETWEEN :from AND :until ORDER BY detectedAt DESC")
     suspend fun messageAttentionCandidatesBetween(from: Long, until: Long, smsType: String, notificationType: String): List<AttentionItemEntity>
+    @Query("SELECT COUNT(*) FROM attention_items WHERE status = :reviewStatus AND sourceType IN (:smsType, :notificationType)")
+    fun observePendingMessageAttentionCount(
+        reviewStatus: String = AttentionItemEntity.STATUS_REVIEW,
+        smsType: String = AttentionItemEntity.SOURCE_SMS,
+        notificationType: String = AttentionItemEntity.SOURCE_NOTIFICATION
+    ): Flow<Int>
+    @Query("UPDATE attention_items SET status = :dismissedStatus, updatedAt = :updatedAt WHERE status = :reviewStatus AND sourceType IN (:smsType, :notificationType)")
+    suspend fun dismissAllPendingMessageAttention(
+        updatedAt: Long = System.currentTimeMillis(),
+        reviewStatus: String = AttentionItemEntity.STATUS_REVIEW,
+        dismissedStatus: String = AttentionItemEntity.STATUS_DISMISSED,
+        smsType: String = AttentionItemEntity.SOURCE_SMS,
+        notificationType: String = AttentionItemEntity.SOURCE_NOTIFICATION
+    ): Int
     @Query("SELECT * FROM sms WHERE id = :id LIMIT 1")
     suspend fun smsById(id: Long): SmsEntity?
     @Query("SELECT * FROM notifications WHERE id = :id LIMIT 1")
