@@ -457,8 +457,9 @@ class LocalAnswerEngine(
 
     private fun addDateRange(args: JSONObject, phrase: String?) {
         if (phrase == null) return
-        val range = LocalTimeParser.parse(phrase, clock)
-        args.put("since", range.startMillis).put("until", range.endMillis)
+        val bounds = LocalDateRangeParser.resolve(phrase, clock)
+            ?: LocalTimeParser.parse(phrase, clock).let { it.startMillis to it.endMillis }
+        args.put("since", bounds.first).put("until", bounds.second)
     }
 
     private fun emptyLookup(data: JSONObject, fallback: String): String {
