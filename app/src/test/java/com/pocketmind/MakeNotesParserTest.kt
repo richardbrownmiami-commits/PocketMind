@@ -19,6 +19,17 @@ class MakeNotesParserTest {
         )
     }
 
+    @Test fun acceptsAllThreeTaskCommandPrefixes() {
+        assertEquals(
+            listOf("Need to read a book"),
+            MakeNotesParser.parse("make note for read a book")!!.tasks
+        )
+        assertEquals(
+            listOf("Need to read a book"),
+            MakeNotesParser.parse("remind me for read a book")!!.tasks
+        )
+    }
+
     @Test fun acceptsPluralMakeNotesAndCommaSeparatedTasks() {
         val parsed = MakeNotesParser.parse(
             "make notes for finish the report, call Alex; buy groceries"
