@@ -22,7 +22,7 @@ internal object LocalDateRangeParser {
             """\bfrom\s+($DATE_ATOM)\s+(?:to|till|until)\s+($DATE_ATOM)\b""",
             RegexOption.IGNORE_CASE
         ).find(normalizedText)
-        if (range != null) return "from \${range.groupValues[1]} to \${range.groupValues[2]}"
+        if (range != null) return "from " + range.groupValues[1] + " to " + range.groupValues[2]
 
         return Regex("""\b$DATE_ATOM\b""", RegexOption.IGNORE_CASE)
             .find(normalizedText)?.value
