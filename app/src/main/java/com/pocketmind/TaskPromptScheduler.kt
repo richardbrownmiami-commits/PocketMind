@@ -71,14 +71,22 @@ object TaskPromptScheduler {
         val storedAt = prefs.getLong(key(task.id, slot, "scheduled_at"), 0L)
 
         if (firedDate == today.toString()) {
-            if (storedDate == today.plusDays(1).toString() && storedAt > now) return
+            if (storedDate == today.plusDays(1).toString() && storedAt > now) {
+                armAlarm(context, task.id, slot, storedAt)
+                return
+            }
             scheduleSlotForDate(context, task.id, slot, today.plusDays(1), now, prefs, zone)
             return
         }
-        if (storedDate == today.toString() && storedAt > now) return
-        if (storedDate == today.plusDays(1).toString() && storedAt > now) return
+        if (storedDate == today.toString() && storedAt > now) {
+            armAlarm(context, task.id, slot, storedAt)
+            return
+        }
+        if (storedDate == today.plusDays(1).toString() && storedAt > now) {
+            armAlarm(context, task.id, slot, storedAt)
+            return
+        }
 
-        val startToday = today.atTime(WINDOW_START_HOUR, 0).atZone(zone).toInstant().toEpochMilli()
         val endToday = today.atTime(WINDOW_END_HOUR, 0).atZone(zone).toInstant().toEpochMilli()
         val targetDate = if (now + 60_000L < endToday) today else today.plusDays(1)
         scheduleSlotForDate(context, task.id, slot, targetDate, now, prefs, zone)
@@ -107,6 +115,10 @@ object TaskPromptScheduler {
             .putLong(key(taskId, slot, "scheduled_at"), at)
             .putString(key(taskId, slot, "scheduled_date"), date.toString())
             .apply()
+        armAlarm(context, taskId, slot, at)
+    }
+
+    private fun armAlarm(context: Context, taskId: Long, slot: Int, at: Long) {
         val pending = PendingIntent.getBroadcast(
             context, requestCode(taskId, slot), promptIntent(context, taskId, slot),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
