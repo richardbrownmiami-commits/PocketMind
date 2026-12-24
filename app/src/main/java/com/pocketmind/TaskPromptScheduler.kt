@@ -54,7 +54,7 @@ object TaskPromptScheduler {
             scheduleForDate(context, date.plusDays(1), zone, now, prefs)
             return
         }
-        val at = lower + Random().nextLong((end - lower).coerceAtLeast(1L))
+        val at = lower + (Random().nextDouble() * (end - lower).coerceAtLeast(1L).toDouble()).toLong()
         prefs.edit().putLong("scheduled_at", at).putString("scheduled_date", date.toString()).apply()
         val intent = Intent(context, TaskPromptReceiver::class.java).setAction(ACTION_FIRE)
             .setData(android.net.Uri.parse("pocketmind://task-prompt/daily"))
