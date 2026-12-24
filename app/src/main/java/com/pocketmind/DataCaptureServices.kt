@@ -18,6 +18,7 @@ import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import androidx.core.app.NotificationCompat
 import com.pocketmind.data.CallEntity
+import com.pocketmind.attention.AttentionCandidateRecorder
 import com.pocketmind.data.NotificationEntity
 import com.pocketmind.data.PocketMindDao
 import com.pocketmind.data.PocketMindDatabase
@@ -55,16 +56,16 @@ object NotificationIngestor {
         val safeBody = CaptureSanitizer.safeText(text, 2000)
         if (safeTitle.isBlank() && safeBody.isBlank()) return
         if (dao.hasNotification(packageName.take(200), postTime, safeTitle, safeBody)) return
-        val insertedId = dao.insertNotification(
-            NotificationEntity(
-                packageName = packageName.take(200),
-                appName = CaptureSanitizer.safeText(appName, 120),
-                title = safeTitle,
-                body = safeBody,
-                receivedAt = postTime
-            )
+        val notification = NotificationEntity(
+            packageName = packageName.take(200),
+            appName = CaptureSanitizer.safeText(appName, 120),
+            title = safeTitle,
+            body = safeBody,
+            receivedAt = postTime
         )
+        val insertedId = dao.insertNotification(notification)
         if (insertedId > 0L) {
+            AttentionCandidateRecorder.recordNotification(dao, notification.copy(id = insertedId))
             AutomationEventMatcher.process(context, AutomationMatchEvent(
                 source = "App notifications", text = listOf(safeTitle, safeBody).filter { it.isNotBlank() }.joinToString(" "),
                 senderName = safeTitle, appName = CaptureSanitizer.safeText(appName, 120),
@@ -159,7 +160,9 @@ object SmsCapture {
             if (body.isNotBlank() && !dao.hasSms(address, received, body)) {
                 val name = if (content.hasPermission(android.Manifest.permission.READ_CONTACTS))
                     runCatching { content.lookupContact(address) }.getOrNull() else null
-                dao.insertSms(SmsEntity(address = address.take(200), contactName = name, body = body, receivedAt = received))
+                val sms = SmsEntity(address = address.take(200), contactName = name, body = body, receivedAt = received)
+                val insertedId = dao.insertSms(sms)
+                if (insertedId > 0L) AttentionCandidateRecorder.recordSms(dao, sms.copy(id = insertedId))
                 AutomationEventMatcher.process(context, AutomationMatchEvent(
                     source = "SMS", text = body, senderName = name.orEmpty(), contactName = name.orEmpty(),
                     number = address, timestamp = received
