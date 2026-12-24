@@ -168,6 +168,13 @@ interface PocketMindDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertToolLog(item: ToolLogEntity): Long
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertLearningExample(item: LearningExampleEntity): Long
     @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insertAttentionItem(item: AttentionItemEntity): Long
+    @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insertAttentionTask(item: AttentionTaskEntity): Long
+    @Query("SELECT * FROM attention_tasks ORDER BY completed ASC, createdAt DESC, id DESC")
+    fun observeAttentionTasks(): Flow<List<AttentionTaskEntity>>
+    @Query("SELECT * FROM attention_tasks WHERE completed = 0 ORDER BY createdAt ASC, id ASC")
+    suspend fun pendingAttentionTasks(): List<AttentionTaskEntity>
+    @Query("UPDATE attention_tasks SET completed = :completed, completedAt = :completedAt WHERE id = :id")
+    suspend fun setAttentionTaskCompleted(id: Long, completed: Boolean, completedAt: Long?)
     @Query("SELECT * FROM attention_items WHERE sourceType = :sourceType AND sourceId = :sourceId LIMIT 1")
     suspend fun findAttentionItem(sourceType: String, sourceId: Long): AttentionItemEntity?
     @Query("SELECT * FROM attention_items WHERE sourceType IN (:smsType, :notificationType) AND detectedAt BETWEEN :from AND :until ORDER BY detectedAt DESC")
@@ -420,9 +427,9 @@ interface PocketMindDao {
         MemoryEntity::class, ToolLogEntity::class, ChatMessageEntity::class,
         NotificationFtsEntity::class, SmsFtsEntity::class,
         CallFtsEntity::class, MemoryFtsEntity::class, LearningExampleEntity::class,
-        AttentionItemEntity::class
+        AttentionItemEntity::class, AttentionTaskEntity::class
     ],
-    version = 10,
+    version = 11,
     exportSchema = true
 )
 abstract class PocketMindDatabase : RoomDatabase() {
@@ -500,12 +507,26 @@ abstract class PocketMindDatabase : RoomDatabase() {
                 db.execSQL("ALTER TABLE attention_items ADD COLUMN followUpAt INTEGER")
             }
         }
+        internal val MIGRATION_10_11 = object : Migration(10, 11) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""CREATE TABLE IF NOT EXISTS attention_tasks (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    title TEXT NOT NULL,
+                    createdAt INTEGER NOT NULL,
+                    completed INTEGER NOT NULL,
+                    completedAt INTEGER,
+                    lastPromptedAt INTEGER,
+                    promptCount INTEGER NOT NULL
+                )""")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_attention_tasks_completed_createdAt ON attention_tasks(completed, createdAt)")
+            }
+        }
         @Volatile private var INSTANCE: PocketMindDatabase? = null
         fun get(context: Context): PocketMindDatabase =
             INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
                     context.applicationContext, PocketMindDatabase::class.java, "pocketmind.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10).build().also { INSTANCE = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11).build().also { INSTANCE = it }
             }
 
         fun inMemory(context: Context): PocketMindDatabase =
