@@ -263,27 +263,6 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     return@launch
                 }
 
-                if (OnDeckLanguage.isDeleteRequest(text)) {
-                    val upcoming = loadUpcomingDeckItems()
-                    val matches = findDeckMatches(text, upcoming)
-                    saveChatMessage("user", text)
-                    when {
-                        matches.isEmpty() -> saveChatMessage("assistant", if (upcoming.isEmpty()) "Your deck has no upcoming active alarms or reminders." else "I couldn't find a matching upcoming item. Say “what's on deck?” to see your list.")
-                        matches.size == 1 -> {
-                            val item = matches.single()
-                            pendingDeckDelete = PendingDeckDelete(matches)
-                            saveChatMessage("assistant", "I found ${item.title} (${item.kind}) for ${formatDeckTime(item.triggerAt)}. Delete it? Reply Yes or No.")
-                        }
-                        else -> {
-                            pendingDeckDelete = PendingDeckDelete(matches)
-                            saveChatMessage("assistant", "I found multiple matching upcoming items:\n" + matches.mapIndexed { index, item -> "${index + 1}. ${item.title} (${item.kind}) — ${formatDeckTime(item.triggerAt)}" }.joinToString("\n") + "\nWhich one should I delete? Say first, second, third, or fourth.")
-                        }
-                    }
-                    _status.value = "Checking upcoming schedule"
-                    lastFailedMessage = null
-                    return@launch
-                }
-
                 // Explicit "make a note(s) for ..." commands are always handled locally.
                 // They create checklist tasks, not timed reminders or personal-memory facts.
                 val makeNotesCommand = MakeNotesParser.parse(text)
@@ -313,6 +292,27 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     saveChatMessage("assistant", response)
                     _status.value = if (makeNotesCommand.tasks.isNotEmpty()) "Saved tasks locally" else "Make-notes command needs task text"
                     _error.value = false
+                    lastFailedMessage = null
+                    return@launch
+                }
+
+                if (OnDeckLanguage.isDeleteRequest(text)) {
+                    val upcoming = loadUpcomingDeckItems()
+                    val matches = findDeckMatches(text, upcoming)
+                    saveChatMessage("user", text)
+                    when {
+                        matches.isEmpty() -> saveChatMessage("assistant", if (upcoming.isEmpty()) "Your deck has no upcoming active alarms or reminders." else "I couldn't find a matching upcoming item. Say “what's on deck?” to see your list.")
+                        matches.size == 1 -> {
+                            val item = matches.single()
+                            pendingDeckDelete = PendingDeckDelete(matches)
+                            saveChatMessage("assistant", "I found ${item.title} (${item.kind}) for ${formatDeckTime(item.triggerAt)}. Delete it? Reply Yes or No.")
+                        }
+                        else -> {
+                            pendingDeckDelete = PendingDeckDelete(matches)
+                            saveChatMessage("assistant", "I found multiple matching upcoming items:\n" + matches.mapIndexed { index, item -> "${index + 1}. ${item.title} (${item.kind}) — ${formatDeckTime(item.triggerAt)}" }.joinToString("\n") + "\nWhich one should I delete? Say first, second, third, or fourth.")
+                        }
+                    }
+                    _status.value = "Checking upcoming schedule"
                     lastFailedMessage = null
                     return@launch
                 }
