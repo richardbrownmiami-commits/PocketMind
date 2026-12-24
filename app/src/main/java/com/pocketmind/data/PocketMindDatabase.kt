@@ -176,6 +176,8 @@ interface PocketMindDao {
     fun observeAllAttentionItems(): Flow<List<AttentionItemEntity>>
     @Query("UPDATE attention_items SET status = :status, userNote = :userNote, updatedAt = :updatedAt WHERE id = :id")
     suspend fun updateAttentionStatus(id: Long, status: String, userNote: String, updatedAt: Long = System.currentTimeMillis())
+    @Query("UPDATE attention_items SET userNote = :note, updatedAt = :updatedAt WHERE id = :id")
+    suspend fun updateAttentionNote(id: Long, note: String, updatedAt: Long = System.currentTimeMillis())
     @Query("UPDATE attention_items SET followUpAt = :followUpAt, updatedAt = :updatedAt WHERE id = :id")
     suspend fun deferAttentionItem(id: Long, followUpAt: Long, updatedAt: Long = System.currentTimeMillis())
     @Query("UPDATE attention_items SET proposedDueAt = :triggerAt, status = 'REVIEW', followUpAt = NULL, updatedAt = :updatedAt WHERE id = :id")
