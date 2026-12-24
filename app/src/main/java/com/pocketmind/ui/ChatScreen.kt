@@ -535,31 +535,133 @@ fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}, onOpenD
     }
 
     if (importantDialogOpen) {
-        AlertDialog(
-            onDismissRequest = { importantDialogOpen = false },
-            title = { Text("Important messages · last 24 hours") },
-            text = {
+        androidx.compose.ui.window.Dialog(onDismissRequest = { importantDialogOpen = false }) {
+            Surface(
+                color = Color(0xFF0E1A2E).copy(alpha = 0.97f),
+                contentColor = Color(0xFFEAF3FF),
+                shape = RoundedCornerShape(28.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF526B8B).copy(alpha = 0.55f)),
+                modifier = Modifier.fillMaxWidth().widthIn(max = 440.dp)
+            ) {
                 Column(
-                    Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    Modifier.fillMaxWidth().heightIn(max = 620.dp).padding(18.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    if (importantMessagesLoading) Text("Checking recent messages…")
-                    importantMessages?.let { snapshot ->
-                        Text("${snapshot.totalMatches} important ${snapshot.kind.lowercase()} found")
-                        if (snapshot.groups.isEmpty()) Text("No matching important messages in the last 24 hours.")
-                        snapshot.groups.forEach { group ->
-                            Text("${group.label} · ${group.count}", style = MaterialTheme.typography.titleSmall)
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(if (importantMessages?.kind == "Notifications") "🔔" else "✉️", style = MaterialTheme.typography.headlineMedium)
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("Important ${importantMessages?.kind ?: "messages"}", style = MaterialTheme.typography.titleLarge)
+                            Text("LAST 24 HOURS", style = MaterialTheme.typography.labelSmall, color = Color(0xFF9DB2CC))
                         }
-                        snapshot.items.forEach { item ->
-                            Text(item.group, style = MaterialTheme.typography.labelMedium)
-                            Text(highlightImportantText(item.body, item.keywords), style = MaterialTheme.typography.bodyMedium)
-                        }
-                        if (snapshot.totalMatches > snapshot.items.size) Text("Showing the latest ${snapshot.items.size} matches.")
+                        Text(
+                            "✕",
+                            color = Color(0xFFB8C9E3),
+                            modifier = Modifier.clip(CircleShape).clickable { importantDialogOpen = false }.padding(8.dp)
+                        )
                     }
+
+                    importantMessages?.let { snapshot ->
+                        Surface(
+                            color = Color(0xFF14243A),
+                            shape = RoundedCornerShape(18.dp),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF00DDF0).copy(alpha = 0.22f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                Modifier.fillMaxWidth().padding(15.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text("IMPORTANT MATCHES", style = MaterialTheme.typography.labelSmall, color = Color(0xFF9DB2CC))
+                                    Text(snapshot.totalMatches.toString(), style = MaterialTheme.typography.headlineMedium, color = Color(0xFF00F0FF))
+                                }
+                                Surface(color = Color(0xFF00F0FF).copy(alpha = 0.10f), shape = RoundedCornerShape(12.dp)) {
+                                    Text("24h", modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp), color = Color(0xFF00F0FF), style = MaterialTheme.typography.titleMedium)
+                                }
+                            }
+                        }
+
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(if (snapshot.kind == "Notifications") "BY APP" else "BY SENDER", style = MaterialTheme.typography.labelLarge, color = Color(0xFFB8C9E3))
+                            if (snapshot.groups.isEmpty()) {
+                                Text("No matching important ${snapshot.kind.lowercase()} in the last 24 hours.", color = Color(0xFF9DB2CC), style = MaterialTheme.typography.bodySmall)
+                            } else {
+                                snapshot.groups.forEach { group ->
+                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                        Box(Modifier.size(7.dp).background(if (snapshot.kind == "Notifications") Color(0xFF00F0FF) else Color(0xFF8B5CF6), CircleShape))
+                                        Text(group.label, modifier = Modifier.weight(1f).padding(start = 9.dp), style = MaterialTheme.typography.bodyMedium)
+                                        Text(group.count.toString(), color = Color(0xFFB8C9E3), style = MaterialTheme.typography.labelLarge)
+                                    }
+                                }
+                            }
+                        }
+
+                        androidx.compose.material3.HorizontalDivider(color = Color(0xFF526B8B).copy(alpha = 0.35f))
+
+                        Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                            Text("IMPORTANT ACTIVITY", style = MaterialTheme.typography.labelLarge, color = Color(0xFFB8C9E3))
+                            if (snapshot.items.isEmpty()) {
+                                Surface(color = Color(0xFF14243A), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+                                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Text("All clear", style = MaterialTheme.typography.titleSmall, color = Color(0xFFEAF3FF))
+                                        Text("No messages matched PocketMind's importance keywords in this 24-hour window.", style = MaterialTheme.typography.bodySmall, color = Color(0xFF9DB2CC))
+                                    }
+                                }
+                            } else {
+                                snapshot.items.forEach { item ->
+                                    Surface(
+                                        color = Color(0xFF14243A).copy(alpha = 0.88f),
+                                        shape = RoundedCornerShape(15.dp),
+                                        border = androidx.compose.foundation.BorderStroke(0.7.dp, Color(0xFF526B8B).copy(alpha = 0.35f)),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Text(item.group, modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = Color(0xFFB8C9E3))
+                                                Text(
+                                                    SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(item.receivedAt)),
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = Color(0xFF8295B1)
+                                                )
+                                            }
+                                            Text(highlightImportantText(item.body, item.keywords), style = MaterialTheme.typography.bodyMedium, color = Color(0xFFEAF3FF))
+                                            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                                item.keywords.take(3).forEach { keyword ->
+                                                    Surface(color = Color(0xFF8B5CF6).copy(alpha = 0.16f), shape = RoundedCornerShape(7.dp)) {
+                                                        Text(keyword, modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp), style = MaterialTheme.typography.labelSmall, color = Color(0xFFC4B5FD))
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                                if (snapshot.totalMatches > snapshot.items.size) {
+                                    Text("Showing the latest ${snapshot.items.size} items.", style = MaterialTheme.typography.labelSmall, color = Color(0xFF9DB2CC))
+                                }
+                            }
+                        }
+                    }
+
+                    if (importantMessagesLoading) {
+                        Text("Checking recent activity…", color = Color(0xFF9DB2CC), style = MaterialTheme.typography.bodySmall)
+                    }
+
+                    Text(
+                        "Close",
+                        color = Color(0xFF00DDF0),
+                        style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.align(Alignment.End).clip(RoundedCornerShape(12.dp))
+                            .clickable { importantDialogOpen = false }.padding(horizontal = 14.dp, vertical = 9.dp)
+                    )
                 }
-            },
-            confirmButton = { TextButton(onClick = { importantDialogOpen = false }) { Text("Close") } }
-        )
+            }
+        }
     }
 
     if (summaryOpen) {
