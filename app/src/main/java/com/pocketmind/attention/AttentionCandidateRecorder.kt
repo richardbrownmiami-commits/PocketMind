@@ -142,7 +142,8 @@ object AttentionCandidateRecorder {
                 preview = "Missed call from ${source.contactName}",
                 sourceLabel = source.contactName.orEmpty().take(120),
                 matchedTerms = detection.matchedTerms.joinToString(", "),
-                detectedAt = source.date
+                detectedAt = source.date,
+                status = AttentionItemEntity.STATUS_APPROVED
             )
         )
     }
