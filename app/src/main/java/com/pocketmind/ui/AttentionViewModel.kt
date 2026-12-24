@@ -32,7 +32,15 @@ class AttentionViewModel(application: Application) : AndroidViewModel(applicatio
     fun complete(item: AttentionItemEntity) {
         viewModelScope.launch {
             when (item.sourceType) {
-                AttentionItemEntity.SOURCE_REMINDER -> dao.completeReminder(item.sourceId)
+                AttentionItemEntity.SOURCE_REMINDER -> {
+                    dao.completeReminder(item.sourceId)
+                    ReminderAlarmScheduler.cancel(getApplication(), ReminderAlarmScheduler.KIND_REMINDER, item.sourceId)
+                }
+                AttentionItemEntity.SOURCE_ALARM -> {
+                    dao.setAlarmEnabled(item.sourceId, false)
+                    ReminderAlarmScheduler.cancel(getApplication(), ReminderAlarmScheduler.KIND_ALARM, item.sourceId)
+                    ReminderAlarmScheduler.dismissClockAlarm(getApplication(), item.sourceId)
+                }
             }
             dao.updateAttentionStatus(item.id, AttentionItemEntity.STATUS_COMPLETED, item.userNote)
         }
