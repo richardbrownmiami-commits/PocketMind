@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
@@ -18,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import com.pocketmind.data.AttentionItemEntity
 import java.text.DateFormat
@@ -73,6 +75,7 @@ private fun AttentionCard(
     onSecondary: () -> Unit,
     secondary: String?
 ) {
+    val uriHandler = LocalUriHandler.current
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
@@ -81,7 +84,21 @@ private fun AttentionCard(
             Text(item.title, style = MaterialTheme.typography.titleMedium)
             Text("${item.sourceType} · ${item.sourceLabel} · ${DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(item.detectedAt))}",
                 style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            val sender = item.senderName?.takeIf(String::isNotBlank) ?: item.sourceLabel
+            Text("From: $sender", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (item.preview.isNotBlank()) Text(item.preview, style = MaterialTheme.typography.bodyMedium)
+            if (item.proposedDueAt != null) Text(
+                "Due: ${DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(item.proposedDueAt))}",
+                style = MaterialTheme.typography.bodyMedium
+            )
+            item.extractedAmount?.takeIf(String::isNotBlank)?.let {
+                Text("Amount: $it", style = MaterialTheme.typography.bodyMedium)
+            }
+            item.paymentUrl?.takeIf(String::isNotBlank)?.let { link ->
+                Text("Payment link: $link", style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.clickable { runCatching { uriHandler.openUri(link) } })
+            }
             if (item.matchedTerms.isNotBlank()) Text("Matched: ${item.matchedTerms}", style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.tertiary)
             if (primary != null || secondary != null) {
