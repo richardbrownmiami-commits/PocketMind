@@ -7,6 +7,7 @@ import com.pocketmind.AgentRunner
 import com.pocketmind.AlarmReminderConversation
 import com.pocketmind.AlarmReminderFlowResult
 import com.pocketmind.DataSync
+import com.pocketmind.attention.MakeNotesParser
 import com.pocketmind.CaptureSanitizer
 import com.pocketmind.EncryptedProviderKeyStore
 import com.pocketmind.LocalAnswerEngine
@@ -24,6 +25,7 @@ import com.pocketmind.ReminderAlarmScheduler
 import com.pocketmind.ToolRegistry
 import com.pocketmind.WebToolService
 import com.pocketmind.data.ChatMessageEntity
+import com.pocketmind.data.AttentionTaskEntity
 import com.pocketmind.data.NotificationEntity
 import com.pocketmind.data.SmsEntity
 import com.pocketmind.data.ImportanceCountGroup
@@ -37,6 +39,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.CancellationException
 import org.json.JSONArray
@@ -200,6 +203,33 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 val notificationContext = localConversationContext
                     ?.takeIf { dbSessionEnabled && it.kind == LocalIntentKind.NOTIFICATIONS }
                 val toolRegistry = createToolRegistry(dbSessionEnabled)
+
+                // Explicit "make a note(s) for ..." commands are always handled locally.
+                // They create checklist tasks, not timed reminders or personal-memory facts.
+                val makeNotesCommand = MakeNotesParser.parse(text)
+                if (makeNotesCommand != null) {
+                    saveChatMessage("user", text)
+                    val response = when {
+                        makeNotesCommand.needsForPhrase ->
+                            "Please use “make a note for …” or “make notes for …” so I know which text to save."
+                        makeNotesCommand.tasks.isEmpty() ->
+                            "I didn't find any task text after “for”. Try: Make a note for to work on this and read a book."
+                        else -> {
+                            withContext(Dispatchers.IO) {
+                                makeNotesCommand.tasks.forEach { task ->
+                                    dao.insertAttentionTask(AttentionTaskEntity(title = task))
+                                }
+                            }
+                            "Saved to Tasks and Attention Center:\\n" +
+                                makeNotesCommand.tasks.joinToString("\\n") { "☐ $it" }
+                        }
+                    }
+                    saveChatMessage("assistant", response)
+                    _status.value = if (makeNotesCommand.tasks.isNotEmpty()) "Saved tasks locally" else "Make-notes command needs task text"
+                    _error.value = false
+                    lastFailedMessage = null
+                    return@launch
+                }
 
                 // "On Deck" is an explicit local command; it lists future active items only.
                 if (OnDeckLanguage.isOnDeckRequest(text)) {
