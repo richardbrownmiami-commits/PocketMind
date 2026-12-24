@@ -45,7 +45,7 @@ The subsystem should:
 - Retain source references and avoid duplicate copies of existing records.
 - Keep existing features and databases compatible; implementation must be additive and migration-safe.
 
-**Scope distinction:** “Separate subsystem/database” means an independent data and UI boundary. Before implementation, inspect the current Room schema and decide whether a separate Room database file is actually warranted. Prefer an isolated set of tables/repository in the existing Room database if that meets isolation and performance goals; a second database file adds cross-database consistency and migration complexity. Do not make this choice without reviewing current source and migrations.
+**Database decision confirmed:** Use the existing `pocketmind.db` Room/SQLite database. Do not create a second database file. Add dedicated Attention tables, DAO methods and repositories while keeping the new Kotlin code isolated under `attention/`. Existing source tables remain authoritative; Attention rows store source type and source row ID rather than duplicating the source record. Use additive, migration-safe schema changes.
 
 ## 3. Attention Center contents
 
@@ -155,11 +155,11 @@ Do not add personal fact/relationship tables in this version. Do not copy the ex
 
 ## 10. Implementation phases and acceptance criteria
 
-### Phase 0 — Source audit (required before any code change)
-Inspect the current reminder/alarm entities and DAO queries, scheduler/receiver, boot handling, notification capture, SMS/call/notification entities, database version/migrations, navigation, chat local-intent routing, permissions, and tests. Record how fired/delivered state is currently persisted. Do not edit code before this audit.
+### Phase 0 — Source audit (completed before first code change)
+Inspected the existing Room entities/DAO and version-7 migrations, notification listener and SMS receiver, SMS/call provider import, Inbox UI/ViewModel, MainActivity navigation, manifest permissions, and Robolectric regression tests. Existing capture paths already store notifications, SMS and calls in `pocketmind.db`; call import resolves contacts where permission is available. The app currently has no Attention-specific persistence or UI.
 
-### Phase 1 — Data model and state transitions
-Add only the minimum additive schema/repository needed. Verify migration from the current installed database version and ensure source references are stable. Test every allowed state transition and duplicate prevention.
+### Phase 1 — Data model and state transitions (foundation added; validation pending)
+Added `attention_items` to the existing Room database with a unique source-type/source-ID index, review/approved/dismissed/completed states, and migration 7→8. Added a deterministic local classifier and source-linked candidate recorder. Initial review UI and approval/dismissal/completion actions are in place. Migration and full CI validation remain required before calling this phase complete.
 
 ### Phase 2 — Past reminder/alarm reconciliation
 Reconcile records at app start/resume and after reboot. Only surface records at least two hours past their scheduled time. Verify shutdown/restart recovery, duplicate suppression, Later (+1 hour), Done, and confirmed rescheduling. Upcoming records must remain in the existing scheduler and must not appear prematurely in Attention Center.
@@ -194,6 +194,14 @@ Run unit tests, Room migration tests, Kotlin compilation, debug/release APK buil
 - Missed call from a known contact prompts for follow-up; unknown caller is not assigned an identity.
 - Chat queries and approved state-changing commands work with AI/network disabled.
 - Existing Saved Items memories and memory_save / memory_recall behavior remain unchanged.
+
+## Current implementation notes
+- Notifications and incoming SMS are classified locally when new source rows are inserted. A match creates a `REVIEW` candidate only; it never creates an approved task.
+- Promotional phrases veto generic payment/date matches, while explicit service interruption/payment failure language remains reviewable.
+- Missed calls create a callback candidate only when a contact name is known and the call is recent (24-hour capture window). Unknown callers are not assigned identities.
+- Attention candidates store source IDs and a short already-sanitized preview; original source rows remain authoritative.
+- The first Attention Center screen exposes review, approved and completed sections. Opening the original Inbox source directly and richer follow-up scheduling are still pending.
+- Existing personal-memory entity, save/recall tools and behavior are unchanged.
 
 ## 12. Explicit non-goals for this version
 
