@@ -173,9 +173,9 @@ Added `attention_items` to the existing Room database with a unique source-type/
 - Capture incoming SMS from saved contacts as review-only contact-message candidates, retaining the original SMS row as the source of truth.
 - Resolve notification conversation titles against the user's saved contacts and capture matching contact notifications as review-only candidates.
 - For payment/bill/action candidates, extract a contextual due date, explicit currency amount, and explicit HTTP(S) payment URL when present.
-- Display sender, received date, message preview, due date, amount, and payment link in Attention Center. Links are opened only when the user taps them.
+- Display sender, received date, message preview, due date, amount, and payment link in Attention Center. Links are opened only when the user taps them.\n- Deduplicate the same SMS mirrored by the messaging app notification: compare normalized full message bodies across SMS/notification sources within a three-minute delivery window, while retaining distinct messages and the original source reference.
 - Extend the existing Room database additively with nullable extraction fields; keep the original SMS/notification rows authoritative.
-- Verify that promotional messages do not become payment tasks, extracted values remain candidates pending user approval, and no inferred payment URL/date/amount is fabricated.
+- Verify that promotional messages do not become payment tasks, extracted values remain candidates pending user approval, no inferred payment URL/date/amount is fabricated, and a mirrored SMS/notification creates only one Attention candidate.
 
 ### Phase 4 — Missed-call follow-up
 Use existing call/contact data to identify missed calls from known contacts. Ask whether the user followed up. Unknown callers must remain explicitly unknown. Do not infer call-back completion.
@@ -209,7 +209,7 @@ Run unit tests, Room migration tests, Kotlin compilation, debug/release APK buil
 - Notifications and incoming SMS are classified locally when new source rows are inserted. A match creates a `REVIEW` candidate only; it never creates an approved task.
 - Incoming SMS from a saved contact is recorded as a review-only contact-message candidate even when it has no payment keywords. Notification titles are treated as contact senders only when they exactly match a saved contact name and Contacts permission is available.
 - Payment candidates now attempt deterministic extraction of due dates (contextual numeric/named dates and today/tomorrow), currency/explicit amounts, and explicit HTTP(S) URLs. Missing values remain empty; the parser does not invent them.
-- Attention items retain the source row reference and a short preview; the full original SMS/notification remains in its existing source table. Sender and extracted payment fields are stored additively in `attention_items` via migration 8→9.
+- Attention items retain the source row reference and a short preview; the full original SMS/notification remains in its existing source table. Cross-channel matching suppresses a second candidate when the same normalized message body appears in both SMS and notification records within three minutes. Sender and extracted payment fields are stored additively in `attention_items` via migration 8→9.
 - Promotional phrases veto generic payment/date matches, while explicit service interruption/payment failure language remains reviewable.
 - Missed calls create a callback candidate only when a contact name is known and the call is recent (24-hour capture window). Unknown callers are not assigned identities.
 - Attention candidates store source IDs and a short already-sanitized preview; original source rows remain authoritative.
