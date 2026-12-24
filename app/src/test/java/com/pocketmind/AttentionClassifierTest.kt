@@ -109,7 +109,7 @@ class AttentionClassifierTest {
     }
 
     @Test fun notificationArrivingBeforeMatchingSmsStillCreatesOnlyOneCandidate() = runBlocking {
-        val body = "Your water service payment is due on 29 December 2026."
+        val body = "Your water bill due date is 29 December 2026."
         val notificationId = dao.insertNotification(NotificationEntity(
             packageName = "com.example.messages", appName = "Messages",
             title = "Water account", body = body, receivedAt = 2_000_000L
