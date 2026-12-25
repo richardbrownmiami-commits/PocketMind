@@ -33,7 +33,6 @@ object OnlineSearchCommand {
             if (url.startsWith("https://")) output.append("\n").append(url)
             output.append("\n")
         }
-        output.append("\nResearch completed on-device with Kotlin using live web pages; no AI was used.")
         return output.toString().take(7800)
     }
 }
