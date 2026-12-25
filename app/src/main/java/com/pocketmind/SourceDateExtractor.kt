@@ -15,7 +15,7 @@ internal object SourceDateExtractor {
         var published: String? = null
         var updated: String? = null
 
-        Regex("""(?is)<meta\\b[^>]*>""").findAll(html).forEach { match ->
+        Regex("""(?is)<meta\b[^>]*>""").findAll(html).forEach { match ->
             val tag = match.value
             val key = (attribute(tag, "property") ?: attribute(tag, "name") ?: attribute(tag, "itemprop"))
                 ?.lowercase(Locale.ROOT) ?: return@forEach
@@ -29,7 +29,7 @@ internal object SourceDateExtractor {
         }
 
         if (published == null || updated == null) {
-            Regex("""(?is)<script\\b[^>]*type=["']application/ld\\+json["'][^>]*>(.*?)</script>""")
+            Regex("""(?is)<script\b[^>]*type=["']application/ld\+json["'][^>]*>(.*?)</script>""")
                 .findAll(html).forEach { match ->
                     val json = match.groupValues[1]
                     if (published == null) published = jsonDate(json, "datePublished")
@@ -38,7 +38,7 @@ internal object SourceDateExtractor {
         }
 
         if (published == null) {
-            for (match in Regex("""(?is)<time\\b[^>]*>""").findAll(html)) {
+            for (match in Regex("""(?is)<time\b[^>]*>""").findAll(html)) {
                 published = normalize(attribute(match.value, "datetime"))
                 if (published != null) break
             }
@@ -58,12 +58,12 @@ internal object SourceDateExtractor {
     }
 
     private fun jsonDate(json: String, key: String): String? {
-        val pattern = Regex(""""\${Regex.escape(key)}"\\s*:\\s*"([^"]+)"""")
+        val pattern = Regex("\"" + Regex.escape(key) + "\"\\s*:\\s*\"([^\"]+)\"")
         return normalize(pattern.find(json)?.groupValues?.getOrNull(1))
     }
 
     private fun attribute(tag: String, name: String): String? {
-        val pattern = Regex("""(?is)\\b\${Regex.escape(name)}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))""")
+        val pattern = Regex("(?is)\\b" + Regex.escape(name) + "\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^\\s>]+))")
         val match = pattern.find(tag) ?: return null
         return (1..3).firstNotNullOfOrNull { match.groups[it]?.value }
             ?.replace("&amp;", "&")?.trim()
