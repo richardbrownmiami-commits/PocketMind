@@ -262,11 +262,11 @@ class SkyFetchService(
     }
 
     private fun cleanHtml(value: String): String = value
-        .replace(Regex("(?is)<(script|style|noscript|svg|nav|footer|header)[^>]*>.*?</\\\\1>"), " ")
-        .replace(Regex("(?i)<br\\\\s*/?>|</(p|div|li|h[1-6]|tr|article|section)>"), "\\n")
-        .replace(Regex("(?s)<[^>]+>"), " ")
+        .replace(Regex("""(?is)<(script|style|noscript|svg|nav|footer|header)[^>]*>.*?</\1>"""), " ")
+        .replace(Regex("""(?i)<br\s*/?>|</(p|div|li|h[1-6]|tr|article|section)>"""), "\n")
+        .replace(Regex("""(?s)<[^>]+>"""), " ")
         .replace("&nbsp;", " ").replace("&#160;", " ").replace("&amp;", "&")
-        .replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\\"").replace("&#39;", "'")
+        .replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "'").replace("&#39;", "'")
         .replace(Regex("""[\t\x0B\f\r ]+"""), " ")
         .replace(Regex(""" *\n *"""), "\n").trim()
 }
