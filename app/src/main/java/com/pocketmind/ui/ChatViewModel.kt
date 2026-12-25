@@ -213,6 +213,16 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     ?.takeIf { dbSessionEnabled && it.kind == LocalIntentKind.NOTIFICATIONS }
                 val toolRegistry = createToolRegistry(dbSessionEnabled)
 
+                // YMusic is controlled through its exported MediaSession service, not its UI.
+                val musicResponse = com.pocketmind.YMusicIntegration.handle(appContext, text)
+                if (musicResponse != null) {
+                    saveChatMessage("user", text)
+                    saveChatMessage("assistant", musicResponse)
+                    _status.value = "YMusic command handled through MediaSession"
+                    lastFailedMessage = null
+                    return@launch
+                }
+
                 // "On Deck" is an explicit local command; it lists future active items only.
                 if (OnDeckLanguage.isOnDeckRequest(text)) {
                     pendingDeckDelete = null
