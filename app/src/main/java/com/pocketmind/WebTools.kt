@@ -27,9 +27,11 @@ class WebToolService(
     private val hostAllowed: (String) -> Boolean = { host -> PublicHostPolicy.isPublicHost(host) },
     private val braveSearchEndpoint: String = "https://api.search.brave.com/res/v1/web/search",
     private val tavilySearchEndpoint: String = "https://api.tavily.com/search",
-    private val duckDuckGoSearchEndpoint: String = "https://html.duckduckgo.com/html/"
+    private val duckDuckGoSearchEndpoint: String = "https://html.duckduckgo.com/html/",
+    private val searxInstancesEndpoint: String = "https://searx.space/data/instances.json"
 ) {
     private data class BoundedResponse(val text: String, val contentType: String)
+    @Volatile private var cachedSearxInstances: Pair<Long, List<String>>? = null
 
     suspend fun search(query: String): JSONObject = withContext(Dispatchers.IO) {
         val q = query.trim()
@@ -58,6 +60,109 @@ class WebToolService(
             } catch (e: Exception) { lastError = e }
         }
         throw lastError ?: IllegalArgumentException("Web search is unavailable. Add a Brave or Tavily key for fallback search.")
+    }
+
+
+    /** Searches public SearXNG instances; tries JSON first and HTML when an instance disables JSON. */
+    suspend fun searchPublicSearxng(query: String): JSONObject = withContext(Dispatchers.IO) {
+        val q = query.trim()
+        require(q.isNotEmpty() && q.length <= 200) { "Search query must be 1 to 200 characters" }
+        var lastError: Exception? = null
+        for (base in publicSearxngInstances().take(4)) {
+            try {
+                val jsonResults = try { searchSearxngJson(base, q) } catch (_: Exception) { JSONArray() }
+                val results = if (jsonResults.length() > 0) jsonResults else searchSearxngHtml(base, q)
+                if (results.length() > 0) {
+                    return@withContext JSONObject().put("provider", "searxng-public")
+                        .put("instance", base).put("query", q).put("count", results.length()).put("results", results)
+                }
+            } catch (e: Exception) { lastError = e }
+        }
+        throw lastError ?: IllegalStateException("No public SearXNG instance returned usable search results. Try again later.")
+    }
+
+    private fun publicSearxngInstances(): List<String> {
+        val now = System.currentTimeMillis()
+        cachedSearxInstances?.takeIf { now - it.first < 6L * 60L * 60L * 1000L }?.let { return it.second }
+        val discovered = runCatching {
+            val request = Request.Builder().url(searxInstancesEndpoint).header("Accept", "application/json")
+                .header("User-Agent", "PocketMind/0.3 (Android)").get().build()
+            val root = JSONObject(executeBounded(request, 1024 * 1024).text)
+            val instances = root.optJSONObject("instances") ?: JSONObject()
+            val urls = mutableListOf<String>()
+            val keys = instances.keys()
+            while (keys.hasNext()) {
+                val raw = keys.next().trim().trimEnd('/')
+                val parsed = runCatching { raw.toHttpUrl() }.getOrNull() ?: continue
+                if (parsed.scheme != "https" || parsed.username.isNotEmpty() || parsed.password.isNotEmpty()) continue
+                if (hostAllowed(parsed.host)) urls += parsed.toString().trimEnd('/')
+            }
+            urls.distinct().take(12)
+        }.getOrDefault(emptyList())
+        val fallback = listOf(
+            "https://metacat.online",
+            "https://nyc1.sx.ggtyler.dev",
+            "https://ooglester.com",
+            "https://search.080609.xyz"
+        )
+        val selected = (discovered + fallback).distinct().filter { base ->
+            runCatching { val parsed = base.toHttpUrl(); parsed.scheme == "https" && hostAllowed(parsed.host) }.getOrDefault(false)
+        }
+        cachedSearxInstances = now to selected
+        return selected
+    }
+
+    private fun searchSearxngJson(base: String, query: String): JSONArray {
+        val url = (base + "/search").toHttpUrl().newBuilder()
+            .addQueryParameter("q", query).addQueryParameter("format", "json").addQueryParameter("language", "en").build()
+        val request = Request.Builder().url(url).header("Accept", "application/json")
+            .header("User-Agent", "PocketMind/0.3 (Android)").get().build()
+        val response = executeBounded(request, 256 * 1024)
+        val source = JSONObject(response.text).optJSONArray("results") ?: JSONArray()
+        return normalizeSearxngResults(source)
+    }
+
+    private fun searchSearxngHtml(base: String, query: String): JSONArray {
+        val url = (base + "/search").toHttpUrl().newBuilder()
+            .addQueryParameter("q", query).addQueryParameter("language", "en").build()
+        val request = Request.Builder().url(url)
+            .header("User-Agent", "Mozilla/5.0 (Linux; Android 11) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36")
+            .header("Accept", "text/html").get().build()
+        val html = executeBounded(request, 256 * 1024).text
+        val rows = JSONArray()
+        val articles = Regex("""(?is)<article\b[^>]*>(.*?)</article>""").findAll(html).toList()
+        for (article in articles) {
+            if (rows.length() >= 5) break
+            val block = article.groupValues[1]
+            val link = Regex("""(?is)<h[1-6][^>]*>\s*<a[^>]*href=["']([^"']+)["'][^>]*>(.*?)</a>""").find(block)
+                ?: Regex("""(?is)<a[^>]*href=["'](https://[^"']+)["'][^>]*>(.*?)</a>""").find(block)
+                ?: continue
+            val target = runCatching { link.groupValues[1].toHttpUrl() }.getOrNull() ?: continue
+            if (target.scheme != "https" || !hostAllowed(target.host)) continue
+            val title = plainText(link.groupValues[2]).take(180)
+            if (title.isBlank()) continue
+            val snippetRaw = Regex("""(?is)<(?:p|div)[^>]*class=["'][^"']*(?:content|result-content|snippet)[^"']*["'][^>]*>(.*?)</(?:p|div)>""")
+                .find(block)?.groupValues?.get(1).orEmpty()
+            rows.put(JSONObject().put("title", title).put("url", target.toString())
+                .put("snippet", plainText(snippetRaw).take(600)))
+        }
+        return rows
+    }
+
+    private fun normalizeSearxngResults(source: JSONArray): JSONArray {
+        val rows = JSONArray()
+        val seen = mutableSetOf<String>()
+        for (i in 0 until minOf(source.length(), 20)) {
+            val item = source.optJSONObject(i) ?: continue
+            val title = item.optString("title").trim().take(180)
+            val rawUrl = item.optString("url").trim()
+            val url = runCatching { rawUrl.toHttpUrl() }.getOrNull() ?: continue
+            if (title.isBlank() || url.scheme != "https" || !hostAllowed(url.host) || !seen.add(url.toString())) continue
+            val snippet = item.optString("content").ifBlank { item.optString("snippet") }.take(600)
+            rows.put(JSONObject().put("title", title).put("url", url.toString()).put("snippet", plainText(snippet)))
+            if (rows.length() >= 5) break
+        }
+        return rows
     }
 
     private fun searchBrave(query: String, key: String): JSONArray {
