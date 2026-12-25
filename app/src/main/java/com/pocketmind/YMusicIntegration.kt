@@ -30,8 +30,8 @@ object YMusicIntegration {
     suspend fun handle(context: Context, rawCommand: String): String? {
         val command = rawCommand.trim()
         val normalized = command.lowercase()
-        val playMatch = Regex("^(?:play|play music)\\s+(.+)$", RegexOption.IGNORE_CASE).matchEntire(command)
-        val localPlayMatch = Regex("^(?:play|play music)\\s+(?:saved|local|downloaded)\\s+(.+)$", RegexOption.IGNORE_CASE).matchEntire(command)
+        val playMatch = Regex("^(?:play music|play)\\s+(.+)$", RegexOption.IGNORE_CASE).matchEntire(command)
+        val localPlayMatch = Regex("^(?:play music|play)\\s+(?:saved|local|downloaded)\\s+(.+)$", RegexOption.IGNORE_CASE).matchEntire(command)
         val action = when {
             normalized in setOf("connect", "connect ymusic", "connect music", "connect y music", "activate ymusic") -> "connect"
             normalized in setOf("disconnect", "disconnect ymusic", "disconnect music", "disconnect y music") -> "disconnect"
