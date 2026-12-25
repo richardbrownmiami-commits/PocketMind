@@ -1,0 +1,33 @@
+package com.pocketmind
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+import org.json.JSONArray
+import org.json.JSONObject
+
+class OnlineSearchCommandTest {
+    @Test fun onlyExplicitOnlineSearchPrefixesAreCaptured() {
+        assertEquals("who invented the telephone", OnlineSearchCommand.parse("search online who invented the telephone")?.query)
+        assertEquals("weather in Delhi", OnlineSearchCommand.parse("Search web for weather in Delhi")?.query)
+        assertEquals("gold price", OnlineSearchCommand.parse("search internet gold price")?.query)
+        assertNull(OnlineSearchCommand.parse("who invented the telephone"))
+        assertNull(OnlineSearchCommand.parse("search my messages"))
+    }
+
+    @Test fun emptyExplicitCommandIsRecognizedForUsageReply() {
+        assertEquals("", OnlineSearchCommand.parse("search online")?.query)
+    }
+
+    @Test fun resultsAreFormattedAsPlainTextWithSourceUrls() {
+        val response = JSONObject().put("results", JSONArray().put(
+            JSONObject().put("title", "Telephone history")
+                .put("snippet", "Alexander Graham Bell is associated with the telephone.")
+                .put("url", "https://example.org/telephone")
+        ))
+        val formatted = OnlineSearchCommand.formatResults("who invented the telephone", response)
+        assert(formatted.contains("Telephone history"))
+        assert(formatted.contains("https://example.org/telephone"))
+        assert(formatted.contains("Alexander Graham Bell"))
+    }
+}
