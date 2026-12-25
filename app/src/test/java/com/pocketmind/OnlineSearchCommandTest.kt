@@ -22,15 +22,18 @@ class OnlineSearchCommandTest {
         assertEquals("", OnlineSearchCommand.parse("search online")?.query)
     }
 
-    @Test fun resultsAreFormattedAsPlainTextWithSourceUrls() {
-        val response = JSONObject().put("answer", "Alexander Graham Bell is associated with the invention of the telephone.")\n            .put("results", JSONArray().put(
-            JSONObject().put("title", "Telephone history")
-                .put("snippet", "Alexander Graham Bell is associated with the telephone.")
-                .put("url", "https://example.org/telephone")
-        ))
+    @Test fun resultsShowExtractedAnswerBeforeSourceLinks() {
+        val response = JSONObject()
+            .put("answer", "Alexander Graham Bell is associated with the invention of the telephone.")
+            .put("results", JSONArray().put(
+                JSONObject().put("title", "Telephone history")
+                    .put("snippet", "Alexander Graham Bell is associated with the telephone.")
+                    .put("url", "https://example.org/telephone")
+            ))
         val formatted = OnlineSearchCommand.formatResults("who invented the telephone", response)
+        assert(formatted.contains("Alexander Graham Bell"))
+        assert(formatted.indexOf("Alexander Graham Bell") < formatted.indexOf("Sources:"))
         assert(formatted.contains("Telephone history"))
         assert(formatted.contains("https://example.org/telephone"))
-        assert(formatted.contains("Answer extracted from live webpages"))\n        assert(formatted.contains("Alexander Graham Bell"))
     }
 }
