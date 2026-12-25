@@ -8,6 +8,7 @@ import android.support.v4.media.session.PlaybackStateCompat
 import androidx.media.MediaBrowserCompat
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
@@ -31,8 +32,12 @@ object YMusicIntegration {
             else -> return null
         }
 
-        return withTimeout(7_000L) {
-            connectAndRun(context.applicationContext, action)
+        return try {
+            withTimeout(7_000L) {
+                connectAndRun(context.applicationContext, action)
+            }
+        } catch (_: TimeoutCancellationException) {
+            "YMusic did not respond in time. Open YMusic once and try again."
         }
     }
 
