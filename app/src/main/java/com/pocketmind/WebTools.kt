@@ -73,8 +73,10 @@ class WebToolService(
                 val jsonResults = try { searchSearxngJson(base, q) } catch (_: Exception) { JSONArray() }
                 val results = if (jsonResults.length() > 0) jsonResults else searchSearxngHtml(base, q)
                 if (results.length() > 0) {
+                    val answer = buildExtractiveAnswer(q, results)
                     return@withContext JSONObject().put("provider", "searxng-public")
-                        .put("instance", base).put("query", q).put("count", results.length()).put("results", results)
+                        .put("instance", base).put("query", q).put("count", results.length())
+                        .put("answer", answer).put("results", results)
                 }
             } catch (e: Exception) { lastError = e }
         }
@@ -110,6 +112,63 @@ class WebToolService(
         }
         cachedSearxInstances = now to selected
         return selected
+    }
+
+
+    private fun fetchReadablePage(rawUrl: String): String {
+        val initial = runCatching { rawUrl.toHttpUrl() }.getOrNull() ?: return ""
+        if (initial.scheme != "https" || !hostAllowed(initial.host)) return ""
+        return runCatching {
+            val request = Request.Builder().url(initial)
+                .header("User-Agent", "Mozilla/5.0 (Linux; Android 11) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36")
+                .header("Accept", "text/html,application/xhtml+xml,text/plain;q=0.9").get().build()
+            val safeClient = http.newBuilder()
+                .dns(object : Dns {
+                    override fun lookup(hostname: String): List<InetAddress> =
+                        PublicHostPolicy.resolvePublic(hostname)
+                })
+                .followRedirects(true).followSslRedirects(false).build()
+            safeClient.newCall(request).execute().use { response ->
+                if (response.code !in 200..299) return@use ""
+                val type = response.header("Content-Type").orEmpty().lowercase()
+                if (!type.contains("text/html") && !type.contains("application/xhtml+xml") && !type.contains("text/plain")) return@use ""
+                val stream = response.body?.byteStream() ?: return@use ""
+                val output = ByteArrayOutputStream()
+                val buffer = ByteArray(8192)
+                while (output.size() <= 220 * 1024) {
+                    val count = stream.read(buffer, 0, minOf(buffer.size, 220 * 1024 + 1 - output.size()))
+                    if (count < 0) break
+                    output.write(buffer, 0, count)
+                }
+                if (output.size() > 220 * 1024) return@use ""
+                plainText(output.toString(Charsets.UTF_8.name())).take(18000)
+            }
+        }.getOrDefault("")
+    }
+
+    private fun buildExtractiveAnswer(query: String, results: JSONArray): String {
+        val stop = setOf("the", "a", "an", "is", "are", "was", "were", "who", "what", "where", "when",
+            "why", "how", "for", "of", "to", "in", "on", "at", "and", "or", "with", "from", "about",
+            "search", "online", "web", "internet", "tell", "me", "find", "latest", "please")
+        val terms = Regex("[a-z0-9]{3,}", RegexOption.IGNORE_CASE).findAll(query.lowercase())
+            .map { it.value }.filterNot { it in stop }.toSet()
+        val candidates = mutableListOf<Pair<Int, String>>()
+        for (i in 0 until minOf(results.length(), 3)) {
+            val item = results.optJSONObject(i) ?: continue
+            val page = fetchReadablePage(item.optString("url"))
+            val sourceText = page.ifBlank { item.optString("snippet") }
+            val sentences = Regex("(?<=[.!?])\\\\s+|\\\\n+").split(sourceText)
+            for (sentence in sentences) {
+                val clean = sentence.replace(Regex("\\\\s+"), " ").trim()
+                if (clean.length !in 45..420) continue
+                val words = Regex("[a-z0-9]{3,}", RegexOption.IGNORE_CASE).findAll(clean.lowercase()).map { it.value }.toList()
+                val score = terms.sumOf { term -> words.count { it == term } * 3 + words.count { it.startsWith(term) } } +
+                    if (clean.any { it.isDigit() }) 1 else 0
+                if (score > 0) candidates += score to clean
+            }
+        }
+        val selected = candidates.sortedByDescending { it.first }.map { it.second }.distinct().take(3)
+        return if (selected.isEmpty()) "" else selected.joinToString(" ")
     }
 
     private fun searchSearxngJson(base: String, query: String): JSONArray {
