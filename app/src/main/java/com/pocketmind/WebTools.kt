@@ -27,7 +27,8 @@ class WebToolService(
     private val hostAllowed: (String) -> Boolean = { host -> PublicHostPolicy.isPublicHost(host) },
     private val braveSearchEndpoint: String = "https://api.search.brave.com/res/v1/web/search",
     private val tavilySearchEndpoint: String = "https://api.tavily.com/search",
-    private val duckDuckGoSearchEndpoint: String = "https://html.duckduckgo.com/html/"
+    private val duckDuckGoSearchEndpoint: String = "https://html.duckduckgo.com/html/",
+    private val searxInstancesEndpoint: String = "https://searx.space/data/instances.json"
 ) {
     private data class BoundedResponse(val text: String, val contentType: String)
     @Volatile private var cachedSearxInstances: Pair<Long, List<String>>? = null
@@ -67,13 +68,10 @@ class WebToolService(
         val q = query.trim()
         require(q.isNotEmpty() && q.length <= 200) { "Search query must be 1 to 200 characters" }
         var lastError: Exception? = null
-        for (base in publicSearxngInstances().take(10)) {
+        for (base in publicSearxngInstances().take(4)) {
             try {
-                val results = try {
-                    searchSearxngJson(base, q)
-                } catch (_: Exception) {
-                    searchSearxngHtml(base, q)
-                }
+                val jsonResults = try { searchSearxngJson(base, q) } catch (_: Exception) { JSONArray() }
+                val results = if (jsonResults.length() > 0) jsonResults else searchSearxngHtml(base, q)
                 if (results.length() > 0) {
                     return@withContext JSONObject().put("provider", "searxng-public")
                         .put("instance", base).put("query", q).put("count", results.length()).put("results", results)
