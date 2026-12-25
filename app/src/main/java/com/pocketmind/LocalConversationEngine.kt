@@ -382,9 +382,18 @@ class LocalAnswerEngine(
                 .put("status", status)
                 .put("detail", detailParts.joinToString(" · ")))
         }
-        val summary = (if (query.yesNoQuestion) "Yes — " else "Found ") + count + " call(s) " + periodLabel + "."
-        val suffix = if (count > displayed) " Showing " + displayed + " of " + count + " matching calls." else ""
-        return structuredEventResponse("Call history", summary + suffix, windowDescription + coverage, eventRows)
+        // Keep the structured event card so all caller numbers, timestamps, statuses and
+        // durations remain visible, while making the opening sentence conversational.
+        val summary = when {
+            query.callType == android.provider.CallLog.Calls.MISSED_TYPE ->
+                "You missed $count call${if (count == 1) "" else "s"} $periodLabel."
+            query.yesNoQuestion ->
+                "Yes — I found $count call${if (count == 1) "" else "s"} $periodLabel."
+            else ->
+                "I found $count call${if (count == 1) "" else "s"} $periodLabel."
+        }
+        val suffix = if (count > displayed) "I am showing $displayed of the $count matching calls." else ""
+        return structuredEventResponse("Call history", summary + if (suffix.isNotBlank()) " $suffix" else "", windowDescription + coverage, eventRows)
     }
 
     private suspend fun answerSms(query: LocalIntent): String {
