@@ -59,7 +59,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private val dao = PocketMindDatabase.get(application).dao()
     private val settings = application.getSharedPreferences("agent_settings", Application.MODE_PRIVATE)
     private val keyStore = EncryptedProviderKeyStore(application.applicationContext)
-    private val onlineSearchService = WebToolService()
+    private val onlineSearchService = SkyFetchService()
     private val _messages = MutableStateFlow<List<ChatMessageEntity>>(emptyList())
     val messages: StateFlow<List<ChatMessageEntity>> = _messages.asStateFlow()
     private val _sending = MutableStateFlow(false)
@@ -225,9 +225,9 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     } else {
                         _status.value = "Searching the public web…"
                         try {
-                            val results = onlineSearchService.searchPublicSearxng(onlineSearchRequest.query)
+                            val results = onlineSearchService.research(onlineSearchRequest.query)
                             saveChatMessage("assistant", OnlineSearchCommand.formatResults(onlineSearchRequest.query, results))
-                            _status.value = "Online search completed (SearXNG)"
+                            _status.value = "Online research completed (SkyFetch)"
                             _error.value = false
                         } catch (e: Exception) {
                             if (e is CancellationException) throw e
