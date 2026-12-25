@@ -30,6 +30,9 @@ object OnlineSearchCommand {
             val title = item.optString("title").ifBlank { "Untitled result" }.take(180)
             val url = item.optString("url").take(2048)
             output.append(index + 1).append(". ").append(title)
+            val date = item.optString("sourceDate").takeIf { it.isNotBlank() }
+            val dateType = item.optString("sourceDateType").takeIf { it.isNotBlank() }
+            if (date != null) output.append("\n").append(dateType ?: "Date").append(": ").append(date)
             if (url.startsWith("https://")) output.append("\n").append(url)
             output.append("\n")
         }
