@@ -67,7 +67,8 @@ class MainActivity : ComponentActivity() {
         val managementViewModel = ViewModelProvider(this)[ManagementViewModel::class.java]
         val attentionViewModel = ViewModelProvider(this)[AttentionViewModel::class.java]
         val automationViewModel = ViewModelProvider(this)[AutomationCenterViewModel::class.java]
-        TaskPromptScheduler.scheduleNext(applicationContext)\n        DailyBriefingScheduler.scheduleNext(applicationContext)
+        TaskPromptScheduler.scheduleNext(applicationContext)
+        DailyBriefingScheduler.scheduleNext(applicationContext)
         lifecycleScope.launch(Dispatchers.IO) {
             DataSync(applicationContext, com.pocketmind.data.PocketMindDatabase.get(applicationContext).dao()).sync("app_start")
         }
@@ -77,7 +78,8 @@ class MainActivity : ComponentActivity() {
         setContent {
             PocketMindTheme {
                 // Tabs 0..4 are the main destinations; setup and management use 5 and 6.
-                var selectedTab by rememberSaveable { mutableIntStateOf(requestedTab.takeIf { it >= 0 } ?: if (hasProviderKey) 0 else 5) }\n                var inboxInitialTab by rememberSaveable { mutableIntStateOf(0) }
+                var selectedTab by rememberSaveable { mutableIntStateOf(requestedTab.takeIf { it >= 0 } ?: if (hasProviderKey) 0 else 5) }
+                var inboxInitialTab by rememberSaveable { mutableIntStateOf(0) }
                 LaunchedEffect(requestedTab) {
                     if (requestedTab >= 0) {
                         selectedTab = requestedTab
