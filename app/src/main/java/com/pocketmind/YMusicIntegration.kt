@@ -124,7 +124,8 @@ object YMusicIntegration {
     }
 
     private suspend fun findLocalItem(activeBrowser: MediaBrowserCompat, query: String): MediaBrowserCompat.MediaItem? =
-        withTimeout(8_000L) {
+        try {
+            withTimeout(8_000L) {
             suspendCancellableCoroutine { continuation ->
                 lateinit var callback: MediaBrowserCompat.SubscriptionCallback
                 var completed = false
@@ -157,6 +158,8 @@ object YMusicIntegration {
                     finish(null)
                 }
             }
+        } catch (_: TimeoutCancellationException) {
+            null
         }
 
     private suspend fun awaitTrackTitle(
