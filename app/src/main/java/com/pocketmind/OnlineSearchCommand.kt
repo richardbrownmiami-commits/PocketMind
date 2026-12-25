@@ -17,18 +17,22 @@ object OnlineSearchCommand {
         val results = response.optJSONArray("results") ?: org.json.JSONArray()
         if (results.length() == 0) return "No online results found for: $query"
 
-        val output = StringBuilder("Online search results for: $query\n")
+        val answer = response.optString("answer").trim()
+        val output = StringBuilder()
+        if (answer.isNotBlank()) {
+            output.append(answer).append("\n\n")
+        } else {
+            output.append("I found relevant pages, but couldn't extract a reliable answer. Here are the sources:\n\n")
+        }
+        output.append("Sources:\n")
         for (index in 0 until minOf(results.length(), 5)) {
             val item = results.optJSONObject(index) ?: continue
             val title = item.optString("title").ifBlank { "Untitled result" }.take(180)
-            val snippet = item.optString("snippet").trim().take(500)
             val url = item.optString("url").take(2048)
-            output.append("\n").append(index + 1).append(". ").append(title)
-            if (snippet.isNotBlank()) output.append("\n").append(snippet)
+            output.append(index + 1).append(". ").append(title)
             if (url.startsWith("https://")) output.append("\n").append(url)
             output.append("\n")
         }
-        output.append("\nSource results retrieved from public SearXNG.")
+        output.append("\nAnswer extracted from live webpages using Kotlin; no AI was used.")
         return output.toString().take(7800)
-    }
-}
+    }}
