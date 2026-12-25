@@ -67,7 +67,7 @@ class MainActivity : ComponentActivity() {
         val managementViewModel = ViewModelProvider(this)[ManagementViewModel::class.java]
         val attentionViewModel = ViewModelProvider(this)[AttentionViewModel::class.java]
         val automationViewModel = ViewModelProvider(this)[AutomationCenterViewModel::class.java]
-        TaskPromptScheduler.scheduleNext(applicationContext)
+        TaskPromptScheduler.scheduleNext(applicationContext)\n        DailyBriefingScheduler.scheduleNext(applicationContext)
         lifecycleScope.launch(Dispatchers.IO) {
             DataSync(applicationContext, com.pocketmind.data.PocketMindDatabase.get(applicationContext).dao()).sync("app_start")
         }
@@ -77,7 +77,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             PocketMindTheme {
                 // Tabs 0..4 are the main destinations; setup and management use 5 and 6.
-                var selectedTab by rememberSaveable { mutableIntStateOf(requestedTab.takeIf { it >= 0 } ?: if (hasProviderKey) 0 else 5) }
+                var selectedTab by rememberSaveable { mutableIntStateOf(requestedTab.takeIf { it >= 0 } ?: if (hasProviderKey) 0 else 5) }\n                var inboxInitialTab by rememberSaveable { mutableIntStateOf(0) }
                 LaunchedEffect(requestedTab) {
                     if (requestedTab >= 0) {
                         selectedTab = requestedTab
@@ -142,13 +142,40 @@ class MainActivity : ComponentActivity() {
                     Box(Modifier.padding(innerPadding)) {
                         when (selectedTab) {
                             0 -> ChatScreen(chatViewModel, onNavigate = { selectedTab = it }, onOpenDrawer = { scope.launch { drawerState.open() } })
-                            1 -> InboxScreen(inboxViewModel, onFixPermissions = { selectedTab = 5 })
+                            1 -> InboxScreen(inboxViewModel, onFixPermissions = { selectedTab = 5 }, initialSelectedTab = inboxInitialTab)
                             2 -> ActivityScreen()
                             3 -> AutomationCenterScreen(automationViewModel)
                             4 -> SettingsScreen(settingsViewModel, onOpenSetup = { selectedTab = 5 }, onOpenManagement = { selectedTab = 6 })
                             6 -> ManagementScreen(managementViewModel, onBack = { selectedTab = 4 })
                             7 -> AttentionScreen(attentionViewModel)
-                            8 -> TaskScreen(attentionViewModel)
+                            8 -> TaskScreen(
+                                attentionViewModel,
+                                onOpenSource = { item ->
+                                    when (item.sourceType) {
+                                        com.pocketmind.data.AttentionItemEntity.SOURCE_CALL -> {
+                                            attentionViewModel.loadCallNumber(item) { number ->
+                                                if (!number.isNullOrBlank()) {
+                                                    val dial = android.content.Intent(
+                                                        android.content.Intent.ACTION_DIAL,
+                                                        android.net.Uri.parse("tel:" + android.net.Uri.encode(number))
+                                                    )
+                                                    runCatching { startActivity(dial) }
+                                                }
+                                            }
+                                        }
+                                        com.pocketmind.data.AttentionItemEntity.SOURCE_ALARM,
+                                        com.pocketmind.data.AttentionItemEntity.SOURCE_REMINDER -> selectedTab = 7
+                                        com.pocketmind.data.AttentionItemEntity.SOURCE_SMS -> {
+                                            inboxInitialTab = 1
+                                            selectedTab = 1
+                                        }
+                                        com.pocketmind.data.AttentionItemEntity.SOURCE_NOTIFICATION -> {
+                                            inboxInitialTab = 0
+                                            selectedTab = 1
+                                        }
+                                    }
+                                }
+                            )
                             else -> SetupScreen(onContinue = { selectedTab = 0 }, refreshKey = resumeRefresh)
                         }
                     }
