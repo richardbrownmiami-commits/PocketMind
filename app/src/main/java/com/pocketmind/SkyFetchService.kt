@@ -17,9 +17,8 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
 /**
- * Local web-research pipeline inspired by Anyfetch: federated search, bounded page fetching,
- * readable-text extraction, query-focused passage ranking, and a short in-memory page cache.
- * It runs inside PocketMind; no SearXNG server, browser app, API key, or AI call is required.
+ * Local web-research pipeline: federated search, bounded page fetching, readable-text extraction,
+ * query-focused passage ranking, and a short in-memory page cache. No server, key, or AI call.
  */
 class SkyFetchService(
     private val http: OkHttpClient = OkHttpClient.Builder()
@@ -36,6 +35,7 @@ class SkyFetchService(
 ) {
     private data class PageCacheEntry(val savedAt: Long, val text: String)
     private val pageCache = ConcurrentHashMap<String, PageCacheEntry>()
+    private val pageDates = ConcurrentHashMap<String, SourceDateExtractor.Dates>()
 
     suspend fun research(query: String): JSONObject = withContext(Dispatchers.IO) {
         val q = query.trim()
@@ -55,10 +55,17 @@ class SkyFetchService(
             (0 until minOf(merged.length(), 3)).mapNotNull { index ->
                 val item = merged.optJSONObject(index) ?: return@mapNotNull null
                 async {
-                    val page = fetchReadablePage(item.optString("url"))
-                    item.optString("snippet").takeIf { page.isBlank() }.orEmpty().let { fallback ->
-                        item.optString("title") to page.ifBlank { fallback }
+                    val url = item.optString("url")
+                    val page = fetchReadablePage(url)
+                    val dates = pageDates[url]
+                    val modified = dates?.updated
+                    val posted = dates?.published ?: item.optString("publishedDate").takeIf { it.isNotBlank() }
+                    val displayDate = modified ?: posted
+                    if (!displayDate.isNullOrBlank()) {
+                        item.put("sourceDate", displayDate)
+                        item.put("sourceDateType", if (modified != null) "Updated" else "Posted")
                     }
+                    item.optString("title") to page.ifBlank { item.optString("snippet") }
                 }
             }.map { it.await() }
         }
@@ -106,8 +113,10 @@ class SkyFetchService(
             val link = xmlTag(block, "link").trim()
             val safe = safeHttpsUrl(link) ?: continue
             val snippet = cleanHtml(xmlTag(block, "description")).take(600)
-            if (title.isNotBlank()) rows.put(JSONObject()
-                .put("title", title).put("url", safe.toString()).put("snippet", snippet))
+            val published = SourceDateExtractor.normalize(xmlTag(block, "pubDate"))
+            val item = JSONObject().put("title", title).put("url", safe.toString()).put("snippet", snippet)
+            if (published != null) item.put("publishedDate", published)
+            if (title.isNotBlank()) rows.put(item)
         }
         return rows
     }
@@ -127,10 +136,12 @@ class SkyFetchService(
                 val item = source.optJSONObject(i) ?: continue
                 val url = safeHttpsUrl(item.optString("url")) ?: continue
                 if (!seen.add(url.toString())) continue
-                merged.put(JSONObject()
+                val mergedItem = JSONObject()
                     .put("title", item.optString("title").take(180))
                     .put("url", url.toString())
-                    .put("snippet", item.optString("snippet").take(600)))
+                    .put("snippet", item.optString("snippet").take(600))
+                item.optString("publishedDate").takeIf { it.isNotBlank() }?.let { mergedItem.put("publishedDate", it) }
+                merged.put(mergedItem)
                 if (merged.length() >= 5) return merged
             }
         }
@@ -139,8 +150,9 @@ class SkyFetchService(
 
     private fun fetchReadablePage(rawUrl: String): String {
         val initial = safeHttpsUrl(rawUrl) ?: return ""
+        val cacheKey = initial.toString()
         val now = System.currentTimeMillis()
-        pageCache[initial.toString()]?.takeIf { now - it.savedAt < 15L * 60L * 1000L }?.let { return it.text }
+        pageCache[cacheKey]?.takeIf { now - it.savedAt < 15L * 60L * 1000L }?.let { return it.text }
 
         var current = initial
         repeat(4) { redirect ->
@@ -173,13 +185,21 @@ class SkyFetchService(
                     bytes.write(buffer, 0, count)
                 }
                 if (bytes.size() > 220 * 1024) return ""
-                val text = cleanHtml(bytes.toString(Charsets.UTF_8.name())).take(18000)
+                val rawHtml = bytes.toString(Charsets.UTF_8.name())
+                if (type.contains("html")) {
+                    val dates = SourceDateExtractor.fromHtml(rawHtml)
+                    if (dates.published != null || dates.updated != null) pageDates[cacheKey] = dates
+                }
+                val text = cleanHtml(rawHtml).take(18000)
                 if (text.isNotBlank()) {
                     if (pageCache.size > 40) {
                         val oldest = pageCache.entries.minByOrNull { entry -> entry.value.savedAt }?.key
-                        if (oldest != null) pageCache.remove(oldest)
+                        if (oldest != null) {
+                            pageCache.remove(oldest)
+                            pageDates.remove(oldest)
+                        }
                     }
-                    pageCache[initial.toString()] = PageCacheEntry(now, text)
+                    pageCache[cacheKey] = PageCacheEntry(now, text)
                 }
                 return text
             }
@@ -242,11 +262,11 @@ class SkyFetchService(
     }
 
     private fun cleanHtml(value: String): String = value
-        .replace(Regex("(?is)<(script|style|noscript|svg|nav|footer|header)[^>]*>.*?</\\1>"), " ")
-        .replace(Regex("(?i)<br\\s*/?>|</(p|div|li|h[1-6]|tr|article|section)>"), "\n")
+        .replace(Regex("(?is)<(script|style|noscript|svg|nav|footer|header)[^>]*>.*?</\\\\1>"), " ")
+        .replace(Regex("(?i)<br\\\\s*/?>|</(p|div|li|h[1-6]|tr|article|section)>"), "\\n")
         .replace(Regex("(?s)<[^>]+>"), " ")
         .replace("&nbsp;", " ").replace("&#160;", " ").replace("&amp;", "&")
-        .replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&#39;", "'")
+        .replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\\"").replace("&#39;", "'")
         .replace(Regex("""[\t\x0B\f\r ]+"""), " ")
         .replace(Regex(""" *\n *"""), "\n").trim()
 }
