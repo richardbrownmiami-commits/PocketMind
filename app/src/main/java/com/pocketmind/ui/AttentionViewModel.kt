@@ -48,6 +48,16 @@ class AttentionViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    fun loadCallNumber(item: AttentionItemEntity, onLoaded: (String?) -> Unit) {
+        if (item.sourceType != AttentionItemEntity.SOURCE_CALL) {
+            onLoaded(null)
+            return
+        }
+        viewModelScope.launch {
+            onLoaded(dao.callById(item.sourceId)?.number?.takeIf(String::isNotBlank))
+        }
+    }
+
     fun approve(item: AttentionItemEntity) = update(item, AttentionItemEntity.STATUS_APPROVED)
     fun dismiss(item: AttentionItemEntity) = update(item, AttentionItemEntity.STATUS_DISMISSED)
 
