@@ -306,7 +306,7 @@ interface PocketMindDao {
     @Query("SELECT * FROM sms ORDER BY receivedAt DESC LIMIT 50") fun observeInboxSms(): Flow<List<SmsEntity>>
     @Query("SELECT * FROM calls ORDER BY date DESC LIMIT 50") fun observeInboxCalls(): Flow<List<CallEntity>>
     @Query("SELECT * FROM sms WHERE address = :address AND receivedAt = :date LIMIT 1") suspend fun findSmsByAddressAndDate(address: String, date: Long): SmsEntity?
-    @Query("SELECT * FROM calls WHERE number = :number AND date = :date LIMIT 1") suspend fun findCallByNumberAndDate(number: String, date: Long): CallEntity?
+    @Query("SELECT * FROM calls WHERE id = :id LIMIT 1") suspend fun callById(id: Long): CallEntity?\n    @Query("SELECT * FROM calls WHERE number = :number AND date = :date LIMIT 1") suspend fun findCallByNumberAndDate(number: String, date: Long): CallEntity?
     @Query("SELECT EXISTS(SELECT 1 FROM notifications WHERE packageName = :packageName AND receivedAt = :receivedAt AND title = :title AND body = :body)") suspend fun hasNotification(packageName: String, receivedAt: Long, title: String, body: String): Boolean
     @Query("SELECT EXISTS(SELECT 1 FROM notifications WHERE packageName = :packageName AND receivedAt BETWEEN :fromTime AND :untilTime AND lower(trim(title)) = lower(trim(:title)) AND lower(trim(body)) = lower(trim(:body)))") suspend fun hasRecentNotification(packageName: String, title: String, body: String, fromTime: Long, untilTime: Long): Boolean
     @Query("UPDATE notifications SET isRead = 1 WHERE id = :id") suspend fun markNotificationRead(id: Long)
