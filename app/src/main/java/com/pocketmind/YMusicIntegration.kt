@@ -20,6 +20,9 @@ object YMusicIntegration {
     private const val PACKAGE_NAME = "io.ymusic.android"
     private const val SERVICE_NAME = "io.ymusic.android.PlaybackService"
 
+    // Activation is intentionally process-local: after PocketMind restarts, the user must reconnect.
+    @Volatile private var activated = false
+
     suspend fun handle(context: Context, rawCommand: String): String? {
         val command = rawCommand.trim().lowercase()
         val action = when {
@@ -32,15 +35,23 @@ object YMusicIntegration {
             else -> return null
         }
 
+        if (action != "connect" && !activated) {
+            return "YMusic is not activated in this PocketMind session. Run `connect ymusic` first; playback commands are blocked until that connection succeeds."
+        }
+
         val appContext = context.applicationContext
         val serviceCheck = checkService(appContext)
-        if (serviceCheck != null) return serviceCheck
+        if (serviceCheck != null) {
+            if (action != "connect") activated = false
+            return serviceCheck
+        }
 
         return try {
             withTimeout(10_000L) {
                 connectAndRun(appContext, action)
             }
         } catch (_: TimeoutCancellationException) {
+            activated = false
             "YMusic connection timed out. The package and service are present, but YMusic did not complete the MediaBrowser connection within 10 seconds. Open YMusic, start it once, and retry. If it still fails, its service may be unavailable or may reject external controllers."
         }
     }
@@ -84,6 +95,7 @@ object YMusicIntegration {
 
             val callback = object : MediaBrowserCompat.ConnectionCallback() {
                 override fun onConnected() {
+                    activated = true
                     try {
                         val controller = MediaControllerCompat(context, browser.sessionToken)
                         val state = controller.playbackState
@@ -155,6 +167,7 @@ object YMusicIntegration {
                 }
 
                 override fun onConnectionFailed() {
+                    activated = false
                     finish(
                         "YMusic package and exported service were found, but MediaBrowser connection was rejected or failed. " +
                             "Possible causes: this YMusic build does not expose the legacy MediaBrowserCompat bridge, " +
@@ -163,6 +176,7 @@ object YMusicIntegration {
                 }
 
                 override fun onConnectionSuspended() {
+                    activated = false
                     finish("YMusic MediaBrowser connection was suspended by the service or Android. The service was discovered, but the session connection was interrupted.")
                 }
             }
@@ -177,6 +191,7 @@ object YMusicIntegration {
             try {
                 browser.connect()
             } catch (error: Exception) {
+                activated = false
                 finish("YMusic MediaBrowser connection could not start: ${error.javaClass.simpleName}: ${error.message ?: "no further details"}.")
             }
         }
