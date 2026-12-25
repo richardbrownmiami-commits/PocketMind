@@ -17,6 +17,8 @@ import com.pocketmind.LocalIntentKind
 import com.pocketmind.LocalQuestionParser
 import com.pocketmind.LocalTimeParser
 import com.pocketmind.OnDeckLanguage
+import com.pocketmind.OnlineSearchCommand
+import com.pocketmind.SkyFetchService
 import com.pocketmind.PocketMindLearning
 import com.pocketmind.ProviderClient
 import com.pocketmind.ProviderConfig
