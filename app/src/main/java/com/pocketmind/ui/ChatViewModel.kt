@@ -217,6 +217,16 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
                 val toolRegistry = createToolRegistry(dbSessionEnabled)
 
+                // YMusic is controlled through its exported MediaSession service, not its UI.
+                val musicResponse = com.pocketmind.YMusicIntegration.handle(appContext, text)
+                if (musicResponse != null) {
+                    saveChatMessage("user", text)
+                    saveChatMessage("assistant", musicResponse)
+                    _status.value = "YMusic command handled through MediaSession"
+                    lastFailedMessage = null
+                    return@launch
+                }
+
                 // Online search is explicit and Kotlin-only; it bypasses local Q&A and AI routing.
                 val onlineSearchRequest = OnlineSearchCommand.parse(text)
                 if (onlineSearchRequest != null) {
