@@ -16,6 +16,8 @@ import com.pocketmind.LocalIntent
 import com.pocketmind.LocalIntentKind
 import com.pocketmind.LocalQuestionParser
 import com.pocketmind.LocalTimeParser
+import com.pocketmind.OnlineSearchCommand
+import com.pocketmind.SkyFetchService
 import com.pocketmind.OnDeckLanguage
 import com.pocketmind.PocketMindLearning
 import com.pocketmind.ProviderClient
@@ -59,6 +61,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private val dao = PocketMindDatabase.get(application).dao()
     private val settings = application.getSharedPreferences("agent_settings", Application.MODE_PRIVATE)
     private val keyStore = EncryptedProviderKeyStore(application.applicationContext)
+    private val onlineSearchService = SkyFetchService()
     private val _messages = MutableStateFlow<List<ChatMessageEntity>>(emptyList())
     val messages: StateFlow<List<ChatMessageEntity>> = _messages.asStateFlow()
     private val _sending = MutableStateFlow(false)
@@ -219,6 +222,31 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     saveChatMessage("user", text)
                     saveChatMessage("assistant", musicResponse)
                     _status.value = "YMusic command handled through MediaSession"
+                    lastFailedMessage = null
+                    return@launch
+                }
+
+                // Online search is explicit and Kotlin-only; it bypasses local Q&A and AI routing.
+                val onlineSearchRequest = OnlineSearchCommand.parse(text)
+                if (onlineSearchRequest != null) {
+                    saveChatMessage("user", text)
+                    if (onlineSearchRequest.query.isBlank()) {
+                        saveChatMessage("assistant", "Use: search online <your question>")
+                        _status.value = "Online search command needs a query"
+                    } else {
+                        _status.value = "Searching the public web…"
+                        try {
+                            val results = onlineSearchService.research(onlineSearchRequest.query)
+                            saveChatMessage("assistant", OnlineSearchCommand.formatResults(onlineSearchRequest.query, results))
+                            _status.value = "Online research completed (SkyFetch)"
+                            _error.value = false
+                        } catch (e: Exception) {
+                            if (e is CancellationException) throw e
+                            saveChatMessage("assistant", "Online search failed: " + (e.message ?: "SkyFetch could not retrieve results from its public search sources").take(240))
+                            _status.value = "Online search unavailable"
+                            _error.value = true
+                        }
+                    }
                     lastFailedMessage = null
                     return@launch
                 }
