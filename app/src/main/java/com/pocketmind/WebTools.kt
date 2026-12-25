@@ -97,7 +97,7 @@ class WebToolService(
                 if (parsed.scheme != "https" || parsed.username.isNotEmpty() || parsed.password.isNotEmpty()) continue
                 if (hostAllowed(parsed.host)) urls += parsed.toString().trimEnd('/')
             }
-            urls.distinct().take(40)
+            urls.distinct().take(12)
         }.getOrDefault(emptyList())
         val fallback = listOf(
             "https://metacat.online",
