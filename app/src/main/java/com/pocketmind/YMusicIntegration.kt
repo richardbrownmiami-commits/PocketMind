@@ -158,6 +158,7 @@ object YMusicIntegration {
                     finish(null)
                 }
             }
+        }
         } catch (_: TimeoutCancellationException) {
             null
         }
