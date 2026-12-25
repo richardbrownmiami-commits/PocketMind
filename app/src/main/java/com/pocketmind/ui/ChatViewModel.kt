@@ -231,7 +231,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                             _error.value = false
                         } catch (e: Exception) {
                             if (e is CancellationException) throw e
-                            saveChatMessage("assistant", "Online search failed: " + (e.message ?: "No public search instance responded").take(240))
+                            saveChatMessage("assistant", "Online search failed: " + (e.message ?: "SkyFetch could not retrieve results from its public search sources").take(240))
                             _status.value = "Online search unavailable"
                             _error.value = true
                         }
