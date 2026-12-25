@@ -35,4 +35,5 @@ object OnlineSearchCommand {
         }
         output.append("\nAnswer extracted from live webpages using Kotlin; no AI was used.")
         return output.toString().take(7800)
-    }}
+    }
+}
