@@ -42,7 +42,6 @@ import com.pocketmind.ui.ChatViewModel
 import com.pocketmind.ui.InboxScreen
 import com.pocketmind.ui.ManagementScreen
 import com.pocketmind.ui.ManagementViewModel
-import com.pocketmind.ui.MediaScreen
 import com.pocketmind.ui.InboxViewModel
 import com.pocketmind.ui.PocketMindTheme
 import com.pocketmind.ui.PocketMindTopBar
@@ -89,7 +88,7 @@ class MainActivity : ComponentActivity() {
                 }
                 val drawerState = rememberDrawerState(DrawerValue.Closed)
                 val scope = rememberCoroutineScope()
-                val destinations = listOf("Chat", "Inbox", "Activity", "Agents", "Settings", "Setup", "Saved items", "Attention", "Tasks", "Media")
+                val destinations = listOf("Chat", "Inbox", "Activity", "Agents", "Settings", "Setup", "Saved items", "Attention", "Tasks")
                 ModalNavigationDrawer(
                     drawerState = drawerState,
                     drawerContent = {
@@ -112,7 +111,7 @@ class MainActivity : ComponentActivity() {
                             ) {
                                 Text("PocketMind", style = androidx.compose.material3.MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 18.dp, top = 20.dp, bottom = 14.dp))
                                 androidx.compose.material3.HorizontalDivider(color = androidx.compose.ui.graphics.Color(0xFF52627A).copy(alpha = 0.45f), thickness = 0.7.dp)
-                                val destinationIcons = listOf("⌂", "✉", "◷", "✦", "⚙", "✧", "▣", "◎", "☑", "♫")
+                                val destinationIcons = listOf("⌂", "✉", "◷", "✦", "⚙", "✧", "▣", "◎", "☑")
                                 destinations.forEachIndexed { index, label ->
                                     NavigationDrawerItem(
                                         label = { Text(label, maxLines = 1, softWrap = false) },
@@ -151,7 +150,6 @@ class MainActivity : ComponentActivity() {
                             4 -> SettingsScreen(settingsViewModel, onOpenSetup = { selectedTab = 5 }, onOpenManagement = { selectedTab = 6 })
                             6 -> ManagementScreen(managementViewModel, onBack = { selectedTab = 4 })
                             7 -> AttentionScreen(attentionViewModel)
-                            9 -> MediaScreen()
                             8 -> TaskScreen(
                                 attentionViewModel,
                                 onOpenSource = { item ->
