@@ -28,6 +28,7 @@ dependencies {
     implementation(libs.compose.ui)
     implementation(libs.material3)
     implementation(libs.lifecycle.viewmodel.ktx)
+    implementation(libs.androidx.media)
     implementation(libs.room.runtime)
     implementation(libs.room.ktx)
     implementation(libs.okhttp)
