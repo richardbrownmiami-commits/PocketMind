@@ -59,6 +59,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private val dao = PocketMindDatabase.get(application).dao()
     private val settings = application.getSharedPreferences("agent_settings", Application.MODE_PRIVATE)
     private val keyStore = EncryptedProviderKeyStore(application.applicationContext)
+    private val onlineSearchService = WebToolService()
     private val _messages = MutableStateFlow<List<ChatMessageEntity>>(emptyList())
     val messages: StateFlow<List<ChatMessageEntity>> = _messages.asStateFlow()
     private val _sending = MutableStateFlow(false)
@@ -211,7 +212,33 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 // Only an active DB session may continue a prior notification lookup.
                 val notificationContext = localConversationContext
                     ?.takeIf { dbSessionEnabled && it.kind == LocalIntentKind.NOTIFICATIONS }
+
                 val toolRegistry = createToolRegistry(dbSessionEnabled)
+
+                // Online search is explicit and Kotlin-only; it bypasses local Q&A and AI routing.
+                val onlineSearchRequest = OnlineSearchCommand.parse(text)
+                if (onlineSearchRequest != null) {
+                    saveChatMessage("user", text)
+                    if (onlineSearchRequest.query.isBlank()) {
+                        saveChatMessage("assistant", "Use: search online <your question>")
+                        _status.value = "Online search command needs a query"
+                    } else {
+                        _status.value = "Searching the public web…"
+                        try {
+                            val results = onlineSearchService.searchPublicSearxng(onlineSearchRequest.query)
+                            saveChatMessage("assistant", OnlineSearchCommand.formatResults(onlineSearchRequest.query, results))
+                            _status.value = "Online search completed (SearXNG)"
+                            _error.value = false
+                        } catch (e: Exception) {
+                            if (e is CancellationException) throw e
+                            saveChatMessage("assistant", "Online search failed: " + (e.message ?: "No public search instance responded").take(240))
+                            _status.value = "Online search unavailable"
+                            _error.value = true
+                        }
+                    }
+                    lastFailedMessage = null
+                    return@launch
+                }
 
                 // "On Deck" is an explicit local command; it lists future active items only.
                 if (OnDeckLanguage.isOnDeckRequest(text)) {
