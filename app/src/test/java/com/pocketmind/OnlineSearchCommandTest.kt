@@ -22,18 +22,32 @@ class OnlineSearchCommandTest {
         assertEquals("", OnlineSearchCommand.parse("search online")?.query)
     }
 
-    @Test fun resultsShowExtractedAnswerBeforeSourceLinks() {
+    @Test fun resultsShowExtractedAnswerBeforeSourceLinksAndIncludeSourceDates() {
         val response = JSONObject()
             .put("answer", "Alexander Graham Bell is associated with the invention of the telephone.")
             .put("results", JSONArray().put(
                 JSONObject().put("title", "Telephone history")
                     .put("snippet", "Alexander Graham Bell is associated with the telephone.")
+                    .put("sourceDate", "20 Nov 2026")
+                    .put("sourceDateType", "Updated")
                     .put("url", "https://example.org/telephone")
             ))
         val formatted = OnlineSearchCommand.formatResults("who invented the telephone", response)
-        assert(formatted.contains("Alexander Graham Bell"))
-        assert(formatted.indexOf("Alexander Graham Bell") < formatted.indexOf("Sources:"))
-        assert(formatted.contains("Telephone history"))
-        assert(formatted.contains("https://example.org/telephone"))
+        assertTrue(formatted.contains("Alexander Graham Bell"))
+        assertTrue(formatted.indexOf("Alexander Graham Bell") < formatted.indexOf("Sources:"))
+        assertTrue(formatted.contains("Telephone history"))
+        assertTrue(formatted.contains("Updated: 20 Nov 2026"))
+        assertTrue(formatted.contains("https://example.org/telephone"))
+    }
+
+    @Test fun sourcePostedDateIsShownWhenNoUpdatedDateWasFound() {
+        val response = JSONObject().put("results", JSONArray().put(
+            JSONObject().put("title", "Telephone history")
+                .put("sourceDate", "12 Mar 2025")
+                .put("sourceDateType", "Posted")
+                .put("url", "https://example.org/telephone")
+        ))
+        val formatted = OnlineSearchCommand.formatResults("telephone", response)
+        assertTrue(formatted.contains("Posted: 12 Mar 2025"))
     }
 }
