@@ -213,6 +213,23 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     ?.takeIf { dbSessionEnabled && it.kind == LocalIntentKind.NOTIFICATIONS }
                 val toolRegistry = createToolRegistry(dbSessionEnabled)
 
+                // Configure the shared YMusic downloads folder through Android's SAF picker.
+                if (text.trim().lowercase() in setOf(
+                        "set ymusic download folder", "choose ymusic download folder",
+                        "set music download folder", "choose music download folder"
+                    )) {
+                    saveChatMessage("user", text)
+                    appContext.startActivity(
+                        android.content.Intent(appContext, com.pocketmind.YMusicDownloadFolderActivity::class.java)
+                            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                    )
+                    val response = "Choose YMusic's shared downloads folder. PocketMind will retain read access to that folder."
+                    saveChatMessage("assistant", response)
+                    _status.value = "Waiting for YMusic downloads folder selection"
+                    lastFailedMessage = null
+                    return@launch
+                }
+
                 // YMusic is controlled through its exported MediaSession service, not its UI.
                 val musicResponse = com.pocketmind.YMusicIntegration.handle(appContext, text)
                 if (musicResponse != null) {
