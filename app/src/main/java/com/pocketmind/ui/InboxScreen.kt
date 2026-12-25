@@ -44,10 +44,10 @@ import com.pocketmind.data.SmsEntity
 import java.util.Locale
 
 @Composable
-fun InboxScreen(viewModel: InboxViewModel, onFixPermissions: () -> Unit) {
+fun InboxScreen(viewModel: InboxViewModel, onFixPermissions: () -> Unit, initialSelectedTab: Int = 0) {
     val state by viewModel.state.collectAsState()
     val context = LocalContext.current
-    var selectedTab by remember { mutableStateOf(0) }
+    var selectedTab by remember(initialSelectedTab) { mutableStateOf(initialSelectedTab.coerceIn(0, 2)) }
     var showDeviceDetails by remember { mutableStateOf(false) }
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp).testTag("inbox_screen"),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
