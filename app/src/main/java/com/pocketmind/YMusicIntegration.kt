@@ -91,12 +91,12 @@ object YMusicIntegration {
                         if (action == "connect") {
                             val available = mutableListOf<String>()
                             val actions = state?.actions ?: 0L
-                            if (actions and PlaybackStateCompat.ACTION_PLAY != 0L ||
-                                actions and PlaybackStateCompat.ACTION_PLAY_PAUSE != 0L) available += "play"
-                            if (actions and PlaybackStateCompat.ACTION_PAUSE != 0L ||
-                                actions and PlaybackStateCompat.ACTION_PLAY_PAUSE != 0L) available += "pause"
-                            if (actions and PlaybackStateCompat.ACTION_SKIP_TO_NEXT != 0L) available += "next"
-                            if (actions and PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS != 0L) available += "previous"
+                            if ((actions and PlaybackStateCompat.ACTION_PLAY) != 0L ||
+                                (actions and PlaybackStateCompat.ACTION_PLAY_PAUSE) != 0L) available += "play"
+                            if ((actions and PlaybackStateCompat.ACTION_PAUSE) != 0L ||
+                                (actions and PlaybackStateCompat.ACTION_PLAY_PAUSE) != 0L) available += "pause"
+                            if ((actions and PlaybackStateCompat.ACTION_SKIP_TO_NEXT) != 0L) available += "next"
+                            if ((actions and PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS) != 0L) available += "previous"
 
                             val title = metadata?.getString(MediaMetadataCompat.METADATA_KEY_TITLE)
                             val artist = metadata?.getString(MediaMetadataCompat.METADATA_KEY_ARTIST)
