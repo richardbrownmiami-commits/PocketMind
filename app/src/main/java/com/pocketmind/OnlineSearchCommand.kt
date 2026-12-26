@@ -27,7 +27,11 @@ object OnlineSearchCommand {
                 .put("url", url)
                 .put("snippet", item.optString("snippet").take(600))
                 .put("date", item.optString("sourceDate"))
-                .put("dateType", item.optString("sourceDateType")))
+                .put("dateType", when (item.optString("sourceDateType")) {
+                    "Posted", "Published" -> "Published"
+                    "Updated" -> "Updated"
+                    else -> ""
+                }))
         }
         val answer = response.optString("answer").trim().ifBlank {
             "I found relevant pages, but couldn't extract a reliable answer. Review the sources below."
