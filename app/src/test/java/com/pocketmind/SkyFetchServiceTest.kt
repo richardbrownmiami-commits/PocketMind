@@ -3,8 +3,33 @@ package com.pocketmind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import okhttp3.HttpUrl.Companion.toHttpUrl
 
 class SkyFetchServiceTest {
+    @Test fun parsesGoogleStyleRedirectLinksFromPublicHtml() {
+        val service = SkyFetchService(hostAllowed = { true }, resolveHost = { emptyList() })
+        val base = "https://www.google.com/search?q=android".toHttpUrl()
+        val rows = service.parsePublicSearchHtml(
+            """<a href="/url?q=https%3A%2F%2Fdeveloper.android.com%2Fguide">Android guide</a>""",
+            base,
+            setOf("google.com")
+        )
+        assertEquals(1, rows.length())
+        assertEquals("https://developer.android.com/guide", rows.getJSONObject(0).getString("url"))
+    }
+
+    @Test fun rejectsSearchEngineSelfLinksFromPublicHtml() {
+        val service = SkyFetchService(hostAllowed = { true }, resolveHost = { emptyList() })
+        val base = "https://search.brave.com/search?q=android".toHttpUrl()
+        val rows = service.parsePublicSearchHtml(
+            """<a href="https://search.brave.com/search?q=other">More search</a><a href="https://example.org/page">Example result</a>""",
+            base,
+            setOf("search.brave.com", "brave.com")
+        )
+        assertEquals(1, rows.length())
+        assertEquals("https://example.org/page", rows.getJSONObject(0).getString("url"))
+    }
+
     @Test fun extractsQueryRelevantPassagesFromFetchedPageText() {
         val service = SkyFetchService(hostAllowed = { true }, resolveHost = { emptyList() })
         val answer = service.extractAnswer(

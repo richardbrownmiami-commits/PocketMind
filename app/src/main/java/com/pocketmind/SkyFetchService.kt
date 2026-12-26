@@ -31,7 +31,9 @@ class SkyFetchService(
     private val hostAllowed: (String) -> Boolean = { PublicHostPolicy.isPublicHost(it) },
     private val resolveHost: (String) -> List<InetAddress> = { PublicHostPolicy.resolvePublic(it) },
     private val duckDuckGoEndpoint: String = "https://html.duckduckgo.com/html/",
-    private val yahooEndpoint: String = "https://search.yahoo.com/rss"
+    private val yahooEndpoint: String = "https://search.yahoo.com/rss",
+    private val googleEndpoint: String = "https://www.google.com/search",
+    private val braveEndpoint: String = "https://search.brave.com/search"
 ) {
     private data class PageCacheEntry(val savedAt: Long, val text: String)
     private val pageCache = ConcurrentHashMap<String, PageCacheEntry>()
@@ -41,12 +43,23 @@ class SkyFetchService(
         val q = query.trim()
         require(q.isNotEmpty() && q.length <= 200) { "Search query must be 1 to 200 characters" }
 
-        val providerResults = coroutineScope {
-            val ddg = async { runCatching { searchDuckDuckGo(q) }.getOrDefault(JSONArray()) }
-            val yahoo = async { runCatching { searchYahoo(q) }.getOrDefault(JSONArray()) }
-            listOf(ddg.await(), yahoo.await())
+        val providerAttempts = coroutineScope {
+            listOf(
+                async { "DuckDuckGo" to runCatching { searchDuckDuckGo(q) } },
+                async { "Yahoo" to runCatching { searchYahoo(q) } },
+                async { "Google" to runCatching { searchGoogle(q) } },
+                async { "Brave" to runCatching { searchBrave(q) } }
+            ).map { it.await() }
         }
+        val providerResults = providerAttempts.map { it.second.getOrDefault(JSONArray()) }
         val merged = mergeResults(providerResults)
+        val providerStatus = JSONArray().apply {
+            providerAttempts.forEach { (name, result) ->
+                put(JSONObject().put("provider", name)
+                    .put("status", if (result.isSuccess && (result.getOrNull()?.length() ?: 0) > 0) "results"
+                        else if (result.isSuccess) "empty" else "failed"))
+            }
+        }
         if (merged.length() == 0) {
             throw IllegalStateException("SkyFetch could not retrieve results from its public search sources. Try again later.")
         }
@@ -75,6 +88,7 @@ class SkyFetchService(
             .put("query", q)
             .put("count", merged.length())
             .put("answer", answer)
+            .put("providerStatus", providerStatus)
             .put("results", merged)
     }
 
@@ -88,15 +102,58 @@ class SkyFetchService(
         for (match in resultPattern.findAll(html)) {
             if (rows.length() >= 8) break
             val raw = match.groupValues[1]
-            val target = runCatching {
-                val parsed = raw.toHttpUrl()
-                parsed.queryParameter("uddg") ?: parsed.toString()
-            }.getOrNull() ?: raw.takeIf { it.startsWith("https://") } ?: continue
+            val resolved = url.resolve(raw) ?: continue
+            val target = resolved.queryParameter("uddg")
+                ?: resolved.queryParameter("url")
+                ?: resolved.toString()
             val safe = safeHttpsUrl(target) ?: continue
             val title = cleanHtml(match.groupValues[2]).take(180)
             if (title.isBlank()) continue
             rows.put(JSONObject().put("title", title).put("url", safe.toString())
                 .put("snippet", if (snippets.hasNext()) snippets.next() else ""))
+        }
+        return rows
+    }
+
+
+    private fun searchGoogle(query: String): JSONArray {
+        val url = googleEndpoint.toHttpUrl().newBuilder().addQueryParameter("q", query).build()
+        val html = executeText(url, "text/html", 384 * 1024) ?: return JSONArray()
+        return parsePublicSearchHtml(html, url, setOf("google.com", "www.google.com", "accounts.google.com"))
+    }
+
+    private fun searchBrave(query: String): JSONArray {
+        val url = braveEndpoint.toHttpUrl().newBuilder().addQueryParameter("q", query).build()
+        val html = executeText(url, "text/html", 384 * 1024) ?: return JSONArray()
+        return parsePublicSearchHtml(html, url, setOf("search.brave.com", "brave.com"))
+    }
+
+    /**
+     * Best-effort parser for public, user-facing result pages. This is deliberately not an
+     * authenticated API and does not attempt to defeat bot checks, CAPTCHAs, or access controls.
+     */
+    internal fun parsePublicSearchHtml(
+        html: String,
+        baseUrl: HttpUrl,
+        blockedHosts: Set<String>
+    ): JSONArray {
+        val rows = JSONArray()
+        val anchorPattern = Regex("""(?is)<a\b([^>]*)>(.*?)</a>""")
+        for (match in anchorPattern.findAll(html)) {
+            if (rows.length() >= 8) break
+            val attrs = match.groupValues[1]
+            val href = Regex("""(?is)\bhref\s*=\s*["']([^"']+)["']""")
+                .find(attrs)?.groupValues?.get(1) ?: continue
+            val resolved = baseUrl.resolve(href) ?: continue
+            val target = resolved.queryParameter("q")
+                ?: resolved.queryParameter("url")
+                ?: resolved.queryParameter("uddg")
+                ?: resolved.toString()
+            val safe = safeHttpsUrl(target) ?: continue
+            if (blockedHosts.any { safe.host == it || safe.host.endsWith(".$it") }) continue
+            val title = cleanHtml(match.groupValues[2]).take(180)
+            if (title.length < 3 || title.equals("cached", true) || title.equals("translate", true)) continue
+            rows.put(JSONObject().put("title", title).put("url", safe.toString()).put("snippet", ""))
         }
         return rows
     }
