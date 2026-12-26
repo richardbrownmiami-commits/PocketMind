@@ -354,16 +354,16 @@ class SkyFetchService(
 
     internal fun cleanHtml(value: String): String = decodeHtmlEntities(
         value
-            .replace(Regex("""(?is)<(script|style|noscript|svg|nav|footer|header)[^>]*>.*?</\\1>"""), " ")
-            .replace(Regex("""(?i)<br\\s*/?>|</(p|div|li|h[1-6]|tr|article|section)>"""), "\\n")
+            .replace(Regex("""(?is)<(script|style|noscript|svg|nav|footer|header)[^>]*>.*?</\1>"""), " ")
+            .replace(Regex("""(?i)<br\s*/?>|</(p|div|li|h[1-6]|tr|article|section)>"""), "\n")
             .replace(Regex("""(?s)<[^>]+>"""), " ")
     )
-        .replace(Regex("""[\\t\\x0B\\f\\r ]+"""), " ")
-        .replace(Regex(""" *\\n *"""), "\\n").trim()
+        .replace(Regex("""[\t\x0B\f\r ]+"""), " ")
+        .replace(Regex(""" *\n *"""), "\n").trim()
 
     private fun decodeHtmlEntities(value: String): String {
         val named = mapOf(
-            "amp" to "&", "lt" to "<", "gt" to ">", "quot" to "\\"", "apos" to "'",
+            "amp" to "&", "lt" to "<", "gt" to ">", "quot" to "\"", "apos" to "'",
             "nbsp" to " ", "copy" to "©", "reg" to "®", "ndash" to "–", "mdash" to "—",
             "hellip" to "…", "rsquo" to "’", "lsquo" to "‘", "rdquo" to "”", "ldquo" to "“",
             "bull" to "•", "middot" to "·"
