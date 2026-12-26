@@ -41,6 +41,22 @@ class OnlineSearchCommandTest {
         assertTrue(formatted.contains("https://example.org/telephone"))
     }
 
+    @Test fun displaysAtMostThreeSourcesByDefault() {
+        val results = JSONArray()
+        for (index in 1..5) {
+            results.put(JSONObject()
+                .put("title", "Source $index")
+                .put("url", "https://example.org/$index"))
+        }
+        val formatted = OnlineSearchCommand.formatResults("test query",
+            JSONObject().put("results", results))
+        assertTrue(formatted.contains("Source 1"))
+        assertTrue(formatted.contains("Source 2"))
+        assertTrue(formatted.contains("Source 3"))
+        assertTrue(!formatted.contains("Source 4"))
+        assertTrue(!formatted.contains("Source 5"))
+    }
+
     @Test fun sourcePostedDateIsShownWhenNoUpdatedDateWasFound() {
         val response = JSONObject().put("results", JSONArray().put(
             JSONObject().put("title", "Telephone history")
