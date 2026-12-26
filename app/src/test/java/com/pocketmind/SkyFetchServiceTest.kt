@@ -72,6 +72,18 @@ class SkyFetchServiceTest {
         assertTrue(answer.contains("1876"))
     }
 
+    @Test fun prefersSentencesCoveringMoreQueryTermsOverRepeatedSingleTerms() {
+        val service = SkyFetchService(hostAllowed = { true }, resolveHost = { emptyList() })
+        val answer = service.extractAnswer(
+            "invented telephone",
+            listOf("History" to
+                "The telephone telephone telephone transformed communication around the world for many people. " +
+                "Alexander Graham Bell invented the telephone and patented an early practical design.")
+        )
+        assertTrue(answer.indexOf("Alexander Graham Bell") >= 0)
+        assertTrue(answer.indexOf("Alexander Graham Bell") < answer.indexOf("The telephone telephone"))
+    }
+
     @Test fun returnsNoExtractiveAnswerWhenThereAreNoQueryTerms() {
         val service = SkyFetchService(hostAllowed = { true }, resolveHost = { emptyList() })
         assertTrue(service.extractAnswer("the and or", listOf("Page" to "A sufficiently long sentence with several words in it, which should not be selected.")).isEmpty())
