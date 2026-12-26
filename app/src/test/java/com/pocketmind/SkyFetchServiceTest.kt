@@ -3,6 +3,7 @@ package com.pocketmind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import okhttp3.HttpUrl.Companion.toHttpUrl
 
 class SkyFetchServiceTest {
     @Test fun parsesGoogleStyleRedirectLinksFromPublicHtml() {
