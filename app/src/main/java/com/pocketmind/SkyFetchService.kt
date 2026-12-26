@@ -56,7 +56,7 @@ class SkyFetchService(
         val providerStatus = JSONArray().apply {
             providerAttempts.forEach { (name, result) ->
                 put(JSONObject().put("provider", name)
-                    .put("status", if (result.isSuccess && result.getOrNull()?.length() ?: 0 > 0) "results"
+                    .put("status", if (result.isSuccess && (result.getOrNull()?.length() ?: 0) > 0) "results"
                         else if (result.isSuccess) "empty" else "failed"))
             }
         }
