@@ -199,7 +199,7 @@ class SkyFetchService(
                     .put("snippet", item.optString("snippet").take(600))
                 item.optString("publishedDate").takeIf { it.isNotBlank() }?.let { mergedItem.put("publishedDate", it) }
                 merged.put(mergedItem)
-                if (merged.length() >= 5) return merged
+                if (merged.length() >= 3) return merged
             }
         }
         return merged
