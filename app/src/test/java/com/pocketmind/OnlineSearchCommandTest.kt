@@ -57,6 +57,29 @@ class OnlineSearchCommandTest {
         assertTrue(!formatted.contains("Source 5"))
     }
 
+    @Test fun structuredMessagePreservesSourceLinksDetailsAndDatesForExpandablePanel() {
+        val response = JSONObject()
+            .put("answer", "Bell is associated with the telephone.")
+            .put("results", JSONArray().put(
+                JSONObject()
+                    .put("title", "Telephone history")
+                    .put("url", "https://example.org/telephone")
+                    .put("snippet", "A short source summary.")
+                    .put("sourceDate", "12 Mar 2025")
+                    .put("sourceDateType", "Posted")
+            ))
+        val payload = OnlineSearchCommand.formatStructuredMessage("telephone", response)
+        assertTrue(payload.startsWith("PM_SKYFETCH_V1:"))
+        val data = JSONObject(payload.removePrefix("PM_SKYFETCH_V1:"))
+        assertEquals("Bell is associated with the telephone.", data.getString("answer"))
+        val source = data.getJSONArray("sources").getJSONObject(0)
+        assertEquals("Telephone history", source.getString("title"))
+        assertEquals("https://example.org/telephone", source.getString("url"))
+        assertEquals("A short source summary.", source.getString("snippet"))
+        assertEquals("12 Mar 2025", source.getString("date"))
+        assertEquals("Posted", source.getString("dateType"))
+    }
+
     @Test fun sourcePostedDateIsShownWhenNoUpdatedDateWasFound() {
         val response = JSONObject().put("results", JSONArray().put(
             JSONObject().put("title", "Telephone history")
