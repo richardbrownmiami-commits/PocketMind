@@ -121,11 +121,13 @@ private fun SkyFetchAnswerCard(payload: String) {
                         val snippet = source.optString("snippet")
                         val date = source.optString("date")
                         val dateType = source.optString("dateType")
+                        val website = if (url.startsWith("https://")) Uri.parse(url).host.orEmpty() else ""
                         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text("${index + 1}. $title", style = MaterialTheme.typography.titleSmall)
+                            if (website.isNotBlank()) Text("Website: $website", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             if (snippet.isNotBlank()) Text(snippet, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(
-                                if (date.isNotBlank()) "$dateType: $date" else "Publication/update date: Not provided by the source",
+                                if (date.isNotBlank()) "${dateType.ifBlank { "Published" }}: $date" else "Publication date unavailable",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
