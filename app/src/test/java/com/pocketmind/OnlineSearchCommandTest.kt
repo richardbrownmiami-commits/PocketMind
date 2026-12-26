@@ -77,7 +77,7 @@ class OnlineSearchCommandTest {
         assertEquals("https://example.org/telephone", source.getString("url"))
         assertEquals("A short source summary.", source.getString("snippet"))
         assertEquals("12 Mar 2025", source.getString("date"))
-        assertEquals("Posted", source.getString("dateType"))
+        assertEquals("Published", source.getString("dateType"))
     }
 
     @Test fun sourcePostedDateIsShownWhenNoUpdatedDateWasFound() {
