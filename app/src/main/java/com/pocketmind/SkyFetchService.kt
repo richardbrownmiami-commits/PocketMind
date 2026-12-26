@@ -138,11 +138,11 @@ class SkyFetchService(
         blockedHosts: Set<String>
     ): JSONArray {
         val rows = JSONArray()
-        val anchorPattern = Regex("""(?is)<a\\b([^>]*)>(.*?)</a>""")
+        val anchorPattern = Regex("""(?is)<a\b([^>]*)>(.*?)</a>""")
         for (match in anchorPattern.findAll(html)) {
             if (rows.length() >= 8) break
             val attrs = match.groupValues[1]
-            val href = Regex("""(?is)\\bhref\\s*=\\s*["']([^"']+)["']""")
+            val href = Regex("""(?is)\bhref\s*=\s*["']([^"']+)["']""")
                 .find(attrs)?.groupValues?.get(1) ?: continue
             val resolved = baseUrl.resolve(href) ?: continue
             val target = resolved.queryParameter("q")
