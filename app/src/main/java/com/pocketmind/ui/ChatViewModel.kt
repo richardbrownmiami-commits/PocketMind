@@ -237,7 +237,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                         _status.value = "Searching the public web…"
                         try {
                             val results = onlineSearchService.research(onlineSearchRequest.query)
-                            saveChatMessage("assistant", OnlineSearchCommand.formatResults(onlineSearchRequest.query, results))
+                            saveChatMessage("assistant", OnlineSearchCommand.formatStructuredMessage(onlineSearchRequest.query, results))
                             _status.value = "Online research completed (SkyFetch)"
                             _error.value = false
                         } catch (e: Exception) {
