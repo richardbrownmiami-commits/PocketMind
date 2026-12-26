@@ -25,7 +25,7 @@ object OnlineSearchCommand {
             output.append("I found relevant pages, but couldn't extract a reliable answer. Here are the sources:\n\n")
         }
         output.append("Sources:\n")
-        for (index in 0 until minOf(results.length(), 5)) {
+        for (index in 0 until minOf(results.length(), 3)) {
             val item = results.optJSONObject(index) ?: continue
             val title = item.optString("title").ifBlank { "Untitled result" }.take(180)
             val url = item.optString("url").take(2048)
