@@ -52,7 +52,7 @@ class SkyFetchService(
             ).map { it.await() }
         }
         val providerResults = providerAttempts.map { it.second.getOrDefault(JSONArray()) }
-        val merged = mergeResults(providerResults)
+        val merged = mergeResults(providerResults, q)
         val providerStatus = JSONArray().apply {
             providerAttempts.forEach { (name, result) ->
                 put(JSONObject().put("provider", name)
@@ -185,24 +185,58 @@ class SkyFetchService(
             .replace("&quot;", "\"").replace("&#39;", "'").trim()
     }
 
-    private fun mergeResults(sources: List<JSONArray>): JSONArray {
-        val merged = JSONArray()
+    internal fun mergeResults(sources: List<JSONArray>, query: String): JSONArray {
+        val candidates = mutableListOf<Pair<Int, JSONObject>>()
         val seen = mutableSetOf<String>()
+        var sourceOrder = 0
         sources.forEach { source ->
             for (i in 0 until source.length()) {
                 val item = source.optJSONObject(i) ?: continue
                 val url = safeHttpsUrl(item.optString("url")) ?: continue
-                if (!seen.add(url.toString())) continue
+                val canonicalUrl = canonicalizeResultUrl(url)
+                if (!seen.add(canonicalUrl.toString())) continue
                 val mergedItem = JSONObject()
-                    .put("title", item.optString("title").take(180))
-                    .put("url", url.toString())
-                    .put("snippet", item.optString("snippet").take(600))
+                    .put("title", decodeHtmlEntities(item.optString("title")).take(180))
+                    .put("url", canonicalUrl.toString())
+                    .put("snippet", decodeHtmlEntities(item.optString("snippet")).take(600))
                 item.optString("publishedDate").takeIf { it.isNotBlank() }?.let { mergedItem.put("publishedDate", it) }
-                merged.put(mergedItem)
-                if (merged.length() >= 3) return merged
+                candidates += sourceOrder++ to mergedItem
             }
         }
-        return merged
+        val ranked = candidates.sortedWith(
+            compareByDescending<Pair<Int, JSONObject>> { relevanceScore(query, it.second) }
+                .thenBy { it.first }
+        )
+        return JSONArray().apply {
+            ranked.take(3).forEach { put(it.second) }
+        }
+    }
+
+    private fun canonicalizeResultUrl(url: HttpUrl): HttpUrl {
+        val builder = url.newBuilder().fragment(null)
+        url.queryParameterNames
+            .filter { name ->
+                val key = name.lowercase()
+                key.startsWith("utm_") || key in setOf("fbclid", "gclid", "dclid", "mc_cid", "mc_eid", "ref", "ref_src")
+            }
+            .forEach { builder.removeAllQueryParameters(it) }
+        return builder.build()
+    }
+
+    private fun relevanceScore(query: String, item: JSONObject): Int {
+        val terms = Regex("[a-z0-9]{2,}", RegexOption.IGNORE_CASE).findAll(query.lowercase())
+            .map { it.value }
+            .filterNot { it in setOf("the", "a", "an", "is", "are", "was", "were", "who", "what", "where",
+                "when", "why", "how", "for", "of", "to", "in", "on", "at", "and", "or", "with", "from",
+                "about", "latest", "please") }
+            .toSet()
+        if (terms.isEmpty()) return 0
+        val titleWords = Regex("[a-z0-9]{2,}").findAll(item.optString("title").lowercase()).map { it.value }.toList()
+        val snippetWords = Regex("[a-z0-9]{2,}").findAll(item.optString("snippet").lowercase()).map { it.value }.toList()
+        return terms.sumOf { term ->
+            titleWords.count { it == term } * 5 + titleWords.count { it.startsWith(term) } * 2 +
+                snippetWords.count { it == term } * 2 + snippetWords.count { it.startsWith(term) }
+        }
     }
 
     private fun fetchReadablePage(rawUrl: String): String {
@@ -318,12 +352,31 @@ class SkyFetchService(
             .thenByDescending { it.second }).map { it.third }.distinct().take(3).joinToString(" ")
     }
 
-    private fun cleanHtml(value: String): String = value
-        .replace(Regex("""(?is)<(script|style|noscript|svg|nav|footer|header)[^>]*>.*?</\1>"""), " ")
-        .replace(Regex("""(?i)<br\s*/?>|</(p|div|li|h[1-6]|tr|article|section)>"""), "\n")
-        .replace(Regex("""(?s)<[^>]+>"""), " ")
-        .replace("&nbsp;", " ").replace("&#160;", " ").replace("&amp;", "&")
-        .replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "'").replace("&#39;", "'")
-        .replace(Regex("""[\t\x0B\f\r ]+"""), " ")
-        .replace(Regex(""" *\n *"""), "\n").trim()
+    internal fun cleanHtml(value: String): String = decodeHtmlEntities(
+        value
+            .replace(Regex("""(?is)<(script|style|noscript|svg|nav|footer|header)[^>]*>.*?</\\1>"""), " ")
+            .replace(Regex("""(?i)<br\\s*/?>|</(p|div|li|h[1-6]|tr|article|section)>"""), "\\n")
+            .replace(Regex("""(?s)<[^>]+>"""), " ")
+    )
+        .replace(Regex("""[\\t\\x0B\\f\\r ]+"""), " ")
+        .replace(Regex(""" *\\n *"""), "\\n").trim()
+
+    private fun decodeHtmlEntities(value: String): String {
+        val named = mapOf(
+            "amp" to "&", "lt" to "<", "gt" to ">", "quot" to "\\"", "apos" to "'",
+            "nbsp" to " ", "copy" to "©", "reg" to "®", "ndash" to "–", "mdash" to "—",
+            "hellip" to "…", "rsquo" to "’", "lsquo" to "‘", "rdquo" to "”", "ldquo" to "“",
+            "bull" to "•", "middot" to "·"
+        )
+        return Regex("""&(#x[0-9a-fA-F]+|#[0-9]+|[A-Za-z][A-Za-z0-9]+);""").replace(value) { match ->
+            val entity = match.groupValues[1]
+            when {
+                entity.startsWith("#x", true) -> entity.substring(2).toIntOrNull(16)
+                    ?.let { runCatching { String(Character.toChars(it)) }.getOrNull() } ?: match.value
+                entity.startsWith("#") -> entity.substring(1).toIntOrNull()
+                    ?.let { runCatching { String(Character.toChars(it)) }.getOrNull() } ?: match.value
+                else -> named[entity] ?: match.value
+            }
+        }
+    }
 }
