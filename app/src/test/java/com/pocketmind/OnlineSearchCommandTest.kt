@@ -41,6 +41,45 @@ class OnlineSearchCommandTest {
         assertTrue(formatted.contains("https://example.org/telephone"))
     }
 
+    @Test fun displaysAtMostThreeSourcesByDefault() {
+        val results = JSONArray()
+        for (index in 1..5) {
+            results.put(JSONObject()
+                .put("title", "Source $index")
+                .put("url", "https://example.org/$index"))
+        }
+        val formatted = OnlineSearchCommand.formatResults("test query",
+            JSONObject().put("results", results))
+        assertTrue(formatted.contains("Source 1"))
+        assertTrue(formatted.contains("Source 2"))
+        assertTrue(formatted.contains("Source 3"))
+        assertTrue(!formatted.contains("Source 4"))
+        assertTrue(!formatted.contains("Source 5"))
+    }
+
+    @Test fun structuredMessagePreservesSourceLinksDetailsAndDatesForExpandablePanel() {
+        val response = JSONObject()
+            .put("answer", "Bell is associated with the telephone.")
+            .put("results", JSONArray().put(
+                JSONObject()
+                    .put("title", "Telephone history")
+                    .put("url", "https://example.org/telephone")
+                    .put("snippet", "A short source summary.")
+                    .put("sourceDate", "12 Mar 2025")
+                    .put("sourceDateType", "Posted")
+            ))
+        val payload = OnlineSearchCommand.formatStructuredMessage("telephone", response)
+        assertTrue(payload.startsWith("PM_SKYFETCH_V1:"))
+        val data = JSONObject(payload.removePrefix("PM_SKYFETCH_V1:"))
+        assertEquals("Bell is associated with the telephone.", data.getString("answer"))
+        val source = data.getJSONArray("sources").getJSONObject(0)
+        assertEquals("Telephone history", source.getString("title"))
+        assertEquals("https://example.org/telephone", source.getString("url"))
+        assertEquals("A short source summary.", source.getString("snippet"))
+        assertEquals("12 Mar 2025", source.getString("date"))
+        assertEquals("Published", source.getString("dateType"))
+    }
+
     @Test fun sourcePostedDateIsShownWhenNoUpdatedDateWasFound() {
         val response = JSONObject().put("results", JSONArray().put(
             JSONObject().put("title", "Telephone history")

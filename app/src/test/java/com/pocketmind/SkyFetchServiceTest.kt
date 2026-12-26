@@ -30,6 +30,36 @@ class SkyFetchServiceTest {
         assertEquals("https://example.org/page", rows.getJSONObject(0).getString("url"))
     }
 
+    @Test fun decodesNamedAndNumericHtmlEntitiesInExtractedText() {
+        val service = SkyFetchService(hostAllowed = { true }, resolveHost = { emptyList() })
+        assertEquals("It's a useful guide — updated © 2026",
+            service.cleanHtml("It&#x27;s a useful guide &mdash; updated &copy; 2026"))
+        assertEquals("A & B < C", service.cleanHtml("A &amp; B &lt; C"))
+    }
+
+    @Test fun ranksQueryRelevantSourcesBeforeApplyingThreeSourceLimit() {
+        val service = SkyFetchService(hostAllowed = { true }, resolveHost = { emptyList() })
+        val unrelated = JSONArray().put(JSONObject()
+            .put("title", "General homepage").put("url", "https://example.org/home").put("snippet", "Welcome"))
+        val relevant = JSONArray().put(JSONObject()
+            .put("title", "Android 11 permissions guide").put("url", "https://developer.android.com/guide")
+            .put("snippet", "Android permissions overview"))
+        val results = service.mergeResults(listOf(unrelated, relevant), "Android 11 permissions")
+        assertEquals(2, results.length())
+        assertEquals("Android 11 permissions guide", results.getJSONObject(0).getString("title"))
+    }
+
+    @Test fun removesTrackingParametersWhenDeduplicatingSources() {
+        val service = SkyFetchService(hostAllowed = { true }, resolveHost = { emptyList() })
+        val first = JSONArray().put(JSONObject().put("title", "Article")
+            .put("url", "https://example.org/story?utm_source=one"))
+        val second = JSONArray().put(JSONObject().put("title", "Same article")
+            .put("url", "https://example.org/story?utm_source=two"))
+        val results = service.mergeResults(listOf(first, second), "story")
+        assertEquals(1, results.length())
+        assertEquals("https://example.org/story", results.getJSONObject(0).getString("url"))
+    }
+
     @Test fun extractsQueryRelevantPassagesFromFetchedPageText() {
         val service = SkyFetchService(hostAllowed = { true }, resolveHost = { emptyList() })
         val answer = service.extractAnswer(
@@ -40,6 +70,18 @@ class SkyFetchServiceTest {
         )
         assertTrue(answer.contains("Alexander Graham Bell"))
         assertTrue(answer.contains("1876"))
+    }
+
+    @Test fun prefersSentencesCoveringMoreQueryTermsOverRepeatedSingleTerms() {
+        val service = SkyFetchService(hostAllowed = { true }, resolveHost = { emptyList() })
+        val answer = service.extractAnswer(
+            "invented telephone",
+            listOf("History" to
+                "The telephone telephone telephone transformed communication around the world for many people. " +
+                "Alexander Graham Bell invented the telephone and patented an early practical design.")
+        )
+        assertTrue(answer.indexOf("Alexander Graham Bell") >= 0)
+        assertTrue(answer.indexOf("Alexander Graham Bell") < answer.indexOf("The telephone telephone"))
     }
 
     @Test fun returnsNoExtractiveAnswerWhenThereAreNoQueryTerms() {

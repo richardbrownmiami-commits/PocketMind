@@ -89,6 +89,67 @@ import com.pocketmind.data.SummaryPeriod
 import com.pocketmind.taskEmojiFor
 
 
+
+@Composable
+private fun SkyFetchAnswerCard(payload: String) {
+    val data = remember(payload) { runCatching { JSONObject(payload) }.getOrNull() }
+    if (data == null) { Text("Online answer could not be displayed."); return }
+    val context = LocalContext.current
+    var sourcesExpanded by remember(payload) { mutableStateOf(false) }
+    val sources = data.optJSONArray("sources") ?: org.json.JSONArray()
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+        Text(data.optString("answer"), style = MaterialTheme.typography.bodyMedium)
+        if (sources.length() > 0) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                Text("Sources (${sources.length()})", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                IconButton(
+                    onClick = { sourcesExpanded = !sourcesExpanded },
+                    modifier = Modifier.size(36.dp).semantics { contentDescription = if (sourcesExpanded) "Hide sources" else "Show sources and publication dates" }
+                ) { Text("ℹ️", style = MaterialTheme.typography.titleMedium) }
+            }
+            AnimatedVisibility(visible = sourcesExpanded, enter = fadeIn(), exit = fadeOut()) {
+                Column(
+                    Modifier.fillMaxWidth().animateContentSize()
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+                        .padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    for (index in 0 until sources.length()) {
+                        val source = sources.optJSONObject(index) ?: continue
+                        val title = source.optString("title").ifBlank { "Source ${index + 1}" }
+                        val url = source.optString("url")
+                        val snippet = source.optString("snippet")
+                        val date = source.optString("date")
+                        val dateType = source.optString("dateType")
+                        val website = if (url.startsWith("https://")) Uri.parse(url).host.orEmpty() else ""
+                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text("${index + 1}. $title", style = MaterialTheme.typography.titleSmall)
+                            if (website.isNotBlank()) Text("Website: $website", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (snippet.isNotBlank()) Text(snippet, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(
+                                if (date.isNotBlank()) "${dateType.ifBlank { "Published" }}: $date" else "Publication date unavailable",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            if (url.startsWith("https://")) {
+                                Text(
+                                    url,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.clickable {
+                                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+                                    }
+                                )
+                            }
+                        }
+                        if (index < sources.length() - 1) androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun ScheduledActionCard(payload: String) {
     val data = remember(payload) { runCatching { JSONObject(payload) }.getOrNull() }
@@ -386,7 +447,9 @@ fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}, onOpenD
                                         Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                                         verticalArrangement = Arrangement.spacedBy(2.dp)
                                     ) {
-                                        if (!isUser && message.content.startsWith("PM_SCHEDULE_V1:")) {
+                                        if (!isUser && message.content.startsWith("PM_SKYFETCH_V1:")) {
+                                            SkyFetchAnswerCard(message.content.removePrefix("PM_SKYFETCH_V1:"))
+                                        } else if (!isUser && message.content.startsWith("PM_SCHEDULE_V1:")) {
                                             ScheduledActionCard(message.content.removePrefix("PM_SCHEDULE_V1:"))
                                         } else if (!isUser && message.content.startsWith("PM_EVENT_V1:")) {
                                             StructuredEventMessage(message.content.removePrefix("PM_EVENT_V1:"))
