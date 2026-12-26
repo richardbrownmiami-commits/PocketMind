@@ -335,16 +335,21 @@ class SkyFetchService(
             .map { it.value }.filterNot { it in stopWords }.toSet()
         if (terms.isEmpty()) return ""
         val candidates = mutableListOf<Triple<Int, Int, String>>()
-        pages.forEachIndexed { pageIndex, (_, content) ->
+        pages.forEachIndexed { pageIndex, (title, content) ->
+            val titleWords = Regex("[a-z0-9]{3,}", RegexOption.IGNORE_CASE)
+                .findAll(title.lowercase()).map { it.value }.toSet()
             val sentences = Regex("""(?<=[.!?])\s+|\n+""").split(content)
             sentences.forEach { sentence ->
                 val clean = sentence.replace(Regex("""\s+"""), " ").trim()
                 if (clean.length !in 45..420) return@forEach
                 val words = Regex("[a-z0-9]{3,}", RegexOption.IGNORE_CASE)
                     .findAll(clean.lowercase()).map { it.value }.toList()
-                val score = terms.sumOf { term ->
+                val matchedTerms = terms.count { term -> words.any { it == term || it.startsWith(term) } }
+                val sentenceScore = terms.sumOf { term ->
                     words.count { it == term } * 4 + words.count { it.startsWith(term) }
                 }
+                val titleBoost = terms.count { term -> titleWords.any { it == term || it.startsWith(term) } } * 2
+                val score = sentenceScore + matchedTerms * 3 + titleBoost
                 if (score > 0) candidates += Triple(score, -pageIndex, clean)
             }
         }
