@@ -1,6 +1,12 @@
 package com.pocketmind.ui
 
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Alignment
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
@@ -60,4 +66,24 @@ fun PocketMindTheme(content: @Composable () -> Unit) {
         shapes = PocketMindShapes,
         content = content
     )
+}
+
+
+/**
+ * Keeps PocketMind screens usable on compact phones while preventing content
+ * from stretching excessively on tablets and wide landscape displays.
+ */
+@Composable
+fun AdaptiveContentFrame(content: @Composable () -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val contentWidth = maxWidth.coerceAtMost(840.dp)
+        Box(
+            modifier = Modifier
+                .width(contentWidth)
+                .fillMaxHeight()
+                .align(Alignment.TopCenter)
+        ) {
+            content()
+        }
+    }
 }
