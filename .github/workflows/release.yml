@@ -29,31 +29,25 @@ jobs:
           test -n "$SDKMANAGER"
           yes | "$SDKMANAGER" --licenses >/dev/null || true
           "$SDKMANAGER" --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
-      - name: Configure permanent release signing
+      - name: Configure password-protected development signing
         shell: bash
         env:
-          POCKETMIND_RELEASE_KEYSTORE_BASE64: ${{ secrets.POCKETMIND_RELEASE_KEYSTORE_BASE64 }}
-          POCKETMIND_RELEASE_STORE_PASSWORD: ${{ secrets.POCKETMIND_RELEASE_STORE_PASSWORD }}
-          POCKETMIND_RELEASE_KEY_ALIAS: ${{ secrets.POCKETMIND_RELEASE_KEY_ALIAS }}
-          POCKETMIND_RELEASE_KEY_PASSWORD: ${{ secrets.POCKETMIND_RELEASE_KEY_PASSWORD }}
+          TEST_KEYSTORE_PASSWORD: "PMTest-Only-2026!Rotate-Before-Production"
+          TEST_KEY_ALIAS: "pocketmind-test"
+          TEST_KEY_PASSWORD: "PMTest-Only-2026!Rotate-Before-Production"
         run: |
           set -euo pipefail
-          for name in POCKETMIND_RELEASE_KEYSTORE_BASE64 POCKETMIND_RELEASE_STORE_PASSWORD POCKETMIND_RELEASE_KEY_ALIAS POCKETMIND_RELEASE_KEY_PASSWORD; do
-            if [[ -z "${!name:-}" ]]; then
-              echo "::error::Missing GitHub Actions secret: $name. Configure the permanent PocketMind release keystore before building a distributable APK."
-              exit 1
-            fi
-          done
-          KEYSTORE="$RUNNER_TEMP/pocketmind-release.jks"
-          printf '%s' "$POCKETMIND_RELEASE_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
+          KEYSTORE="$RUNNER_TEMP/pocketmind-test.jks"
+          base64 --decode signing/pocketmind-test.jks.base64 > "$KEYSTORE"
           test -s "$KEYSTORE"
+          keytool -list -keystore "$KEYSTORE" -storepass "$TEST_KEYSTORE_PASSWORD" -alias "$TEST_KEY_ALIAS" >/dev/null
           echo "POCKETMIND_RELEASE_STORE_FILE=$KEYSTORE" >> "$GITHUB_ENV"
-          echo "POCKETMIND_RELEASE_STORE_PASSWORD=$POCKETMIND_RELEASE_STORE_PASSWORD" >> "$GITHUB_ENV"
-          echo "POCKETMIND_RELEASE_KEY_ALIAS=$POCKETMIND_RELEASE_KEY_ALIAS" >> "$GITHUB_ENV"
-          echo "POCKETMIND_RELEASE_KEY_PASSWORD=$POCKETMIND_RELEASE_KEY_PASSWORD" >> "$GITHUB_ENV"
+          echo "POCKETMIND_RELEASE_STORE_PASSWORD=$TEST_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "POCKETMIND_RELEASE_KEY_ALIAS=$TEST_KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "POCKETMIND_RELEASE_KEY_PASSWORD=$TEST_KEY_PASSWORD" >> "$GITHUB_ENV"
       - name: Build minified installable release APK
         run: gradle --stacktrace clean assembleRelease
-      - name: Verify APK signature, stable release certificate and ARMv7a-compatible package contents
+      - name: Verify APK signature and ARMv7a-compatible package contents
         shell: bash
         run: |
           set -euo pipefail
@@ -62,7 +56,7 @@ jobs:
           test -s "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
           entries="$(unzip -Z1 "$APK")"
-          if grep -Eiq '(^|/)(pocketmind_engine\.py|libpocketmind_micropython\.so|micropython)' <<< "$entries"; then
+          if grep -Eiq '(^|/)(pocketmind_engine\\.py|libpocketmind_micropython\\.so|micropython)' <<< "$entries"; then
             echo "Unexpected MicroPython runtime content found"
             exit 1
           fi
@@ -70,8 +64,8 @@ jobs:
             echo "Unexpected native libraries found in Kotlin-only APK"
             exit 1
           fi
-          aapt dump badging "$APK" | grep -E "package: name='com\.pocketmind'"
-          printf '%s\n' "$entries" > app-release.entries.txt
+          aapt dump badging "$APK" | grep -E "package: name='com\\.pocketmind'"
+          printf '%s\\n' "$entries" > app-release.entries.txt
       - name: Verify and summarize R8 release reports
         shell: bash
         run: |

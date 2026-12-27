@@ -3,7 +3,7 @@ val releaseStoreFile = System.getenv("POCKETMIND_RELEASE_STORE_FILE")
 val releaseStorePassword = System.getenv("POCKETMIND_RELEASE_STORE_PASSWORD")
 val releaseKeyAlias = System.getenv("POCKETMIND_RELEASE_KEY_ALIAS")
 val releaseKeyPassword = System.getenv("POCKETMIND_RELEASE_KEY_PASSWORD")
-val hasPermanentReleaseSigning = listOf(releaseStoreFile, releaseStorePassword, releaseKeyAlias, releaseKeyPassword)
+val hasReleaseSigning = listOf(releaseStoreFile, releaseStorePassword, releaseKeyAlias, releaseKeyPassword)
     .all { !it.isNullOrBlank() && it != "null" }
 
 android {
@@ -18,10 +18,10 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = true
-            // GitHub release builds use a permanent keystore supplied through Actions Secrets.
-            // Debug signing remains available only for local builds without release credentials.
-            signingConfig = if (hasPermanentReleaseSigning) {
-                signingConfigs.create("pocketmindRelease") {
+            // CI supplies the password-protected, development-only test keystore.
+            // Local builds without signing environment variables use the standard debug key.
+            signingConfig = if (hasReleaseSigning) {
+                signingConfigs.create("pocketmindTest") {
                     storeFile = file(releaseStoreFile!!)
                     storePassword = releaseStorePassword
                     keyAlias = releaseKeyAlias
@@ -51,7 +51,6 @@ dependencies {
     ksp(libs.room.compiler)
     testImplementation(platform(libs.compose.bom))
     testImplementation(libs.junit)
-    // Use a real org.json implementation in local JVM tests instead of Android stub methods.
     testImplementation("org.json:json:20240303")
     testImplementation(libs.robolectric)
     testImplementation(libs.room.testing)
@@ -69,9 +68,6 @@ dependencies {
     debugImplementation(platform(libs.compose.bom))
     debugImplementation(libs.compose.ui.test.manifest)
 }
-
-// Robolectric fetches Android framework jars at test time; use Maven Central canonical host to avoid repo1 rate limits.
 tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
     systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
 }
-
