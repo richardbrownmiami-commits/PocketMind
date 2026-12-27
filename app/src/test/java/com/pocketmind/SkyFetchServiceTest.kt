@@ -30,6 +30,22 @@ class SkyFetchServiceTest {
         assertEquals("https://example.org/page", rows.getJSONObject(0).getString("url"))
     }
 
+    @Test fun extractsArticleBodyWithoutNavigationOrHomepageBoilerplate() {
+        val service = SkyFetchService(hostAllowed = { true }, resolveHost = { emptyList() })
+        val article = "This is the actual report about a major event. ".repeat(8)
+        val html = "<html><body><nav>Top stories and navigation links</nav><article><h1>Report</h1><p>$article</p></article><footer>Subscribe and follow us</footer></body></html>"
+        val extracted = service.extractArticleText(html)
+        assertTrue(extracted.contains("actual report"))
+        assertTrue(!extracted.contains("Top stories"))
+        assertTrue(!extracted.contains("Subscribe"))
+    }
+
+    @Test fun refusesToTreatGenericHomepageTextAsArticleContent() {
+        val service = SkyFetchService(hostAllowed = { true }, resolveHost = { emptyList() })
+        val html = "<html><body><nav>News Politics Sports</nav><main>Latest headlines today around the world. ".repeat(10) + "</main></body></html>"
+        assertTrue(service.extractArticleText(html).isEmpty())
+    }
+
     @Test fun extractsQueryRelevantPassagesFromFetchedPageText() {
         val service = SkyFetchService(hostAllowed = { true }, resolveHost = { emptyList() })
         val answer = service.extractAnswer(

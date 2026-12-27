@@ -65,7 +65,7 @@ class SkyFetchService(
         }
 
         val pages = coroutineScope {
-            (0 until minOf(merged.length(), 3)).mapNotNull { index ->
+            (0 until minOf(merged.length(), 5)).mapNotNull { index ->
                 val item = merged.optJSONObject(index) ?: return@mapNotNull null
                 async {
                     val url = item.optString("url")
@@ -78,11 +78,12 @@ class SkyFetchService(
                         item.put("sourceDate", displayDate)
                         item.put("sourceDateType", if (modified != null) "Updated" else "Posted")
                     }
-                    item.optString("title") to page.ifBlank { item.optString("snippet") }
+                    item.optString("title") to page
                 }
             }.map { it.await() }
         }
-        val answer = extractAnswer(q, pages)
+        val readablePages = pages.filter { it.second.isNotBlank() }
+        val answer = extractAnswer(q, readablePages).ifBlank { "I found search results, but the publishers did not provide readable article text to PocketMind. Open a source below to read the original page." }
         JSONObject()
             .put("provider", "skyfetch")
             .put("query", q)
@@ -193,9 +194,11 @@ class SkyFetchService(
                 val item = source.optJSONObject(i) ?: continue
                 val url = safeHttpsUrl(item.optString("url")) ?: continue
                 if (!seen.add(url.toString())) continue
+                if (url.encodedPath == "/") continue
                 val mergedItem = JSONObject()
                     .put("title", item.optString("title").take(180))
                     .put("url", url.toString())
+                    .put("publisher", url.host.removePrefix("www."))
                     .put("snippet", item.optString("snippet").take(600))
                 item.optString("publishedDate").takeIf { it.isNotBlank() }?.let { mergedItem.put("publishedDate", it) }
                 merged.put(mergedItem)
@@ -247,7 +250,7 @@ class SkyFetchService(
                     val dates = SourceDateExtractor.fromHtml(rawHtml)
                     if (dates.published != null || dates.updated != null) pageDates[cacheKey] = dates
                 }
-                val text = cleanHtml(rawHtml).take(18000)
+                val text = if (type.contains("html")) extractArticleText(rawHtml).take(18000) else cleanHtml(rawHtml).take(18000)
                 if (text.isNotBlank()) {
                     if (pageCache.size > 40) {
                         val oldest = pageCache.entries.minByOrNull { entry -> entry.value.savedAt }?.key
@@ -318,8 +321,28 @@ class SkyFetchService(
             .thenByDescending { it.second }).map { it.third }.distinct().take(3).joinToString(" ")
     }
 
+    /** Prefer publisher-marked article content; never substitute snippets or whole-site chrome. */
+    internal fun extractArticleText(html: String): String {
+        val patterns = listOf(
+            Regex("""(?is)<article\b[^>]*>(.*?)</article>"""),
+            Regex("""(?is)<div[^>]+class="[^"]*(?:article-body|article__body|story-body|story__body|post-content|entry-content)[^"]*"[^>]*>(.*?)</div>""")
+        )
+        val article = patterns.flatMap { pattern -> pattern.findAll(html).map { cleanHtml(it.groupValues[1]) }.toList() }
+            .filter { it.length >= 180 }.maxByOrNull { it.length }.orEmpty()
+        if (article.isNotBlank()) return article
+        val isArticle = Regex("""(?is)<meta\b[^>]*(?:property|name)="(?:og:type|article:published_time|datepublished)"[^>]*content="(?:article|[^"]{8,})"""").containsMatchIn(html)
+        if (isArticle) {
+            val main = Regex("""(?is)<main\b[^>]*>(.*?)</main>""").find(html)?.groupValues?.get(1)
+                ?: Regex("""(?is)<body\b[^>]*>(.*?)</body>""").find(html)?.groupValues?.get(1)
+            val cleaned = main?.let(::cleanHtml).orEmpty()
+            if (cleaned.length >= 180) return cleaned
+        }
+        return ""
+    }
+
     private fun cleanHtml(value: String): String = value
-        .replace(Regex("""(?is)<(script|style|noscript|svg|nav|footer|header)[^>]*>.*?</\1>"""), " ")
+        .replace(Regex("""(?is)<!--.*?-->"""), " ")
+        .replace(Regex("""(?is)<(script|style|noscript|svg|nav|footer|header|aside|form|button)[^>]*>.*?</\1>"""), " ")
         .replace(Regex("""(?i)<br\s*/?>|</(p|div|li|h[1-6]|tr|article|section)>"""), "\n")
         .replace(Regex("""(?s)<[^>]+>"""), " ")
         .replace("&nbsp;", " ").replace("&#160;", " ").replace("&amp;", "&")

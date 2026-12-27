@@ -1,4 +1,11 @@
 plugins { alias(libs.plugins.android.application); alias(libs.plugins.kotlin.android); alias(libs.plugins.kotlin.compose); alias(libs.plugins.ksp) }
+val releaseStoreFile = System.getenv("POCKETMIND_RELEASE_STORE_FILE")
+val releaseStorePassword = System.getenv("POCKETMIND_RELEASE_STORE_PASSWORD")
+val releaseKeyAlias = System.getenv("POCKETMIND_RELEASE_KEY_ALIAS")
+val releaseKeyPassword = System.getenv("POCKETMIND_RELEASE_KEY_PASSWORD")
+val hasPermanentReleaseSigning = listOf(releaseStoreFile, releaseStorePassword, releaseKeyAlias, releaseKeyPassword)
+    .all { !it.isNullOrBlank() && it != "null" }
+
 android {
     namespace = "com.pocketmind"
     compileSdk = 35
@@ -11,9 +18,18 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = true
-            // Local/private distribution only: reuse Android's automatically generated
-            // debug certificate so the release APK is installable without private secrets.
-            signingConfig = signingConfigs.getByName("debug")
+            // GitHub release builds use a permanent keystore supplied through Actions Secrets.
+            // Debug signing remains available only for local builds without release credentials.
+            signingConfig = if (hasPermanentReleaseSigning) {
+                signingConfigs.create("pocketmindRelease") {
+                    storeFile = file(releaseStoreFile!!)
+                    storePassword = releaseStorePassword
+                    keyAlias = releaseKeyAlias
+                    keyPassword = releaseKeyPassword
+                }
+            } else {
+                signingConfigs.getByName("debug")
+            }
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }

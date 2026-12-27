@@ -57,6 +57,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import android.content.Context
 import android.content.Intent
 import android.speech.RecognizerIntent
@@ -145,6 +146,44 @@ private fun StructuredEventMessage(payload: String) {
                     event.optString("detail").takeIf { it.isNotBlank() }?.let {
                         SelectionContainer { Text(it, style = MaterialTheme.typography.bodyMedium) }
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun WebResearchMessage(payload: String) {
+    val data = remember(payload) { runCatching { JSONObject(payload) }.getOrNull() }
+    if (data == null) { Text("This web research response could not be displayed."); return }
+    val uriHandler = LocalUriHandler.current
+    val sources = data.optJSONArray("sources")
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+        Text("RESEARCH ANSWER", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+        SelectionContainer { Text(data.optString("answer"), style = MaterialTheme.typography.bodyMedium) }
+        Text("SOURCES", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+        for (index in 0 until (sources?.length() ?: 0)) {
+            val source = sources?.optJSONObject(index) ?: continue
+            val title = source.optString("title").ifBlank { "Open source" }
+            val url = source.optString("url")
+            val publisher = source.optString("publisher")
+            val date = source.optString("sourceDate")
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth().clickable {
+                    if (url.startsWith("https://")) runCatching { uriHandler.openUri(url) }
+                }
+            ) {
+                Column(Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("${index + 1}. $title", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                    Text(publisher, style = MaterialTheme.typography.labelMedium)
+                    if (date.isNotBlank()) Text(
+                        listOf(source.optString("sourceDateType").ifBlank { "Date" }, date).joinToString(": "),
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Text(url, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                    Text("Tap to open original article", style = MaterialTheme.typography.labelSmall)
                 }
             }
         }
@@ -382,7 +421,9 @@ fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}, onOpenD
                                         Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                                         verticalArrangement = Arrangement.spacedBy(2.dp)
                                     ) {
-                                        if (!isUser && message.content.startsWith("PM_SCHEDULE_V1:")) {
+                                        if (!isUser && message.content.startsWith(com.pocketmind.OnlineSearchCommand.MESSAGE_PREFIX)) {
+                                            WebResearchMessage(message.content.removePrefix(com.pocketmind.OnlineSearchCommand.MESSAGE_PREFIX))
+                                        } else if (!isUser && message.content.startsWith("PM_SCHEDULE_V1:")) {
                                             ScheduledActionCard(message.content.removePrefix("PM_SCHEDULE_V1:"))
                                         } else if (!isUser && message.content.startsWith("PM_EVENT_V1:")) {
                                             StructuredEventMessage(message.content.removePrefix("PM_EVENT_V1:"))

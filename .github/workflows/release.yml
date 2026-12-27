@@ -29,9 +29,31 @@ jobs:
           test -n "$SDKMANAGER"
           yes | "$SDKMANAGER" --licenses >/dev/null || true
           "$SDKMANAGER" --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+      - name: Configure permanent release signing
+        shell: bash
+        env:
+          POCKETMIND_RELEASE_KEYSTORE_BASE64: ${{ secrets.POCKETMIND_RELEASE_KEYSTORE_BASE64 }}
+          POCKETMIND_RELEASE_STORE_PASSWORD: ${{ secrets.POCKETMIND_RELEASE_STORE_PASSWORD }}
+          POCKETMIND_RELEASE_KEY_ALIAS: ${{ secrets.POCKETMIND_RELEASE_KEY_ALIAS }}
+          POCKETMIND_RELEASE_KEY_PASSWORD: ${{ secrets.POCKETMIND_RELEASE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for name in POCKETMIND_RELEASE_KEYSTORE_BASE64 POCKETMIND_RELEASE_STORE_PASSWORD POCKETMIND_RELEASE_KEY_ALIAS POCKETMIND_RELEASE_KEY_PASSWORD; do
+            if [[ -z "${!name:-}" ]]; then
+              echo "::error::Missing GitHub Actions secret: $name. Configure the permanent PocketMind release keystore before building a distributable APK."
+              exit 1
+            fi
+          done
+          KEYSTORE="$RUNNER_TEMP/pocketmind-release.jks"
+          printf '%s' "$POCKETMIND_RELEASE_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
+          test -s "$KEYSTORE"
+          echo "POCKETMIND_RELEASE_STORE_FILE=$KEYSTORE" >> "$GITHUB_ENV"
+          echo "POCKETMIND_RELEASE_STORE_PASSWORD=$POCKETMIND_RELEASE_STORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "POCKETMIND_RELEASE_KEY_ALIAS=$POCKETMIND_RELEASE_KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "POCKETMIND_RELEASE_KEY_PASSWORD=$POCKETMIND_RELEASE_KEY_PASSWORD" >> "$GITHUB_ENV"
       - name: Build minified installable release APK
         run: gradle --stacktrace clean assembleRelease
-      - name: Verify APK signature and ARMv7a-compatible package contents
+      - name: Verify APK signature, stable release certificate and ARMv7a-compatible package contents
         shell: bash
         run: |
           set -euo pipefail
