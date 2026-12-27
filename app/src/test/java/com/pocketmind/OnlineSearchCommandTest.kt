@@ -34,11 +34,15 @@ class OnlineSearchCommandTest {
                     .put("url", "https://example.org/telephone")
             ))
         val formatted = OnlineSearchCommand.formatResults("who invented the telephone", response)
-        assertTrue(formatted.contains("Alexander Graham Bell"))
-        assertTrue(formatted.indexOf("Alexander Graham Bell") < formatted.indexOf("Sources:"))
-        assertTrue(formatted.contains("Telephone history"))
-        assertTrue(formatted.contains("Updated: 20 Nov 2026"))
-        assertTrue(formatted.contains("https://example.org/telephone"))
+        assertTrue(formatted.startsWith(OnlineSearchCommand.MESSAGE_PREFIX))
+        val payload = JSONObject(formatted.removePrefix(OnlineSearchCommand.MESSAGE_PREFIX))
+        assertEquals("who invented the telephone", payload.getString("query"))
+        assertTrue(payload.getString("answer").contains("Alexander Graham Bell"))
+        val source = payload.getJSONArray("sources").getJSONObject(0)
+        assertEquals("Telephone history", source.getString("title"))
+        assertEquals("Updated", source.getString("sourceDateType"))
+        assertEquals("20 Nov 2026", source.getString("sourceDate"))
+        assertEquals("https://example.org/telephone", source.getString("url"))
     }
 
     @Test fun sourcePostedDateIsShownWhenNoUpdatedDateWasFound() {
@@ -49,6 +53,9 @@ class OnlineSearchCommandTest {
                 .put("url", "https://example.org/telephone")
         ))
         val formatted = OnlineSearchCommand.formatResults("telephone", response)
-        assertTrue(formatted.contains("Posted: 12 Mar 2025"))
+        val payload = JSONObject(formatted.removePrefix(OnlineSearchCommand.MESSAGE_PREFIX))
+        val source = payload.getJSONArray("sources").getJSONObject(0)
+        assertEquals("Posted", source.getString("sourceDateType"))
+        assertEquals("12 Mar 2025", source.getString("sourceDate"))
     }
 }
