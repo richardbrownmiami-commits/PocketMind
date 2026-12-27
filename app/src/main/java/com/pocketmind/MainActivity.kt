@@ -6,6 +6,7 @@ import androidx.core.content.ContextCompat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -23,6 +24,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -80,14 +82,29 @@ class MainActivity : ComponentActivity() {
                 // Tabs 0..4 are the main destinations; setup and management use 5 and 6.
                 var selectedTab by rememberSaveable { mutableIntStateOf(requestedTab.takeIf { it >= 0 } ?: if (hasProviderKey) 0 else 5) }
                 var inboxInitialTab by rememberSaveable { mutableIntStateOf(0) }
-                LaunchedEffect(requestedTab) {
-                    if (requestedTab >= 0) {
-                        selectedTab = requestedTab
-                        requestedTab = -1
-                    }
+                val tabHistory = remember { mutableStateListOf<Int>() }
+                fun navigateTo(tab: Int) {
+                    if (tab == selectedTab) return
+                    tabHistory.add(selectedTab)
+                    selectedTab = tab
                 }
                 val drawerState = rememberDrawerState(DrawerValue.Closed)
                 val scope = rememberCoroutineScope()
+                BackHandler(enabled = drawerState.isOpen || tabHistory.isNotEmpty() || selectedTab != 0) {
+                    scope.launch {
+                        when {
+                            drawerState.isOpen -> drawerState.close()
+                            tabHistory.isNotEmpty() -> selectedTab = tabHistory.removeAt(tabHistory.lastIndex)
+                            else -> selectedTab = 0
+                        }
+                    }
+                }
+                LaunchedEffect(requestedTab) {
+                    if (requestedTab >= 0) {
+                        navigateTo(requestedTab)
+                        requestedTab = -1
+                    }
+                }
                 val destinations = listOf("Chat", "Inbox", "Activity", "Agents", "Settings", "Setup", "Saved items", "Attention", "Tasks")
                 ModalNavigationDrawer(
                     drawerState = drawerState,
@@ -118,7 +135,7 @@ class MainActivity : ComponentActivity() {
                                         icon = { Text(destinationIcons[index], style = androidx.compose.material3.MaterialTheme.typography.titleMedium, color = if (selectedTab == index) androidx.compose.ui.graphics.Color(0xFF00F0FF) else androidx.compose.ui.graphics.Color(0xFF9EB4D0)) },
                                         selected = selectedTab == index,
                                         onClick = {
-                                            selectedTab = index
+                                            navigateTo(index)
                                             scope.launch { drawerState.close() }
                                         },
                                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 2.dp)
@@ -143,13 +160,13 @@ class MainActivity : ComponentActivity() {
                 ) { innerPadding ->
                     Box(Modifier.padding(innerPadding)) {
                         when (selectedTab) {
-                            0 -> ChatScreen(chatViewModel, onNavigate = { selectedTab = it }, onOpenDrawer = { scope.launch { drawerState.open() } })
-                            1 -> InboxScreen(inboxViewModel, onFixPermissions = { selectedTab = 5 }, initialSelectedTab = inboxInitialTab)
+                            0 -> ChatScreen(chatViewModel, onNavigate = { navigateTo(it) }, onOpenDrawer = { scope.launch { drawerState.open() } })
+                            1 -> InboxScreen(inboxViewModel, onFixPermissions = { navigateTo(5) }, initialSelectedTab = inboxInitialTab)
                             2 -> ActivityScreen()
                             3 -> AutomationCenterScreen(automationViewModel)
-                            4 -> SettingsScreen(settingsViewModel, onOpenSetup = { selectedTab = 5 }, onOpenManagement = { selectedTab = 6 })
-                            6 -> ManagementScreen(managementViewModel, onBack = { selectedTab = 4 })
-                            7 -> AttentionScreen(attentionViewModel)
+                            4 -> SettingsScreen(settingsViewModel, onOpenSetup = { navigateTo(5) }, onOpenManagement = { navigateTo(6) })
+                            6 -> ManagementScreen(managementViewModel, onBack = { navigateTo(4) })
+                            7 -> AttentionScreen(attentionViewModel, onOpenTasks = { navigateTo(8) })
                             8 -> TaskScreen(
                                 attentionViewModel,
                                 onOpenSource = { item ->
@@ -166,19 +183,19 @@ class MainActivity : ComponentActivity() {
                                             }
                                         }
                                         com.pocketmind.data.AttentionItemEntity.SOURCE_ALARM,
-                                        com.pocketmind.data.AttentionItemEntity.SOURCE_REMINDER -> selectedTab = 7
+                                        com.pocketmind.data.AttentionItemEntity.SOURCE_REMINDER -> navigateTo(7)
                                         com.pocketmind.data.AttentionItemEntity.SOURCE_SMS -> {
                                             inboxInitialTab = 1
-                                            selectedTab = 1
+                                            navigateTo(1)
                                         }
                                         com.pocketmind.data.AttentionItemEntity.SOURCE_NOTIFICATION -> {
                                             inboxInitialTab = 0
-                                            selectedTab = 1
+                                            navigateTo(1)
                                         }
                                     }
                                 }
                             )
-                            else -> SetupScreen(onContinue = { selectedTab = 0 }, refreshKey = resumeRefresh)
+                            else -> SetupScreen(onContinue = { navigateTo(0) }, refreshKey = resumeRefresh)
                         }
                     }
                 }

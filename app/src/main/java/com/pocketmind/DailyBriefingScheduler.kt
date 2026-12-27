@@ -9,6 +9,12 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import androidx.core.app.NotificationCompat
+import com.pocketmind.data.AttentionItemEntity
+import com.pocketmind.data.PocketMindDatabase
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 /**
  * Delivers the two fixed local-time Daily Briefing reminders.
@@ -46,7 +52,7 @@ object DailyBriefingScheduler {
         }
     }
 
-    internal fun show(context: Context, hour: Int) {
+    internal fun show(context: Context, hour: Int, summary: String) {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             manager.createNotificationChannel(
@@ -72,12 +78,8 @@ object DailyBriefingScheduler {
             NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(android.R.drawable.ic_menu_agenda)
                 .setContentTitle("$period Daily Briefing")
-                .setContentText("Review missed calls, approved messages, and overdue alarms or reminders.")
-                .setStyle(
-                    NotificationCompat.BigTextStyle().bigText(
-                        "Open Tasks to review your approved missed calls, approved SMS and notifications, and overdue alarms or reminders. Mark an item done only after confirmation."
-                    )
-                )
+                .setContentText(summary)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(summary))
                 .setContentIntent(contentIntent)
                 .setAutoCancel(true)
                 .setPriority(NotificationCompat.PRIORITY_DEFAULT)
@@ -90,8 +92,34 @@ class DailyBriefingReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         if (intent?.action != "com.pocketmind.action.DAILY_BRIEFING") return
         val hour = intent.getIntExtra("briefing_hour", 10)
-        DailyBriefingScheduler.show(context, hour)
         DailyBriefingScheduler.scheduleNext(context.applicationContext)
+        val pendingResult = goAsync()
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            try {
+                val now = System.currentTimeMillis()
+                val dao = PocketMindDatabase.get(context.applicationContext).dao()
+                val items = dao.dailyBriefingItems(now, now - 2L * 60L * 60L * 1000L)
+                val taskCount = dao.pendingAttentionTasks().size
+                val messageCount = items.count { it.sourceType == AttentionItemEntity.SOURCE_SMS || it.sourceType == AttentionItemEntity.SOURCE_NOTIFICATION }
+                val callCount = items.count { it.sourceType == AttentionItemEntity.SOURCE_CALL }
+                val reminderCount = items.count { it.category == AttentionItemEntity.CATEGORY_SCHEDULED_FOLLOW_UP }
+                val summary = if (messageCount + callCount + reminderCount + taskCount == 0) {
+                    "You're all caught up. No items need attention right now."
+                } else {
+                    buildList {
+                        if (taskCount > 0) add("$taskCount personal tasks")
+                        if (messageCount > 0) add("$messageCount messages")
+                        if (callCount > 0) add("$callCount calls")
+                        if (reminderCount > 0) add("$reminderCount overdue alarms or reminders")
+                    }.joinToString(" · ") + " waiting for you."
+                }
+                DailyBriefingScheduler.show(context, hour, summary)
+            } catch (_: Exception) {
+                DailyBriefingScheduler.show(context, hour, "Your briefing couldn't be loaded. Open Tasks to check your items.")
+            } finally {
+                pendingResult.finish()
+            }
+        }
     }
 }
 

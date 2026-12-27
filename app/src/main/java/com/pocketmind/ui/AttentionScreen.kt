@@ -43,64 +43,51 @@ import java.text.DateFormat
 import java.util.Date
 
 @Composable
-fun AttentionScreen(viewModel: AttentionViewModel) {
+fun AttentionScreen(viewModel: AttentionViewModel, onOpenTasks: () -> Unit = {}) {
     val items by viewModel.items.collectAsState()
     val tasks by viewModel.tasks.collectAsState()
-    val pendingTasks = tasks.filterNot { it.completed }
     val review = items.filter { it.status == AttentionItemEntity.STATUS_REVIEW }
     val approved = items.filter { it.status == AttentionItemEntity.STATUS_APPROVED }
     val completed = items.filter { it.status == AttentionItemEntity.STATUS_COMPLETED }
-    val approvedMessages = approved.filter {
-        it.sourceType == AttentionItemEntity.SOURCE_SMS ||
-            it.sourceType == AttentionItemEntity.SOURCE_NOTIFICATION
-    }
+    val approvedMessages = approved.filter { it.sourceType == AttentionItemEntity.SOURCE_SMS || it.sourceType == AttentionItemEntity.SOURCE_NOTIFICATION }
     val approvedCalls = approved.filter { it.sourceType == AttentionItemEntity.SOURCE_CALL }
-    var rescheduleItem by remember { mutableStateOf<AttentionItemEntity?>(null) }
-    var newDateTime by remember { mutableStateOf("") }
     val now = System.currentTimeMillis()
-    val dueScheduled = review.filter { it.category == AttentionItemEntity.CATEGORY_SCHEDULED_FOLLOW_UP && it.proposedDueAt != null && it.proposedDueAt <= now - 2L * 60L * 60L * 1000L && (it.followUpAt == null || it.followUpAt <= now) }
+    val dueScheduled = review.filter {
+        it.category == AttentionItemEntity.CATEGORY_SCHEDULED_FOLLOW_UP && it.proposedDueAt != null &&
+            it.proposedDueAt <= now - 2L * 60L * 60L * 1000L && (it.followUpAt == null || it.followUpAt <= now)
+    }
     val otherReview = review.filter {
         it.category != AttentionItemEntity.CATEGORY_SCHEDULED_FOLLOW_UP &&
             it.category != AttentionItemEntity.CATEGORY_CONTACT_MESSAGE
     }
-    val messageReview = otherReview.filter {
-        it.sourceType == AttentionItemEntity.SOURCE_SMS ||
-            it.sourceType == AttentionItemEntity.SOURCE_NOTIFICATION
-    }
+    val messageReview = otherReview.filter { it.sourceType == AttentionItemEntity.SOURCE_SMS || it.sourceType == AttentionItemEntity.SOURCE_NOTIFICATION }
     val callReview = otherReview.filter { it.sourceType == AttentionItemEntity.SOURCE_CALL }
     val messageCount = messageReview.size + approvedMessages.size
     val callCount = callReview.size + approvedCalls.size
-    val outstandingCount = pendingTasks.size + dueScheduled.size + messageReview.size + callReview.size + approved.size
-    val listState = rememberLazyListState()
-    val scope = rememberCoroutineScope()
+    val outstandingCount = dueScheduled.size + messageReview.size + callReview.size + approved.size
+    var expandedCard by remember { mutableStateOf<String?>(null) }
+    var rescheduleItem by remember { mutableStateOf<AttentionItemEntity?>(null) }
+    var newDateTime by remember { mutableStateOf("") }
 
-    LazyColumn(
-        state = listState,
-        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             Column(Modifier.padding(top = 18.dp, bottom = 2.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text("Attention Center", style = MaterialTheme.typography.headlineMedium)
-                Text("A clear view of tasks, overdue alarms, messages and calls.",
+                Text("Review messages, calls and overdue alarms or reminders.",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         item {
             val clear = outstandingCount == 0
             Surface(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                shape = CircleShape,
+                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), shape = CircleShape,
                 color = Color(0xFF101B2C),
                 border = androidx.compose.foundation.BorderStroke(2.dp, if (clear) Color(0xFF45D6A0) else Color(0xFF00CFE8))
             ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 25.dp),
+                Column(Modifier.fillMaxWidth().padding(vertical = 25.dp),
                     horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(3.dp)
-                ) {
-                    Text(outstandingCount.toString(), style = MaterialTheme.typography.displayLarge,
-                        color = MaterialTheme.colorScheme.onSurface)
+                    verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(outstandingCount.toString(), style = MaterialTheme.typography.displayLarge, color = MaterialTheme.colorScheme.onSurface)
                     Text(if (clear) "All clear" else "Needs attention", style = MaterialTheme.typography.titleLarge)
                     Text(if (clear) "✓ Nothing needs review" else "Items waiting for you",
                         style = MaterialTheme.typography.labelMedium,
@@ -111,96 +98,70 @@ fun AttentionScreen(viewModel: AttentionViewModel) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    AttentionMetricCard("Tasks", pendingTasks.size, "No pending tasks", "✓", Color(0xFF65D6C0),
-                        Modifier.weight(1f)) { scope.launch { listState.animateScrollToItem(3) } }
+                    AttentionMetricCard("Tasks", tasks.count { !it.completed }, "No pending tasks", "✓", Color(0xFF65D6C0),
+                        Modifier.weight(1f), actionLabel = "Open Tasks screen", onClick = onOpenTasks)
                     AttentionMetricCard("Alarms", dueScheduled.size, "No overdue reminders", "◷", Color(0xFFE7B45D),
-                        Modifier.weight(1f)) { scope.launch { listState.animateScrollToItem(4) } }
+                        Modifier.weight(1f), expanded = expandedCard == "alarms",
+                        onClick = { expandedCard = if (expandedCard == "alarms") null else "alarms" },
+                        expandedContent = {
+                            if (dueScheduled.isEmpty()) Text("No overdue alarms or reminders need confirmation.")
+                            dueScheduled.forEach { item ->
+                                AttentionCard(item, primary = "Done", onPrimary = { viewModel.complete(item) },
+                                    onSecondary = { rescheduleItem = item }, secondary = "Not done · reschedule",
+                                    onLater = { viewModel.later(item) }, onSaveNote = { viewModel.saveNote(item, it) }, scheduled = true)
+                            }
+                        })
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     AttentionMetricCard("Messages", messageCount, "No messages to review", "▤", Color(0xFF8B8CFB),
-                        Modifier.weight(1f)) { scope.launch { listState.animateScrollToItem(5) } }
+                        Modifier.weight(1f), expanded = expandedCard == "messages",
+                        onClick = { expandedCard = if (expandedCard == "messages") null else "messages" },
+                        expandedContent = {
+                            Text("SMS and notifications", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (messageReview.isNotEmpty()) {
+                                TextButton(onClick = viewModel::clearAllPendingMessageCandidates) { Text("Clear all pending review") }
+                                messageReview.forEach { item ->
+                                    AttentionCard(item,
+                                        primary = if (item.category == AttentionItemEntity.CATEGORY_CALLBACK) "I need to call back" else "Add to attention",
+                                        onPrimary = { viewModel.approve(item) }, onSecondary = { viewModel.dismiss(item) }, secondary = "Not relevant")
+                                }
+                            }
+                            approvedMessages.forEach { item ->
+                                AttentionCard(item, primary = "Mark completed", onPrimary = { viewModel.complete(item) },
+                                    onSecondary = { viewModel.dismiss(item) }, secondary = "Dismiss")
+                            }
+                            if (messageReview.isEmpty() && approvedMessages.isEmpty()) Text("No messages need review.")
+                        })
                     AttentionMetricCard("Calls", callCount, "No calls to review", "☎", Color(0xFFB17CF2),
-                        Modifier.weight(1f)) { scope.launch { listState.animateScrollToItem(6) } }
+                        Modifier.weight(1f), expanded = expandedCard == "calls",
+                        onClick = { expandedCard = if (expandedCard == "calls") null else "calls" },
+                        expandedContent = {
+                            callReview.forEach { item ->
+                                AttentionCard(item,
+                                    primary = if (item.category == AttentionItemEntity.CATEGORY_CALLBACK) "I need to call back" else "Add to attention",
+                                    onPrimary = { viewModel.approve(item) }, onSecondary = { viewModel.dismiss(item) }, secondary = "Not relevant")
+                            }
+                            approvedCalls.forEach { item ->
+                                AttentionCard(item, primary = "Mark completed", onPrimary = { viewModel.complete(item) },
+                                    onSecondary = { viewModel.dismiss(item) }, secondary = "Dismiss")
+                            }
+                            if (callReview.isEmpty() && approvedCalls.isEmpty()) Text("No calls need review.")
+                        })
                 }
-            }
-        }
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Your tasks · ${pendingTasks.size}", style = MaterialTheme.typography.titleLarge)
-                if (pendingTasks.isEmpty()) Text("No pending personal tasks.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                else pendingTasks.forEach { task ->
-                    AttentionTaskRow(task) { checked -> viewModel.setTaskCompleted(task, checked) }
-                }
-            }
-        }
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Overdue alarms & reminders · ${dueScheduled.size}", style = MaterialTheme.typography.titleLarge)
-                if (dueScheduled.isEmpty()) Text("No overdue alarms or reminders need confirmation.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                else dueScheduled.forEach { item ->
-                    AttentionCard(item, primary = "Done", onPrimary = { viewModel.complete(item) },
-                        onSecondary = { rescheduleItem = item }, secondary = "Not done · reschedule",
-                        onLater = { viewModel.later(item) }, onSaveNote = { viewModel.saveNote(item, it) }, scheduled = true)
-                }
-            }
-        }
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Messages · ${messageCount}", style = MaterialTheme.typography.titleLarge)
-                Text("SMS and notifications are collected together here.", style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (messageReview.isNotEmpty()) {
-                    TextButton(onClick = viewModel::clearAllPendingMessageCandidates) { Text("Clear All pending review") }
-                    messageReview.forEach { item ->
-                        AttentionCard(item,
-                            primary = if (item.category == AttentionItemEntity.CATEGORY_CALLBACK) "I need to call back" else "Add to attention",
-                            onPrimary = { viewModel.approve(item) },
-                            onSecondary = { viewModel.dismiss(item) },
-                            secondary = "Not relevant")
-                    }
-                } else {
-                    Text("No new SMS or notification candidates to review.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                if (approvedMessages.isNotEmpty()) {
-                    Text("Already approved", style = MaterialTheme.typography.titleMedium)
-                    approvedMessages.forEach { item ->
-                        AttentionCard(item, primary = "Mark completed", onPrimary = { viewModel.complete(item) },
-                            onSecondary = { viewModel.dismiss(item) }, secondary = "Dismiss")
-                    }
-                }
-            }
-        }
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Calls · ${callCount}", style = MaterialTheme.typography.titleLarge)
-                if (callReview.isEmpty()) Text("No call candidates to review.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                else callReview.forEach { item ->
-                    AttentionCard(item,
-                        primary = if (item.category == AttentionItemEntity.CATEGORY_CALLBACK) "I need to call back" else "Add to attention",
-                        onPrimary = { viewModel.approve(item) },
-                        onSecondary = { viewModel.dismiss(item) },
-                        secondary = "Not relevant")
-                }
-                if (approvedCalls.isNotEmpty()) {
-                    Text("Already approved", style = MaterialTheme.typography.titleMedium)
-                    approvedCalls.forEach { item ->
-                        AttentionCard(item, primary = "Mark completed", onPrimary = { viewModel.complete(item) },
-                            onSecondary = { viewModel.dismiss(item) }, secondary = "Dismiss")
-                    }
-                }
-            }
-        }
-        if (completed.isNotEmpty()) {
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Completed · ${completed.size}", style = MaterialTheme.typography.titleLarge)
-                    completed.forEach { item ->
-                        AttentionCard(item, primary = null, onPrimary = {}, onSecondary = {}, secondary = null)
-                    }
+                if (completed.isNotEmpty()) {
+                    AttentionMetricCard("Completed", completed.size, "No completed items", "✓", Color(0xFF65D6C0),
+                        Modifier.fillMaxWidth(), expanded = expandedCard == "completed",
+                        onClick = { expandedCard = if (expandedCard == "completed") null else "completed" },
+                        expandedContent = {
+                            completed.forEach { item ->
+                                AttentionCard(item, primary = null, onPrimary = {}, onSecondary = {}, secondary = null)
+                            }
+                        })
                 }
             }
         }
     }
+
     rescheduleItem?.let { item ->
         AlertDialog(
             onDismissRequest = { rescheduleItem = null },
@@ -233,32 +194,26 @@ fun AttentionScreen(viewModel: AttentionViewModel) {
 
 @Composable
 private fun AttentionMetricCard(
-    title: String,
-    count: Int,
-    emptyLabel: String,
-    icon: String,
-    accent: Color,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
+    title: String, count: Int, emptyLabel: String, icon: String, accent: Color,
+    modifier: Modifier = Modifier, expanded: Boolean = false, actionLabel: String? = null,
+    onClick: () -> Unit, expandedContent: @Composable () -> Unit = {}
 ) {
-    Card(
-        modifier = modifier.clickable(onClick = onClick),
-        shape = RoundedCornerShape(20.dp),
+    Card(modifier = modifier.clickable(onClick = onClick), shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = Color(0xE6152238)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-    ) {
-        Column(
-            Modifier.fillMaxWidth().padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(5.dp)
-        ) {
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)) {
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             Surface(shape = RoundedCornerShape(13.dp), color = accent.copy(alpha = 0.13f)) {
                 Text(icon, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                     color = accent, style = MaterialTheme.typography.titleLarge)
             }
             Text(title, style = MaterialTheme.typography.titleMedium, color = Color(0xFFF0F4FC))
             Text(count.toString(), style = MaterialTheme.typography.headlineMedium, color = Color(0xFFF0F4FC))
-            Text(if (count == 0) emptyLabel else "Open items",
+            Text(actionLabel ?: if (expanded) "Tap to collapse" else if (count == 0) emptyLabel else "Tap to expand",
                 style = MaterialTheme.typography.bodySmall, color = Color(0xFFAAB8CC))
+            if (expanded) {
+                androidx.compose.material3.HorizontalDivider(color = Color(0xFF52627A).copy(alpha = 0.45f))
+                expandedContent()
+            }
         }
     }
 }

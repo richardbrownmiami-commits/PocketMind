@@ -217,6 +217,23 @@ interface PocketMindDao {
     suspend fun notificationById(id: Long): NotificationEntity?
     @Query("SELECT * FROM attention_items WHERE status = :status ORDER BY detectedAt DESC, id DESC")
     fun observeAttentionItems(status: String = AttentionItemEntity.STATUS_REVIEW): Flow<List<AttentionItemEntity>>
+    @Query("""
+        SELECT * FROM attention_items
+        WHERE (
+            status = 'APPROVED'
+            AND sourceType IN ('CALL', 'SMS', 'NOTIFICATION')
+            AND category != 'CONTACT_MESSAGE'
+        ) OR (
+            status = 'REVIEW'
+            AND category = 'SCHEDULED_FOLLOW_UP'
+            AND proposedDueAt IS NOT NULL
+            AND proposedDueAt <= :overdueCutoff
+            AND (followUpAt IS NULL OR followUpAt <= :now)
+        )
+        ORDER BY detectedAt DESC, id DESC
+        LIMIT 200
+    """)
+    suspend fun dailyBriefingItems(now: Long, overdueCutoff: Long): List<AttentionItemEntity>
     @Query("SELECT * FROM attention_items ORDER BY detectedAt DESC, id DESC LIMIT 200")
     fun observeAllAttentionItems(): Flow<List<AttentionItemEntity>>
     @Query("UPDATE attention_items SET status = :status, userNote = :userNote, updatedAt = :updatedAt WHERE id = :id")
