@@ -155,7 +155,7 @@ fun AttentionScreen(viewModel: AttentionViewModel, onOpenTasks: () -> Unit = {},
                         })
                 }
                 if (completed.isNotEmpty()) {
-                    AttentionMetricCard("Completed", completed.size, "No completed items", "✓", Color(0xFF65D6C0),
+                    AttentionMetricCard("Completed", completed.size, "No completed items", PocketIconKind.CHECK, Color(0xFF65D6C0),
                         Modifier.fillMaxWidth(), expanded = expandedCard == "completed",
                         onClick = { expandedCard = if (expandedCard == "completed") null else "completed" },
                         expandedContent = {
