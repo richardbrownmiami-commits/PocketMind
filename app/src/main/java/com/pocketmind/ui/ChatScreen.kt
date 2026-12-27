@@ -257,9 +257,7 @@ fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}, onOpenD
                         onClick = { viewModel.setDbSessionActive(!dbSessionActive) },
                         modifier = Modifier.size(48.dp).testTag(if (dbSessionActive) "db_session_active" else "db_session_stopped")
                     ) {
-                        Text(
-                            PocketIcon(PocketIconKind.DATABASE, tint = if (dbSessionActive) Color(0xFF00E676) else Color(0xFFFF5252), size = 22.dp)
-                        )
+                        PocketIcon(PocketIconKind.DATABASE, tint = if (dbSessionActive) Color(0xFF00E676) else Color(0xFFFF5252), size = 22.dp)
                     }
                 }
                 Surface(
