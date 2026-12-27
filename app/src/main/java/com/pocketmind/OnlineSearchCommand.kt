@@ -10,7 +10,7 @@ object OnlineSearchCommand {
     data class Request(val query: String)
 
     private val prefix = Regex(
-        """(?is)^\\s*search\\s+(?:online|web|internet)(?:\\s+for)?(?:\\s+(.*))?\\s*$"""
+        """(?is)^\s*search\s+(?:online|web|internet)(?:\s+for)?(?:\s+(.*))?\s*$"""
     )
 
     fun parse(message: String): Request? {
