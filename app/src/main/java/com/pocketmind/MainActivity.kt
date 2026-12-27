@@ -48,6 +48,7 @@ import com.pocketmind.ui.ManagementScreen
 import com.pocketmind.ui.ManagementViewModel
 import com.pocketmind.ui.InboxViewModel
 import com.pocketmind.ui.PocketMindTheme
+import com.pocketmind.ui.AdaptiveContentFrame
 import com.pocketmind.ui.PocketMindTopBar
 import com.pocketmind.ui.PocketIcon
 import com.pocketmind.ui.PocketIconKind
@@ -167,6 +168,7 @@ class MainActivity : ComponentActivity() {
                     }
                 ) { innerPadding ->
                     Box(Modifier.padding(innerPadding)) {
+                        AdaptiveContentFrame {
                         when (selectedTab) {
                             0 -> ChatScreen(chatViewModel, onNavigate = { navigateTo(it) }, onOpenDrawer = { scope.launch { drawerState.open() } })
                             1 -> InboxScreen(inboxViewModel, onFixPermissions = { navigateTo(5) }, initialSelectedTab = inboxInitialTab)
@@ -204,6 +206,7 @@ class MainActivity : ComponentActivity() {
                                 }
                             )
                             else -> SetupScreen(onContinue = { navigateTo(0) }, refreshKey = resumeRefresh)
+                        }
                         }
                     }
                 }
