@@ -104,9 +104,9 @@ fun AttentionScreen(viewModel: AttentionViewModel, onOpenTasks: () -> Unit = {},
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    AttentionMetricCard("Tasks", tasks.count { !it.completed }, "No pending tasks", "✓", Color(0xFF65D6C0),
+                    AttentionMetricCard("Tasks", tasks.count { !it.completed }, "No pending tasks", PocketIconKind.CHECK, Color(0xFF65D6C0),
                         Modifier.weight(1f), actionLabel = "Open Tasks screen", onClick = onOpenTasks)
-                    AttentionMetricCard("Alarms", dueScheduled.size, "No overdue reminders", "◷", Color(0xFFE7B45D),
+                    AttentionMetricCard("Alarms", dueScheduled.size, "No overdue reminders", PocketIconKind.CLOCK, Color(0xFFE7B45D),
                         Modifier.weight(1f), expanded = expandedCard == "alarms",
                         onClick = { expandedCard = if (expandedCard == "alarms") null else "alarms" },
                         expandedContent = {
@@ -119,7 +119,7 @@ fun AttentionScreen(viewModel: AttentionViewModel, onOpenTasks: () -> Unit = {},
                         })
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    AttentionMetricCard("Messages", messageCount, "No messages to review", "▤", Color(0xFF8B8CFB),
+                    AttentionMetricCard("Messages", messageCount, "No messages to review", PocketIconKind.INBOX, Color(0xFF8B8CFB),
                         Modifier.weight(1f), expanded = expandedCard == "messages",
                         onClick = { expandedCard = if (expandedCard == "messages") null else "messages" },
                         expandedContent = {
@@ -138,7 +138,7 @@ fun AttentionScreen(viewModel: AttentionViewModel, onOpenTasks: () -> Unit = {},
                             }
                             if (messageReview.isEmpty() && approvedMessages.isEmpty()) Text("No messages need review.")
                         })
-                    AttentionMetricCard("Calls", callCount, "No calls to review", "☎", Color(0xFFB17CF2),
+                    AttentionMetricCard("Calls", callCount, "No calls to review", PocketIconKind.PHONE, Color(0xFFB17CF2),
                         Modifier.weight(1f), expanded = expandedCard == "calls",
                         onClick = { expandedCard = if (expandedCard == "calls") null else "calls" },
                         expandedContent = {
@@ -200,7 +200,7 @@ fun AttentionScreen(viewModel: AttentionViewModel, onOpenTasks: () -> Unit = {},
 
 @Composable
 private fun AttentionMetricCard(
-    title: String, count: Int, emptyLabel: String, icon: String, accent: Color,
+    title: String, count: Int, emptyLabel: String, icon: PocketIconKind, accent: Color,
     modifier: Modifier = Modifier, expanded: Boolean = false, actionLabel: String? = null,
     onClick: () -> Unit, expandedContent: @Composable () -> Unit = {}
 ) {
@@ -209,8 +209,7 @@ private fun AttentionMetricCard(
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)) {
         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             Surface(shape = RoundedCornerShape(13.dp), color = accent.copy(alpha = 0.13f)) {
-                Text(icon, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                    color = accent, style = MaterialTheme.typography.titleLarge)
+                PocketIcon(icon, tint = accent, modifier = Modifier.padding(9.dp), size = 22.dp)
             }
             Text(title, style = MaterialTheme.typography.titleMedium, color = Color(0xFFF0F4FC))
             Text(count.toString(), style = MaterialTheme.typography.headlineMedium, color = Color(0xFFF0F4FC))

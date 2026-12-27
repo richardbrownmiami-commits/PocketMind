@@ -49,6 +49,8 @@ import com.pocketmind.ui.ManagementViewModel
 import com.pocketmind.ui.InboxViewModel
 import com.pocketmind.ui.PocketMindTheme
 import com.pocketmind.ui.PocketMindTopBar
+import com.pocketmind.ui.PocketIcon
+import com.pocketmind.ui.PocketIconKind
 import com.pocketmind.ui.SettingsScreen
 import com.pocketmind.ui.SettingsViewModel
 import com.pocketmind.ui.TaskScreen
@@ -131,11 +133,11 @@ class MainActivity : ComponentActivity() {
                             ) {
                                 Text("PocketMind", style = androidx.compose.material3.MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 18.dp, top = 20.dp, bottom = 14.dp))
                                 androidx.compose.material3.HorizontalDivider(color = androidx.compose.ui.graphics.Color(0xFF52627A).copy(alpha = 0.45f), thickness = 0.7.dp)
-                                val destinationIcons = listOf("⌂", "✉", "◷", "✦", "⚙", "✧", "▣", "◎", "☑")
+                                val destinationIcons = listOf(PocketIconKind.HOME, PocketIconKind.INBOX, PocketIconKind.CLOCK, PocketIconKind.SPARKLES, PocketIconKind.SETTINGS, PocketIconKind.WAND, PocketIconKind.BOOKMARK, PocketIconKind.ATTENTION, PocketIconKind.CHECK)
                                 destinations.forEachIndexed { index, label ->
                                     NavigationDrawerItem(
                                         label = { Text(label, maxLines = 1, softWrap = false) },
-                                        icon = { Text(destinationIcons[index], style = androidx.compose.material3.MaterialTheme.typography.titleMedium, color = if (selectedTab == index) androidx.compose.ui.graphics.Color(0xFF00F0FF) else androidx.compose.ui.graphics.Color(0xFF9EB4D0)) },
+                                        icon = { PocketIcon(destinationIcons[index], tint = if (selectedTab == index) androidx.compose.ui.graphics.Color(0xFF00F0FF) else androidx.compose.ui.graphics.Color(0xFF9EB4D0), size = 22.dp) },
                                         selected = selectedTab == index,
                                         onClick = {
                                             navigateTo(index)

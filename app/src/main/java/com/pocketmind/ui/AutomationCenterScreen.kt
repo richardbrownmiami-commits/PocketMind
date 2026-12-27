@@ -45,9 +45,9 @@ import androidx.compose.ui.unit.dp
     }
     Surface(onClick={clear();page="create"},modifier=Modifier.fillMaxWidth(),color=MaterialTheme.colorScheme.primaryContainer,shape=RoundedCornerShape(18.dp)){
      Row(Modifier.padding(17.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
-      Surface(color=MaterialTheme.colorScheme.primary.copy(alpha=0.16f),shape=RoundedCornerShape(12.dp)){Text("+",Modifier.padding(horizontal=13.dp,vertical=8.dp),style=MaterialTheme.typography.headlineSmall,color=MaterialTheme.colorScheme.primary)}
+      Surface(color=MaterialTheme.colorScheme.primary.copy(alpha=0.16f),shape=RoundedCornerShape(12.dp)){PocketIcon(PocketIconKind.PLUS, tint=MaterialTheme.colorScheme.primary, modifier=Modifier.padding(10.dp), size=22.dp)}
       Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){Text("Create an automation",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold);Text("Build a local trigger and response",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
-      Text("→",style=MaterialTheme.typography.titleLarge,color=MaterialTheme.colorScheme.primary)
+      PocketIcon(PocketIconKind.ARROW_RIGHT, tint=MaterialTheme.colorScheme.primary, size=22.dp)
      }
     }
     Surface(onClick={page="list"},modifier=Modifier.fillMaxWidth(),color=MaterialTheme.colorScheme.surface,shape=RoundedCornerShape(18.dp)){

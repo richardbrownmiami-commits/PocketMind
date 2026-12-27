@@ -8,6 +8,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 
 private val PocketMindColors = darkColorScheme(
     primary = Color(0xFF00F0FF),
@@ -42,7 +45,18 @@ private val PocketMindShapes = Shapes(
 fun PocketMindTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = PocketMindColors,
-        typography = Typography(),
+        typography = Typography(
+            headlineLarge = TextStyle(fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold),
+            headlineMedium = TextStyle(fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight.SemiBold),
+            headlineSmall = TextStyle(fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.SemiBold),
+            titleLarge = TextStyle(fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.SemiBold),
+            titleMedium = TextStyle(fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold),
+            bodyLarge = TextStyle(fontSize = 16.sp, lineHeight = 24.sp),
+            bodyMedium = TextStyle(fontSize = 14.sp, lineHeight = 21.sp),
+            bodySmall = TextStyle(fontSize = 12.sp, lineHeight = 18.sp),
+            labelMedium = TextStyle(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium),
+            labelSmall = TextStyle(fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Medium)
+        ),
         shapes = PocketMindShapes,
         content = content
     )

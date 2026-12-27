@@ -227,8 +227,8 @@ fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}, onOpenD
         Column(Modifier.fillMaxSize()) {
         androidx.compose.material3.TopAppBar(
             navigationIcon = {
-                IconButton(onClick = onOpenDrawer, modifier = Modifier.size(44.dp).testTag("hamburger_menu")) {
-                    Text("☰", style = MaterialTheme.typography.titleLarge, color = Color(0xFFEAF6FF))
+                IconButton(onClick = onOpenDrawer, modifier = Modifier.size(48.dp).testTag("hamburger_menu")) {
+                    PocketIcon(PocketIconKind.MENU, tint = Color(0xFFEAF6FF), size = 22.dp)
                 }
             },
             title = {
@@ -255,12 +255,10 @@ fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}, onOpenD
                 ) {
                     IconButton(
                         onClick = { viewModel.setDbSessionActive(!dbSessionActive) },
-                        modifier = Modifier.size(40.dp).testTag(if (dbSessionActive) "db_session_active" else "db_session_stopped")
+                        modifier = Modifier.size(48.dp).testTag(if (dbSessionActive) "db_session_active" else "db_session_stopped")
                     ) {
                         Text(
-                            "▤",
-                            style = MaterialTheme.typography.headlineMedium,
-                            color = if (dbSessionActive) Color(0xFF00E676) else Color(0xFFFF5252)
+                            PocketIcon(PocketIconKind.DATABASE, tint = if (dbSessionActive) Color(0xFF00E676) else Color(0xFFFF5252), size = 22.dp)
                         )
                     }
                 }
@@ -271,9 +269,9 @@ fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}, onOpenD
                     IconButton(
                         onClick = { summaryOpen = true; viewModel.loadSummary(SummaryPeriod.LAST_2_HOURS) },
                         enabled = dbSessionActive,
-                        modifier = Modifier.size(40.dp).testTag("chat_db_summary")
+                        modifier = Modifier.size(48.dp).testTag("chat_db_summary")
                     ) {
-                        Text("📋", style = MaterialTheme.typography.headlineMedium.copy(fontSize = 28.sp), color = Color(0xFFE2D8FF))
+                        PocketIcon(PocketIconKind.CLIPBOARD, tint = Color(0xFFE2D8FF), size = 22.dp)
                     }
                 }
                 Surface(
@@ -282,12 +280,12 @@ fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}, onOpenD
                 ) {
                     IconButton(
                         onClick = { onNavigate(7) },
-                        modifier = Modifier.size(40.dp)
+                        modifier = Modifier.size(48.dp)
                             .testTag("chat_pending_review")
                             .semantics { contentDescription = "Pending review $pendingMessageReviewCount" }
                     ) {
-                        Box(modifier = Modifier.size(40.dp), contentAlignment = Alignment.Center) {
-                            Text("✉", style = MaterialTheme.typography.headlineMedium, color = Color(0xFFFF8A00))
+                        Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                            PocketIcon(PocketIconKind.MAIL, tint = Color(0xFFFF8A00), size = 22.dp)
                             if (pendingMessageReviewCount > 0) {
                                 Surface(
                                     modifier = Modifier.align(Alignment.TopEnd),
@@ -298,7 +296,7 @@ fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}, onOpenD
                                     Text(
                                         if (pendingMessageReviewCount > 99) "99+" else pendingMessageReviewCount.toString(),
                                         modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
-                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp)
+                                        style = MaterialTheme.typography.labelSmall
                                     )
                                 }
                             }
@@ -528,12 +526,12 @@ fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}, onOpenD
                 IconButton(onClick = {
                     val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                     runCatching { speechLauncher.launch(intent) }
-                }, enabled = !sending, modifier = Modifier.size(38.dp).testTag("chat_mic")) {
-                    Text("♩", style = MaterialTheme.typography.titleMedium, color = Color(0xFFB8C9E3))
+                }, enabled = !sending, modifier = Modifier.size(48.dp).testTag("chat_mic")) {
+                    PocketIcon(PocketIconKind.MIC, tint = Color(0xFFB8C9E3), size = 22.dp)
                 }
                 if (sending) {
-                    IconButton(onClick = viewModel::stopGeneration, modifier = Modifier.size(38.dp).testTag("chat_stop").semantics { contentDescription = "Stop response" }) {
-                        Text("■", color = Color(0xFF00F0FF))
+                    IconButton(onClick = viewModel::stopGeneration, modifier = Modifier.size(48.dp).testTag("chat_stop").semantics { contentDescription = "Stop response" }) {
+                        PocketIcon(PocketIconKind.STOP, tint = Color(0xFF00F0FF), size = 20.dp)
                     }
                 } else IconButton(
                     onClick = {
@@ -547,10 +545,10 @@ fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}, onOpenD
                         selectedAttachment = null
                     },
                     enabled = draft.isNotBlank() || selectedAttachment != null,
-                    modifier = Modifier.size(38.dp).testTag("chat_send").semantics { contentDescription = "Send message" }
+                    modifier = Modifier.size(48.dp).testTag("chat_send").semantics { contentDescription = "Send message" }
                 ) {
-                    Surface(color = Color(0xFF00C9E8), shape = CircleShape, modifier = Modifier.size(34.dp)) {
-                        Box(contentAlignment = Alignment.Center) { Text("➤", color = Color(0xFF061322)) }
+                    Surface(color = Color(0xFF00C9E8), shape = CircleShape, modifier = Modifier.size(36.dp)) {
+                        Box(contentAlignment = Alignment.Center) { PocketIcon(PocketIconKind.SEND, tint = Color(0xFF061322), size = 19.dp) }
                     }
                 }
             }
@@ -716,13 +714,11 @@ fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}, onOpenD
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Text("📊", style = MaterialTheme.typography.headlineMedium)
+                        PocketIcon(PocketIconKind.CHART, tint = Color(0xFFEAF3FF), size = 24.dp)
                         Text("Activity summary", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                        Text(
-                            "✕",
-                            color = Color(0xFFB8C9E3),
-                            modifier = Modifier.clip(CircleShape).clickable { summaryOpen = false }.padding(8.dp)
-                        )
+                        androidx.compose.material3.IconButton(onClick = { summaryOpen = false }, modifier = Modifier.size(48.dp)) {
+                            PocketIcon(PocketIconKind.CLOSE, tint = Color(0xFFB8C9E3), size = 20.dp)
+                        }
                     }
 
                     Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {

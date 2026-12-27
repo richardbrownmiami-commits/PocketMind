@@ -116,7 +116,7 @@ private fun ActivityTimelineItem(entry: ToolLogEntity) {
                 if (entry.succeeded) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.error,
                 CircleShape
             ))
-            Box(Modifier.padding(top = 5.dp).width(1.dp).height(62.dp).background(MaterialTheme.colorScheme.outlineVariant))
+            Box(Modifier.padding(top = 5.dp).width(1.dp).height(18.dp).background(MaterialTheme.colorScheme.outlineVariant))
         }
         Surface(
             modifier = Modifier.weight(1f),
