@@ -482,8 +482,9 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 val config = configured.firstOrNull()?.validated()
                     ?: throw IllegalStateException("Add at least one Gemini, Groq, OpenRouter or OpenAI API key in Settings.")
                 val fallback = configured.drop(1).map { it.validated() }
+                // Cloud requests intentionally do not receive persisted chat history.
+                // Local Kotlin answers can contain phone data and must stay on-device.
                 val prior = JSONArray()
-                dao.recentChatMessages(40).asReversed().forEach { item -> prior.put(JSONObject().put("role", item.role).put("content", item.content)) }
                 saveChatMessage("user", if (attachment != null) text + "\n[Attachment: " + attachment.displayName + "]" else text)
                 _status.value = "Thinking…"
                 val runner = AgentRunner(

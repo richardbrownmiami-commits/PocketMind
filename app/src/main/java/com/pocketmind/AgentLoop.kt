@@ -1,6 +1,8 @@
 package com.pocketmind
 import org.json.JSONArray
 import org.json.JSONObject
+
+private val CLOUD_AGENT_TOOL_ALLOWLIST = setOf("web_search", "web_fetch")
 fun interface CompletionGateway {
  suspend fun complete(primary: ProviderConfig, messages: JSONArray, tools: JSONArray?, fallback: List<ProviderConfig>): ProviderReply
 }
@@ -16,7 +18,10 @@ class AgentRunner(
  init { require(maxRounds in 1..8); require(maxCallsPerRound in 1..8) }
  suspend fun runTurn(previousMessages: JSONArray, userText: String, config: ProviderConfig, fallback: List<ProviderConfig> = emptyList(), onToolStatus: (String) -> Unit = {}, confirmWrite: suspend (ProviderToolCall) -> Boolean = { false }, imageDataUri: String? = null): AgentTurn {
   require(userText.isNotBlank() && userText.length <= 4000) { "Message must be 1 to 4000 characters" }
-  var messages = JSONArray(previousMessages.toString())
+  // Do not forward persisted chat history to cloud providers: it can contain local-only
+  // answers derived from SMS, calls, notifications, or other on-device records.
+  // Each provider request receives only the current user turn and explicitly attached content.
+  var messages = JSONArray()
   for (index in 0 until messages.length()) {
    val item = messages.optJSONObject(index) ?: continue
    val role = item.optString("role")
@@ -81,7 +86,7 @@ class AgentRunner(
     } else {
     val label = when (call.name) { "recent_sms", "get_sms" -> "Reading SMS…"; "recent_calls", "get_calls" -> "Reading call history…"; "recent_notifications", "get_notifications" -> "Reading notifications…"; "inbox_summary" -> "Checking Inbox…"; else -> "Running ${call.name}…" }
     onToolStatus(label)
-    val permission=registry.permissionFor(call.name)
+    val permission=if (call.name in CLOUD_AGENT_TOOL_ALLOWLIST) registry.permissionFor(call.name) else null
     val result=when {
      permission==null -> ToolResult.failure("Unknown tool")
      permission==ToolPermission.LOCAL_WRITE && !confirmWrite(call) -> ToolResult.failure("User declined this action; no local change was made.")
@@ -112,7 +117,7 @@ class AgentRunner(
  }
  private fun toolSchemas(): JSONArray {
   val result=JSONArray()
-  registry.definitions().forEach { def ->
+  registry.definitions().filter { it.optString("name") in CLOUD_AGENT_TOOL_ALLOWLIST }.forEach { def ->
    result.put(JSONObject().put("type","function").put("function",JSONObject()
     .put("name",def.getString("name")).put("description",def.getString("description"))
     .put("parameters",def.optJSONObject("parameters") ?: JSONObject().put("type","object").put("properties",JSONObject()).put("additionalProperties",true))))
