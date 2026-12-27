@@ -82,6 +82,7 @@ class MainActivity : ComponentActivity() {
                 // Tabs 0..4 are the main destinations; setup and management use 5 and 6.
                 var selectedTab by rememberSaveable { mutableIntStateOf(requestedTab.takeIf { it >= 0 } ?: if (hasProviderKey) 0 else 5) }
                 var inboxInitialTab by rememberSaveable { mutableIntStateOf(0) }
+                var attentionInitialCard by rememberSaveable { mutableStateOf<String?>(null) }
                 val tabHistory = remember { mutableStateListOf<Int>() }
                 fun navigateTo(tab: Int) {
                     if (tab == selectedTab) return
@@ -166,7 +167,7 @@ class MainActivity : ComponentActivity() {
                             3 -> AutomationCenterScreen(automationViewModel)
                             4 -> SettingsScreen(settingsViewModel, onOpenSetup = { navigateTo(5) }, onOpenManagement = { navigateTo(6) })
                             6 -> ManagementScreen(managementViewModel, onBack = { navigateTo(4) })
-                            7 -> AttentionScreen(attentionViewModel, onOpenTasks = { navigateTo(8) })
+                            7 -> AttentionScreen(attentionViewModel, onOpenTasks = { navigateTo(8) }, initialExpandedCard = attentionInitialCard, onInitialCardConsumed = { attentionInitialCard = null })
                             8 -> TaskScreen(
                                 attentionViewModel,
                                 onOpenSource = { item ->
@@ -183,7 +184,7 @@ class MainActivity : ComponentActivity() {
                                             }
                                         }
                                         com.pocketmind.data.AttentionItemEntity.SOURCE_ALARM,
-                                        com.pocketmind.data.AttentionItemEntity.SOURCE_REMINDER -> navigateTo(7)
+                                        com.pocketmind.data.AttentionItemEntity.SOURCE_REMINDER -> { attentionInitialCard = "alarms"; navigateTo(7) }
                                         com.pocketmind.data.AttentionItemEntity.SOURCE_SMS -> {
                                             inboxInitialTab = 1
                                             navigateTo(1)

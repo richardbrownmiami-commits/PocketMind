@@ -43,7 +43,7 @@ import java.text.DateFormat
 import java.util.Date
 
 @Composable
-fun AttentionScreen(viewModel: AttentionViewModel, onOpenTasks: () -> Unit = {}) {
+fun AttentionScreen(viewModel: AttentionViewModel, onOpenTasks: () -> Unit = {}, initialExpandedCard: String? = null, onInitialCardConsumed: () -> Unit = {}) {
     val items by viewModel.items.collectAsState()
     val tasks by viewModel.tasks.collectAsState()
     val review = items.filter { it.status == AttentionItemEntity.STATUS_REVIEW }
@@ -66,6 +66,12 @@ fun AttentionScreen(viewModel: AttentionViewModel, onOpenTasks: () -> Unit = {})
     val callCount = callReview.size + approvedCalls.size
     val outstandingCount = dueScheduled.size + messageReview.size + callReview.size + approved.size
     var expandedCard by remember { mutableStateOf<String?>(null) }
+    androidx.compose.runtime.LaunchedEffect(initialExpandedCard) {
+        if (initialExpandedCard != null) {
+            expandedCard = initialExpandedCard
+            onInitialCardConsumed()
+        }
+    }
     var rescheduleItem by remember { mutableStateOf<AttentionItemEntity?>(null) }
     var newDateTime by remember { mutableStateOf("") }
 

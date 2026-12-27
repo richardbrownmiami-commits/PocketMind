@@ -222,7 +222,6 @@ interface PocketMindDao {
         WHERE (
             status = 'APPROVED'
             AND sourceType IN ('CALL', 'SMS', 'NOTIFICATION')
-            AND category != 'CONTACT_MESSAGE'
         ) OR (
             status = 'REVIEW'
             AND category = 'SCHEDULED_FOLLOW_UP'
