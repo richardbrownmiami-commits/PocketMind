@@ -24,7 +24,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
+import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -104,7 +104,7 @@ fun InboxScreen(viewModel: InboxViewModel, onFixPermissions: () -> Unit, initial
             }
         }
         item {
-            TabRow(selectedTabIndex = selectedTab, modifier = Modifier.fillMaxWidth().testTag("inbox_tabs")) {
+            ScrollableTabRow(selectedTabIndex = selectedTab, modifier = Modifier.fillMaxWidth().testTag("inbox_tabs")) {
                 listOf("Notifications", "Messages", "Calls").forEachIndexed { index, label ->
                     Tab(
                         selected = selectedTab == index,

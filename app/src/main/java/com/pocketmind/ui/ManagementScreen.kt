@@ -17,7 +17,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
+import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -49,7 +49,7 @@ fun ManagementScreen(viewModel: ManagementViewModel, onBack: () -> Unit) {
         }
         Text("Manage reminders, alarms and memories stored locally on this device.")
         Card(Modifier.fillMaxWidth()) { Text(state.status, modifier = Modifier.padding(14.dp).testTag("management_status"), style = MaterialTheme.typography.bodyMedium) }
-        TabRow(selectedTabIndex = selectedSection, modifier = Modifier.fillMaxWidth().testTag("management_sections")) {
+        ScrollableTabRow(selectedTabIndex = selectedSection, modifier = Modifier.fillMaxWidth().testTag("management_sections")) {
             listOf("Reminders", "Alarms", "Memories").forEachIndexed { index, label ->
                 Tab(selected = selectedSection == index, onClick = { selectedSection = index },
                     text = { Text(label + " · " + when (index) { 0 -> state.reminders.size; 1 -> state.alarms.size; else -> state.memories.size }) },
