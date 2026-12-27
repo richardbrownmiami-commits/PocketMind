@@ -111,6 +111,9 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 val destinations = listOf("Chat", "Inbox", "Activity", "Agents", "Settings", "Setup", "Saved items", "Attention", "Tasks")
+                // Tasks remains reachable from Attention Center, but is intentionally not a drawer destination.
+                val drawerDestinations = destinations.mapIndexed { index, label -> index to label }
+                    .filter { (index, _) -> index != 8 }
                 ModalNavigationDrawer(
                     drawerState = drawerState,
                     drawerContent = {
@@ -119,7 +122,7 @@ class MainActivity : ComponentActivity() {
                             val density = LocalDensity.current
                             val labelStyle = androidx.compose.material3.MaterialTheme.typography.labelLarge
                             val widestLabel = with(density) {
-                                destinations.maxOf { label ->
+                                drawerDestinations.maxOf { (_, label) ->
                                     textMeasurer.measure(AnnotatedString(label), style = labelStyle).size.width.toDp()
                                 }
                             }
@@ -134,7 +137,7 @@ class MainActivity : ComponentActivity() {
                                 Text("PocketMind", style = androidx.compose.material3.MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 18.dp, top = 20.dp, bottom = 14.dp))
                                 androidx.compose.material3.HorizontalDivider(color = androidx.compose.ui.graphics.Color(0xFF52627A).copy(alpha = 0.45f), thickness = 0.7.dp)
                                 val destinationIcons = listOf(PocketIconKind.HOME, PocketIconKind.INBOX, PocketIconKind.CLOCK, PocketIconKind.SPARKLES, PocketIconKind.SETTINGS, PocketIconKind.WAND, PocketIconKind.BOOKMARK, PocketIconKind.ATTENTION, PocketIconKind.CHECK)
-                                destinations.forEachIndexed { index, label ->
+                                drawerDestinations.forEach { (index, label) ->
                                     NavigationDrawerItem(
                                         label = { Text(label, maxLines = 1, softWrap = false) },
                                         icon = { PocketIcon(destinationIcons[index], tint = if (selectedTab == index) androidx.compose.ui.graphics.Color(0xFF00F0FF) else androidx.compose.ui.graphics.Color(0xFF9EB4D0), size = 22.dp) },
@@ -145,7 +148,7 @@ class MainActivity : ComponentActivity() {
                                         },
                                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 2.dp)
                                     )
-                                    if (index < destinations.lastIndex) androidx.compose.material3.HorizontalDivider(
+                                    if (index != drawerDestinations.last().first) androidx.compose.material3.HorizontalDivider(
                                         modifier = Modifier.padding(horizontal = 18.dp),
                                         color = androidx.compose.ui.graphics.Color(0xFF52627A).copy(alpha = 0.28f),
                                         thickness = 0.6.dp
