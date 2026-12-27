@@ -56,7 +56,7 @@ jobs:
           test -s "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
           entries="$(unzip -Z1 "$APK")"
-          if grep -Eiq '(^|/)(pocketmind_engine\\.py|libpocketmind_micropython\\.so|micropython)' <<< "$entries"; then
+          if grep -Eiq '(^|/)(pocketmind_engine\.py|libpocketmind_micropython\.so|micropython)' <<< "$entries"; then
             echo "Unexpected MicroPython runtime content found"
             exit 1
           fi
@@ -64,8 +64,8 @@ jobs:
             echo "Unexpected native libraries found in Kotlin-only APK"
             exit 1
           fi
-          aapt dump badging "$APK" | grep -E "package: name='com\\.pocketmind'"
-          printf '%s\\n' "$entries" > app-release.entries.txt
+          aapt dump badging "$APK" | grep -E "package: name='com\.pocketmind'"
+          printf '%s\n' "$entries" > app-release.entries.txt
       - name: Verify and summarize R8 release reports
         shell: bash
         run: |
@@ -75,7 +75,7 @@ jobs:
           {
             echo "## R8 release report inventory"
             echo
-            find "$REPORT_DIR" -maxdepth 1 -type f -printf '%f (%s bytes)\\n' | sort
+            find "$REPORT_DIR" -maxdepth 1 -type f -printf '%f (%s bytes)\n' | sort
             echo
             if [[ -s "$REPORT_DIR/usage.txt" ]]; then
               echo "R8 usage.txt is present: inspect it for code removed by shrinking."
