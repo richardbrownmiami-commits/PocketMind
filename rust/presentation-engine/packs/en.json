@@ -545,6 +545,54 @@
     ],
     "deck.kind.timer": [
       "timer"
+    ],
+    "automation.not_found": [
+      "Automation not found."
+    ],
+    "automation.enable_required": [
+      "Activate this automation before using Run now."
+    ],
+    "automation.skipped_battery": [
+      "Skipped: battery condition not met."
+    ],
+    "automation.skipped_battery_percent": [
+      "Skipped: battery condition not met ({battery}%)."
+    ],
+    "automation.notification_posted": [
+      "Local notification posted."
+    ],
+    "caller.known_contact": [
+      "Known contact"
+    ],
+    "caller.evidence.known_contact": [
+      "The number is saved in your contacts."
+    ],
+    "caller.promotional": [
+      "Promotional / offer-related"
+    ],
+    "caller.evidence.promotional": [
+      "A promotional message from the same number was found in local SMS history."
+    ],
+    "caller.sales": [
+      "Possible sales / telemarketing"
+    ],
+    "caller.evidence.sales": [
+      "A sales or marketing message from the same number was found in local SMS history."
+    ],
+    "caller.automated": [
+      "Possible automated / IVR"
+    ],
+    "caller.evidence.automated": [
+      "Repeated incoming calls with short answered calls or repeated missed/rejected attempts were found in the last 30 days. This is a heuristic, not verified caller identity."
+    ],
+    "caller.unknown": [
+      "Unknown caller"
+    ],
+    "caller.evidence.unknown": [
+      "No matching promotional or sales SMS, or sufficiently strong repeated-call pattern, was found locally."
+    ],
+    "caller.classification.scope": [
+      "On-device heuristic; not verified caller identity."
     ]
   }
 }
