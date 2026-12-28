@@ -250,9 +250,7 @@
       "चुना गया आइटम हटाया नहीं जा सका।"
     ],
     "schedule.save_failed": [
-      "इसे सेव नहीं कर पाया: {reason}",
-      "यह आइटम सेव नहीं हुआ: {reason}",
-      "शेड्यूल सेव नहीं हो सका। {reason}"
+      "मैं इसे सेव नहीं कर पाया: {reason}"
     ],
     "calculation.answer": [
       "जवाब है {answer}।",
@@ -265,14 +263,183 @@
       "AI सेवा अनुरोध में समस्या आई। {reason}"
     ],
     "search.failed": [
-      "ऑनलाइन खोज पूरी नहीं हुई: {reason}",
-      "मैं ऑनलाइन खोज नहीं कर पाया। {reason}",
-      "अभी वेब खोज उपलब्ध नहीं है। {reason}"
+      "ऑनलाइन खोज विफल हुई: {reason}"
     ],
     "result.count": [
       "{period} {count} {item} मिले।",
       "मुझे {period} {count} मेल खाते {item} मिले।",
       "{period} कुल {count} सेव किए गए {item} हैं।"
+    ],
+    "local.lookup.failed": [
+      "मैं यह स्थानीय खोज पूरी नहीं कर पाया। कृपया सवाल किसी दूसरे तरीके से पूछें।"
+    ],
+    "local.calculation.answer": [
+      "जवाब है {answer}।"
+    ],
+    "local.calls.none": [
+      "{prefix}PocketMind के रिकॉर्ड किए गए कॉल इतिहास में {period} कोई कॉल नहीं मिली। {window}{coverage}"
+    ],
+    "local.calls.count": [
+      "{period} आपके पास {count_label} हैं। {breakdown}{latest}{window}{coverage}"
+    ],
+    "local.calls.found": [
+      "{prefix}{period} कुल {count} कॉल मिलीं।{suffix}"
+    ],
+    "local.sms.none": [
+      "{period} के लिए कोई रिकॉर्ड किया गया टेक्स्ट संदेश नहीं मिला।"
+    ],
+    "local.sms.count": [
+      "{period} में आपके पास {count_label} टेक्स्ट संदेश हैं।"
+    ],
+    "local.sms.found": [
+      "{count} रिकॉर्ड किए गए टेक्स्ट संदेश मिले।{suffix}"
+    ],
+    "local.notifications.none": [
+      "{period} के लिए कोई रिकॉर्ड की गई सूचना नहीं मिली।"
+    ],
+    "local.notifications.count": [
+      "{period} में आपको {count_label} सूचनाएँ मिलीं।"
+    ],
+    "local.notifications.found": [
+      "{count} रिकॉर्ड की गई सूचनाएँ मिलीं।{suffix}"
+    ],
+    "local.inbox.summary": [
+      "आपके PocketMind इनबॉक्स में {calls} कॉल, {sms} टेक्स्ट संदेश ({unread_sms} अपठित), और {notifications} सूचनाएँ ({unread_notifications} अपठित) हैं।"
+    ],
+    "chat.greeting": [
+      "नमस्ते! मैं यहाँ हूँ। आप मुझसे बातचीत कर सकते हैं या PocketMind में रिकॉर्ड की गई कॉल, संदेश और सूचनाओं के बारे में पूछ सकते हैं।"
+    ],
+    "chat.thanks": [
+      "कोई बात नहीं! किसी और मदद की ज़रूरत हो तो बताइए।"
+    ],
+    "chat.how_are_you": [
+      "मैं अच्छा हूँ और मदद के लिए तैयार हूँ। आप क्या करना चाहेंगे?"
+    ],
+    "chat.identity": [
+      "मैं PocketMind हूँ, रोज़मर्रा की बातचीत, रिमाइंडर और डिवाइस पर रिकॉर्ड की गई फ़ोन गतिविधि के लिए आपका सहायक।"
+    ],
+    "chat.capabilities": [
+      "मैं PocketMind के स्थानीय डेटाबेस में मौजूद SMS, कॉल और सूचनाओं के बारे में जवाब दे सकता हूँ, गणना और रिमाइंडर में मदद कर सकता हूँ और सामान्य बातचीत भी कर सकता हूँ। डिवाइस डेटा के जवाब अनुमतियों और सफल इम्पोर्ट पर निर्भर करते हैं।"
+    ],
+    "chat.goodbye": [
+      "अपना ध्यान रखें! जब भी ज़रूरत हो, मैं यहीं हूँ।"
+    ],
+    "alarm.prompt.task": [
+      "इस {action} का नाम क्या रखूँ?"
+    ],
+    "alarm.prompt.time": [
+      "{action} किस तारीख और समय के लिए सेट करूँ? उदाहरण: कल सुबह 8 बजे या 30 मिनट बाद।"
+    ],
+    "alarm.prompt.time_for_date": [
+      "{date} को {action} किस समय के लिए सेट करूँ?"
+    ],
+    "alarm.prompt.future_time": [
+      "{date} को {action} किस समय के लिए सेट करूँ? कृपया भविष्य का समय बताएँ, जैसे सुबह 8 बजे।"
+    ],
+    "alarm.prompt.future_datetime": [
+      "कौन-सी आने वाली तारीख और समय रखना है? उदाहरण: कल सुबह 8 बजे या 30 मिनट बाद।"
+    ],
+    "alarm.confirm.save": [
+      "इस {action} को सेव करने के लिए Yes या रद्द करने के लिए No जवाब दें।"
+    ],
+    "alarm.confirm.details": [
+      "कृपया इस {action_title} की पुष्टि करें:\nकाम: {task_line}\nसमय: {when}\n{notes_line}सेव करें? Yes या No जवाब दें।"
+    ],
+    "deck.delete.failed": [
+      "मैं वह आइटम डिलीट नहीं कर पाया। कृपया फिर कोशिश करें।"
+    ],
+    "deck.delete.cancelled": [
+      "ठीक है, कुछ भी डिलीट नहीं किया गया।"
+    ],
+    "deck.delete.choose": [
+      "कृपया first, second, third या fourth बोलकर एक आइटम चुनें।"
+    ],
+    "deck.delete.confirm": [
+      "{time} के लिए शेड्यूल किया गया {title} ({kind}) डिलीट करें? Yes या No जवाब दें।"
+    ],
+    "deck.empty": [
+      "आपकी सूची में कोई आने वाला सक्रिय अलार्म या रिमाइंडर नहीं है।"
+    ],
+    "deck.no_match": [
+      "मुझे इससे मिलता-जुलता कोई आगामी आइटम नहीं मिला। सूची देखने के लिए “what's on deck?” पूछें।"
+    ],
+    "deck.delete.single": [
+      "मुझे {time} के लिए {title} ({kind}) मिला। इसे डिलीट करें? Yes या No जवाब दें।"
+    ],
+    "deck.delete.multiple": [
+      "मुझे कई मिलते-जुलते आगामी आइटम मिले:\n{items}\nकौन-सा डिलीट करना है? First, second, third या fourth बोलें।"
+    ],
+    "make_notes.schedule_busy": [
+      "आपका अलार्म या रिमाइंडर सेटअप अभी जारी है। पहले “cancel” कहें, फिर make-notes कमांड भेजें।"
+    ],
+    "make_notes.syntax": [
+      "कृपया “make a note for …” या “make notes for …” लिखें, ताकि मुझे पता चले कि क्या सेव करना है।"
+    ],
+    "make_notes.empty": [
+      "मुझे “for” के बाद कोई काम नहीं मिला। ऐसे लिखें: Make a note for to work on this and read a book."
+    ],
+    "make_notes.saved": [
+      "Tasks और Attention Center में सेव किया गया:\n{tasks}"
+    ],
+    "schedule.cancelled": [
+      "ठीक है, मैंने इसे रद्द कर दिया। कुछ भी सेव नहीं हुआ।"
+    ],
+    "search.usage": [
+      "ऐसे लिखें: search online <your question>"
+    ],
+    "search.no_readable_text.actual": [
+      "मुझे खोज परिणाम मिले, लेकिन लेख का पढ़ने योग्य टेक्स्ट नहीं निकाल सका। मूल लेख पढ़ने के लिए नीचे कोई स्रोत खोलें।"
+    ],
+    "ymusic.disconnect": [
+      "YMusic कमांड समूह डिस्कनेक्ट हो गया है। अब संगीत संदेश सामान्य चैट के ज़रिए संभाले जाएँगे।"
+    ],
+    "ymusic.stop_group": [
+      "YMusic रुक गया है और उसका कमांड समूह बंद कर दिया गया है। अब संगीत संदेश सामान्य चैट के ज़रिए संभाले जाएँगे।"
+    ],
+    "ymusic.resumed": [
+      "YMusic प्लेबैक फिर से शुरू हो गया है।"
+    ],
+    "ymusic.paused": [
+      "YMusic प्लेबैक रोक दिया गया है।"
+    ],
+    "ymusic.stopped": [
+      "YMusic प्लेबैक बंद कर दिया गया है।"
+    ],
+    "ymusic.next": [
+      "YMusic का अगला ट्रैक चलाया गया।"
+    ],
+    "ymusic.previous": [
+      "YMusic का पिछला ट्रैक चलाया गया।"
+    ],
+    "ymusic.failed": [
+      "YMusic कमांड विफल हुई: {reason}।"
+    ],
+    "ymusic.song.required": [
+      "कृपया गाने या वीडियो का नाम बताएँ।"
+    ],
+    "ymusic.playing.saved": [
+      "आपके डाउनलोड में सेव {title} चलाया जा रहा है।"
+    ],
+    "ymusic.playback.unconfirmed": [
+      "YMusic ने सेव किया गया आइटम स्वीकार किया, लेकिन प्लेबैक की पुष्टि नहीं हो सकी।"
+    ],
+    "ymusic.local.none": [
+      "आपके सेव किए गए डाउनलोड में मिलता-जुलता मीडिया नहीं मिला।"
+    ],
+    "ymusic.playing.online": [
+      "YMusic पर ऑनलाइन {title} चलाया जा रहा है।"
+    ],
+    "ymusic.online.failed": [
+      "YMusic को ऑनलाइन मिलता-जुलता परिणाम नहीं मिला या वह चला नहीं सका। अपना इंटरनेट कनेक्शन जाँचें और फिर कोशिश करें।"
+    ],
+    "agent.safety.blocked": [
+      "मुझे रिकॉर्ड किए गए डेटा में निर्देश जैसा टेक्स्ट मिला, इसलिए आगे की टूल कार्रवाइयाँ रोक दी गईं।"
+    ],
+    "agent.safety.tool_limit": [
+      "मैं यह अनुरोध पूरा करने से पहले टूल चरणों की सीमा तक पहुँच गया। आप मुझसे आगे जारी रखने के लिए कह सकते हैं।"
+    ],
+    "agent.provider.empty": [
+      "प्रोवाइडर से खाली जवाब मिला।"
     ]
   }
 }
