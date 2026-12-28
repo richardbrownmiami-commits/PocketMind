@@ -440,6 +440,48 @@
     ],
     "agent.provider.empty": [
       "प्रोवाइडर से खाली जवाब मिला।"
+    ],
+    "ymusic.not_installed": [
+      "YMusic इंस्टॉल नहीं है या PocketMind को दिखाई नहीं दे रहा है।"
+    ],
+    "ymusic.service_missing": [
+      "इस YMusic बिल्ड में अपेक्षित सर्विस {service} उपलब्ध नहीं है।"
+    ],
+    "ymusic.service_check_failed": [
+      "YMusic सर्विस की जाँच विफल हुई: {error_type}: {reason}।"
+    ],
+    "ymusic.service_disabled": [
+      "YMusic सर्विस मौजूद है, लेकिन बंद है।"
+    ],
+    "ymusic.service_not_exported": [
+      "YMusic सर्विस एक्सपोर्ट नहीं की गई है, इसलिए PocketMind कनेक्ट नहीं कर सकता।"
+    ],
+    "ymusic.controls.none": [
+      "अभी कोई मीडिया कंट्रोल उपलब्ध नहीं बताया गया है।"
+    ],
+    "ymusic.controls.available": [
+      "उपलब्ध कंट्रोल: {controls}"
+    ],
+    "ymusic.connected": [
+      "YMusic कनेक्ट हो गया है — कमांड समूह सक्रिय है। {controls}"
+    ],
+    "ymusic.session_setup_failed": [
+      "YMusic सेशन सेटअप विफल हुआ: {error_type}: {reason}।"
+    ],
+    "ymusic.connection_failed": [
+      "YMusic MediaSession कनेक्शन विफल हुआ। कमांड समूह सक्रिय नहीं किया गया।"
+    ],
+    "ymusic.connection_lost": [
+      "YMusic MediaSession का कनेक्शन टूट गया। कमांड समूह अब निष्क्रिय है।"
+    ],
+    "ymusic.connection_start_failed": [
+      "YMusic कनेक्शन शुरू नहीं हो सका: {error_type}: {reason}।"
+    ],
+    "ymusic.status": [
+      "YMusic {playback} है।"
+    ],
+    "ymusic.status_track": [
+      "YMusic {playback} है: {title}{artist_suffix}"
     ]
   }
 }
