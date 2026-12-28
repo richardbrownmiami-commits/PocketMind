@@ -9,7 +9,7 @@ A standalone, offline Rust library for language presentation only. It does not r
 - Phrase matching ignores case, repeated whitespace, and punctuation differences. Only a complete known phrase is replaced.
 - Vocabulary groups for greetings, attention, notifications, alarms, reminders, calls, SMS, inbox, search, permissions, tasks, privacy, and errors.
 - Named templates include the existing reusable pack entries plus a source-derived catalogue of PocketMind's current chat replies: greetings and social chat, local calls/SMS/notifications/Inbox/calculations, alarm and reminder prompts/confirmations, deck deletion flows, make-notes responses, online search, YMusic controls, and agent safety/provider fallback messages.
-- The 59 source-derived template IDs were copied from the current Kotlin reply paths before translation. Their English variants preserve the original reply wording and use placeholders for interpolated values; Hindi and Hinglish entries keep the same IDs and placeholder names.
+- The 72 source-derived template IDs were copied from the current Kotlin reply paths before translation. Their English variants preserve the original reply wording and use placeholders for interpolated values; Hindi and Hinglish entries keep the same IDs and placeholder names.
 - Template placeholders such as {task}, {time}, {period}, {count}, and {fix} are substituted literally. Their values are not rewritten.
 - Unknown/free-form text is returned byte-for-byte unchanged. This is not a general-purpose translator and does not invent translations.
 - Candidate pack JSON can be validated before review. Validation does not install or persist a candidate.
@@ -37,7 +37,7 @@ The library emits Rust (rlib) and shared-library (cdylib) artifacts. It is not w
 
 ## Language pack shape
 
-Each JSON pack uses schema version 1 and contains three maps: phrases, vocabulary, and templates. The three bundled languages are tested for matching keys so the same reply identifiers are available in each language. Each entry has one or more non-empty variants. All three packs currently contain 79 template IDs with matching keys.
+Each JSON pack uses schema version 1 and contains three maps: phrases, vocabulary, and templates. The three bundled languages are tested for matching keys so the same reply identifiers are available in each language. Each entry has one or more non-empty variants. All three packs currently contain 92 template IDs with matching keys.
 
 ## Future pack updates
 
