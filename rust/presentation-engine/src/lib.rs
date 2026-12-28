@@ -325,6 +325,20 @@ mod tests {
             ("answer".to_owned(), "42".to_owned()),
             ("count".to_owned(), "2".to_owned()),
             ("item".to_owned(), "calls".to_owned()),
+            ("prefix".to_owned(), "No — ".to_owned()),
+            ("count_label".to_owned(), "3 calls".to_owned()),
+            ("breakdown".to_owned(), "Breakdown: [INCOMING] 2. ".to_owned()),
+            ("latest".to_owned(), "Most recent: 10:30 AM. ".to_owned()),
+            ("window".to_owned(), "Time range: today. ".to_owned()),
+            ("suffix".to_owned(), " Showing 1 of 3 matching items.".to_owned()),
+            ("action".to_owned(), "reminder".to_owned()),
+            ("date".to_owned(), "tomorrow".to_owned()),
+            ("action_title".to_owned(), "Reminder".to_owned()),
+            ("task_line".to_owned(), "☐ Example task".to_owned()),
+            ("when".to_owned(), "8:15 PM".to_owned()),
+            ("notes_line".to_owned(), "Notes: example notes.\n".to_owned()),
+            ("items".to_owned(), "1. Example item".to_owned()),
+            ("tasks".to_owned(), "☐ Example task".to_owned()),
         ]);
         for language in Language::ALL {
             for key in template_keys(language) {
