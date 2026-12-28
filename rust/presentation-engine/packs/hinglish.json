@@ -1,30 +1,278 @@
 {
   "schema_version": 1,
   "phrases": {
-    "hello": ["Namaste!", "Hello ji!", "Hi! Kaise help kar sakta hoon?"],
-    "good morning": ["Good morning!", "Aapki morning achhi ho!", "Suprabhat!"],
-    "how can i help?": ["Main aapki kaise help kar sakta hoon?", "Batayein, main kya kar sakta hoon?", "Kis cheez mein help chahiye?"],
-    "you're all caught up. nothing new.": ["Sab up to date hai. Koi nayi notification nahi.", "Abhi koi naya update nahi aaya.", "Filhaal sab quiet hai, kuch naya nahi hai."],
-    "your alarm is set.": ["Aapka alarm set ho gaya hai.", "Done ji — alarm save ho gaya.", "Aapka alarm ready hai."],
-    "your reminder is saved.": ["Aapka reminder save ho gaya hai.", "Done — reminder set kar diya hai.", "Main aapko sahi time par yaad dila dunga."],
-    "i couldn't complete that. please try again.": ["Main ye complete nahi kar paya. Please dobara try karein.", "Abhi ye kaam nahi hua. Ek baar phir try karein.", "Kuch issue hua hai. Aap dobara try kar sakte hain."],
-    "nothing was changed.": ["Koi change nahi hua.", "Aapki saved details same hain.", "Kuch bhi modify nahi kiya gaya."],
-    "done.": ["Ho gaya.", "Done ji.", "Kaam complete ho gaya."],
-    "cancelled.": ["Cancel kar diya hai.", "Okay, ye cancel ho gaya.", "Action cancel kar diya gaya."]
+    "hello": [
+      "Namaste!",
+      "Hello ji!",
+      "Hi! Kaise help kar sakta hoon?"
+    ],
+    "good morning": [
+      "Good morning!",
+      "Aapki morning achhi ho!",
+      "Suprabhat!"
+    ],
+    "how can i help?": [
+      "Main aapki kaise help kar sakta hoon?",
+      "Batayein, main kya kar sakta hoon?",
+      "Kis cheez mein help chahiye?"
+    ],
+    "you're all caught up. nothing new.": [
+      "Sab up to date hai. Koi nayi notification nahi.",
+      "Abhi koi naya update nahi aaya.",
+      "Filhaal sab quiet hai, kuch naya nahi hai."
+    ],
+    "your alarm is set.": [
+      "Aapka alarm set ho gaya hai.",
+      "Done ji — alarm save ho gaya.",
+      "Aapka alarm ready hai."
+    ],
+    "your reminder is saved.": [
+      "Aapka reminder save ho gaya hai.",
+      "Done — reminder set kar diya hai.",
+      "Main aapko sahi time par yaad dila dunga."
+    ],
+    "i couldn't complete that. please try again.": [
+      "Main ye complete nahi kar paya. Please dobara try karein.",
+      "Abhi ye kaam nahi hua. Ek baar phir try karein.",
+      "Kuch issue hua hai. Aap dobara try kar sakte hain."
+    ],
+    "nothing was changed.": [
+      "Koi change nahi hua.",
+      "Aapki saved details same hain.",
+      "Kuch bhi modify nahi kiya gaya."
+    ],
+    "done.": [
+      "Ho gaya.",
+      "Done ji.",
+      "Kaam complete ho gaya."
+    ],
+    "cancelled.": [
+      "Cancel kar diya hai.",
+      "Okay, ye cancel ho gaya.",
+      "Action cancel kar diya gaya."
+    ],
+    "i'm here.": [
+      "Main yahin hoon.",
+      "Main help ke liye ready hoon.",
+      "Batayein, main sun raha hoon."
+    ],
+    "i couldn't find a matching upcoming item.": [
+      "Mujhe koi matching upcoming item nahi mila.",
+      "Is detail se koi upcoming item match nahi hua.",
+      "Koi matching upcoming entry nahi mili."
+    ],
+    "please reply yes to delete, or no to cancel.": [
+      "Delete karne ke liye Yes aur cancel karne ke liye No reply karein.",
+      "Delete confirm karne ke liye Yes, ya cancel ke liye No bolein.",
+      "Please delete ke liye Yes ya cancel ke liye No reply karein."
+    ],
+    "okay, nothing was deleted.": [
+      "Okay, kuch delete nahi hua.",
+      "No problem, item waise hi rakha hai.",
+      "Delete cancel kar diya. Kuch remove nahi hua."
+    ],
+    "your deck is clear.": [
+      "Aapki list abhi clear hai.",
+      "Koi upcoming item pending nahi hai.",
+      "Filhaal aapki deck clear hai."
+    ],
+    "i couldn't complete that local lookup. please try asking in a different way.": [
+      "Main ye local information find nahi kar paya. Please question ko doosre way mein poochhein.",
+      "Ye lookup complete nahi hua. Question ko thoda rephrase karein.",
+      "Mujhe local answer nahi mila. Please alag tarah se poochhein."
+    ],
+    "conversation cleared": [
+      "Conversation clear ho gayi hai.",
+      "Is chat ka history clear kar diya hai.",
+      "Chat clear ho gayi."
+    ]
   },
   "vocabulary": {
-    "greeting": ["Namaste", "Hello ji", "Welcome back", "Achha laga aap wapas aaye"],
-    "attention": ["aapke attention ki zaroorat hai", "ek baar check kar lein", "is par dhyan dena useful hoga"],
-    "notifications": ["sab up to date hai", "kuch naya nahi", "abhi quiet hai", "latest updates mil gaye"],
-    "alarm": ["alarm", "wake-up alert", "scheduled alarm"],
-    "reminder": ["reminder", "yaad dilane wala nudge", "scheduled note"],
-    "reassurance": ["Koi change nahi hua", "Aapki saved details same hain", "Sab schedule ke according hai"]
+    "greeting": [
+      "Namaste",
+      "Hello ji",
+      "Welcome back",
+      "Achha laga aap wapas aaye"
+    ],
+    "attention": [
+      "aapke attention ki zaroorat hai",
+      "ek baar check kar lein",
+      "is par dhyan dena useful hoga"
+    ],
+    "notifications": [
+      "sab up to date hai",
+      "kuch naya nahi",
+      "abhi quiet hai",
+      "latest updates mil gaye"
+    ],
+    "alarm": [
+      "alarm",
+      "wake-up alert",
+      "scheduled alarm"
+    ],
+    "reminder": [
+      "reminder",
+      "yaad dilane wala nudge",
+      "scheduled note"
+    ],
+    "reassurance": [
+      "Koi change nahi hua",
+      "Aapki saved details same hain",
+      "Sab schedule ke according hai"
+    ],
+    "calls": [
+      "call history",
+      "incoming calls",
+      "outgoing calls",
+      "missed calls"
+    ],
+    "sms": [
+      "text messages",
+      "SMS",
+      "unread messages",
+      "captured messages"
+    ],
+    "inbox": [
+      "inbox",
+      "activity summary",
+      "captured phone activity"
+    ],
+    "search": [
+      "search results",
+      "matching results",
+      "web results"
+    ],
+    "permission": [
+      "permission",
+      "access",
+      "device access"
+    ],
+    "tasks": [
+      "task",
+      "to-do",
+      "saved task",
+      "upcoming item"
+    ],
+    "privacy": [
+      "device par locally saved",
+      "isi device par stored",
+      "private device data"
+    ],
+    "errors": [
+      "complete nahi kar paya",
+      "nahi mila",
+      "kuch issue hua",
+      "dobara try karein"
+    ]
   },
   "templates": {
-    "greeting.hello": ["Namaste! Main aapki kaise help kar sakta hoon?", "Hello ji! Aaj kya karna hai?", "Welcome back! Batayein, kya help chahiye?"],
-    "notifications.none": ["Sab up to date hai. Koi nayi notification nahi.", "Aapki notifications clear hain.", "Abhi quiet hai, koi naya update nahi."],
-    "alarm.created": ["{task} ke liye aapka alarm {time} par set ho gaya hai.", "Done — {task} ka alarm {time} ke liye schedule hai.", "{task} wala alarm {time} par save kar diya hai."],
-    "reminder.created": ["{task} ke liye reminder {time} par set hai.", "Main aapko {time} par {task} yaad dilaunga.", "{task} ka reminder {time} ke liye save ho gaya hai."],
-    "error.generic": ["Main ye complete nahi kar paya. Please dobara try karein.", "Abhi ye kaam nahi hua. Aapki saved details change nahi hui hain.", "Kuch issue hua hai. Aap phir try kar sakte hain."]
+    "greeting.hello": [
+      "Namaste! Main aapki kaise help kar sakta hoon?",
+      "Hello ji! Aaj kya karna hai?",
+      "Welcome back! Batayein, kya help chahiye?"
+    ],
+    "notifications.none": [
+      "Sab up to date hai. Koi nayi notification nahi.",
+      "Aapki notifications clear hain.",
+      "Abhi quiet hai, koi naya update nahi."
+    ],
+    "alarm.created": [
+      "{task} ke liye aapka alarm {time} par set ho gaya hai.",
+      "Done — {task} ka alarm {time} ke liye schedule hai.",
+      "{task} wala alarm {time} par save kar diya hai."
+    ],
+    "reminder.created": [
+      "{task} ke liye reminder {time} par set hai.",
+      "Main aapko {time} par {task} yaad dilaunga.",
+      "{task} ka reminder {time} ke liye save ho gaya hai."
+    ],
+    "error.generic": [
+      "Main ye complete nahi kar paya. Please dobara try karein.",
+      "Abhi ye kaam nahi hua. Aapki saved details change nahi hui hain.",
+      "Kuch issue hua hai. Aap phir try kar sakte hain."
+    ],
+    "calls.none": [
+      "PocketMind ke captured call history mein {period} koi call nahi mili. {coverage}",
+      "{period} ke liye koi captured call nahi mili. {coverage}",
+      "PocketMind mein {period} koi matching call record nahi hai. {coverage}"
+    ],
+    "sms.none": [
+      "{period} koi captured text message nahi mila.",
+      "{period} koi matching SMS nahi mila.",
+      "PocketMind ke captured messages mein {period} koi matching text nahi hai."
+    ],
+    "notifications.none_for_period": [
+      "{period} koi captured notification nahi mili.",
+      "{period} koi matching notification nahi hai.",
+      "PocketMind mein {period} koi notification match nahi hui."
+    ],
+    "inbox.summary": [
+      "Aapke PocketMind Inbox mein {calls} calls, {sms} text messages ({unread_sms} unread), aur {notifications} notifications ({unread_notifications} unread) hain.",
+      "Inbox summary: {calls} calls, {sms} messages ({unread_sms} unread), aur {notifications} notifications ({unread_notifications} unread)."
+    ],
+    "permission.required": [
+      "Abhi {source} ka access available nahi hai. {fix}",
+      "{source} permission enabled nahi hai. {fix}",
+      "{source} use karne ke liye pehle access allow karein. {fix}"
+    ],
+    "lookup.failed": [
+      "Main ye local lookup complete nahi kar paya. Please question ko doosre way mein poochhein.",
+      "Ye lookup complete nahi hua. Question ko rephrase karke try karein.",
+      "Device ki ye information nahi mil payi. Please alag tarah se poochhein."
+    ],
+    "search.no_readable_text": [
+      "Search results mil gaye, lekin page ka readable text extract nahi hua. Original padhne ke liye source open karein.",
+      "Results available hain, par page text extract nahi ho saka. Source open karke dekhein.",
+      "Sources mil gaye, lekin readable page text nahi mila. Aap source open kar sakte hain."
+    ],
+    "deck.clear": [
+      "Aapki deck mein koi upcoming alarm ya reminder aur pending calls, SMS ya notification attention item nahi hai.",
+      "Abhi koi alarm, reminder ya attention item pending nahi hai.",
+      "All clear. Koi upcoming alarm, reminder ya pending notification nahi hai."
+    ],
+    "delete.confirm": [
+      "{time} ke liye scheduled {title} ({kind}) delete karna hai? Confirm ke liye Yes ya cancel ke liye No reply karein.",
+      "Kya {title} ({kind}) ko {time} wale schedule se delete karein? Yes confirm karega, No cancel karega."
+    ],
+    "delete.cancelled": [
+      "Okay, cancel kar diya. Kuch save nahi hua.",
+      "Cancelled. Koi naya item save nahi hua.",
+      "Setup cancel ho gaya aur kuch bhi save nahi hua."
+    ],
+    "action.deleted": [
+      "{title} ({kind}) delete kar diya.",
+      "{title} wala {kind} remove ho gaya.",
+      "{kind} {title} successfully delete ho gaya."
+    ],
+    "action.delete_failed": [
+      "Main ye item delete nahi kar paya. Please dobara try karein.",
+      "Item delete nahi hua. Ek baar phir try karein.",
+      "Selected item remove nahi ho saka."
+    ],
+    "schedule.save_failed": [
+      "Save nahi kar paya: {reason}",
+      "Item save nahi hua: {reason}",
+      "Scheduled item save nahi ho saka. {reason}"
+    ],
+    "calculation.answer": [
+      "Answer hai {answer}.",
+      "Iska result {answer} hai.",
+      "Calculation ka answer {answer} hai."
+    ],
+    "provider.failed": [
+      "AI provider request fail hui: {reason}",
+      "Selected AI service response nahi de paayi. {reason}",
+      "AI service request complete nahi kar saki. {reason}"
+    ],
+    "search.failed": [
+      "Online search fail hui: {reason}",
+      "Main online search complete nahi kar paya. {reason}",
+      "Abhi web search available nahi hai. {reason}"
+    ],
+    "result.count": [
+      "{period} {count} {item} mile.",
+      "Mujhe {period} {count} matching {item} mile.",
+      "{period} total {count} captured {item} hain."
+    ]
   }
 }
