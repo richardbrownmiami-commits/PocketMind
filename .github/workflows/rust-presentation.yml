@@ -1,0 +1,30 @@
+name: Rust presentation library
+
+on:
+  pull_request:
+    paths:
+      - "rust/presentation-engine/**"
+      - ".github/workflows/rust-presentation.yml"
+  push:
+    branches: [main]
+    paths:
+      - "rust/presentation-engine/**"
+      - ".github/workflows/rust-presentation.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-22.04
+    defaults:
+      run:
+        working-directory: rust/presentation-engine
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install stable Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Run Rust unit tests
+        run: cargo test
+      - name: Build optimized library
+        run: cargo build --release
