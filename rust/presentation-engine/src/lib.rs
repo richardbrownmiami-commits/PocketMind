@@ -312,6 +312,7 @@ mod tests {
             ("time".to_owned(), "8:15 PM".to_owned()),
             ("period".to_owned(), "today".to_owned()),
             ("coverage".to_owned(), "Some sources may be unavailable.".to_owned()),
+            ("summary".to_owned(), "Inbox summary.".to_owned()),
             ("calls".to_owned(), "3".to_owned()),
             ("sms".to_owned(), "4".to_owned()),
             ("unread_sms".to_owned(), "2".to_owned()),
