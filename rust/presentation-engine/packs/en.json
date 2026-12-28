@@ -1,30 +1,278 @@
 {
   "schema_version": 1,
   "phrases": {
-    "hello": ["Hello!", "Hi there!", "Good to see you!"],
-    "good morning": ["Good morning!", "A very good morning!", "Morning!"],
-    "how can i help?": ["How can I help?", "What would you like help with?", "What can I do for you?"],
-    "you're all caught up. nothing new.": ["You're all caught up. Nothing new.", "Your notifications are clear.", "It's quiet right now. No new notifications."],
-    "your alarm is set.": ["Your alarm is set.", "All set — your alarm is saved.", "Done. Your alarm is ready."],
-    "your reminder is saved.": ["Your reminder is saved.", "Done — your reminder is in place.", "All set. I'll remind you."],
-    "i couldn't complete that. please try again.": ["I couldn't complete that. Please try again.", "That didn't work this time. Please try again.", "Something went wrong. You can try again."],
-    "nothing was changed.": ["Nothing was changed.", "Your saved details are unchanged.", "No changes were made."],
-    "done.": ["Done.", "All set.", "Completed."],
-    "cancelled.": ["Cancelled.", "Okay, that's cancelled.", "The action was cancelled."]
+    "hello": [
+      "Hello!",
+      "Hi there!",
+      "Good to see you!"
+    ],
+    "good morning": [
+      "Good morning!",
+      "A very good morning!",
+      "Morning!"
+    ],
+    "how can i help?": [
+      "How can I help?",
+      "What would you like help with?",
+      "What can I do for you?"
+    ],
+    "you're all caught up. nothing new.": [
+      "You're all caught up. Nothing new.",
+      "Your notifications are clear.",
+      "It's quiet right now. No new notifications."
+    ],
+    "your alarm is set.": [
+      "Your alarm is set.",
+      "All set — your alarm is saved.",
+      "Done. Your alarm is ready."
+    ],
+    "your reminder is saved.": [
+      "Your reminder is saved.",
+      "Done — your reminder is in place.",
+      "All set. I'll remind you."
+    ],
+    "i couldn't complete that. please try again.": [
+      "I couldn't complete that. Please try again.",
+      "That didn't work this time. Please try again.",
+      "Something went wrong. You can try again."
+    ],
+    "nothing was changed.": [
+      "Nothing was changed.",
+      "Your saved details are unchanged.",
+      "No changes were made."
+    ],
+    "done.": [
+      "Done.",
+      "All set.",
+      "Completed."
+    ],
+    "cancelled.": [
+      "Cancelled.",
+      "Okay, that's cancelled.",
+      "The action was cancelled."
+    ],
+    "i'm here.": [
+      "I'm here.",
+      "I'm ready when you are.",
+      "Here to help."
+    ],
+    "i couldn't find a matching upcoming item.": [
+      "I couldn't find a matching upcoming item.",
+      "No upcoming item matched that description.",
+      "I couldn't find an upcoming match."
+    ],
+    "please reply yes to delete, or no to cancel.": [
+      "Please reply Yes to delete, or No to cancel.",
+      "Reply Yes to confirm deletion or No to keep it.",
+      "Say Yes to delete or No to cancel."
+    ],
+    "okay, nothing was deleted.": [
+      "Okay, nothing was deleted.",
+      "No problem. The item was kept.",
+      "Deletion cancelled. Nothing was removed."
+    ],
+    "your deck is clear.": [
+      "Your deck is clear.",
+      "Nothing is coming up in your deck.",
+      "There are no upcoming items in your deck."
+    ],
+    "i couldn't complete that local lookup. please try asking in a different way.": [
+      "I couldn't complete that local lookup. Please try asking in a different way.",
+      "That lookup didn't work. Try rephrasing your question.",
+      "I couldn't find an answer locally. Try asking another way."
+    ],
+    "conversation cleared": [
+      "Conversation cleared.",
+      "This conversation has been cleared.",
+      "Your chat history for this conversation is clear."
+    ]
   },
   "vocabulary": {
-    "greeting": ["Hello", "Hi there", "Welcome back", "Good to see you"],
-    "attention": ["needs your attention", "worth a look", "needs a quick check"],
-    "notifications": ["all caught up", "nothing new", "quiet right now", "up to date"],
-    "alarm": ["alarm", "wake-up alert", "scheduled alarm"],
-    "reminder": ["reminder", "gentle nudge", "scheduled note"],
-    "reassurance": ["No changes were made", "Your saved details are unchanged", "Everything remains as scheduled"]
+    "greeting": [
+      "Hello",
+      "Hi there",
+      "Welcome back",
+      "Good to see you"
+    ],
+    "attention": [
+      "needs your attention",
+      "worth a look",
+      "needs a quick check"
+    ],
+    "notifications": [
+      "all caught up",
+      "nothing new",
+      "quiet right now",
+      "up to date"
+    ],
+    "alarm": [
+      "alarm",
+      "wake-up alert",
+      "scheduled alarm"
+    ],
+    "reminder": [
+      "reminder",
+      "gentle nudge",
+      "scheduled note"
+    ],
+    "reassurance": [
+      "No changes were made",
+      "Your saved details are unchanged",
+      "Everything remains as scheduled"
+    ],
+    "calls": [
+      "call history",
+      "incoming calls",
+      "outgoing calls",
+      "missed calls"
+    ],
+    "sms": [
+      "text messages",
+      "SMS",
+      "unread messages",
+      "captured messages"
+    ],
+    "inbox": [
+      "inbox",
+      "activity overview",
+      "captured phone activity"
+    ],
+    "search": [
+      "search results",
+      "matching results",
+      "web results"
+    ],
+    "permission": [
+      "permission",
+      "access",
+      "device access"
+    ],
+    "tasks": [
+      "task",
+      "to-do",
+      "saved task",
+      "upcoming item"
+    ],
+    "privacy": [
+      "captured locally",
+      "stored on this device",
+      "private device data"
+    ],
+    "errors": [
+      "couldn't complete",
+      "couldn't find",
+      "something went wrong",
+      "try again"
+    ]
   },
   "templates": {
-    "greeting.hello": ["Hello! How can I help?", "Hi there. What would you like to do?", "Good to see you. What can I help with?"],
-    "notifications.none": ["You're all caught up. Nothing new.", "Your notifications are clear.", "It's quiet right now. No new notifications."],
-    "alarm.created": ["Your alarm for {task} is set for {time}.", "Done — {task} is scheduled for {time}.", "All set. Your {task} alarm is saved for {time}."],
-    "reminder.created": ["Your reminder for {task} is set for {time}.", "I'll remind you about {task} at {time}.", "Saved. {task} is on your reminder list for {time}."],
-    "error.generic": ["I couldn't complete that. Please try again.", "That didn't work this time. Your saved data has not been changed.", "Something went wrong. You can try again."]
+    "greeting.hello": [
+      "Hello! How can I help?",
+      "Hi there. What would you like to do?",
+      "Good to see you. What can I help with?"
+    ],
+    "notifications.none": [
+      "You're all caught up. Nothing new.",
+      "Your notifications are clear.",
+      "It's quiet right now. No new notifications."
+    ],
+    "alarm.created": [
+      "Your alarm for {task} is set for {time}.",
+      "Done — {task} is scheduled for {time}.",
+      "All set. Your {task} alarm is saved for {time}."
+    ],
+    "reminder.created": [
+      "Your reminder for {task} is set for {time}.",
+      "I'll remind you about {task} at {time}.",
+      "Saved. {task} is on your reminder list for {time}."
+    ],
+    "error.generic": [
+      "I couldn't complete that. Please try again.",
+      "That didn't work this time. Your saved data has not been changed.",
+      "Something went wrong. You can try again."
+    ],
+    "calls.none": [
+      "I couldn't find any calls {period} in PocketMind's captured call history. {coverage}",
+      "No captured calls were found {period}. {coverage}",
+      "There are no matching calls {period} in the call history PocketMind has captured. {coverage}"
+    ],
+    "sms.none": [
+      "I couldn't find any captured text messages {period}.",
+      "No captured SMS messages matched {period}.",
+      "There are no matching text messages in PocketMind's captured messages {period}."
+    ],
+    "notifications.none_for_period": [
+      "I couldn't find any captured notifications {period}.",
+      "No captured notifications matched {period}.",
+      "There are no matching notifications in PocketMind {period}."
+    ],
+    "inbox.summary": [
+      "Your PocketMind Inbox has {calls} calls, {sms} text messages ({unread_sms} unread), and {notifications} notifications ({unread_notifications} unread).",
+      "Inbox overview: {calls} calls, {sms} text messages ({unread_sms} unread), and {notifications} notifications ({unread_notifications} unread)."
+    ],
+    "permission.required": [
+      "I can't access {source} yet. {fix}",
+      "{source} access isn't enabled. {fix}",
+      "To use {source}, allow access first. {fix}"
+    ],
+    "lookup.failed": [
+      "I couldn't complete that local lookup. Please try asking in a different way.",
+      "That local lookup didn't complete. Try rephrasing your question.",
+      "I couldn't retrieve that device information. Please try another wording."
+    ],
+    "search.no_readable_text": [
+      "I found search results, but couldn't extract readable article text. Open a source below to read the original.",
+      "Search results are available, but the page text couldn't be extracted. Open a source to read it.",
+      "I found sources, but couldn't retrieve readable page text. You can open a source directly."
+    ],
+    "deck.clear": [
+      "Your deck is clear. No upcoming alarms or reminders and no pending calls, SMS, or notification attention items.",
+      "Nothing is currently waiting in your deck: no upcoming alarms or reminders and no pending attention items.",
+      "You're all clear. There are no upcoming alarms, reminders, or pending attention items."
+    ],
+    "delete.confirm": [
+      "Delete {title} ({kind}) scheduled for {time}? Reply Yes or No.",
+      "Do you want to delete {title} ({kind}), scheduled for {time}? Reply Yes to confirm or No to cancel."
+    ],
+    "delete.cancelled": [
+      "Okay, I cancelled it. Nothing was saved.",
+      "Cancelled. No new item was saved.",
+      "The setup was cancelled, and nothing was saved."
+    ],
+    "action.deleted": [
+      "{title} {kind} deleted.",
+      "Deleted {title} ({kind}).",
+      "The {kind} {title} was deleted."
+    ],
+    "action.delete_failed": [
+      "I couldn't delete that item. Please try again.",
+      "That item wasn't deleted. Please try again.",
+      "I couldn't remove the selected item."
+    ],
+    "schedule.save_failed": [
+      "I couldn't save it: {reason}",
+      "The item wasn't saved: {reason}",
+      "I couldn't save your scheduled item. {reason}"
+    ],
+    "calculation.answer": [
+      "The answer is {answer}.",
+      "That comes to {answer}.",
+      "Result: {answer}."
+    ],
+    "provider.failed": [
+      "The AI provider request failed: {reason}",
+      "I couldn't get a response from the selected AI provider. {reason}",
+      "The selected AI service couldn't complete the request. {reason}"
+    ],
+    "search.failed": [
+      "Online search failed: {reason}",
+      "I couldn't complete the online search. {reason}",
+      "The web search is unavailable right now. {reason}"
+    ],
+    "result.count": [
+      "Found {count} {item} {period}.",
+      "I found {count} matching {item} {period}.",
+      "There are {count} captured {item} {period}."
+    ]
   }
 }
