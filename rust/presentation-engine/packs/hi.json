@@ -488,6 +488,42 @@
     ],
     "ymusic.connection_timeout": [
       "YMusic कनेक्शन का समय समाप्त हो गया। YMusic को एक बार खोलें और फिर कोशिश करें।"
+    ],
+    "deck.delete.reply": [
+      "डिलीट करने के लिए Yes और रद्द करने के लिए No जवाब दें।"
+    ],
+    "deck.format": [
+      "आगामी सूची\n{sections}"
+    ],
+    "deck.schedules.heading": [
+      "आने वाले अलार्म और रिमाइंडर"
+    ],
+    "deck.attention.heading": [
+      "ध्यान देने की ज़रूरत"
+    ],
+    "deck.schedule.item": [
+      "{index}. {icon} {title} — {kind} · {time}"
+    ],
+    "deck.attention.item": [
+      "{index}. {source} — {title}{sender} · {state} · {time}{preview}"
+    ],
+    "deck.source.call": [
+      "📞 मिस्ड कॉल"
+    ],
+    "deck.source.sms": [
+      "💬 SMS"
+    ],
+    "deck.source.notification": [
+      "🔔 सूचना"
+    ],
+    "deck.source.other": [
+      "ध्यान देने वाला आइटम"
+    ],
+    "deck.state.review": [
+      "जाँच की ज़रूरत"
+    ],
+    "deck.state.attention": [
+      "ध्यान देने की ज़रूरत"
     ]
   }
 }
