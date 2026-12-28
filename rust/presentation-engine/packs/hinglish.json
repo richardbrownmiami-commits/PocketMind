@@ -545,6 +545,54 @@
     ],
     "deck.kind.timer": [
       "timer"
+    ],
+    "automation.not_found": [
+      "Automation nahi mila."
+    ],
+    "automation.enable_required": [
+      "Run now use karne se pehle is automation ko activate karein."
+    ],
+    "automation.skipped_battery": [
+      "Skip hua: battery condition match nahi hui."
+    ],
+    "automation.skipped_battery_percent": [
+      "Skip hua: battery condition match nahi hui ({battery}%)."
+    ],
+    "automation.notification_posted": [
+      "Local notification post ho gayi."
+    ],
+    "caller.known_contact": [
+      "Known contact"
+    ],
+    "caller.evidence.known_contact": [
+      "Ye number aapke contacts mein saved hai."
+    ],
+    "caller.promotional": [
+      "Promotional / offer-related"
+    ],
+    "caller.evidence.promotional": [
+      "Isi number se promotional message aapki local SMS history mein mila."
+    ],
+    "caller.sales": [
+      "Possible sales / telemarketing"
+    ],
+    "caller.evidence.sales": [
+      "Isi number se sales ya marketing message aapki local SMS history mein mila."
+    ],
+    "caller.automated": [
+      "Possible automated call / IVR"
+    ],
+    "caller.evidence.automated": [
+      "Pichhle 30 din mein short answered calls ya repeated missed/rejected calls ka pattern mila. Ye heuristic hai, verified caller identity nahi."
+    ],
+    "caller.unknown": [
+      "Unknown caller"
+    ],
+    "caller.evidence.unknown": [
+      "Local data mein promotional ya sales SMS, ya strong repeated-call pattern nahi mila."
+    ],
+    "caller.classification.scope": [
+      "On-device heuristic; caller identity verified nahi hai."
     ]
   }
 }
