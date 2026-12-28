@@ -524,6 +524,27 @@
     ],
     "deck.state.attention": [
       "Attention ki zaroorat"
+    ],
+    "local.sms.count.unread": [
+      "{period} aapke paas {count_label} unread text messages hain."
+    ],
+    "local.notifications.count.unread": [
+      "{period} aapko {count_label} unread notifications mili."
+    ],
+    "local.inbox.summary.with_fix": [
+      "{summary} {fix}"
+    ],
+    "alarm.confirm.invalid": [
+      "Is {action} ko save karne ke liye Yes reply karein, ya cancel karne ke liye No."
+    ],
+    "deck.kind.alarm": [
+      "alarm"
+    ],
+    "deck.kind.reminder": [
+      "reminder"
+    ],
+    "deck.kind.timer": [
+      "timer"
     ]
   }
 }
