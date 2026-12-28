@@ -488,6 +488,42 @@
     ],
     "ymusic.connection_timeout": [
       "YMusic connection timed out. Open YMusic once and retry."
+    ],
+    "deck.delete.reply": [
+      "Please reply Yes to delete, or No to cancel."
+    ],
+    "deck.format": [
+      "ON DECK\n{sections}"
+    ],
+    "deck.schedules.heading": [
+      "Upcoming alarms & reminders"
+    ],
+    "deck.attention.heading": [
+      "Needs attention"
+    ],
+    "deck.schedule.item": [
+      "{index}. {icon} {title} — {kind} · {time}"
+    ],
+    "deck.attention.item": [
+      "{index}. {source} — {title}{sender} · {state} · {time}{preview}"
+    ],
+    "deck.source.call": [
+      "📞 Missed call"
+    ],
+    "deck.source.sms": [
+      "💬 SMS"
+    ],
+    "deck.source.notification": [
+      "🔔 Notification"
+    ],
+    "deck.source.other": [
+      "Attention item"
+    ],
+    "deck.state.review": [
+      "Needs review"
+    ],
+    "deck.state.attention": [
+      "Needs attention"
     ]
   }
 }
