@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "phrases": {
+    "hello": ["Hello!", "Hi there!", "Good to see you!"],
+    "good morning": ["Good morning!", "A very good morning!", "Morning!"],
+    "how can i help?": ["How can I help?", "What would you like help with?", "What can I do for you?"],
+    "you're all caught up. nothing new.": ["You're all caught up. Nothing new.", "Your notifications are clear.", "It's quiet right now. No new notifications."],
+    "your alarm is set.": ["Your alarm is set.", "All set — your alarm is saved.", "Done. Your alarm is ready."],
+    "your reminder is saved.": ["Your reminder is saved.", "Done — your reminder is in place.", "All set. I'll remind you."],
+    "i couldn't complete that. please try again.": ["I couldn't complete that. Please try again.", "That didn't work this time. Please try again.", "Something went wrong. You can try again."],
+    "nothing was changed.": ["Nothing was changed.", "Your saved details are unchanged.", "No changes were made."],
+    "done.": ["Done.", "All set.", "Completed."],
+    "cancelled.": ["Cancelled.", "Okay, that's cancelled.", "The action was cancelled."]
+  },
+  "vocabulary": {
+    "greeting": ["Hello", "Hi there", "Welcome back", "Good to see you"],
+    "attention": ["needs your attention", "worth a look", "needs a quick check"],
+    "notifications": ["all caught up", "nothing new", "quiet right now", "up to date"],
+    "alarm": ["alarm", "wake-up alert", "scheduled alarm"],
+    "reminder": ["reminder", "gentle nudge", "scheduled note"],
+    "reassurance": ["No changes were made", "Your saved details are unchanged", "Everything remains as scheduled"]
+  },
+  "templates": {
+    "greeting.hello": ["Hello! How can I help?", "Hi there. What would you like to do?", "Good to see you. What can I help with?"],
+    "notifications.none": ["You're all caught up. Nothing new.", "Your notifications are clear.", "It's quiet right now. No new notifications."],
+    "alarm.created": ["Your alarm for {task} is set for {time}.", "Done — {task} is scheduled for {time}.", "All set. Your {task} alarm is saved for {time}."],
+    "reminder.created": ["Your reminder for {task} is set for {time}.", "I'll remind you about {task} at {time}.", "Saved. {task} is on your reminder list for {time}."],
+    "error.generic": ["I couldn't complete that. Please try again.", "That didn't work this time. Your saved data has not been changed.", "Something went wrong. You can try again."]
+  }
+}

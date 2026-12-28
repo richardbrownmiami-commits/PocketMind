@@ -1,0 +1,265 @@
+//! Standalone language presentation library.
+//! This crate never generates replies, calls providers, accesses Android APIs,
+//! or changes PocketMind data/actions. Unknown free-form text is preserved.
+
+use serde::Deserialize;
+use std::collections::{BTreeMap, HashMap};
+use std::fmt;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::OnceLock;
+
+static VARIANT_CURSOR: AtomicUsize = AtomicUsize::new(0);
+static PACKS: OnceLock<HashMap<Language, Pack>> = OnceLock::new();
+
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+pub enum Language {
+    English,
+    Hindi,
+    Hinglish,
+}
+
+impl Language {
+    pub const ALL: [Language; 3] = [Language::English, Language::Hindi, Language::Hinglish];
+
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::English => "en",
+            Self::Hindi => "hi",
+            Self::Hinglish => "hinglish",
+        }
+    }
+
+    fn embedded_json(self) -> &'static str {
+        match self {
+            Self::English => include_str!("../packs/en.json"),
+            Self::Hindi => include_str!("../packs/hi.json"),
+            Self::Hinglish => include_str!("../packs/hinglish.json"),
+        }
+    }
+}
+
+impl std::str::FromStr for Language {
+    type Err = PackError;
+
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
+        match value.trim().to_ascii_lowercase().as_str() {
+            "en" | "english" => Ok(Self::English),
+            "hi" | "hindi" => Ok(Self::Hindi),
+            "hinglish" | "hi-en" => Ok(Self::Hinglish),
+            _ => Err(PackError::UnknownLanguage(value.to_owned())),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Eq, PartialEq)]
+pub enum PackError {
+    UnknownLanguage(String),
+    InvalidJson(String),
+    UnsupportedSchema(u32),
+    EmptySection(&'static str),
+    EmptyVariants(String),
+    InvalidTemplate(String),
+}
+
+impl fmt::Display for PackError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::UnknownLanguage(value) => write!(f, "unsupported language: {value}"),
+            Self::InvalidJson(message) => write!(f, "invalid language pack JSON: {message}"),
+            Self::UnsupportedSchema(version) => write!(f, "unsupported language pack schema: {version}"),
+            Self::EmptySection(section) => write!(f, "language pack section is empty: {section}"),
+            Self::EmptyVariants(key) => write!(f, "language pack entry has no variants: {key}"),
+            Self::InvalidTemplate(key) => write!(f, "invalid template: {key}"),
+        }
+    }
+}
+
+impl std::error::Error for PackError {}
+
+#[derive(Debug, Deserialize)]
+struct Pack {
+    schema_version: u32,
+    phrases: BTreeMap<String, Vec<String>>,
+    vocabulary: BTreeMap<String, Vec<String>>,
+    templates: BTreeMap<String, Vec<String>>,
+}
+
+fn parse_pack(raw: &str) -> Result<Pack, PackError> {
+    let pack: Pack = serde_json::from_str(raw)
+        .map_err(|error| PackError::InvalidJson(error.to_string()))?;
+    if pack.schema_version != 1 {
+        return Err(PackError::UnsupportedSchema(pack.schema_version));
+    }
+    if pack.phrases.is_empty() {
+        return Err(PackError::EmptySection("phrases"));
+    }
+    if pack.vocabulary.is_empty() {
+        return Err(PackError::EmptySection("vocabulary"));
+    }
+    if pack.templates.is_empty() {
+        return Err(PackError::EmptySection("templates"));
+    }
+    for (key, variants) in pack.phrases.iter()
+        .chain(pack.vocabulary.iter())
+        .chain(pack.templates.iter())
+    {
+        if variants.is_empty() || variants.iter().any(|value| value.trim().is_empty()) {
+            return Err(PackError::EmptyVariants(key.clone()));
+        }
+    }
+    for (key, variants) in &pack.templates {
+        for template in variants {
+            validate_template(key, template)?;
+        }
+    }
+    Ok(pack)
+}
+
+fn validate_template(key: &str, template: &str) -> Result<(), PackError> {
+    let mut rest = template;
+    while let Some(open) = rest.find('{') {
+        let after_open = &rest[open + 1..];
+        let close = after_open.find('}').ok_or_else(|| PackError::InvalidTemplate(key.to_owned()))?;
+        let name = &after_open[..close];
+        if name.is_empty() || !name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
+            return Err(PackError::InvalidTemplate(key.to_owned()));
+        }
+        rest = &after_open[close + 1..];
+    }
+    if rest.contains('}') {
+        return Err(PackError::InvalidTemplate(key.to_owned()));
+    }
+    Ok(())
+}
+
+fn embedded_packs() -> &'static HashMap<Language, Pack> {
+    PACKS.get_or_init(|| {
+        Language::ALL.into_iter().map(|language| {
+            let pack = parse_pack(language.embedded_json())
+                .expect("bundled PocketMind language pack must be valid");
+            (language, pack)
+        }).collect()
+    })
+}
+
+/// Validate a candidate pack before an updater or maintainer reviews it.
+/// Validation never installs or persists the candidate.
+pub fn validate_pack_json(_language: Language, raw_json: &str) -> Result<(), PackError> {
+    parse_pack(raw_json).map(|_| ())
+}
+
+/// Translate only a complete known phrase. Matching is case-insensitive and
+/// trims surrounding whitespace. Punctuation remains part of the dictionary key.
+/// Unknown text is returned byte-for-byte unchanged.
+pub fn present_text(language: Language, source_text: &str) -> String {
+    let normalized = source_text.trim().to_lowercase();
+    let Some(variants) = embedded_packs().get(&language)
+        .and_then(|pack| pack.phrases.get(&normalized))
+    else {
+        return source_text.to_owned();
+    };
+    choose_variant(variants).clone()
+}
+
+/// Render a named template with caller-supplied values.
+/// Returns None for unknown keys or missing/malformed placeholders.
+pub fn render_template(
+    language: Language,
+    key: &str,
+    values: &BTreeMap<String, String>,
+) -> Option<String> {
+    let variants = embedded_packs().get(&language)?.templates.get(key)?;
+    substitute(choose_variant(variants), values)
+}
+
+/// Read one vocabulary group. Bundled data has process lifetime.
+pub fn vocabulary(language: Language, group: &str) -> Option<&'static [String]> {
+    embedded_packs().get(&language)?.vocabulary.get(group).map(Vec::as_slice)
+}
+
+/// List template keys for previews and pack-review tooling.
+pub fn template_keys(language: Language) -> Vec<&'static str> {
+    embedded_packs().get(&language)
+        .map(|pack| pack.templates.keys().map(String::as_str).collect())
+        .unwrap_or_default()
+}
+
+fn choose_variant(variants: &[String]) -> &String {
+    let index = VARIANT_CURSOR.fetch_add(1, Ordering::Relaxed);
+    &variants[index % variants.len()]
+}
+
+fn substitute(template: &str, values: &BTreeMap<String, String>) -> Option<String> {
+    let mut output = String::with_capacity(template.len());
+    let mut rest = template;
+    while let Some(open) = rest.find('{') {
+        output.push_str(&rest[..open]);
+        let after_open = &rest[open + 1..];
+        let close = after_open.find('}')?;
+        let key = &after_open[..close];
+        output.push_str(values.get(key)?);
+        rest = &after_open[close + 1..];
+    }
+    if rest.contains('}') {
+        return None;
+    }
+    output.push_str(rest);
+    Some(output)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn all_embedded_packs_load_and_share_template_keys() {
+        let expected = template_keys(Language::English);
+        assert!(!expected.is_empty());
+        for language in Language::ALL {
+            let pack = embedded_packs().get(&language).unwrap();
+            assert_eq!(pack.schema_version, 1);
+            assert_eq!(template_keys(language), expected);
+            assert!(pack.phrases.values().all(|items| !items.is_empty()));
+            assert!(pack.vocabulary.values().all(|items| !items.is_empty()));
+        }
+    }
+
+    #[test]
+    fn known_phrases_use_the_selected_language() {
+        assert!(present_text(Language::Hindi, "hello").contains("नम"));
+        assert!(present_text(Language::Hinglish, "hello").to_ascii_lowercase().contains("namaste"));
+        assert!(present_text(Language::English, "hello").to_ascii_lowercase().contains("hello"));
+    }
+
+    #[test]
+    fn unknown_free_form_text_is_preserved_exactly() {
+        let unknown = "A provider wrote a sentence not found in the dictionary.";
+        assert_eq!(present_text(Language::Hindi, unknown), unknown);
+    }
+
+    #[test]
+    fn templates_keep_dynamic_values_unchanged() {
+        let values = BTreeMap::from([
+            ("task".to_owned(), "Doctor appointment".to_owned()),
+            ("time".to_owned(), "7:30 PM".to_owned()),
+        ]);
+        for language in Language::ALL {
+            let rendered = render_template(language, "reminder.created", &values).unwrap();
+            assert!(rendered.contains("Doctor appointment"));
+            assert!(rendered.contains("7:30 PM"));
+        }
+    }
+
+    #[test]
+    fn missing_template_values_fail_closed() {
+        assert!(render_template(Language::Hindi, "alarm.created", &BTreeMap::new()).is_none());
+    }
+
+    #[test]
+    fn candidate_pack_validation_rejects_bad_schema_and_empty_variants() {
+        let bad_schema = r#"{"schema_version":2,"phrases":{"x":["x"]},"vocabulary":{"x":["x"]},"templates":{"x":["x"]}}"#;
+        let empty_variants = r#"{"schema_version":1,"phrases":{"x":[]},"vocabulary":{"x":["x"]},"templates":{"x":["x"]}}"#;
+        assert!(validate_pack_json(Language::English, bad_schema).is_err());
+        assert!(validate_pack_json(Language::English, empty_variants).is_err());
+    }
+}

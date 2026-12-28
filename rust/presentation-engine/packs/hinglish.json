@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "phrases": {
+    "hello": ["Namaste!", "Hello ji!", "Hi! Kaise help kar sakta hoon?"],
+    "good morning": ["Good morning!", "Aapki morning achhi ho!", "Suprabhat!"],
+    "how can i help?": ["Main aapki kaise help kar sakta hoon?", "Batayein, main kya kar sakta hoon?", "Kis cheez mein help chahiye?"],
+    "you're all caught up. nothing new.": ["Sab up to date hai. Koi nayi notification nahi.", "Abhi koi naya update nahi aaya.", "Filhaal sab quiet hai, kuch naya nahi hai."],
+    "your alarm is set.": ["Aapka alarm set ho gaya hai.", "Done ji — alarm save ho gaya.", "Aapka alarm ready hai."],
+    "your reminder is saved.": ["Aapka reminder save ho gaya hai.", "Done — reminder set kar diya hai.", "Main aapko sahi time par yaad dila dunga."],
+    "i couldn't complete that. please try again.": ["Main ye complete nahi kar paya. Please dobara try karein.", "Abhi ye kaam nahi hua. Ek baar phir try karein.", "Kuch issue hua hai. Aap dobara try kar sakte hain."],
+    "nothing was changed.": ["Koi change nahi hua.", "Aapki saved details same hain.", "Kuch bhi modify nahi kiya gaya."],
+    "done.": ["Ho gaya.", "Done ji.", "Kaam complete ho gaya."],
+    "cancelled.": ["Cancel kar diya hai.", "Okay, ye cancel ho gaya.", "Action cancel kar diya gaya."]
+  },
+  "vocabulary": {
+    "greeting": ["Namaste", "Hello ji", "Welcome back", "Achha laga aap wapas aaye"],
+    "attention": ["aapke attention ki zaroorat hai", "ek baar check kar lein", "is par dhyan dena useful hoga"],
+    "notifications": ["sab up to date hai", "kuch naya nahi", "abhi quiet hai", "latest updates mil gaye"],
+    "alarm": ["alarm", "wake-up alert", "scheduled alarm"],
+    "reminder": ["reminder", "yaad dilane wala nudge", "scheduled note"],
+    "reassurance": ["Koi change nahi hua", "Aapki saved details same hain", "Sab schedule ke according hai"]
+  },
+  "templates": {
+    "greeting.hello": ["Namaste! Main aapki kaise help kar sakta hoon?", "Hello ji! Aaj kya karna hai?", "Welcome back! Batayein, kya help chahiye?"],
+    "notifications.none": ["Sab up to date hai. Koi nayi notification nahi.", "Aapki notifications clear hain.", "Abhi quiet hai, koi naya update nahi."],
+    "alarm.created": ["{task} ke liye aapka alarm {time} par set ho gaya hai.", "Done — {task} ka alarm {time} ke liye schedule hai.", "{task} wala alarm {time} par save kar diya hai."],
+    "reminder.created": ["{task} ke liye reminder {time} par set hai.", "Main aapko {time} par {task} yaad dilaunga.", "{task} ka reminder {time} ke liye save ho gaya hai."],
+    "error.generic": ["Main ye complete nahi kar paya. Please dobara try karein.", "Abhi ye kaam nahi hua. Aapki saved details change nahi hui hain.", "Kuch issue hua hai. Aap phir try kar sakte hain."]
+  }
+}
