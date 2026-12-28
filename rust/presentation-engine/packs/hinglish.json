@@ -440,6 +440,48 @@
     ],
     "agent.provider.empty": [
       "Provider ne empty response diya."
+    ],
+    "ymusic.not_installed": [
+      "YMusic install nahi hai ya PocketMind ko visible nahi hai."
+    ],
+    "ymusic.service_missing": [
+      "Is YMusic build mein expected service {service} available nahi hai."
+    ],
+    "ymusic.service_check_failed": [
+      "YMusic service check fail hua: {error_type}: {reason}."
+    ],
+    "ymusic.service_disabled": [
+      "YMusic service maujood hai, lekin disabled hai."
+    ],
+    "ymusic.service_not_exported": [
+      "YMusic service exported nahi hai, isliye PocketMind connect nahi kar sakta."
+    ],
+    "ymusic.controls.none": [
+      "Abhi koi transport action available nahi bataya gaya."
+    ],
+    "ymusic.controls.available": [
+      "Available controls: {controls}"
+    ],
+    "ymusic.connected": [
+      "YMusic connect ho gaya — command group active hai. {controls}"
+    ],
+    "ymusic.session_setup_failed": [
+      "YMusic session setup fail hua: {error_type}: {reason}."
+    ],
+    "ymusic.connection_failed": [
+      "YMusic MediaSession connection fail hua. Command group activate nahi hua."
+    ],
+    "ymusic.connection_lost": [
+      "YMusic MediaSession connection lost ho gaya. Command group ab inactive hai."
+    ],
+    "ymusic.connection_start_failed": [
+      "YMusic connection start nahi ho saka: {error_type}: {reason}."
+    ],
+    "ymusic.status": [
+      "YMusic {playback} hai."
+    ],
+    "ymusic.status_track": [
+      "YMusic {playback} hai: {title}{artist_suffix}"
     ]
   }
 }
