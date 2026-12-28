@@ -545,6 +545,54 @@
     ],
     "deck.kind.timer": [
       "टाइमर"
+    ],
+    "automation.not_found": [
+      "Automation nahi mila."
+    ],
+    "automation.enable_required": [
+      "Run now use karne se pehle is automation ko activate karein."
+    ],
+    "automation.skipped_battery": [
+      "Skip kiya gaya: battery condition match nahi hui."
+    ],
+    "automation.skipped_battery_percent": [
+      "Skip kiya gaya: battery condition match nahi hui ({battery}%)."
+    ],
+    "automation.notification_posted": [
+      "Local notification post kar di gayi."
+    ],
+    "caller.known_contact": [
+      "जाना-पहचाना संपर्क"
+    ],
+    "caller.evidence.known_contact": [
+      "यह नंबर आपके contacts में सेव है।"
+    ],
+    "caller.promotional": [
+      "प्रमोशन / ऑफ़र से जुड़ा"
+    ],
+    "caller.evidence.promotional": [
+      "इसी नंबर से promotional message आपकी local SMS history में मिला।"
+    ],
+    "caller.sales": [
+      "संभावित सेल्स / टेलीमार्केटिंग"
+    ],
+    "caller.evidence.sales": [
+      "इसी नंबर से sales या marketing message आपकी local SMS history में मिला।"
+    ],
+    "caller.automated": [
+      "संभावित ऑटोमेटेड कॉल / IVR"
+    ],
+    "caller.evidence.automated": [
+      "पिछले 30 दिनों में छोटी answered calls या बार-बार missed/rejected calls का pattern मिला। यह केवल अनुमान है, verified caller identity नहीं।"
+    ],
+    "caller.unknown": [
+      "अज्ञात कॉलर"
+    ],
+    "caller.evidence.unknown": [
+      "स्थानीय डेटा में promotional या sales SMS अथवा पर्याप्त मजबूत repeated-call pattern नहीं मिला।"
+    ],
+    "caller.classification.scope": [
+      "डिवाइस पर आधारित heuristic; कॉलर की पहचान सत्यापित नहीं है।"
     ]
   }
 }
