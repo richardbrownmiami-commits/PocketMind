@@ -524,6 +524,27 @@
     ],
     "deck.state.attention": [
       "Needs attention"
+    ],
+    "local.sms.count.unread": [
+      "You have {count_label} unread text messages {period}."
+    ],
+    "local.notifications.count.unread": [
+      "You received {count_label} unread notifications {period}."
+    ],
+    "local.inbox.summary.with_fix": [
+      "{summary} {fix}"
+    ],
+    "alarm.confirm.invalid": [
+      "Please reply Yes to save this {action}, or No to cancel."
+    ],
+    "deck.kind.alarm": [
+      "alarm"
+    ],
+    "deck.kind.reminder": [
+      "reminder"
+    ],
+    "deck.kind.timer": [
+      "timer"
     ]
   }
 }
