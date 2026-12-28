@@ -593,6 +593,30 @@
     ],
     "caller.classification.scope": [
       "On-device heuristic; not verified caller identity."
+    ],
+    "automation.schedule.due": [
+      "Your local schedule is due. Review this plan: {action}"
+    ],
+    "daily_briefing.none": [
+      "You're all caught up. No items need attention right now."
+    ],
+    "daily_briefing.summary": [
+      "{items} waiting for you."
+    ],
+    "daily_briefing.failed": [
+      "Your briefing couldn't be loaded. Open Tasks to check your items."
+    ],
+    "daily_briefing.item.tasks": [
+      "{count} personal tasks"
+    ],
+    "daily_briefing.item.messages": [
+      "{count} messages"
+    ],
+    "daily_briefing.item.calls": [
+      "{count} calls"
+    ],
+    "daily_briefing.item.reminders": [
+      "{count} overdue alarms or reminders"
     ]
   }
 }
