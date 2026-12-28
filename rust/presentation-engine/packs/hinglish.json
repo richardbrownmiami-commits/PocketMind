@@ -482,6 +482,12 @@
     ],
     "ymusic.status_track": [
       "YMusic {playback} hai: {title}{artist_suffix}"
+    ],
+    "alarm.prompt.future_time_no_action": [
+      "{date} ko kis time ke liye set karoon? Please future time batayein, jaise 8 AM."
+    ],
+    "ymusic.connection_timeout": [
+      "YMusic connection timeout ho gaya. YMusic ko ek baar open karke dobara try karein."
     ]
   }
 }
