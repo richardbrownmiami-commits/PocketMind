@@ -185,6 +185,20 @@ pub fn vocabulary(language: Language, group: &str) -> Option<&'static [String]> 
     embedded_packs().get(&language)?.vocabulary.get(group).map(Vec::as_slice)
 }
 
+/// List exact-phrase keys for previews and pack-review tooling.
+pub fn phrase_keys(language: Language) -> Vec<&'static str> {
+    embedded_packs().get(&language)
+        .map(|pack| pack.phrases.keys().map(String::as_str).collect())
+        .unwrap_or_default()
+}
+
+/// List vocabulary group names for previews and pack-review tooling.
+pub fn vocabulary_groups(language: Language) -> Vec<&'static str> {
+    embedded_packs().get(&language)
+        .map(|pack| pack.vocabulary.keys().map(String::as_str).collect())
+        .unwrap_or_default()
+}
+
 /// List template keys for previews and pack-review tooling.
 pub fn template_keys(language: Language) -> Vec<&'static str> {
     embedded_packs().get(&language)
@@ -234,12 +248,18 @@ mod tests {
 
     #[test]
     fn all_embedded_packs_load_and_share_template_keys() {
-        let expected = template_keys(Language::English);
-        assert!(!expected.is_empty());
+        let expected_phrases = phrase_keys(Language::English);
+        let expected_vocabulary = vocabulary_groups(Language::English);
+        let expected_templates = template_keys(Language::English);
+        assert!(!expected_phrases.is_empty());
+        assert!(!expected_vocabulary.is_empty());
+        assert!(!expected_templates.is_empty());
         for language in Language::ALL {
             let pack = embedded_packs().get(&language).unwrap();
             assert_eq!(pack.schema_version, 1);
-            assert_eq!(template_keys(language), expected);
+            assert_eq!(phrase_keys(language), expected_phrases);
+            assert_eq!(vocabulary_groups(language), expected_vocabulary);
+            assert_eq!(template_keys(language), expected_templates);
             assert!(pack.phrases.values().all(|items| !items.is_empty()));
             assert!(pack.vocabulary.values().all(|items| !items.is_empty()));
         }
@@ -283,6 +303,40 @@ mod tests {
     #[test]
     fn missing_template_values_fail_closed() {
         assert!(render_template(Language::Hindi, "alarm.created", &BTreeMap::new()).is_none());
+    }
+
+    #[test]
+    fn every_template_renders_with_the_documented_dynamic_fields() {
+        let values = BTreeMap::from([
+            ("task".to_owned(), "Example task".to_owned()),
+            ("time".to_owned(), "8:15 PM".to_owned()),
+            ("period".to_owned(), "today".to_owned()),
+            ("coverage".to_owned(), "Some sources may be unavailable.".to_owned()),
+            ("calls".to_owned(), "3".to_owned()),
+            ("sms".to_owned(), "4".to_owned()),
+            ("unread_sms".to_owned(), "2".to_owned()),
+            ("notifications".to_owned(), "5".to_owned()),
+            ("unread_notifications".to_owned(), "1".to_owned()),
+            ("source".to_owned(), "SMS".to_owned()),
+            ("fix".to_owned(), "Enable SMS access in Settings.".to_owned()),
+            ("title".to_owned(), "Doctor visit".to_owned()),
+            ("kind".to_owned(), "reminder".to_owned()),
+            ("reason".to_owned(), "Please check the time.".to_owned()),
+            ("answer".to_owned(), "42".to_owned()),
+            ("count".to_owned(), "2".to_owned()),
+            ("item".to_owned(), "calls".to_owned()),
+        ]);
+        for language in Language::ALL {
+            for key in template_keys(language) {
+                assert!(render_template(language, key, &values).is_some(), "template {key} failed for {}", language.code());
+            }
+        }
+    }
+
+    #[test]
+    fn candidate_pack_validation_rejects_normalized_duplicate_phrase_keys() {
+        let duplicate = r#"{"schema_version":1,"phrases":{"Hello!":["one"]," hello ":["two"]},"vocabulary":{"x":["x"]},"templates":{"x":["x"]}}"#;
+        assert!(validate_pack_json(Language::English, duplicate).is_err());
     }
 
     #[test]
