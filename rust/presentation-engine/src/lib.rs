@@ -85,8 +85,16 @@ struct Pack {
 }
 
 fn parse_pack(raw: &str) -> Result<Pack, PackError> {
-    let pack: Pack = serde_json::from_str(raw)
+    let mut pack: Pack = serde_json::from_str(raw)
         .map_err(|error| PackError::InvalidJson(error.to_string()))?;
+    let mut normalized_phrases = BTreeMap::new();
+    for (key, variants) in std::mem::take(&mut pack.phrases) {
+        let normalized = normalize_phrase(&key);
+        if normalized.is_empty() || normalized_phrases.insert(normalized.clone(), variants).is_some() {
+            return Err(PackError::InvalidJson(format!("empty or duplicate normalized phrase key: {normalized}")));
+        }
+    }
+    pack.phrases = normalized_phrases;
     if pack.schema_version != 1 {
         return Err(PackError::UnsupportedSchema(pack.schema_version));
     }
@@ -152,7 +160,7 @@ pub fn validate_pack_json(_language: Language, raw_json: &str) -> Result<(), Pac
 /// trims surrounding whitespace. Punctuation remains part of the dictionary key.
 /// Unknown text is returned byte-for-byte unchanged.
 pub fn present_text(language: Language, source_text: &str) -> String {
-    let normalized = source_text.trim().to_lowercase();
+    let normalized = normalize_phrase(source_text);
     let Some(variants) = embedded_packs().get(&language)
         .and_then(|pack| pack.phrases.get(&normalized))
     else {
@@ -182,6 +190,19 @@ pub fn template_keys(language: Language) -> Vec<&'static str> {
     embedded_packs().get(&language)
         .map(|pack| pack.templates.keys().map(String::as_str).collect())
         .unwrap_or_default()
+}
+
+fn normalize_phrase(value: &str) -> String {
+    value
+        .chars()
+        .flat_map(char::to_lowercase)
+        .map(|character| {
+            if character.is_alphanumeric() { character } else { ' ' }
+        })
+        .collect::<String>()
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 fn choose_variant(variants: &[String]) -> &String {
@@ -232,6 +253,12 @@ mod tests {
         assert!(["Namaste!", "Hello ji!", "Hi! Kaise help kar sakta hoon?"].contains(&hinglish.as_str()));
         let english = present_text(Language::English, "hello");
         assert!(["Hello!", "Hi there!", "Good to see you!"].contains(&english.as_str()));
+    }
+
+    #[test]
+    fn known_phrase_matching_ignores_case_punctuation_and_extra_spaces() {
+        let output = present_text(Language::Hindi, "  HELLO!!!  ");
+        assert!(["नमस्ते!", "नमस्कार!", "आपका स्वागत है!"].contains(&output.as_str()));
     }
 
     #[test]
