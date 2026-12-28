@@ -593,6 +593,30 @@
     ],
     "caller.classification.scope": [
       "डिवाइस पर आधारित heuristic; कॉलर की पहचान सत्यापित नहीं है।"
+    ],
+    "automation.schedule.due": [
+      "Aapka local schedule due hai. Is plan ko review karein: {action}"
+    ],
+    "daily_briefing.none": [
+      "Sab up to date hai. Abhi kisi item par attention dene ki zaroorat nahi hai."
+    ],
+    "daily_briefing.summary": [
+      "{items} aapka intezar kar rahe hain."
+    ],
+    "daily_briefing.failed": [
+      "Aapki briefing load nahi ho saki. Apne items check karne ke liye Tasks kholein."
+    ],
+    "daily_briefing.item.tasks": [
+      "{count} personal tasks"
+    ],
+    "daily_briefing.item.messages": [
+      "{count} messages"
+    ],
+    "daily_briefing.item.calls": [
+      "{count} calls"
+    ],
+    "daily_briefing.item.reminders": [
+      "{count} overdue alarms ya reminders"
     ]
   }
 }
