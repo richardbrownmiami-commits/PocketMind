@@ -37,7 +37,7 @@ The library emits Rust (rlib) and shared-library (cdylib) artifacts. It is not w
 
 ## Language pack shape
 
-Each JSON pack uses schema version 1 and contains three maps: phrases, vocabulary, and templates. The three bundled languages are tested for matching keys so the same reply identifiers are available in each language. Each entry has one or more non-empty variants. All three packs currently contain 114 template IDs with matching keys. Additional entries cover unread-only SMS and notification counts, Inbox permission guidance, alarm confirmation fallback, and localized deck item kinds.
+Each JSON pack uses schema version 1 and contains three maps: phrases, vocabulary, and templates. The three bundled languages are tested for matching keys so the same reply identifiers are available in each language. Each entry has one or more non-empty variants. All three packs currently contain 130 template IDs with matching keys. The catalogue also covers manual automation outcomes and on-device caller-purpose classification/evidence labels. Additional entries cover unread-only SMS and notification counts, Inbox permission guidance, alarm confirmation fallback, and localized deck item kinds.
 
 ## Future pack updates
 
