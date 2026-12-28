@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "translations": {
+    "language": "Language", "changeLanguage": "Change language", "vocabulary": "Vocabulary library",
+    "responseExamples": "Response template preview",
+    "translationNote": "This is the English pack. Hindi and Hinglish have independent copies of the same keys.",
+    "greeting": "Greetings", "attention": "Attention", "notifications": "Notifications", "alarm": "Alarms",
+    "reminder": "Reminders", "reassurance": "Reassurance",
+    "sample.greeting": "Greeting", "sample.notifications": "No new notifications", "sample.alarm": "Alarm created",
+    "sample.reminder": "Reminder created", "sample.error": "Something went wrong"
+  },
+  "vocabulary": {
+    "greeting": ["Hello", "Hi there", "Good to see you", "Welcome back"],
+    "attention": ["needs your attention", "worth a look", "needs a quick check"],
+    "notifications": ["all caught up", "nothing new", "quiet right now", "up to date"],
+    "alarm": ["alarm", "wake-up alert", "scheduled alarm"],
+    "reminder": ["reminder", "gentle nudge", "scheduled note"],
+    "reassurance": ["No changes were made", "Your saved details are unchanged", "Everything remains as scheduled"]
+  },
+  "templates": {
+    "greeting.hello": ["Hello! How can I help?", "Hi there. What would you like to do?", "Good to see you. What can I help with?"],
+    "notifications.none": ["You're all caught up. Nothing new.", "Your notifications are clear.", "It's quiet right now. No new notifications."],
+    "alarm.created": ["Your alarm for {task} is set for {time}.", "Done — {task} is scheduled for {time}.", "All set. Your {task} alarm is saved for {time}."],
+    "reminder.created": ["Your reminder for {task} is set for {time}.", "I'll remind you about {task} at {time}.", "Saved. {task} is on your reminder list for {time}."],
+    "error.generic": ["I couldn't complete that. Please try again.", "That didn't work this time. Your saved data has not been changed.", "Something went wrong. You can try again."]
+  }
+}
