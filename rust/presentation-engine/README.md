@@ -9,7 +9,7 @@ A standalone, offline Rust library for language presentation only. It does not r
 - Phrase matching ignores case, repeated whitespace, and punctuation differences. Only a complete known phrase is replaced.
 - Vocabulary groups for greetings, attention, notifications, alarms, reminders, calls, SMS, inbox, search, permissions, tasks, privacy, and errors.
 - Named templates include the existing reusable pack entries plus a source-derived catalogue of PocketMind's current chat replies: greetings and social chat, local calls/SMS/notifications/Inbox/calculations, alarm and reminder prompts/confirmations, deck deletion flows, make-notes responses, online search, YMusic controls, and agent safety/provider fallback messages.
-- The 75 source-derived template IDs were copied from the current Kotlin reply paths before translation. Their English variants preserve the original reply wording and use placeholders for interpolated values; Hindi and Hinglish entries keep the same IDs and placeholder names.
+- The 73 source-derived template IDs were copied from the current Kotlin reply paths before translation. Their English variants preserve the original reply wording and use placeholders for interpolated values; Hindi and Hinglish entries keep the same IDs and placeholder names.
 - Template placeholders such as {task}, {time}, {period}, {count}, and {fix} are substituted literally. Their values are not rewritten.
 - Unknown/free-form text is returned byte-for-byte unchanged. This is not a general-purpose translator and does not invent translations.
 - Candidate pack JSON can be validated before review. Validation does not install or persist a candidate.
