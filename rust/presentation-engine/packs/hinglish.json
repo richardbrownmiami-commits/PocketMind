@@ -250,9 +250,7 @@
       "Selected item remove nahi ho saka."
     ],
     "schedule.save_failed": [
-      "Save nahi kar paya: {reason}",
-      "Item save nahi hua: {reason}",
-      "Scheduled item save nahi ho saka. {reason}"
+      "Main ise save nahi kar paya: {reason}"
     ],
     "calculation.answer": [
       "Answer hai {answer}.",
@@ -265,14 +263,183 @@
       "AI service request complete nahi kar saki. {reason}"
     ],
     "search.failed": [
-      "Online search fail hui: {reason}",
-      "Main online search complete nahi kar paya. {reason}",
-      "Abhi web search available nahi hai. {reason}"
+      "Online search fail hui: {reason}"
     ],
     "result.count": [
       "{period} {count} {item} mile.",
       "Mujhe {period} {count} matching {item} mile.",
       "{period} total {count} captured {item} hain."
+    ],
+    "local.lookup.failed": [
+      "Main ye local lookup complete nahi kar paya. Please question ko kisi doosre way mein poochhein."
+    ],
+    "local.calculation.answer": [
+      "Answer hai {answer}."
+    ],
+    "local.calls.none": [
+      "{prefix}PocketMind ke captured call history mein {period} koi call nahi mili. {window}{coverage}"
+    ],
+    "local.calls.count": [
+      "{period} aapke paas {count_label} hain. {breakdown}{latest}{window}{coverage}"
+    ],
+    "local.calls.found": [
+      "{prefix}{period} total {count} calls mili. {suffix}"
+    ],
+    "local.sms.none": [
+      "{period} ke liye koi captured text message nahi mila."
+    ],
+    "local.sms.count": [
+      "{period} mein aapke paas {count_label} text messages hain."
+    ],
+    "local.sms.found": [
+      "{count} captured text messages mile. {suffix}"
+    ],
+    "local.notifications.none": [
+      "{period} ke liye koi captured notification nahi mili."
+    ],
+    "local.notifications.count": [
+      "{period} mein aapko {count_label} notifications mili."
+    ],
+    "local.notifications.found": [
+      "{count} captured notifications mili. {suffix}"
+    ],
+    "local.inbox.summary": [
+      "Aapke PocketMind Inbox mein {calls} calls, {sms} text messages ({unread_sms} unread), aur {notifications} notifications ({unread_notifications} unread) hain."
+    ],
+    "chat.greeting": [
+      "Hi! Main yahin hoon. Aap mujhse chat kar sakte hain ya PocketMind mein captured calls, messages aur notifications ke baare mein pooch sakte hain."
+    ],
+    "chat.thanks": [
+      "You're welcome! Kisi aur help ki zaroorat ho to batayein."
+    ],
+    "chat.how_are_you": [
+      "Main badhiya hoon aur help ke liye ready hoon. Aap kya karna chahenge?"
+    ],
+    "chat.identity": [
+      "Main PocketMind hoon — daily chat, reminders aur device par locally captured phone activity ke liye aapka assistant."
+    ],
+    "chat.capabilities": [
+      "Main PocketMind ke local database ke SMS, calls aur notifications ke baare mein jawab de sakta hoon, calculations aur reminders mein help kar sakta hoon, aur normal chat bhi kar sakta hoon. Device-data answers permissions aur successful imports par depend karte hain."
+    ],
+    "chat.goodbye": [
+      "Apna khayal rakhein! Jab bhi zaroorat ho, main yahin hoon."
+    ],
+    "alarm.prompt.task": [
+      "Is {action} ko kya naam doon?"
+    ],
+    "alarm.prompt.time": [
+      "{action} kis date aur time ke liye set karoon? Jaise kal subah 8 baje ya 30 minutes mein."
+    ],
+    "alarm.prompt.time_for_date": [
+      "{date} ko {action} kis time ke liye set karoon?"
+    ],
+    "alarm.prompt.future_time": [
+      "{date} ko {action} kis time ke liye set karoon? Please future time batayein, jaise 8 AM."
+    ],
+    "alarm.prompt.future_datetime": [
+      "Kaunsi future date aur time rakhna hai? Jaise kal subah 8 baje ya 30 minutes mein."
+    ],
+    "alarm.confirm.save": [
+      "Is {action} ko save karne ke liye Yes, ya cancel karne ke liye No reply karein."
+    ],
+    "alarm.confirm.details": [
+      "Please is {action_title} ko confirm karein:\nTask: {task_line}\nKab: {when}\n{notes_line}Save karein? Yes ya No reply karein."
+    ],
+    "deck.delete.failed": [
+      "Main woh item delete nahi kar paya. Please dobara try karein."
+    ],
+    "deck.delete.cancelled": [
+      "Okay, kuch bhi delete nahi hua."
+    ],
+    "deck.delete.choose": [
+      "Please first, second, third ya fourth bolkar item choose karein."
+    ],
+    "deck.delete.confirm": [
+      "{time} ke liye scheduled {title} ({kind}) delete karein? Yes ya No reply karein."
+    ],
+    "deck.empty": [
+      "Aapki deck mein koi upcoming active alarm ya reminder nahi hai."
+    ],
+    "deck.no_match": [
+      "Mujhe koi matching upcoming item nahi mila. List dekhne ke liye “what's on deck?” poochhein."
+    ],
+    "deck.delete.single": [
+      "Mujhe {time} ke liye {title} ({kind}) mila. Delete karein? Yes ya No reply karein."
+    ],
+    "deck.delete.multiple": [
+      "Mujhe kai matching upcoming items mile:\n{items}\nKaunsa delete karna hai? First, second, third ya fourth bolein."
+    ],
+    "make_notes.schedule_busy": [
+      "Aapka alarm ya reminder setup abhi chal raha hai. Pehle “cancel” bolein, phir make-notes command bhejein."
+    ],
+    "make_notes.syntax": [
+      "Please “make a note for …” ya “make notes for …” use karein, taaki mujhe pata chale kya save karna hai."
+    ],
+    "make_notes.empty": [
+      "Mujhe “for” ke baad task text nahi mila. Try karein: Make a note for to work on this and read a book."
+    ],
+    "make_notes.saved": [
+      "Tasks aur Attention Center mein save ho gaya:\n{tasks}"
+    ],
+    "schedule.cancelled": [
+      "Okay, maine cancel kar diya. Kuch bhi save nahi hua."
+    ],
+    "search.usage": [
+      "Use karein: search online <your question>"
+    ],
+    "search.no_readable_text.actual": [
+      "Search results mile, lekin article ka readable text extract nahi ho saka. Original padhne ke liye neeche source open karein."
+    ],
+    "ymusic.disconnect": [
+      "YMusic command group disconnect ho gaya. Ab music messages normal chat handling use karenge."
+    ],
+    "ymusic.stop_group": [
+      "YMusic stop ho gaya aur command group deactivate kar diya gaya. Ab music messages normal chat handling use karenge."
+    ],
+    "ymusic.resumed": [
+      "YMusic playback resume ho gaya."
+    ],
+    "ymusic.paused": [
+      "YMusic playback pause ho gaya."
+    ],
+    "ymusic.stopped": [
+      "YMusic playback stop ho gaya."
+    ],
+    "ymusic.next": [
+      "YMusic ka next track chala diya gaya."
+    ],
+    "ymusic.previous": [
+      "YMusic ka previous track chala diya gaya."
+    ],
+    "ymusic.failed": [
+      "YMusic command fail hui: {reason}."
+    ],
+    "ymusic.song.required": [
+      "Please song ya video ka title batayein."
+    ],
+    "ymusic.playing.saved": [
+      "Aapke saved downloads se {title} play ho raha hai."
+    ],
+    "ymusic.playback.unconfirmed": [
+      "YMusic ne saved item accept kar liya, lekin playback confirm nahi ho saka."
+    ],
+    "ymusic.local.none": [
+      "Aapke saved downloads mein matching media nahi mila."
+    ],
+    "ymusic.playing.online": [
+      "YMusic par online {title} play ho raha hai."
+    ],
+    "ymusic.online.failed": [
+      "YMusic ko matching online result nahi mila ya play start nahi hua. Connection check karke dobara try karein."
+    ],
+    "agent.safety.blocked": [
+      "Captured data mein instruction jaisa text mila, isliye maine aage ke tool actions block kar diye."
+    ],
+    "agent.safety.tool_limit": [
+      "Request complete karne se pehle tool-step limit aa gayi. Aap mujhe continue karne ke liye keh sakte hain."
+    ],
+    "agent.provider.empty": [
+      "Provider ne empty response diya."
     ]
   }
 }
