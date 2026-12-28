@@ -41,7 +41,15 @@ fun PresentationLanguagePreview() {
         PresentationSample("error.generic", "sample.error", emptyMap())
     )
 
-    SettingsSection("LANGUAGE & RESPONSE LIBRARY", "Preview local vocabulary, response templates and translations. Each language has its own editable copy.") {
+    Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("LANGUAGE & RESPONSE LIBRARY", style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                Text("Preview local vocabulary, response templates and translations. Each language has its own editable copy.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(pack.translations["language"] ?: "Language", style = MaterialTheme.typography.labelMedium,
@@ -92,5 +100,6 @@ fun PresentationLanguagePreview() {
 
         Text(pack.translations["translationNote"] ?: "Translations are stored separately for each language.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
