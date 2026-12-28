@@ -482,6 +482,12 @@
     ],
     "ymusic.status_track": [
       "YMusic {playback} है: {title}{artist_suffix}"
+    ],
+    "alarm.prompt.future_time_no_action": [
+      "{date} को किस समय के लिए सेट करूँ? कृपया भविष्य का समय बताएँ, जैसे सुबह 8 बजे।"
+    ],
+    "ymusic.connection_timeout": [
+      "YMusic कनेक्शन का समय समाप्त हो गया। YMusic को एक बार खोलें और फिर कोशिश करें।"
     ]
   }
 }
