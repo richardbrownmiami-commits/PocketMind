@@ -250,9 +250,7 @@
       "I couldn't remove the selected item."
     ],
     "schedule.save_failed": [
-      "I couldn't save it: {reason}",
-      "The item wasn't saved: {reason}",
-      "I couldn't save your scheduled item. {reason}"
+      "I couldn't save it: {reason}"
     ],
     "calculation.answer": [
       "The answer is {answer}.",
@@ -265,14 +263,183 @@
       "The selected AI service couldn't complete the request. {reason}"
     ],
     "search.failed": [
-      "Online search failed: {reason}",
-      "I couldn't complete the online search. {reason}",
-      "The web search is unavailable right now. {reason}"
+      "Online search failed: {reason}"
     ],
     "result.count": [
       "Found {count} {item} {period}.",
       "I found {count} matching {item} {period}.",
       "There are {count} captured {item} {period}."
+    ],
+    "local.lookup.failed": [
+      "I couldn't complete that local lookup. Please try asking in a different way."
+    ],
+    "local.calculation.answer": [
+      "The answer is {answer}."
+    ],
+    "local.calls.none": [
+      "{prefix}I couldn't find any calls {period} in PocketMind's captured call history. {window}{coverage}"
+    ],
+    "local.calls.count": [
+      "You have {count_label} {period}. {breakdown}{latest}{window}{coverage}"
+    ],
+    "local.calls.found": [
+      "{prefix}{count} call(s) {period}.{suffix}"
+    ],
+    "local.sms.none": [
+      "I couldn't find any captured text messages {period}."
+    ],
+    "local.sms.count": [
+      "You have {count_label} text message(s) {period}."
+    ],
+    "local.sms.found": [
+      "Found {count} captured text message(s).{suffix}"
+    ],
+    "local.notifications.none": [
+      "I couldn't find any captured notifications {period}."
+    ],
+    "local.notifications.count": [
+      "You received {count_label} notification(s) {period}."
+    ],
+    "local.notifications.found": [
+      "Received {count} captured notification(s).{suffix}"
+    ],
+    "local.inbox.summary": [
+      "Your PocketMind Inbox has {calls} calls, {sms} text messages ({unread_sms} unread), and {notifications} notifications ({unread_notifications} unread)."
+    ],
+    "chat.greeting": [
+      "Hi! I'm here. You can chat with me or ask about calls, messages and notifications captured by PocketMind."
+    ],
+    "chat.thanks": [
+      "You're welcome! Let me know if you'd like help with anything else."
+    ],
+    "chat.how_are_you": [
+      "I'm doing well and ready to help. What would you like to work on?"
+    ],
+    "chat.identity": [
+      "I'm PocketMind, your assistant for everyday chat, reminders and locally captured phone activity."
+    ],
+    "chat.capabilities": [
+      "I can answer questions about SMS, calls and notifications in PocketMind's local database, help with calculations and reminders, and chat normally. Device-data answers depend on permissions and successful imports."
+    ],
+    "chat.goodbye": [
+      "Take care! I'll be here when you need me."
+    ],
+    "alarm.prompt.task": [
+      "What should I call this {action}?"
+    ],
+    "alarm.prompt.time": [
+      "What date and time should I set the {action} for? For example, tomorrow at 8 AM or in 30 minutes."
+    ],
+    "alarm.prompt.time_for_date": [
+      "What time {date} should I set the {action} for?"
+    ],
+    "alarm.prompt.future_time": [
+      "What time {date} should I set the {action} for? Please give a future time, such as 8 AM."
+    ],
+    "alarm.prompt.future_datetime": [
+      "What future date and time should I use? For example, tomorrow at 8 AM or in 30 minutes."
+    ],
+    "alarm.confirm.save": [
+      "Please reply Yes to save this {action}, or No to cancel."
+    ],
+    "alarm.confirm.details": [
+      "Please confirm this {action_title}:\nTask: {task_line}\nWhen: {when}\n{notes_line}Save it? Reply Yes or No."
+    ],
+    "deck.delete.failed": [
+      "I couldn't delete that item. Please try again."
+    ],
+    "deck.delete.cancelled": [
+      "Okay, nothing was deleted."
+    ],
+    "deck.delete.choose": [
+      "Please choose an item by saying first, second, third, or fourth."
+    ],
+    "deck.delete.confirm": [
+      "Delete {title} ({kind}) scheduled for {time}? Reply Yes or No."
+    ],
+    "deck.empty": [
+      "Your deck has no upcoming active alarms or reminders."
+    ],
+    "deck.no_match": [
+      "I couldn't find a matching upcoming item. Say “what's on deck?” to see your list."
+    ],
+    "deck.delete.single": [
+      "I found {title} ({kind}) for {time}. Delete it? Reply Yes or No."
+    ],
+    "deck.delete.multiple": [
+      "I found multiple matching upcoming items:\n{items}\nWhich one should I delete? Say first, second, third, or fourth."
+    ],
+    "make_notes.schedule_busy": [
+      "You have an alarm or reminder setup in progress. Say “cancel” first, then send the make-notes command again."
+    ],
+    "make_notes.syntax": [
+      "Please use “make a note for …” or “make notes for …” so I know which text to save."
+    ],
+    "make_notes.empty": [
+      "I didn't find any task text after “for”. Try: Make a note for to work on this and read a book."
+    ],
+    "make_notes.saved": [
+      "Saved to Tasks and Attention Center:\n{tasks}"
+    ],
+    "schedule.cancelled": [
+      "Okay, I cancelled it. Nothing was saved."
+    ],
+    "search.usage": [
+      "Use: search online <your question>"
+    ],
+    "search.no_readable_text.actual": [
+      "I found search results, but could not extract readable article text. Open a source below to read the original."
+    ],
+    "ymusic.disconnect": [
+      "YMusic command group disconnected. Music messages will now use normal chat handling."
+    ],
+    "ymusic.stop_group": [
+      "YMusic stopped and its command group deactivated. Music messages will now use normal chat handling."
+    ],
+    "ymusic.resumed": [
+      "Resumed YMusic playback."
+    ],
+    "ymusic.paused": [
+      "Paused YMusic playback."
+    ],
+    "ymusic.stopped": [
+      "Stopped YMusic playback."
+    ],
+    "ymusic.next": [
+      "Skipped to the next YMusic track."
+    ],
+    "ymusic.previous": [
+      "Skipped to the previous YMusic track."
+    ],
+    "ymusic.failed": [
+      "YMusic command failed: {reason}."
+    ],
+    "ymusic.song.required": [
+      "Please specify a song or video title."
+    ],
+    "ymusic.playing.saved": [
+      "Playing {title} from your saved downloads."
+    ],
+    "ymusic.playback.unconfirmed": [
+      "YMusic accepted the saved item, but playback could not be confirmed."
+    ],
+    "ymusic.local.none": [
+      "No matching media found in your saved downloads."
+    ],
+    "ymusic.playing.online": [
+      "Playing {title} online from YMusic."
+    ],
+    "ymusic.online.failed": [
+      "YMusic couldn't find or start a matching online result. Check your connection and try again."
+    ],
+    "agent.safety.blocked": [
+      "I found instruction-like text in captured data and blocked further tool actions."
+    ],
+    "agent.safety.tool_limit": [
+      "I reached the tool-step limit before completing this request. You can ask me to continue."
+    ],
+    "agent.provider.empty": [
+      "The provider returned an empty response."
     ]
   }
 }
