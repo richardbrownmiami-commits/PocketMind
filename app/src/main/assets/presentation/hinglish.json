@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "translations": {
+    "language": "Language", "changeLanguage": "Language change karo", "vocabulary": "Vocabulary library",
+    "responseExamples": "Response ke examples",
+    "translationNote": "Yeh Hinglish pack hai. Hindi aur English ke liye isi structure ki alag copies hain.",
+    "greeting": "Greetings", "attention": "Dhyan", "notifications": "Notifications", "alarm": "Alarm",
+    "reminder": "Reminder", "reassurance": "Tasalli",
+    "sample.greeting": "Greeting", "sample.notifications": "Koi nayi notification nahi", "sample.alarm": "Alarm create hua",
+    "sample.reminder": "Reminder create hua", "sample.error": "Kuch problem hui"
+  },
+  "vocabulary": {
+    "greeting": ["Namaste", "Hi", "Welcome back", "Achha laga aap wapas aaye"],
+    "attention": ["aapke dhyan ki zaroorat hai", "ek baar check kar lena", "is par nazar daal lo"],
+    "notifications": ["sab clear hai", "kuch naya nahi", "abhi shanti hai", "aap up to date ho"],
+    "alarm": ["alarm", "wake-up alert", "scheduled alarm"],
+    "reminder": ["reminder", "yaad dilane wala message", "scheduled note"],
+    "reassurance": ["Koi change nahi hua", "Aapki saved details same hain", "Sab schedule ke according hai"]
+  },
+  "templates": {
+    "greeting.hello": ["Namaste! Main aapki kaise help kar sakta hoon?", "Hi! Batao, kya karna hai?", "Welcome back! Aaj main kis cheez mein help karoon?"],
+    "notifications.none": ["Sab clear hai — koi nayi notification nahi hai.", "Abhi koi naya update nahi aaya.", "Aap up to date ho. Filhaal kuch naya nahi hai."],
+    "alarm.created": ["{task} ke liye alarm {time} par set ho gaya hai.", "Done — {task} ka alarm {time} ke liye schedule hai.", "Ho gaya! Aapka {task} alarm {time} ke liye save hai."],
+    "reminder.created": ["{task} ke liye reminder {time} par set hai.", "Main aapko {time} par {task} yaad dilaunga.", "Done! {task} ka reminder {time} ke liye save ho gaya hai."],
+    "error.generic": ["Yeh complete nahi ho paya. Please dobara try karo.", "Is baar kaam nahi hua, lekin aapka saved data change nahi hua.", "Kuch issue aa gaya. Aap ek baar phir try kar sakte ho."]
+  }
+}
