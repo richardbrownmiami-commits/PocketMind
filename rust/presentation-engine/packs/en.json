@@ -482,6 +482,12 @@
     ],
     "ymusic.status_track": [
       "YMusic is {playback}: {title}{artist_suffix}"
+    ],
+    "alarm.prompt.future_time_no_action": [
+      "What time {date} should I set it for? Please give a future time, such as 8 AM."
+    ],
+    "ymusic.connection_timeout": [
+      "YMusic connection timed out. Open YMusic once and retry."
     ]
   }
 }
