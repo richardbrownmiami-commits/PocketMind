@@ -488,6 +488,42 @@
     ],
     "ymusic.connection_timeout": [
       "YMusic connection timeout ho gaya. YMusic ko ek baar open karke dobara try karein."
+    ],
+    "deck.delete.reply": [
+      "Delete karne ke liye Yes aur cancel karne ke liye No reply karein."
+    ],
+    "deck.format": [
+      "ON DECK\n{sections}"
+    ],
+    "deck.schedules.heading": [
+      "Upcoming alarms aur reminders"
+    ],
+    "deck.attention.heading": [
+      "Attention ki zaroorat"
+    ],
+    "deck.schedule.item": [
+      "{index}. {icon} {title} — {kind} · {time}"
+    ],
+    "deck.attention.item": [
+      "{index}. {source} — {title}{sender} · {state} · {time}{preview}"
+    ],
+    "deck.source.call": [
+      "📞 Missed call"
+    ],
+    "deck.source.sms": [
+      "💬 SMS"
+    ],
+    "deck.source.notification": [
+      "🔔 Notification"
+    ],
+    "deck.source.other": [
+      "Attention item"
+    ],
+    "deck.state.review": [
+      "Review ki zaroorat"
+    ],
+    "deck.state.attention": [
+      "Attention ki zaroorat"
     ]
   }
 }
