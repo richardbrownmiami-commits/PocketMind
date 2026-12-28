@@ -440,6 +440,48 @@
     ],
     "agent.provider.empty": [
       "The provider returned an empty response."
+    ],
+    "ymusic.not_installed": [
+      "YMusic is not installed or is not visible to PocketMind."
+    ],
+    "ymusic.service_missing": [
+      "This YMusic build does not expose the expected service {service}."
+    ],
+    "ymusic.service_check_failed": [
+      "YMusic service check failed: {error_type}: {reason}."
+    ],
+    "ymusic.service_disabled": [
+      "YMusic service exists but is disabled."
+    ],
+    "ymusic.service_not_exported": [
+      "YMusic service is not exported, so PocketMind cannot connect."
+    ],
+    "ymusic.controls.none": [
+      "No transport actions currently advertised"
+    ],
+    "ymusic.controls.available": [
+      "Available controls: {controls}"
+    ],
+    "ymusic.connected": [
+      "YMusic connected — command group active. {controls}"
+    ],
+    "ymusic.session_setup_failed": [
+      "YMusic session setup failed: {error_type}: {reason}."
+    ],
+    "ymusic.connection_failed": [
+      "YMusic MediaSession connection failed. The command group was not activated."
+    ],
+    "ymusic.connection_lost": [
+      "YMusic MediaSession connection was lost. The command group is now inactive."
+    ],
+    "ymusic.connection_start_failed": [
+      "YMusic connection could not start: {error_type}: {reason}."
+    ],
+    "ymusic.status": [
+      "YMusic is {playback}."
+    ],
+    "ymusic.status_track": [
+      "YMusic is {playback}: {title}{artist_suffix}"
     ]
   }
 }
