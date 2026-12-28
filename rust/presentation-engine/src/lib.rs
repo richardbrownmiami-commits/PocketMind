@@ -226,9 +226,12 @@ mod tests {
 
     #[test]
     fn known_phrases_use_the_selected_language() {
-        assert!(present_text(Language::Hindi, "hello").contains("नम"));
-        assert!(present_text(Language::Hinglish, "hello").to_ascii_lowercase().contains("namaste"));
-        assert!(present_text(Language::English, "hello").to_ascii_lowercase().contains("hello"));
+        let hindi = present_text(Language::Hindi, "hello");
+        assert!(["नमस्ते!", "नमस्कार!", "आपका स्वागत है!"].contains(&hindi.as_str()));
+        let hinglish = present_text(Language::Hinglish, "hello");
+        assert!(["Namaste!", "Hello ji!", "Hi! Kaise help kar sakta hoon?"].contains(&hinglish.as_str()));
+        let english = present_text(Language::English, "hello");
+        assert!(["Hello!", "Hi there!", "Good to see you!"].contains(&english.as_str()));
     }
 
     #[test]
