@@ -339,6 +339,11 @@ mod tests {
             ("notes_line".to_owned(), "Notes: example notes.\n".to_owned()),
             ("items".to_owned(), "1. Example item".to_owned()),
             ("tasks".to_owned(), "☐ Example task".to_owned()),
+            ("service".to_owned(), "YMusicService".to_owned()),
+            ("error_type".to_owned(), "IllegalStateException".to_owned()),
+            ("controls".to_owned(), "play, pause".to_owned()),
+            ("playback".to_owned(), "playing".to_owned()),
+            ("artist_suffix".to_owned(), " by Example Artist.".to_owned()),
         ]);
         for language in Language::ALL {
             for key in template_keys(language) {
