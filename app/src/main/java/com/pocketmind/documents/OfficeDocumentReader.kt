@@ -146,7 +146,7 @@ internal object OfficeDocumentReader {
 
     private fun normalizeArchivePath(path: String): String {
         val stack = ArrayList<String>()
-        path.replace('\\\\', '/').split('/').forEach { part ->
+        path.replace('\\', '/').split('/').forEach { part ->
             when (part) {
                 "", "." -> Unit
                 ".." -> if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex)
