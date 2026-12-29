@@ -356,6 +356,7 @@ mod tests {
             ("sources".to_owned(), "SMS, Calls".to_owned()),
             ("size".to_owned(), "1.2 MB".to_owned()),
             ("fixes".to_owned(), "Allow the required permissions.".to_owned()),
+            ("tool".to_owned(), "recent calls".to_owned()),
         ]);
         for language in Language::ALL {
             for key in template_keys(language) {
