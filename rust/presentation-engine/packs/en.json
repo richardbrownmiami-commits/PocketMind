@@ -761,6 +761,60 @@
     ],
     "scheduled.notification.due": [
       "Your scheduled item is due."
+    ],
+    "attention.none": [
+      "Nothing currently needs attention."
+    ],
+    "tasks.none_pending": [
+      "No pending personal tasks."
+    ],
+    "tasks.mark_done.confirm_title": [
+      "Mark this item as done?"
+    ],
+    "tasks.mark_done.confirm_body": [
+      "This will mark the item completed and remove it from your Daily Briefing."
+    ],
+    "activity.loading": [
+      "Loading agent activity…"
+    ],
+    "activity.load_failed": [
+      "Activity could not be loaded. Reopen this tab to try again."
+    ],
+    "activity.none": [
+      "No executions yet"
+    ],
+    "activity.empty_description": [
+      "When PocketMind uses a tool, its result and status will appear here."
+    ],
+    "management.reminders.empty": [
+      "No reminders saved."
+    ],
+    "management.alarms.empty": [
+      "No alarms or timers saved."
+    ],
+    "management.memories.empty": [
+      "No saved memories."
+    ],
+    "management.memories.clear_confirm": [
+      "This permanently removes every saved memory from this device. This does not delete chats."
+    ],
+    "inbox.notifications.none_permission": [
+      "No notifications yet. Enable Notification access in Android Settings, then return here."
+    ],
+    "inbox.notifications.none": [
+      "No notifications imported yet. New notifications will appear after another app posts one."
+    ],
+    "inbox.sms.none_permission": [
+      "SMS permission is missing. Use Fix permissions to allow access."
+    ],
+    "inbox.sms.none": [
+      "No messages imported yet. Tap Import now to read recent messages."
+    ],
+    "inbox.calls.none_permission": [
+      "Call log permission is missing. Use Fix permissions to allow access."
+    ],
+    "inbox.calls.none": [
+      "No calls imported yet. Tap Import now to read recent call history."
     ]
   }
 }
