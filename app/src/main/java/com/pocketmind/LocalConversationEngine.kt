@@ -344,7 +344,7 @@ class LocalAnswerEngine(
                 ?.getJSONObject(0)?.optLong("date")?.let(::callTime)
             return "You have $count call${if (count == 1) "" else "s"} $periodLabel. " +
                 (if (breakdown.isNotBlank()) "Breakdown: $breakdown. " else "") +
-                (latestTime?.let { "Most recent: $it. " } ?: "") +
+                (latestTime?.let { "Most recent: $it. " } ?: "")
 
         }
 
