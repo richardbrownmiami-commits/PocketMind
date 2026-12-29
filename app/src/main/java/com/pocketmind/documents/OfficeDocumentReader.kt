@@ -20,11 +20,16 @@ internal object OfficeDocumentReader {
         ZipInputStream(stream).use { zip ->
             while (true) {
                 val entry = zip.nextEntry ?: break
-                if (!entry.isDirectory && isNeeded(entry.name, extension)) {
-                    val bytes = zip.readLimited(MAX_PART)
+                if (!entry.isDirectory) {
+                    // Count every decompressed entry, including entries we do not parse, so
+                    // closeEntry() cannot silently inflate an unbounded zip-bomb payload.
+                    val bytes = zip.readLimited(MAX_TOTAL - total)
                     total += bytes.size
                     require(total <= MAX_TOTAL) { "Document exceeds the preview size limit" }
-                    parts[entry.name] = bytes
+                    if (isNeeded(entry.name, extension)) {
+                        require(bytes.size <= MAX_PART) { "Embedded document part exceeds the preview size limit" }
+                        parts[entry.name] = bytes
+                    }
                 }
                 zip.closeEntry()
             }
@@ -153,7 +158,7 @@ internal object OfficeDocumentReader {
             val n = read(buffer)
             if (n < 0) break
             count += n
-            require(count <= limit) { "Embedded document part exceeds the preview size limit" }
+            require(count <= limit) { "Document exceeds the preview size limit" }
             output.write(buffer, 0, n)
         }
         return output.toByteArray()
