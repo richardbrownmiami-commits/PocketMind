@@ -617,6 +617,111 @@
     ],
     "daily_briefing.item.reminders": [
       "{count} overdue alarms or reminders"
+    ],
+    "automation.name.required": [
+      "Enter an automation name."
+    ],
+    "automation.source.required": [
+      "Select at least one source."
+    ],
+    "automation.condition.required": [
+      "Add a keyword, source filter or call type."
+    ],
+    "automation.category.required": [
+      "Choose a category."
+    ],
+    "automation.task_title.required": [
+      "Enter a {category} title."
+    ],
+    "automation.focus_duration.invalid": [
+      "Focus duration must be 1–1440 minutes."
+    ],
+    "automation.schedule_time.invalid": [
+      "Enter a valid schedule time."
+    ],
+    "automation.action.required": [
+      "Choose an action."
+    ],
+    "automation.saved_paused": [
+      "Saved as paused. Activate it from Automation List when ready."
+    ],
+    "automation.updated": [
+      "Automation updated."
+    ],
+    "automation.test_preview": [
+      "TEST PREVIEW: {category} · {title} · {sources} · no action executed."
+    ],
+    "automation.schedule_days.invalid": [
+      "Choose a valid time and at least one day."
+    ],
+    "automation.source_activated": [
+      "Source matching activated."
+    ],
+    "automation.scheduled_activated": [
+      "Scheduled automation activated."
+    ],
+    "automation.paused": [
+      "Automation paused."
+    ],
+    "automation.deleted": [
+      "Automation deleted."
+    ],
+    "settings.saved": [
+      "Settings saved securely."
+    ],
+    "settings.save_failed": [
+      "Could not save settings: {reason}"
+    ],
+    "settings.provider.testing": [
+      "Testing provider connection…"
+    ],
+    "settings.provider.connected": [
+      "Connection successful."
+    ],
+    "settings.provider.empty": [
+      "Connected; provider returned an empty reply."
+    ],
+    "settings.provider.failed": [
+      "Connection failed: {reason}"
+    ],
+    "settings.storage.protected": [
+      "Storage totals include SQLite journal files. Cache cleanup never touches saved data."
+    ],
+    "settings.cache.cleared": [
+      "Cleared {size} of temporary cache. Saved data was not changed."
+    ],
+    "settings.cache.failed": [
+      "Could not clear cache: {reason}"
+    ],
+    "settings.models.key_required": [
+      "Enter an OpenRouter API key to load models."
+    ],
+    "settings.models.loading": [
+      "Loading tool-capable OpenRouter models…"
+    ],
+    "settings.models.loaded": [
+      "Loaded {count} tool-capable models. You can also enter a model ID manually."
+    ],
+    "settings.models.failed": [
+      "Model discovery failed: {reason}. Enter a model ID manually."
+    ],
+    "tool.permission.sms": [
+      "Allow SMS access in Inbox > Fix permissions."
+    ],
+    "tool.permission.calls": [
+      "Allow call-history access in Inbox > Fix permissions."
+    ],
+    "tool.permission.notifications": [
+      "Enable PocketMind under Setup > Notification access."
+    ],
+    "tool.permission.sources_unavailable": [
+      "Some inbox sources are unavailable. {fixes}"
+    ],
+    "task.notification.title": [
+      "Task reminder"
+    ],
+    "task.notification.action_done": [
+      "Done"
     ]
   }
 }
