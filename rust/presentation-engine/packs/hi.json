@@ -839,6 +839,507 @@
     ],
     "agent.tool.failed": [
       "{tool} पूरा नहीं हो पाया।"
+    ],
+    "chat.delete.choose_item": [
+      "कृपया पहला, दूसरा, तीसरा या चौथा कहकर आइटम चुनें।"
+    ],
+    "chat.delete.confirm_item": [
+      "{time} के लिए निर्धारित {task} ({kind}) हटाएँ? हाँ या नहीं में जवाब दें।"
+    ],
+    "chat.delete.failed_item": [
+      "मैं उस आइटम को हटा नहीं सका। कृपया फिर कोशिश करें।"
+    ],
+    "chat.delete.nothing": [
+      "ठीक है, कुछ भी नहीं हटाया गया।"
+    ],
+    "chat.deck.none": [
+      "आपकी सूची में कोई आगामी सक्रिय अलार्म या रिमाइंडर नहीं है।"
+    ],
+    "chat.deck.no_match": [
+      "मिलता-जुलता आगामी आइटम नहीं मिला। सूची देखने के लिए “what's on deck?” कहें।"
+    ],
+    "chat.make_notes.cancel_schedule": [
+      "अलार्म या रिमाइंडर सेटअप अभी जारी है। पहले “cancel” कहें, फिर नोट बनाने का कमांड भेजें।"
+    ],
+    "chat.make_notes.usage": [
+      "कृपया “make a note for …” या “make notes for …” लिखें, ताकि पता चले क्या सहेजना है।"
+    ],
+    "chat.make_notes.no_task_text": [
+      "“for” के बाद कोई कार्य नहीं मिला। उदाहरण: Make a note for to work on this and read a book."
+    ],
+    "chat.make_notes.saved_tasks": [
+      "Tasks और Attention Center में सहेजा गया:\n{tasks}"
+    ],
+    "chat.provider.key_missing": [
+      "Settings में कम-से-कम एक Gemini, Groq, OpenRouter या OpenAI API key जोड़ें।"
+    ],
+    "chat.provider.request_failed": [
+      "अनुरोध विफल हुआ: {reason}"
+    ],
+    "chat.local.answer_status": [
+      "इस डिवाइस पर जवाब दिया गया।"
+    ],
+    "chat.local.learned_status": [
+      "सीखे हुए स्थानीय अनुरोध से मेल मिला।"
+    ],
+    "chat.search.failed": [
+      "ऑनलाइन खोज विफल हुई: {reason}"
+    ],
+    "chat.search.unavailable": [
+      "ऑनलाइन खोज उपलब्ध नहीं है। बाद में फिर कोशिश करें।"
+    ],
+    "notification.background.channel": [
+      "PocketMind बैकग्राउंड सेवा"
+    ],
+    "notification.background.title": [
+      "PocketMind सक्रिय है"
+    ],
+    "notification.background.body": [
+      "स्थानीय सहायक सेवा चल रही है"
+    ],
+    "notification.automation.channel": [
+      "ऑटोमेशन रिमाइंडर"
+    ],
+    "notification.automation.channel_description": [
+      "PocketMind ऑटोमेशन शेड्यूल से स्थानीय रिमाइंडर"
+    ],
+    "notification.automation.title": [
+      "ऑटोमेशन का समय: {title}"
+    ],
+    "notification.automation.body": [
+      "आपका स्थानीय शेड्यूल पूरा होने वाला है। इस योजना की समीक्षा करें: {action}"
+    ],
+    "notification.scheduled.channel": [
+      "अलार्म और रिमाइंडर"
+    ],
+    "notification.scheduled.channel_description": [
+      "PocketMind अलार्म और रिमाइंडर के लिए ध्वनि सूचनाएँ"
+    ],
+    "notification.scheduled.alarm_title": [
+      "अलार्म"
+    ],
+    "notification.scheduled.reminder_title": [
+      "रिमाइंडर"
+    ],
+    "notification.scheduled.timer_title": [
+      "टाइमर पूरा हुआ"
+    ],
+    "notification.scheduled.body": [
+      "{task} का समय हो गया है।"
+    ],
+    "notification.task.channel": [
+      "कार्य चेक-इन"
+    ],
+    "notification.task.title": [
+      "कार्य रिमाइंडर"
+    ],
+    "notification.task.body": [
+      "{task}"
+    ],
+    "notification.task.action_done": [
+      "हो गया"
+    ],
+    "notification.task.reading_title": [
+      "कार्य पढ़कर सुनाया जा रहा है"
+    ],
+    "notification.task.reading_body": [
+      "PocketMind आपका कार्य पढ़ रहा है।"
+    ],
+    "local.calls.tag.incoming": [
+      "आने वाली कॉल"
+    ],
+    "local.calls.tag.answered_incoming": [
+      "जवाब दी गई · आने वाली"
+    ],
+    "local.calls.tag.outgoing": [
+      "जाने वाली कॉल"
+    ],
+    "local.calls.tag.answered_outgoing": [
+      "जवाब दी गई · जाने वाली"
+    ],
+    "local.calls.tag.missed": [
+      "मिस्ड"
+    ],
+    "local.calls.tag.rejected": [
+      "अस्वीकृत"
+    ],
+    "local.calls.tag.blocked": [
+      "ब्लॉक"
+    ],
+    "local.calls.tag.other": [
+      "अन्य"
+    ],
+    "local.calls.row": [
+      "{index}. {status} {task} — {time}{detail}"
+    ],
+    "local.calls.duration": [
+      "अवधि: {time}"
+    ],
+    "local.calls.breakdown": [
+      "विवरण: {summary}"
+    ],
+    "local.calls.most_recent": [
+      "सबसे हाल की: {time}।"
+    ],
+    "local.calls.showing": [
+      "मिलते-जुलते {item} में से {count} दिखाए जा रहे हैं।"
+    ],
+    "local.messages.unread": [
+      "अपठित"
+    ],
+    "local.messages.read": [
+      "पढ़ा गया"
+    ],
+    "local.lookup.unknown_caller": [
+      "अज्ञात कॉलर"
+    ],
+    "local.lookup.unknown_sender": [
+      "अज्ञात प्रेषक"
+    ],
+    "local.lookup.unknown_app": [
+      "ऐप"
+    ],
+    "automation.empty": [
+      "अभी कोई ऑटोमेशन सहेजा नहीं गया है।"
+    ],
+    "automation.home.description": [
+      "स्थानीय ऑटोमेशन नियंत्रित करें और उनके ट्रिगर देखें।"
+    ],
+    "automation.home.create": [
+      "ऑटोमेशन बनाएँ"
+    ],
+    "automation.home.create_description": [
+      "स्थानीय ट्रिगर और प्रतिक्रिया बनाएँ।"
+    ],
+    "automation.home.manage": [
+      "नियम प्रबंधित करें · {count}"
+    ],
+    "automation.home.manage_description": [
+      "शर्तें देखें, परीक्षण करें, रोकें या सहेजे नियम हटाएँ।"
+    ],
+    "automation.form.title": [
+      "मैन्युअल ऑटोमेशन"
+    ],
+    "automation.form.edit_title": [
+      "ऑटोमेशन संपादित करें"
+    ],
+    "automation.form.name_label": [
+      "ऑटोमेशन का नाम"
+    ],
+    "automation.form.category": [
+      "श्रेणी"
+    ],
+    "automation.form.sources": [
+      "पहचान के स्रोत — एक से अधिक चुनें"
+    ],
+    "automation.form.filters": [
+      "वैकल्पिक स्रोत फ़िल्टर"
+    ],
+    "automation.form.conditions": [
+      "मिलान की शर्तें"
+    ],
+    "automation.form.schedule": [
+      "शेड्यूल"
+    ],
+    "automation.form.test_button": [
+      "ऑटोमेशन जाँचें"
+    ],
+    "automation.form.save_button": [
+      "ऑटोमेशन सहेजें"
+    ],
+    "automation.form.save_changes_button": [
+      "बदलाव सहेजें"
+    ],
+    "automation.list.title": [
+      "ऑटोमेशन सूची"
+    ],
+    "automation.list.empty": [
+      "अभी कोई ऑटोमेशन सहेजा नहीं गया है।"
+    ],
+    "automation.list.sources": [
+      "स्रोत: {sources}"
+    ],
+    "automation.list.schedule": [
+      "शेड्यूल: {when}"
+    ],
+    "automation.list.conditions": [
+      "शर्तें: {summary}"
+    ],
+    "automation.list.action": [
+      "कार्रवाई: {action}"
+    ],
+    "automation.list.history": [
+      "निष्पादन इतिहास"
+    ],
+    "automation.test.passed": [
+      "परीक्षण सफल: फ़ील्ड सही हैं। पूर्वावलोकन: {preview}। कोई कार्रवाई नहीं की गई।"
+    ],
+    "automation.test.failed": [
+      "परीक्षण विफल: {reason}"
+    ],
+    "automation.test.no_action": [
+      "कोई कार्रवाई नहीं की गई।"
+    ],
+    "automation.local_matching_note": [
+      "स्थानीय मिलान इस डिवाइस पर आने वाले SMS, ऐप सूचनाएँ और हाल की कॉल जाँचता है। कार्रवाइयाँ अलर्ट और निष्पादन इतिहास के रूप में दिखाई जाती हैं।"
+    ],
+    "attention.title": [
+      "ध्यान केंद्र"
+    ],
+    "attention.description": [
+      "संदेश, कॉल और बकाया अलार्म या रिमाइंडर देखें।"
+    ],
+    "attention.all_clear": [
+      "सब ठीक है"
+    ],
+    "attention.needs_attention": [
+      "ध्यान देने की ज़रूरत"
+    ],
+    "attention.nothing_to_review": [
+      "समीक्षा के लिए कुछ नहीं है।"
+    ],
+    "attention.items_waiting": [
+      "कुछ आइटम आपका इंतज़ार कर रहे हैं"
+    ],
+    "attention.tasks.empty": [
+      "कोई लंबित कार्य नहीं"
+    ],
+    "attention.alarms.empty": [
+      "कोई बकाया रिमाइंडर नहीं"
+    ],
+    "attention.messages.empty": [
+      "समीक्षा के लिए कुछ नहीं"
+    ],
+    "attention.calls.empty": [
+      "समीक्षा के लिए कोई कॉल नहीं"
+    ],
+    "attention.completed.empty": [
+      "कोई पूरा किया गया आइटम नहीं"
+    ],
+    "attention.action.call_back": [
+      "मुझे वापस कॉल करना है"
+    ],
+    "attention.action.add": [
+      "ध्यान सूची में जोड़ें"
+    ],
+    "attention.action.not_relevant": [
+      "प्रासंगिक नहीं"
+    ],
+    "attention.action.mark_completed": [
+      "पूरा चिह्नित करें"
+    ],
+    "attention.action.dismiss": [
+      "हटाएँ"
+    ],
+    "attention.alarms.confirm_empty": [
+      "पुष्टि के लिए कोई बकाया अलार्म या रिमाइंडर नहीं है।"
+    ],
+    "attention.messages.confirm_empty": [
+      "समीक्षा के लिए कोई SMS या सूचना नहीं है।"
+    ],
+    "attention.calls.confirm_empty": [
+      "समीक्षा के लिए कोई कॉल नहीं है।"
+    ],
+    "attention.dialog.reschedule_title": [
+      "नई तारीख और समय चुनें"
+    ],
+    "attention.dialog.reschedule_body": [
+      "आपकी पुष्टि के बाद ही मौजूदा आइटम का समय बदलेगा।"
+    ],
+    "attention.dialog.confirm_reschedule": [
+      "समय बदलने की पुष्टि करें"
+    ],
+    "attention.dialog.cancel": [
+      "रद्द करें"
+    ],
+    "inbox.title": [
+      "इनबॉक्स"
+    ],
+    "inbox.device_status": [
+      "डिवाइस सिंक स्थिति"
+    ],
+    "inbox.stored_private": [
+      "इस डिवाइस पर निजी रूप से सहेजा गया"
+    ],
+    "inbox.importing": [
+      "डिवाइस गतिविधि आयात हो रही है…"
+    ],
+    "inbox.last_import.never": [
+      "अभी तक आयात नहीं हुआ"
+    ],
+    "inbox.permissions.fix": [
+      "अनुमतियाँ ठीक करें"
+    ],
+    "inbox.diagnostics.copied": [
+      "डायग्नोस्टिक्स कॉपी हो गए"
+    ],
+    "inbox.notifications.none_after_import": [
+      "अभी कोई सूचना आयात नहीं हुई। किसी अन्य ऐप की नई सूचना यहाँ दिखाई देगी।"
+    ],
+    "inbox.sms.none_after_import": [
+      "अभी कोई संदेश आयात नहीं हुआ। हाल के संदेश पढ़ने के लिए Import now दबाएँ।"
+    ],
+    "inbox.calls.none_after_import": [
+      "अभी कोई कॉल आयात नहीं हुई। हाल की कॉल पढ़ने के लिए Import now दबाएँ।"
+    ],
+    "management.title": [
+      "आपके सहेजे गए आइटम"
+    ],
+    "management.description": [
+      "इस डिवाइस पर स्थानीय रूप से सहेजे रिमाइंडर, अलार्म और मेमोरी प्रबंधित करें।"
+    ],
+    "management.reminders.description": [
+      "वे बातें जिनके लिए आपने PocketMind से रिमाइंडर माँगा।"
+    ],
+    "management.alarms.description": [
+      "इस डिवाइस पर निर्धारित अलार्म और टाइमर।"
+    ],
+    "management.memories.description": [
+      "वे तथ्य जिनका PocketMind भविष्य की बातचीत में उपयोग कर सकता है।"
+    ],
+    "management.delete_all.title": [
+      "सभी सहेजी गई मेमोरी हटाएँ?"
+    ],
+    "management.delete_all.body": [
+      "इससे इस डिवाइस की सभी सहेजी गई मेमोरी स्थायी रूप से हट जाएँगी। चैट नहीं हटेंगी।"
+    ],
+    "management.delete_all.button": [
+      "सभी हटाएँ"
+    ],
+    "management.reminder.status.due": [
+      "समय हो गया"
+    ],
+    "management.reminder.status.upcoming": [
+      "आगामी"
+    ],
+    "management.alarm.status.enabled": [
+      "सक्रिय"
+    ],
+    "management.alarm.status.disabled": [
+      "बंद"
+    ],
+    "settings.status.initial": [
+      "सेटिंग्स इस डिवाइस पर सहेजी जाती हैं।"
+    ],
+    "settings.storage.not_refreshed": [
+      "स्टोरेज जानकारी अभी रीफ़्रेश नहीं हुई है।"
+    ],
+    "settings.wallpaper.saved": [
+      "चैट वॉलपेपर सहेजा गया।"
+    ],
+    "settings.wallpaper.removed": [
+      "चैट वॉलपेपर हटा दिया गया।"
+    ],
+    "settings.provider.test.success": [
+      "कनेक्शन सफल हुआ।"
+    ],
+    "settings.provider.test.empty": [
+      "कनेक्शन हुआ, लेकिन प्रोवाइडर ने खाली जवाब दिया।"
+    ],
+    "settings.provider.test.failed": [
+      "कनेक्शन विफल: {reason}"
+    ],
+    "settings.storage.summary": [
+      "स्टोरेज में SQLite जर्नल फ़ाइलें भी शामिल हैं। कैश साफ़ करने से सहेजा डेटा नहीं हटता।"
+    ],
+    "settings.cache.cleared.saved": [
+      "अस्थायी कैश से {size} साफ़ किया गया। सहेजे गए डेटा में बदलाव नहीं हुआ।"
+    ],
+    "setup.welcome": [
+      "PocketMind में आपका स्वागत है"
+    ],
+    "setup.description": [
+      "Settings में AI प्रोवाइडर जोड़ें। केवल वही डिवाइस एक्सेस दें जिसका PocketMind उपयोग करे।"
+    ],
+    "setup.notification_access.instructions": [
+      "Android इसके लिए विशेष सेटिंग स्क्रीन खोलता है। सूची में PocketMind खोजें और इसे चालू करें।"
+    ],
+    "setup.exact_alarms.info": [
+      "Android 12 और नए संस्करणों में सटीक अलार्म के लिए विशेष अनुमति चाहिए।"
+    ],
+    "setup.battery.info": [
+      "बैकग्राउंड आयात और रिमाइंडर अधिक भरोसेमंद बनाने के लिए अनुमति दें।"
+    ],
+    "setup.service.info": [
+      "सक्रिय रहने पर स्थानीय बैकग्राउंड सेवा की सूचना दिखाई देती रहेगी।"
+    ],
+    "setup.import.result": [
+      "{sms} SMS और {calls} कॉल आयात हुईं"
+    ],
+    "setup.import.result.errors": [
+      "{sms} SMS और {calls} कॉल आयात हुईं। {fixes}"
+    ],
+    "setup.continue": [
+      "चैट पर जाएँ"
+    ],
+    "chat.card.scheduled.unavailable": [
+      "यह निर्धारित आइटम नहीं दिखाया जा सका।"
+    ],
+    "chat.card.activity.unavailable": [
+      "यह गतिविधि जवाब नहीं दिखाया जा सका।"
+    ],
+    "chat.card.research.unavailable": [
+      "यह वेब शोध जवाब नहीं दिखाया जा सका।"
+    ],
+    "chat.card.research.answer_heading": [
+      "शोध का जवाब"
+    ],
+    "chat.card.research.sources_heading": [
+      "स्रोत"
+    ],
+    "chat.card.research.open_source": [
+      "स्रोत खोलें"
+    ],
+    "chat.card.research.open_original": [
+      "मूल लेख खोलने के लिए टैप करें"
+    ],
+    "chat.status.ready": [
+      "तैयार"
+    ],
+    "chat.status.cleared": [
+      "बातचीत साफ़ की गई"
+    ],
+    "chat.status.thinking": [
+      "PocketMind सोच रहा है…"
+    ],
+    "chat.status.summary_loading": [
+      "सारांश लोड हो रहा है…"
+    ],
+    "chat.status.summary_unavailable": [
+      "सारांश उपलब्ध नहीं: {reason}"
+    ],
+    "chat.status.summary_empty_notifications": [
+      "कोई सूचना नहीं"
+    ],
+    "chat.status.summary_empty_sms": [
+      "कोई SMS नहीं"
+    ],
+    "chat.status.summary_empty_calls": [
+      "कोई कॉल नहीं"
+    ],
+    "chat.status.confirm_local_action": [
+      "PocketMind ‘{action}’ चलाकर स्थानीय डेटा बदलना चाहता है।"
+    ],
+    "chat.status.conversation_cleared": [
+      "बातचीत साफ़ की गई"
+    ],
+    "chat.important.empty": [
+      "इस 24 घंटे की अवधि में PocketMind के महत्वपूर्ण कीवर्ड से कोई संदेश मेल नहीं खाया।"
+    ],
+    "chat.important.no_matches": [
+      "पिछले 24 घंटों में कोई महत्वपूर्ण {item} मेल नहीं खाया।"
+    ],
+    "chat.important.showing": [
+      "नवीनतम {count} आइटम दिखाए जा रहे हैं।"
+    ],
+    "chat.important.checking": [
+      "हाल की गतिविधि जाँची जा रही है…"
+    ],
+    "chat.activity.loading": [
+      "सारांश लोड हो रहा है…"
+    ],
+    "chat.activity.unavailable": [
+      "सारांश उपलब्ध नहीं: {reason}"
     ]
   }
 }
