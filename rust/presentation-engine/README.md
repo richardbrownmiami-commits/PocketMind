@@ -12,6 +12,7 @@ A standalone, offline Rust library for language presentation only. It does not r
 - The current catalogue contains 379 template IDs across English, Hindi, and Hinglish. Entries were built by inspecting existing Kotlin chat/reply, local lookup, notification, automation, attention, Inbox, management, settings, setup, and screen-presentation paths. English entries preserve source wording where applicable; translated packs retain matching IDs and placeholder names.
 - Template placeholders such as {task}, {time}, {period}, {count}, and {fix} are substituted literally. Their values are not rewritten.
 - Unknown/free-form text is returned byte-for-byte unchanged. This is not a general-purpose translator and does not invent translations.
+- Local activity list/no-result templates do not append overall captured totals or capture-history date coverage. Explicit count templates and the Inbox summary template retain counts when the user requests those summaries; callers should pass an empty period for an implicit default window and a period only when the user asked for that date range.
 - Candidate pack JSON can be validated before review. Validation does not install or persist a candidate.
 - No network access, AI calls, Android dependencies, JNI bridge, or APK integration.
 
