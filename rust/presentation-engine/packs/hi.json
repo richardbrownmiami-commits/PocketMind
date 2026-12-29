@@ -815,6 +815,30 @@
     ],
     "inbox.calls.none": [
       "अभी कोई कॉल इम्पोर्ट नहीं हुई। हाल की कॉल हिस्ट्री पढ़ने के लिए Import now दबाएँ।"
+    ],
+    "agent.tool.reading_sms": [
+      "SMS पढ़े जा रहे हैं…"
+    ],
+    "agent.tool.reading_calls": [
+      "कॉल हिस्ट्री पढ़ी जा रही है…"
+    ],
+    "agent.tool.reading_notifications": [
+      "नोटिफ़िकेशन पढ़े जा रहे हैं…"
+    ],
+    "agent.tool.checking_inbox": [
+      "इनबॉक्स देखा जा रहा है…"
+    ],
+    "agent.tool.running": [
+      "{tool} चल रहा है…"
+    ],
+    "agent.tool.checked": [
+      "{count} {item} चेक किए गए।"
+    ],
+    "agent.tool.completed": [
+      "{tool} पूरा हुआ।"
+    ],
+    "agent.tool.failed": [
+      "{tool} पूरा नहीं हो पाया।"
     ]
   }
 }
