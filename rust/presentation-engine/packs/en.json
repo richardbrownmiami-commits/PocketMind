@@ -839,6 +839,507 @@
     ],
     "agent.tool.failed": [
       "Could not complete {tool}."
+    ],
+    "chat.delete.choose_item": [
+      "Please choose an item by saying first, second, third, or fourth."
+    ],
+    "chat.delete.confirm_item": [
+      "Delete {task} ({kind}) scheduled for {time}? Reply Yes or No."
+    ],
+    "chat.delete.failed_item": [
+      "I couldn't delete that item. Please try again."
+    ],
+    "chat.delete.nothing": [
+      "Okay, nothing was deleted."
+    ],
+    "chat.deck.none": [
+      "Your deck has no upcoming active alarms or reminders."
+    ],
+    "chat.deck.no_match": [
+      "I couldn't find a matching upcoming item. Say “what's on deck?” to see your list."
+    ],
+    "chat.make_notes.cancel_schedule": [
+      "You have an alarm or reminder setup in progress. Say “cancel” first, then send the make-notes command again."
+    ],
+    "chat.make_notes.usage": [
+      "Please use “make a note for …” or “make notes for …” so I know which text to save."
+    ],
+    "chat.make_notes.no_task_text": [
+      "I didn't find any task text after “for”. Try: Make a note for to work on this and read a book."
+    ],
+    "chat.make_notes.saved_tasks": [
+      "Saved to Tasks and Attention Center:\n{tasks}"
+    ],
+    "chat.provider.key_missing": [
+      "Add at least one Gemini, Groq, OpenRouter or OpenAI API key in Settings."
+    ],
+    "chat.provider.request_failed": [
+      "Request failed: {reason}"
+    ],
+    "chat.local.answer_status": [
+      "Answered on this device."
+    ],
+    "chat.local.learned_status": [
+      "Matched a learned local request."
+    ],
+    "chat.search.failed": [
+      "Online search failed: {reason}"
+    ],
+    "chat.search.unavailable": [
+      "Online search is unavailable. Try again later."
+    ],
+    "notification.background.channel": [
+      "PocketMind background service"
+    ],
+    "notification.background.title": [
+      "PocketMind is active"
+    ],
+    "notification.background.body": [
+      "Local assistant service is running"
+    ],
+    "notification.automation.channel": [
+      "Automation reminders"
+    ],
+    "notification.automation.channel_description": [
+      "Local reminders from PocketMind automation schedules"
+    ],
+    "notification.automation.title": [
+      "Automation due: {title}"
+    ],
+    "notification.automation.body": [
+      "Your local schedule is due. Review this plan: {action}"
+    ],
+    "notification.scheduled.channel": [
+      "Alarms and reminders"
+    ],
+    "notification.scheduled.channel_description": [
+      "Audible notifications when PocketMind alarms and reminders are due"
+    ],
+    "notification.scheduled.alarm_title": [
+      "Alarm"
+    ],
+    "notification.scheduled.reminder_title": [
+      "Reminder"
+    ],
+    "notification.scheduled.timer_title": [
+      "Timer finished"
+    ],
+    "notification.scheduled.body": [
+      "{task} is due now."
+    ],
+    "notification.task.channel": [
+      "Task check-ins"
+    ],
+    "notification.task.title": [
+      "Task reminder"
+    ],
+    "notification.task.body": [
+      "{task}"
+    ],
+    "notification.task.action_done": [
+      "Done"
+    ],
+    "notification.task.reading_title": [
+      "Reading task aloud"
+    ],
+    "notification.task.reading_body": [
+      "PocketMind is reading your task."
+    ],
+    "local.calls.tag.incoming": [
+      "Incoming"
+    ],
+    "local.calls.tag.answered_incoming": [
+      "Answered · incoming"
+    ],
+    "local.calls.tag.outgoing": [
+      "Outgoing"
+    ],
+    "local.calls.tag.answered_outgoing": [
+      "Answered · outgoing"
+    ],
+    "local.calls.tag.missed": [
+      "Missed"
+    ],
+    "local.calls.tag.rejected": [
+      "Rejected"
+    ],
+    "local.calls.tag.blocked": [
+      "Blocked"
+    ],
+    "local.calls.tag.other": [
+      "Other"
+    ],
+    "local.calls.row": [
+      "{index}. {status} {task} — {time}{detail}"
+    ],
+    "local.calls.duration": [
+      "Duration: {time}"
+    ],
+    "local.calls.breakdown": [
+      "Breakdown: {summary}"
+    ],
+    "local.calls.most_recent": [
+      "Most recent: {time}."
+    ],
+    "local.calls.showing": [
+      "Showing {count} of {item} matching records."
+    ],
+    "local.messages.unread": [
+      "Unread"
+    ],
+    "local.messages.read": [
+      "Read"
+    ],
+    "local.lookup.unknown_caller": [
+      "Unknown caller"
+    ],
+    "local.lookup.unknown_sender": [
+      "Unknown sender"
+    ],
+    "local.lookup.unknown_app": [
+      "App"
+    ],
+    "automation.empty": [
+      "No automations saved yet."
+    ],
+    "automation.home.description": [
+      "Control local automations and monitor their triggers."
+    ],
+    "automation.home.create": [
+      "Create an automation"
+    ],
+    "automation.home.create_description": [
+      "Build a local trigger and response."
+    ],
+    "automation.home.manage": [
+      "Manage rules · {count}"
+    ],
+    "automation.home.manage_description": [
+      "Review conditions, test, pause or remove saved rules."
+    ],
+    "automation.form.title": [
+      "Manual Automation"
+    ],
+    "automation.form.edit_title": [
+      "Edit Automation"
+    ],
+    "automation.form.name_label": [
+      "Automation name"
+    ],
+    "automation.form.category": [
+      "Category"
+    ],
+    "automation.form.sources": [
+      "Detection sources — multi select"
+    ],
+    "automation.form.filters": [
+      "Optional source filters"
+    ],
+    "automation.form.conditions": [
+      "Match conditions"
+    ],
+    "automation.form.schedule": [
+      "Schedule"
+    ],
+    "automation.form.test_button": [
+      "Test Automation"
+    ],
+    "automation.form.save_button": [
+      "Save Automation"
+    ],
+    "automation.form.save_changes_button": [
+      "Save Changes"
+    ],
+    "automation.list.title": [
+      "Automation List"
+    ],
+    "automation.list.empty": [
+      "No automations saved yet."
+    ],
+    "automation.list.sources": [
+      "Sources: {sources}"
+    ],
+    "automation.list.schedule": [
+      "Schedule: {when}"
+    ],
+    "automation.list.conditions": [
+      "Conditions: {summary}"
+    ],
+    "automation.list.action": [
+      "Action: {action}"
+    ],
+    "automation.list.history": [
+      "Execution history"
+    ],
+    "automation.test.passed": [
+      "TEST PASSED: fields valid. Preview: {preview}. No action executed."
+    ],
+    "automation.test.failed": [
+      "TEST FAILED: {reason}"
+    ],
+    "automation.test.no_action": [
+      "No action was executed."
+    ],
+    "automation.local_matching_note": [
+      "Local matching checks incoming SMS, app notifications and recent calls on this device. Actions currently surface as alerts and execution history."
+    ],
+    "attention.title": [
+      "Attention Center"
+    ],
+    "attention.description": [
+      "Review messages, calls and overdue alarms or reminders."
+    ],
+    "attention.all_clear": [
+      "All clear"
+    ],
+    "attention.needs_attention": [
+      "Needs attention"
+    ],
+    "attention.nothing_to_review": [
+      "Nothing needs review."
+    ],
+    "attention.items_waiting": [
+      "Items waiting for you"
+    ],
+    "attention.tasks.empty": [
+      "No pending tasks"
+    ],
+    "attention.alarms.empty": [
+      "No overdue reminders"
+    ],
+    "attention.messages.empty": [
+      "Nothing to review"
+    ],
+    "attention.calls.empty": [
+      "No calls to review"
+    ],
+    "attention.completed.empty": [
+      "No completed items"
+    ],
+    "attention.action.call_back": [
+      "I need to call back"
+    ],
+    "attention.action.add": [
+      "Add to attention"
+    ],
+    "attention.action.not_relevant": [
+      "Not relevant"
+    ],
+    "attention.action.mark_completed": [
+      "Mark completed"
+    ],
+    "attention.action.dismiss": [
+      "Dismiss"
+    ],
+    "attention.alarms.confirm_empty": [
+      "No overdue alarms or reminders need confirmation."
+    ],
+    "attention.messages.confirm_empty": [
+      "No SMS or notifications need review."
+    ],
+    "attention.calls.confirm_empty": [
+      "No calls need review."
+    ],
+    "attention.dialog.reschedule_title": [
+      "Choose a new date and time"
+    ],
+    "attention.dialog.reschedule_body": [
+      "The existing item will be rescheduled only after you confirm."
+    ],
+    "attention.dialog.confirm_reschedule": [
+      "Confirm reschedule"
+    ],
+    "attention.dialog.cancel": [
+      "Cancel"
+    ],
+    "inbox.title": [
+      "Inbox"
+    ],
+    "inbox.device_status": [
+      "Device sync status"
+    ],
+    "inbox.stored_private": [
+      "Stored privately on this device"
+    ],
+    "inbox.importing": [
+      "Importing device activity…"
+    ],
+    "inbox.last_import.never": [
+      "Never imported"
+    ],
+    "inbox.permissions.fix": [
+      "Fix permissions"
+    ],
+    "inbox.diagnostics.copied": [
+      "Diagnostics copied"
+    ],
+    "inbox.notifications.none_after_import": [
+      "No notifications imported yet. New notifications will appear after another app posts one."
+    ],
+    "inbox.sms.none_after_import": [
+      "No messages imported yet. Tap Import now to read recent messages."
+    ],
+    "inbox.calls.none_after_import": [
+      "No calls imported yet. Tap Import now to read recent call history."
+    ],
+    "management.title": [
+      "Your saved items"
+    ],
+    "management.description": [
+      "Manage reminders, alarms and memories stored locally on this device."
+    ],
+    "management.reminders.description": [
+      "Things you asked PocketMind to remind you about."
+    ],
+    "management.alarms.description": [
+      "Scheduled alarms and timers on this device."
+    ],
+    "management.memories.description": [
+      "Facts PocketMind can use in future conversations."
+    ],
+    "management.delete_all.title": [
+      "Delete all saved memories?"
+    ],
+    "management.delete_all.body": [
+      "This permanently removes every saved memory from this device. This does not delete chats."
+    ],
+    "management.delete_all.button": [
+      "Delete all"
+    ],
+    "management.reminder.status.due": [
+      "Due"
+    ],
+    "management.reminder.status.upcoming": [
+      "Upcoming"
+    ],
+    "management.alarm.status.enabled": [
+      "Enabled"
+    ],
+    "management.alarm.status.disabled": [
+      "Disabled"
+    ],
+    "settings.status.initial": [
+      "Settings are stored on this device."
+    ],
+    "settings.storage.not_refreshed": [
+      "Storage information has not been refreshed."
+    ],
+    "settings.wallpaper.saved": [
+      "Chat wallpaper saved."
+    ],
+    "settings.wallpaper.removed": [
+      "Chat wallpaper removed."
+    ],
+    "settings.provider.test.success": [
+      "Connection successful."
+    ],
+    "settings.provider.test.empty": [
+      "Connected; provider returned an empty reply."
+    ],
+    "settings.provider.test.failed": [
+      "Connection failed: {reason}"
+    ],
+    "settings.storage.summary": [
+      "Storage totals include SQLite journal files. Cache cleanup never touches saved data."
+    ],
+    "settings.cache.cleared.saved": [
+      "Cleared {size} of temporary cache. Saved data was not changed."
+    ],
+    "setup.welcome": [
+      "Welcome to PocketMind"
+    ],
+    "setup.description": [
+      "Connect an AI provider in Settings. Grant only the device access you want PocketMind to use."
+    ],
+    "setup.notification_access.instructions": [
+      "Android only allows this from a special settings screen. Find PocketMind in the list and turn it on."
+    ],
+    "setup.exact_alarms.info": [
+      "Android 12 and later require special access for exact alarm delivery."
+    ],
+    "setup.battery.info": [
+      "Allow background imports and reminders to run more reliably."
+    ],
+    "setup.service.info": [
+      "Keep a visible local background-service notification while enabled."
+    ],
+    "setup.import.result": [
+      "Imported {sms} SMS, {calls} calls"
+    ],
+    "setup.import.result.errors": [
+      "Imported {sms} SMS, {calls} calls. {fixes}"
+    ],
+    "setup.continue": [
+      "Continue to Chat"
+    ],
+    "chat.card.scheduled.unavailable": [
+      "This scheduled item could not be displayed."
+    ],
+    "chat.card.activity.unavailable": [
+      "This activity response could not be displayed."
+    ],
+    "chat.card.research.unavailable": [
+      "This web research response could not be displayed."
+    ],
+    "chat.card.research.answer_heading": [
+      "Research answer"
+    ],
+    "chat.card.research.sources_heading": [
+      "Sources"
+    ],
+    "chat.card.research.open_source": [
+      "Open source"
+    ],
+    "chat.card.research.open_original": [
+      "Tap to open original article"
+    ],
+    "chat.status.ready": [
+      "Ready"
+    ],
+    "chat.status.cleared": [
+      "Conversation cleared"
+    ],
+    "chat.status.thinking": [
+      "PocketMind is thinking…"
+    ],
+    "chat.status.summary_loading": [
+      "Loading summary…"
+    ],
+    "chat.status.summary_unavailable": [
+      "Summary unavailable: {reason}"
+    ],
+    "chat.status.summary_empty_notifications": [
+      "No notifications"
+    ],
+    "chat.status.summary_empty_sms": [
+      "No SMS"
+    ],
+    "chat.status.summary_empty_calls": [
+      "No calls"
+    ],
+    "chat.status.confirm_local_action": [
+      "PocketMind wants to run ‘{action}’ and change local data."
+    ],
+    "chat.status.conversation_cleared": [
+      "Conversation cleared"
+    ],
+    "chat.important.empty": [
+      "No messages matched PocketMind's importance keywords in this 24-hour window."
+    ],
+    "chat.important.no_matches": [
+      "No matching important {item} in the last 24 hours."
+    ],
+    "chat.important.showing": [
+      "Showing the latest {count} items."
+    ],
+    "chat.important.checking": [
+      "Checking recent activity…"
+    ],
+    "chat.activity.loading": [
+      "Loading summary…"
+    ],
+    "chat.activity.unavailable": [
+      "Summary unavailable: {reason}"
     ]
   }
 }
