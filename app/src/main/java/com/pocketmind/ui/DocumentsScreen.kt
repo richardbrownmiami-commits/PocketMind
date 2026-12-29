@@ -1,0 +1,404 @@
+package com.pocketmind.ui
+
+import android.content.ContentResolver
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.pdf.PdfRenderer
+import android.net.Uri
+import android.provider.OpenableColumns
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.weight
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.awaitDispose
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.pocketmind.documents.DocumentKind
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
+
+private const val MAX_TEXT_PREVIEW_BYTES = 512 * 1024
+
+/**
+ * PocketMind's offline document entry point.
+ *
+ * Files are selected through Android's Storage Access Framework. PocketMind receives
+ * access only to the file the user chooses; no storage permission is requested.
+ */
+@Composable
+fun DocumentsScreen() {
+    val context = LocalContext.current
+    var selectedUri by rememberSaveable { mutableStateOf<Uri?>(null) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            }
+            selectedUri = uri
+        }
+    }
+
+    val documentName by produceState(initialValue = "", selectedUri) {
+        value = selectedUri?.let { uri ->
+            withContext(Dispatchers.IO) { queryDocumentName(context.contentResolver, uri) }
+        }.orEmpty()
+    }
+    val mimeType = remember(selectedUri) {
+        selectedUri?.let { runCatching { context.contentResolver.getType(it) }.getOrNull() }
+    }
+    val kind = remember(documentName, mimeType) {
+        DocumentKind.detect(documentName, mimeType)
+    }
+
+    Column(
+        modifier = Modifier.fillMaxSize().padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text(
+            "Open files stored on your device. Selected files are read locally.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Button(
+            onClick = { picker.launch(arrayOf("*/*")) },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(if (selectedUri == null) "Choose a document" else "Choose another document")
+        }
+
+        if (selectedUri == null) {
+            Card(
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxSize().padding(20.dp),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text("Your documents", style = MaterialTheme.typography.titleLarge)
+                    Text(
+                        "Choose a PDF, text, Markdown, CSV, JSON or XML file to read offline.",
+                        modifier = Modifier.padding(top = 8.dp),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        } else {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column(Modifier.padding(12.dp)) {
+                    Text(
+                        documentName.ifBlank { selectedUri?.lastPathSegment ?: "Selected document" },
+                        style = MaterialTheme.typography.titleSmall
+                    )
+                    Text(
+                        mimeType ?: kind.name.lowercase(),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            when (kind) {
+                DocumentKind.PDF -> PdfDocumentPreview(selectedUri!!, Modifier.weight(1f))
+                DocumentKind.TEXT -> TextDocumentPreview(selectedUri!!, Modifier.weight(1f))
+                DocumentKind.WORD -> UnsupportedDocumentPreview("Word documents")
+                DocumentKind.SPREADSHEET -> UnsupportedDocumentPreview("spreadsheets")
+                DocumentKind.PRESENTATION -> UnsupportedDocumentPreview("PowerPoint presentations")
+                DocumentKind.EPUB -> UnsupportedDocumentPreview("EPUB books")
+                DocumentKind.UNSUPPORTED -> UnsupportedDocumentPreview("this file type")
+            }
+        }
+    }
+}
+
+@Composable
+private fun UnsupportedDocumentPreview(format: String) {
+    Card(
+        modifier = Modifier.fillMaxSize(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(20.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text("Preview not available yet", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "PocketMind has identified this as $format, but its in-app renderer is not included in this first stage. The next stage will adapt Gander's offline document renderers.",
+                modifier = Modifier.padding(top = 8.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+private data class PdfInfo(val pageCount: Int?)
+private sealed interface PdfPageState {
+    data object Loading : PdfPageState
+    data object Failed : PdfPageState
+    data class Ready(val bitmap: Bitmap) : PdfPageState
+}
+
+@Composable
+private fun PdfDocumentPreview(uri: Uri, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    var pageIndex by remember(uri) { mutableIntStateOf(0) }
+    val info by produceState<PdfInfo?>(initialValue = null, uri) {
+        value = withContext(Dispatchers.IO) {
+            PdfInfo(readPdfPageCount(context.contentResolver, uri))
+        }
+    }
+
+    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+        val targetWidth = with(LocalDensity.current) { maxWidth.toPx().toInt() }
+            .coerceIn(320, 2048)
+        val pageState by produceState<PdfPageState>(
+            initialValue = PdfPageState.Loading,
+            uri,
+            pageIndex,
+            targetWidth,
+            info?.pageCount
+        ) {
+            value = when {
+                info == null -> PdfPageState.Loading
+                info.pageCount == null || pageIndex !in 0 until info.pageCount ->
+                    PdfPageState.Failed
+                else -> withContext(Dispatchers.IO) {
+                    renderPdfPage(context.contentResolver, uri, pageIndex, targetWidth)
+                        ?.let { PdfPageState.Ready(it) }
+                        ?: PdfPageState.Failed
+                }
+            }
+            awaitDispose {
+                (value as? PdfPageState.Ready)?.bitmap?.recycle()
+            }
+        }
+
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    if (info?.pageCount != null && info.pageCount > 0)
+                        "Page ${pageIndex + 1} of ${info.pageCount}"
+                    else "PDF preview",
+                    style = MaterialTheme.typography.labelLarge
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(
+                        enabled = pageIndex > 0,
+                        onClick = { pageIndex-- }
+                    ) { Text("Previous") }
+                    TextButton(
+                        enabled = info?.pageCount?.let { pageIndex < it - 1 } == true,
+                        onClick = { pageIndex++ }
+                    ) { Text("Next") }
+                }
+            }
+            when {
+                info == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator()
+                }
+                info.pageCount == null -> PreviewMessage(
+                    "This PDF could not be opened. It may be damaged, encrypted or unavailable."
+                )
+                info.pageCount == 0 -> PreviewMessage("This PDF contains no pages.")
+                pageState == PdfPageState.Loading -> Box(
+                    Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) { CircularProgressIndicator() }
+                pageState == PdfPageState.Failed -> PreviewMessage("This PDF page could not be rendered.")
+                pageState is PdfPageState.Ready -> {
+                    val bitmap = (pageState as PdfPageState.Ready).bitmap
+                    Image(
+                        bitmap = bitmap.asImageBitmap(),
+                        contentDescription = "PDF page ${pageIndex + 1}",
+                        modifier = Modifier.fillMaxSize().padding(bottom = 4.dp),
+                        contentScale = ContentScale.Fit
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PreviewMessage(message: String) {
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(14.dp)
+    ) {
+        Box(Modifier.fillMaxSize().padding(18.dp), contentAlignment = Alignment.Center) {
+            Text(message, style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
+
+private data class TextPreview(val text: String?, val truncated: Boolean)
+
+@Composable
+private fun TextDocumentPreview(uri: Uri, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val preview by produceState<TextPreview?>(initialValue = null, uri) {
+        value = withContext(Dispatchers.IO) {
+            readTextPreview(context.contentResolver, uri)
+        }
+    }
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        when {
+            preview == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator()
+            }
+            preview.text == null -> Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
+                Text("This text file could not be read.")
+            }
+            else -> Column(Modifier.fillMaxSize().padding(12.dp)) {
+                if (preview.truncated) {
+                    Text(
+                        "Showing the first 512 KB.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                SelectionContainer {
+                    Text(
+                        preview.text,
+                        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 13.sp,
+                        lineHeight = 19.sp
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun queryDocumentName(resolver: ContentResolver, uri: Uri): String {
+    val fromProvider = runCatching {
+        resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+            val column = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+            if (column >= 0 && cursor.moveToFirst()) cursor.getString(column) else null
+        }
+    }.getOrNull()
+    return fromProvider?.takeIf { it.isNotBlank() }
+        ?: uri.lastPathSegment?.substringAfterLast('/')?.takeIf { it.isNotBlank() }
+        ?: "Selected document"
+}
+
+private fun readPdfPageCount(resolver: ContentResolver, uri: Uri): Int? = runCatching {
+    val descriptor = resolver.openFileDescriptor(uri, "r") ?: return null
+    descriptor.use { pfd ->
+        PdfRenderer(pfd).use { renderer -> renderer.pageCount }
+    }
+}.getOrNull()
+
+private fun renderPdfPage(
+    resolver: ContentResolver,
+    uri: Uri,
+    pageIndex: Int,
+    requestedWidth: Int
+): Bitmap? = runCatching {
+    val descriptor = resolver.openFileDescriptor(uri, "r") ?: return null
+    descriptor.use { pfd ->
+        PdfRenderer(pfd).use { renderer ->
+            if (pageIndex !in 0 until renderer.pageCount) return null
+            renderer.openPage(pageIndex).use { page ->
+                val width = requestedWidth.coerceIn(320, 2048)
+                val height = (width.toLong() * page.height / page.width)
+                    .coerceIn(1L, 4096L).toInt()
+                val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+                try {
+                    page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                    bitmap
+                } catch (error: Throwable) {
+                    bitmap.recycle()
+                    throw error
+                }
+            }
+        }
+    }
+}.getOrNull()
+
+private fun readTextPreview(resolver: ContentResolver, uri: Uri): TextPreview {
+    return runCatching {
+        val input = resolver.openInputStream(uri) ?: return TextPreview(null, false)
+        input.use { stream ->
+            val output = ByteArrayOutputStream()
+            val buffer = ByteArray(8192)
+            var total = 0
+            while (total <= MAX_TEXT_PREVIEW_BYTES) {
+                val count = stream.read(
+                    buffer,
+                    0,
+                    minOf(buffer.size, MAX_TEXT_PREVIEW_BYTES + 1 - total)
+                )
+                if (count < 0) break
+                output.write(buffer, 0, count)
+                total += count
+            }
+            val bytes = output.toByteArray()
+            val visibleBytes = bytes.copyOf(minOf(bytes.size, MAX_TEXT_PREVIEW_BYTES))
+            TextPreview(
+                text = String(visibleBytes, Charsets.UTF_8),
+                truncated = bytes.size > MAX_TEXT_PREVIEW_BYTES
+            )
+        }
+    }.getOrElse { TextPreview(null, false) }
+}

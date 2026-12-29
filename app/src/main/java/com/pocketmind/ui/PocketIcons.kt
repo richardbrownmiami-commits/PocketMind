@@ -22,7 +22,7 @@ import androidx.compose.ui.unit.dp
 enum class PocketIconKind {
     MENU, HOME, INBOX, CLOCK, SPARKLES, SETTINGS, WAND, BOOKMARK, ATTENTION,
     CHECK, DATABASE, CLIPBOARD, MAIL, PHONE, MIC, STOP, SEND, CHART,
-    PLUS, ARROW_RIGHT, CLOSE
+    PLUS, ARROW_RIGHT, CLOSE, DOCUMENTS
 }
 
 @Composable
@@ -71,6 +71,7 @@ fun PocketIcon(
             PocketIconKind.PLUS -> { line(12f,4f,12f,20f); line(4f,12f,20f,12f) }
             PocketIconKind.ARROW_RIGHT -> { line(4f,12f,20f,12f); poly(14f,6f,20f,12f,14f,18f) }
             PocketIconKind.CLOSE -> { line(5f,5f,19f,19f); line(19f,5f,5f,19f) }
+            PocketIconKind.DOCUMENTS -> { poly(5f,3f,15f,3f,20f,8f,20f,21f,5f,21f,5f,3f); line(15f,3f,15f,8f); line(15f,8f,20f,8f); line(8f,12f,17f,12f); line(8f,16f,17f,16f) }
         }
     }
 }

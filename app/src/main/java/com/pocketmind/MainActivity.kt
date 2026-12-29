@@ -43,6 +43,7 @@ import com.pocketmind.ui.AutomationCenterScreen
 import com.pocketmind.ui.AutomationCenterViewModel
 import com.pocketmind.ui.ChatScreen
 import com.pocketmind.ui.ChatViewModel
+import com.pocketmind.ui.DocumentsScreen
 import com.pocketmind.ui.InboxScreen
 import com.pocketmind.ui.ManagementScreen
 import com.pocketmind.ui.ManagementViewModel
@@ -111,7 +112,7 @@ class MainActivity : ComponentActivity() {
                         requestedTab = -1
                     }
                 }
-                val destinations = listOf("Chat", "Inbox", "Activity", "Agents", "Settings", "Setup", "Saved items", "Attention", "Tasks")
+                val destinations = listOf("Chat", "Inbox", "Activity", "Agents", "Settings", "Setup", "Saved items", "Attention", "Tasks", "Documents")
                 // Tasks remains reachable from Attention Center, but is intentionally not a drawer destination.
                 val drawerDestinations = destinations.mapIndexed { index, label -> index to label }
                     .filter { (index, _) -> index != 8 }
@@ -137,7 +138,7 @@ class MainActivity : ComponentActivity() {
                             ) {
                                 Text("PocketMind", style = androidx.compose.material3.MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 18.dp, top = 20.dp, bottom = 14.dp))
                                 androidx.compose.material3.HorizontalDivider(color = androidx.compose.ui.graphics.Color(0xFF52627A).copy(alpha = 0.45f), thickness = 0.7.dp)
-                                val destinationIcons = listOf(PocketIconKind.HOME, PocketIconKind.INBOX, PocketIconKind.CLOCK, PocketIconKind.SPARKLES, PocketIconKind.SETTINGS, PocketIconKind.WAND, PocketIconKind.BOOKMARK, PocketIconKind.ATTENTION, PocketIconKind.CHECK)
+                                val destinationIcons = listOf(PocketIconKind.HOME, PocketIconKind.INBOX, PocketIconKind.CLOCK, PocketIconKind.SPARKLES, PocketIconKind.SETTINGS, PocketIconKind.WAND, PocketIconKind.BOOKMARK, PocketIconKind.ATTENTION, PocketIconKind.CHECK, PocketIconKind.DOCUMENTS)
                                 drawerDestinations.forEach { (index, label) ->
                                     NavigationDrawerItem(
                                         label = { Text(label, maxLines = 1, softWrap = false) },
@@ -205,6 +206,7 @@ class MainActivity : ComponentActivity() {
                                     }
                                 }
                             )
+                            9 -> DocumentsScreen()
                             else -> SetupScreen(onContinue = { navigateTo(0) }, refreshKey = resumeRefresh)
                         }
                         }
