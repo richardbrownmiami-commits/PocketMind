@@ -277,13 +277,13 @@
       "जवाब है {answer}।"
     ],
     "local.calls.none": [
-      "{prefix}PocketMind के रिकॉर्ड किए गए कॉल इतिहास में {period} कोई कॉल नहीं मिली। {window}{coverage}"
+      "{prefix}PocketMind के रिकॉर्ड किए गए कॉल इतिहास में {period} कोई कॉल नहीं मिली।"
     ],
     "local.calls.count": [
-      "{period} आपके पास {count_label} हैं। {breakdown}{latest}{window}{coverage}"
+      "{period} आपके पास {count_label} हैं। {breakdown}{latest}"
     ],
     "local.calls.found": [
-      "{prefix}{period} कुल {count} कॉल मिलीं।{suffix}"
+      "{prefix}{period} की संबंधित कॉल यहाँ हैं।{suffix}"
     ],
     "local.sms.none": [
       "{period} के लिए कोई रिकॉर्ड किया गया टेक्स्ट संदेश नहीं मिला।"
@@ -292,7 +292,7 @@
       "{period} में आपके पास {count_label} टेक्स्ट संदेश हैं।"
     ],
     "local.sms.found": [
-      "{count} रिकॉर्ड किए गए टेक्स्ट संदेश मिले।{suffix}"
+      "यहाँ संबंधित टेक्स्ट संदेश हैं।{suffix}"
     ],
     "local.notifications.none": [
       "{period} के लिए कोई रिकॉर्ड की गई सूचना नहीं मिली।"
@@ -301,7 +301,7 @@
       "{period} में आपको {count_label} सूचनाएँ मिलीं।"
     ],
     "local.notifications.found": [
-      "{count} रिकॉर्ड की गई सूचनाएँ मिलीं।{suffix}"
+      "यहाँ संबंधित सूचनाएँ हैं।{suffix}"
     ],
     "local.inbox.summary": [
       "आपके PocketMind इनबॉक्स में {calls} कॉल, {sms} टेक्स्ट संदेश ({unread_sms} अपठित), और {notifications} सूचनाएँ ({unread_notifications} अपठित) हैं।"
@@ -982,7 +982,7 @@
       "सबसे हाल की: {time}।"
     ],
     "local.calls.showing": [
-      "मिलते-जुलते {item} में से {count} दिखाए जा रहे हैं।"
+      "नवीनतम {count} {item} दिखाए जा रहे हैं।"
     ],
     "local.messages.unread": [
       "अपठित"
