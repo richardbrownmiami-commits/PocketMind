@@ -761,6 +761,60 @@
     ],
     "scheduled.notification.due": [
       "आपका शेड्यूल किया गया आइटम अब देय है।"
+    ],
+    "attention.none": [
+      "अभी किसी चीज़ पर ध्यान देने की ज़रूरत नहीं है।"
+    ],
+    "tasks.none_pending": [
+      "कोई व्यक्तिगत कार्य लंबित नहीं है।"
+    ],
+    "tasks.mark_done.confirm_title": [
+      "क्या इस आइटम को पूरा मानें?"
+    ],
+    "tasks.mark_done.confirm_body": [
+      "इससे आइटम पूरा हो जाएगा और आपकी Daily Briefing से हट जाएगा।"
+    ],
+    "activity.loading": [
+      "एजेंट गतिविधि लोड हो रही है…"
+    ],
+    "activity.load_failed": [
+      "गतिविधि लोड नहीं हो सकी। फिर कोशिश करने के लिए यह टैब दोबारा खोलें।"
+    ],
+    "activity.none": [
+      "अभी तक कोई निष्पादन नहीं हुआ।"
+    ],
+    "activity.empty_description": [
+      "PocketMind किसी टूल का उपयोग करेगा तो उसका परिणाम और स्थिति यहाँ दिखेगी।"
+    ],
+    "management.reminders.empty": [
+      "कोई रिमाइंडर सेव नहीं है।"
+    ],
+    "management.alarms.empty": [
+      "कोई अलार्म या टाइमर सेव नहीं है।"
+    ],
+    "management.memories.empty": [
+      "कोई सेव की गई मेमोरी नहीं है।"
+    ],
+    "management.memories.clear_confirm": [
+      "इससे इस डिवाइस की सभी सेव की गई मेमोरी स्थायी रूप से हट जाएँगी। चैट डिलीट नहीं होंगी।"
+    ],
+    "inbox.notifications.none_permission": [
+      "अभी कोई नोटिफ़िकेशन नहीं है। Android Settings में Notification access चालू करें, फिर यहाँ लौटें।"
+    ],
+    "inbox.notifications.none": [
+      "अभी कोई नोटिफ़िकेशन इम्पोर्ट नहीं हुई। किसी अन्य ऐप के नोटिफ़िकेशन भेजने के बाद वे यहाँ दिखेंगी।"
+    ],
+    "inbox.sms.none_permission": [
+      "SMS की अनुमति नहीं है। एक्सेस देने के लिए Fix permissions चुनें।"
+    ],
+    "inbox.sms.none": [
+      "अभी कोई संदेश इम्पोर्ट नहीं हुआ। हाल के संदेश पढ़ने के लिए Import now दबाएँ।"
+    ],
+    "inbox.calls.none_permission": [
+      "कॉल लॉग की अनुमति नहीं है। एक्सेस देने के लिए Fix permissions चुनें।"
+    ],
+    "inbox.calls.none": [
+      "अभी कोई कॉल इम्पोर्ट नहीं हुई। हाल की कॉल हिस्ट्री पढ़ने के लिए Import now दबाएँ।"
     ]
   }
 }
