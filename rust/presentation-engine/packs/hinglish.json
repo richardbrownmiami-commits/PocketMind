@@ -722,6 +722,45 @@
     ],
     "task.notification.action_done": [
       "Done"
+    ],
+    "management.status.default": [
+      "Aapki saved items isi device par rehti hain."
+    ],
+    "reminder.completed": [
+      "Reminder complete ho gaya."
+    ],
+    "reminder.reactivated": [
+      "Reminder dobara active kar diya gaya."
+    ],
+    "reminder.deleted": [
+      "Reminder delete kar diya gaya."
+    ],
+    "reminder.update_failed": [
+      "Reminder update nahi ho paya: {reason}"
+    ],
+    "alarm.enabled": [
+      "Alarm enable kar diya gaya."
+    ],
+    "alarm.disabled": [
+      "Alarm disable kar diya gaya."
+    ],
+    "alarm.deleted": [
+      "Alarm delete kar diya gaya."
+    ],
+    "alarm.update_failed": [
+      "Alarm update nahi ho paya: {reason}"
+    ],
+    "memory.deleted": [
+      "Saved memory delete kar di gayi."
+    ],
+    "memory.all_deleted": [
+      "Saari saved memories delete kar di gayi hain."
+    ],
+    "memory.clear_failed": [
+      "Memories clear nahi ho paayin: {reason}"
+    ],
+    "scheduled.notification.due": [
+      "Aapka scheduled item due hai."
     ]
   }
 }
