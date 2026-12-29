@@ -277,13 +277,13 @@
       "Answer hai {answer}."
     ],
     "local.calls.none": [
-      "{prefix}PocketMind ke captured call history mein {period} koi call nahi mili. {window}{coverage}"
+      "{prefix}PocketMind ke captured call history mein {period} koi call nahi mili."
     ],
     "local.calls.count": [
-      "{period} aapke paas {count_label} hain. {breakdown}{latest}{window}{coverage}"
+      "{period} aapke paas {count_label} hain. {breakdown}{latest}"
     ],
     "local.calls.found": [
-      "{prefix}{period} total {count} calls mili. {suffix}"
+      "{prefix}{period} ki matching calls yahan hain. {suffix}"
     ],
     "local.sms.none": [
       "{period} ke liye koi captured text message nahi mila."
@@ -292,7 +292,7 @@
       "{period} mein aapke paas {count_label} text messages hain."
     ],
     "local.sms.found": [
-      "{count} captured text messages mile. {suffix}"
+      "Yahan matching text messages hain. {suffix}"
     ],
     "local.notifications.none": [
       "{period} ke liye koi captured notification nahi mili."
@@ -301,7 +301,7 @@
       "{period} mein aapko {count_label} notifications mili."
     ],
     "local.notifications.found": [
-      "{count} captured notifications mili. {suffix}"
+      "Yahan matching notifications hain. {suffix}"
     ],
     "local.inbox.summary": [
       "Aapke PocketMind Inbox mein {calls} calls, {sms} text messages ({unread_sms} unread), aur {notifications} notifications ({unread_notifications} unread) hain."
@@ -982,7 +982,7 @@
       "Most recent: {time}."
     ],
     "local.calls.showing": [
-      "Matching {item} mein se {count} show ho rahe hain."
+      "Latest {count} {item} show ho rahe hain."
     ],
     "local.messages.unread": [
       "Unread"
