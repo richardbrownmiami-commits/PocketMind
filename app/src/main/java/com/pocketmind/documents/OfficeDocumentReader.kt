@@ -14,10 +14,15 @@ internal object OfficeDocumentReader {
     private const val MAX_CHARS = 1_000_000
 
     fun read(resolver: ContentResolver, uri: Uri, extension: String): String {
+        val stream = resolver.openInputStream(uri) ?: error("Cannot open selected file")
+        return read(stream, extension)
+    }
+
+    /** Stream entry point kept separate so archive parsing can be exercised with JVM fixtures. */
+    internal fun read(input: java.io.InputStream, extension: String): String {
         val parts = LinkedHashMap<String, ByteArray>()
         var total = 0
-        val stream = resolver.openInputStream(uri) ?: error("Cannot open selected file")
-        ZipInputStream(stream).use { zip ->
+        ZipInputStream(input).use { zip ->
             while (true) {
                 val entry = zip.nextEntry ?: break
                 if (!entry.isDirectory) {
