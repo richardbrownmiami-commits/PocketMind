@@ -617,6 +617,111 @@
     ],
     "daily_briefing.item.reminders": [
       "{count} overdue alarms ya reminders"
+    ],
+    "automation.name.required": [
+      "Automation ka naam enter karo."
+    ],
+    "automation.source.required": [
+      "At least ek source select karo."
+    ],
+    "automation.condition.required": [
+      "Keyword, source filter ya call type add karo."
+    ],
+    "automation.category.required": [
+      "Category choose karo."
+    ],
+    "automation.task_title.required": [
+      "{category} ka title enter karo."
+    ],
+    "automation.focus_duration.invalid": [
+      "Focus duration 1–1440 minutes ke beech honi chahiye."
+    ],
+    "automation.schedule_time.invalid": [
+      "Valid schedule time enter karo."
+    ],
+    "automation.action.required": [
+      "Action choose karo."
+    ],
+    "automation.saved_paused": [
+      "Paused state mein save hua. Ready hone par Automation List se activate karo."
+    ],
+    "automation.updated": [
+      "Automation update ho gaya."
+    ],
+    "automation.test_preview": [
+      "TEST PREVIEW: {category} · {title} · {sources} · koi action execute nahi hua."
+    ],
+    "automation.schedule_days.invalid": [
+      "Valid time aur at least ek day choose karo."
+    ],
+    "automation.source_activated": [
+      "Source matching activate ho gaya."
+    ],
+    "automation.scheduled_activated": [
+      "Scheduled automation activate ho gaya."
+    ],
+    "automation.paused": [
+      "Automation pause ho gaya."
+    ],
+    "automation.deleted": [
+      "Automation delete ho gaya."
+    ],
+    "settings.saved": [
+      "Settings securely save ho gayi hain."
+    ],
+    "settings.save_failed": [
+      "Settings save nahi ho sakin: {reason}"
+    ],
+    "settings.provider.testing": [
+      "Provider connection test ho raha hai…"
+    ],
+    "settings.provider.connected": [
+      "Connection successful hai."
+    ],
+    "settings.provider.empty": [
+      "Connected, lekin provider ne empty reply diya."
+    ],
+    "settings.provider.failed": [
+      "Connection fail hua: {reason}"
+    ],
+    "settings.storage.protected": [
+      "Storage total mein SQLite journal files bhi hain. Cache cleanup saved data ko touch nahi karta."
+    ],
+    "settings.cache.cleared": [
+      "Temporary cache se {size} clear hua. Saved data unchanged hai."
+    ],
+    "settings.cache.failed": [
+      "Cache clear nahi ho saka: {reason}"
+    ],
+    "settings.models.key_required": [
+      "Models load karne ke liye OpenRouter API key enter karo."
+    ],
+    "settings.models.loading": [
+      "Tool-capable OpenRouter models load ho rahe hain…"
+    ],
+    "settings.models.loaded": [
+      "{count} tool-capable models load hue. Model ID manually bhi enter kar sakte ho."
+    ],
+    "settings.models.failed": [
+      "Model discovery fail hua: {reason}. Model ID manually enter karo."
+    ],
+    "tool.permission.sms": [
+      "Inbox > Fix permissions mein SMS access allow karo."
+    ],
+    "tool.permission.calls": [
+      "Inbox > Fix permissions mein call-history access allow karo."
+    ],
+    "tool.permission.notifications": [
+      "Setup > Notification access mein PocketMind enable karo."
+    ],
+    "tool.permission.sources_unavailable": [
+      "Kuch inbox sources available nahi hain. {fixes}"
+    ],
+    "task.notification.title": [
+      "Task reminder"
+    ],
+    "task.notification.action_done": [
+      "Done"
     ]
   }
 }
