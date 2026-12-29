@@ -722,6 +722,45 @@
     ],
     "task.notification.action_done": [
       "Done"
+    ],
+    "management.status.default": [
+      "आपकी सेव की गई चीज़ें इसी डिवाइस पर रहती हैं।"
+    ],
+    "reminder.completed": [
+      "रिमाइंडर पूरा हो गया।"
+    ],
+    "reminder.reactivated": [
+      "रिमाइंडर फिर से सक्रिय कर दिया गया।"
+    ],
+    "reminder.deleted": [
+      "रिमाइंडर हटा दिया गया।"
+    ],
+    "reminder.update_failed": [
+      "रिमाइंडर अपडेट नहीं हो पाया: {reason}"
+    ],
+    "alarm.enabled": [
+      "अलार्म चालू कर दिया गया।"
+    ],
+    "alarm.disabled": [
+      "अलार्म बंद कर दिया गया।"
+    ],
+    "alarm.deleted": [
+      "अलार्म हटा दिया गया।"
+    ],
+    "alarm.update_failed": [
+      "अलार्म अपडेट नहीं हो पाया: {reason}"
+    ],
+    "memory.deleted": [
+      "सेव की गई मेमोरी हटा दी गई।"
+    ],
+    "memory.all_deleted": [
+      "सभी सेव की गई मेमोरी हटा दी गईं।"
+    ],
+    "memory.clear_failed": [
+      "मेमोरी साफ़ नहीं हो पाईं: {reason}"
+    ],
+    "scheduled.notification.due": [
+      "आपका शेड्यूल किया गया आइटम अब देय है।"
     ]
   }
 }
