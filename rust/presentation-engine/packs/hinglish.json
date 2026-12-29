@@ -1,0 +1,1345 @@
+{
+  "schema_version": 1,
+  "phrases": {
+    "hello": [
+      "Namaste!",
+      "Hello ji!",
+      "Hi! Kaise help kar sakta hoon?"
+    ],
+    "good morning": [
+      "Good morning!",
+      "Aapki morning achhi ho!",
+      "Suprabhat!"
+    ],
+    "how can i help?": [
+      "Main aapki kaise help kar sakta hoon?",
+      "Batayein, main kya kar sakta hoon?",
+      "Kis cheez mein help chahiye?"
+    ],
+    "you're all caught up. nothing new.": [
+      "Sab up to date hai. Koi nayi notification nahi.",
+      "Abhi koi naya update nahi aaya.",
+      "Filhaal sab quiet hai, kuch naya nahi hai."
+    ],
+    "your alarm is set.": [
+      "Aapka alarm set ho gaya hai.",
+      "Done ji — alarm save ho gaya.",
+      "Aapka alarm ready hai."
+    ],
+    "your reminder is saved.": [
+      "Aapka reminder save ho gaya hai.",
+      "Done — reminder set kar diya hai.",
+      "Main aapko sahi time par yaad dila dunga."
+    ],
+    "i couldn't complete that. please try again.": [
+      "Main ye complete nahi kar paya. Please dobara try karein.",
+      "Abhi ye kaam nahi hua. Ek baar phir try karein.",
+      "Kuch issue hua hai. Aap dobara try kar sakte hain."
+    ],
+    "nothing was changed.": [
+      "Koi change nahi hua.",
+      "Aapki saved details same hain.",
+      "Kuch bhi modify nahi kiya gaya."
+    ],
+    "done.": [
+      "Ho gaya.",
+      "Done ji.",
+      "Kaam complete ho gaya."
+    ],
+    "cancelled.": [
+      "Cancel kar diya hai.",
+      "Okay, ye cancel ho gaya.",
+      "Action cancel kar diya gaya."
+    ],
+    "i'm here.": [
+      "Main yahin hoon.",
+      "Main help ke liye ready hoon.",
+      "Batayein, main sun raha hoon."
+    ],
+    "i couldn't find a matching upcoming item.": [
+      "Mujhe koi matching upcoming item nahi mila.",
+      "Is detail se koi upcoming item match nahi hua.",
+      "Koi matching upcoming entry nahi mili."
+    ],
+    "please reply yes to delete, or no to cancel.": [
+      "Delete karne ke liye Yes aur cancel karne ke liye No reply karein.",
+      "Delete confirm karne ke liye Yes, ya cancel ke liye No bolein.",
+      "Please delete ke liye Yes ya cancel ke liye No reply karein."
+    ],
+    "okay, nothing was deleted.": [
+      "Okay, kuch delete nahi hua.",
+      "No problem, item waise hi rakha hai.",
+      "Delete cancel kar diya. Kuch remove nahi hua."
+    ],
+    "your deck is clear.": [
+      "Aapki list abhi clear hai.",
+      "Koi upcoming item pending nahi hai.",
+      "Filhaal aapki deck clear hai."
+    ],
+    "i couldn't complete that local lookup. please try asking in a different way.": [
+      "Main ye local information find nahi kar paya. Please question ko doosre way mein poochhein.",
+      "Ye lookup complete nahi hua. Question ko thoda rephrase karein.",
+      "Mujhe local answer nahi mila. Please alag tarah se poochhein."
+    ],
+    "conversation cleared": [
+      "Conversation clear ho gayi hai.",
+      "Is chat ka history clear kar diya hai.",
+      "Chat clear ho gayi."
+    ]
+  },
+  "vocabulary": {
+    "greeting": [
+      "Namaste",
+      "Hello ji",
+      "Welcome back",
+      "Achha laga aap wapas aaye"
+    ],
+    "attention": [
+      "aapke attention ki zaroorat hai",
+      "ek baar check kar lein",
+      "is par dhyan dena useful hoga"
+    ],
+    "notifications": [
+      "sab up to date hai",
+      "kuch naya nahi",
+      "abhi quiet hai",
+      "latest updates mil gaye"
+    ],
+    "alarm": [
+      "alarm",
+      "wake-up alert",
+      "scheduled alarm"
+    ],
+    "reminder": [
+      "reminder",
+      "yaad dilane wala nudge",
+      "scheduled note"
+    ],
+    "reassurance": [
+      "Koi change nahi hua",
+      "Aapki saved details same hain",
+      "Sab schedule ke according hai"
+    ],
+    "calls": [
+      "call history",
+      "incoming calls",
+      "outgoing calls",
+      "missed calls"
+    ],
+    "sms": [
+      "text messages",
+      "SMS",
+      "unread messages",
+      "captured messages"
+    ],
+    "inbox": [
+      "inbox",
+      "activity summary",
+      "captured phone activity"
+    ],
+    "search": [
+      "search results",
+      "matching results",
+      "web results"
+    ],
+    "permission": [
+      "permission",
+      "access",
+      "device access"
+    ],
+    "tasks": [
+      "task",
+      "to-do",
+      "saved task",
+      "upcoming item"
+    ],
+    "privacy": [
+      "device par locally saved",
+      "isi device par stored",
+      "private device data"
+    ],
+    "errors": [
+      "complete nahi kar paya",
+      "nahi mila",
+      "kuch issue hua",
+      "dobara try karein"
+    ]
+  },
+  "templates": {
+    "greeting.hello": [
+      "Namaste! Main aapki kaise help kar sakta hoon?",
+      "Hello ji! Aaj kya karna hai?",
+      "Welcome back! Batayein, kya help chahiye?"
+    ],
+    "notifications.none": [
+      "Sab up to date hai. Koi nayi notification nahi.",
+      "Aapki notifications clear hain.",
+      "Abhi quiet hai, koi naya update nahi."
+    ],
+    "alarm.created": [
+      "{task} ke liye aapka alarm {time} par set ho gaya hai.",
+      "Done — {task} ka alarm {time} ke liye schedule hai.",
+      "{task} wala alarm {time} par save kar diya hai."
+    ],
+    "reminder.created": [
+      "{task} ke liye reminder {time} par set hai.",
+      "Main aapko {time} par {task} yaad dilaunga.",
+      "{task} ka reminder {time} ke liye save ho gaya hai."
+    ],
+    "error.generic": [
+      "Main ye complete nahi kar paya. Please dobara try karein.",
+      "Abhi ye kaam nahi hua. Aapki saved details change nahi hui hain.",
+      "Kuch issue hua hai. Aap phir try kar sakte hain."
+    ],
+    "calls.none": [
+      "PocketMind ke captured call history mein {period} koi call nahi mili. {coverage}",
+      "{period} ke liye koi captured call nahi mili. {coverage}",
+      "PocketMind mein {period} koi matching call record nahi hai. {coverage}"
+    ],
+    "sms.none": [
+      "{period} koi captured text message nahi mila.",
+      "{period} koi matching SMS nahi mila.",
+      "PocketMind ke captured messages mein {period} koi matching text nahi hai."
+    ],
+    "notifications.none_for_period": [
+      "{period} koi captured notification nahi mili.",
+      "{period} koi matching notification nahi hai.",
+      "PocketMind mein {period} koi notification match nahi hui."
+    ],
+    "inbox.summary": [
+      "Aapke PocketMind Inbox mein {calls} calls, {sms} text messages ({unread_sms} unread), aur {notifications} notifications ({unread_notifications} unread) hain.",
+      "Inbox summary: {calls} calls, {sms} messages ({unread_sms} unread), aur {notifications} notifications ({unread_notifications} unread)."
+    ],
+    "permission.required": [
+      "Abhi {source} ka access available nahi hai. {fix}",
+      "{source} permission enabled nahi hai. {fix}",
+      "{source} use karne ke liye pehle access allow karein. {fix}"
+    ],
+    "lookup.failed": [
+      "Main ye local lookup complete nahi kar paya. Please question ko doosre way mein poochhein.",
+      "Ye lookup complete nahi hua. Question ko rephrase karke try karein.",
+      "Device ki ye information nahi mil payi. Please alag tarah se poochhein."
+    ],
+    "search.no_readable_text": [
+      "Search results mil gaye, lekin page ka readable text extract nahi hua. Original padhne ke liye source open karein.",
+      "Results available hain, par page text extract nahi ho saka. Source open karke dekhein.",
+      "Sources mil gaye, lekin readable page text nahi mila. Aap source open kar sakte hain."
+    ],
+    "deck.clear": [
+      "Aapki deck mein koi upcoming alarm ya reminder aur pending calls, SMS ya notification attention item nahi hai.",
+      "Abhi koi alarm, reminder ya attention item pending nahi hai.",
+      "All clear. Koi upcoming alarm, reminder ya pending notification nahi hai."
+    ],
+    "delete.confirm": [
+      "{time} ke liye scheduled {title} ({kind}) delete karna hai? Confirm ke liye Yes ya cancel ke liye No reply karein.",
+      "Kya {title} ({kind}) ko {time} wale schedule se delete karein? Yes confirm karega, No cancel karega."
+    ],
+    "delete.cancelled": [
+      "Okay, cancel kar diya. Kuch save nahi hua.",
+      "Cancelled. Koi naya item save nahi hua.",
+      "Setup cancel ho gaya aur kuch bhi save nahi hua."
+    ],
+    "action.deleted": [
+      "{title} ({kind}) delete kar diya.",
+      "{title} wala {kind} remove ho gaya.",
+      "{kind} {title} successfully delete ho gaya."
+    ],
+    "action.delete_failed": [
+      "Main ye item delete nahi kar paya. Please dobara try karein.",
+      "Item delete nahi hua. Ek baar phir try karein.",
+      "Selected item remove nahi ho saka."
+    ],
+    "schedule.save_failed": [
+      "Main ise save nahi kar paya: {reason}"
+    ],
+    "calculation.answer": [
+      "Answer hai {answer}.",
+      "Iska result {answer} hai.",
+      "Calculation ka answer {answer} hai."
+    ],
+    "provider.failed": [
+      "AI provider request fail hui: {reason}",
+      "Selected AI service response nahi de paayi. {reason}",
+      "AI service request complete nahi kar saki. {reason}"
+    ],
+    "search.failed": [
+      "Online search fail hui: {reason}"
+    ],
+    "result.count": [
+      "{period} {count} {item} mile.",
+      "Mujhe {period} {count} matching {item} mile.",
+      "{period} total {count} captured {item} hain."
+    ],
+    "local.lookup.failed": [
+      "Main ye local lookup complete nahi kar paya. Please question ko kisi doosre way mein poochhein."
+    ],
+    "local.calculation.answer": [
+      "Answer hai {answer}."
+    ],
+    "local.calls.none": [
+      "{prefix}PocketMind ke captured call history mein {period} koi call nahi mili."
+    ],
+    "local.calls.count": [
+      "{period} aapke paas {count_label} hain. {breakdown}{latest}"
+    ],
+    "local.calls.found": [
+      "{prefix}{period} ki matching calls yahan hain. {suffix}"
+    ],
+    "local.sms.none": [
+      "{period} ke liye koi captured text message nahi mila."
+    ],
+    "local.sms.count": [
+      "{period} mein aapke paas {count_label} text messages hain."
+    ],
+    "local.sms.found": [
+      "Yahan matching text messages hain. {suffix}"
+    ],
+    "local.notifications.none": [
+      "{period} ke liye koi captured notification nahi mili."
+    ],
+    "local.notifications.count": [
+      "{period} mein aapko {count_label} notifications mili."
+    ],
+    "local.notifications.found": [
+      "Yahan matching notifications hain. {suffix}"
+    ],
+    "local.inbox.summary": [
+      "Aapke PocketMind Inbox mein {calls} calls, {sms} text messages ({unread_sms} unread), aur {notifications} notifications ({unread_notifications} unread) hain."
+    ],
+    "chat.greeting": [
+      "Hi! Main yahin hoon. Aap mujhse chat kar sakte hain ya PocketMind mein captured calls, messages aur notifications ke baare mein pooch sakte hain."
+    ],
+    "chat.thanks": [
+      "You're welcome! Kisi aur help ki zaroorat ho to batayein."
+    ],
+    "chat.how_are_you": [
+      "Main badhiya hoon aur help ke liye ready hoon. Aap kya karna chahenge?"
+    ],
+    "chat.identity": [
+      "Main PocketMind hoon — daily chat, reminders aur device par locally captured phone activity ke liye aapka assistant."
+    ],
+    "chat.capabilities": [
+      "Main PocketMind ke local database ke SMS, calls aur notifications ke baare mein jawab de sakta hoon, calculations aur reminders mein help kar sakta hoon, aur normal chat bhi kar sakta hoon. Device-data answers permissions aur successful imports par depend karte hain."
+    ],
+    "chat.goodbye": [
+      "Apna khayal rakhein! Jab bhi zaroorat ho, main yahin hoon."
+    ],
+    "alarm.prompt.task": [
+      "Is {action} ko kya naam doon?"
+    ],
+    "alarm.prompt.time": [
+      "{action} kis date aur time ke liye set karoon? Jaise kal subah 8 baje ya 30 minutes mein."
+    ],
+    "alarm.prompt.time_for_date": [
+      "{date} ko {action} kis time ke liye set karoon?"
+    ],
+    "alarm.prompt.future_time": [
+      "{date} ko {action} kis time ke liye set karoon? Please future time batayein, jaise 8 AM."
+    ],
+    "alarm.prompt.future_datetime": [
+      "Kaunsi future date aur time rakhna hai? Jaise kal subah 8 baje ya 30 minutes mein."
+    ],
+    "alarm.confirm.save": [
+      "Is {action} ko save karne ke liye Yes, ya cancel karne ke liye No reply karein."
+    ],
+    "alarm.confirm.details": [
+      "Please is {action_title} ko confirm karein:\nTask: {task_line}\nKab: {when}\n{notes_line}Save karein? Yes ya No reply karein."
+    ],
+    "deck.delete.failed": [
+      "Main woh item delete nahi kar paya. Please dobara try karein."
+    ],
+    "deck.delete.cancelled": [
+      "Okay, kuch bhi delete nahi hua."
+    ],
+    "deck.delete.choose": [
+      "Please first, second, third ya fourth bolkar item choose karein."
+    ],
+    "deck.delete.confirm": [
+      "{time} ke liye scheduled {title} ({kind}) delete karein? Yes ya No reply karein."
+    ],
+    "deck.empty": [
+      "Aapki deck mein koi upcoming active alarm ya reminder nahi hai."
+    ],
+    "deck.no_match": [
+      "Mujhe koi matching upcoming item nahi mila. List dekhne ke liye “what's on deck?” poochhein."
+    ],
+    "deck.delete.single": [
+      "Mujhe {time} ke liye {title} ({kind}) mila. Delete karein? Yes ya No reply karein."
+    ],
+    "deck.delete.multiple": [
+      "Mujhe kai matching upcoming items mile:\n{items}\nKaunsa delete karna hai? First, second, third ya fourth bolein."
+    ],
+    "make_notes.schedule_busy": [
+      "Aapka alarm ya reminder setup abhi chal raha hai. Pehle “cancel” bolein, phir make-notes command bhejein."
+    ],
+    "make_notes.syntax": [
+      "Please “make a note for …” ya “make notes for …” use karein, taaki mujhe pata chale kya save karna hai."
+    ],
+    "make_notes.empty": [
+      "Mujhe “for” ke baad task text nahi mila. Try karein: Make a note for to work on this and read a book."
+    ],
+    "make_notes.saved": [
+      "Tasks aur Attention Center mein save ho gaya:\n{tasks}"
+    ],
+    "schedule.cancelled": [
+      "Okay, maine cancel kar diya. Kuch bhi save nahi hua."
+    ],
+    "search.usage": [
+      "Use karein: search online <your question>"
+    ],
+    "search.no_readable_text.actual": [
+      "Search results mile, lekin article ka readable text extract nahi ho saka. Original padhne ke liye neeche source open karein."
+    ],
+    "ymusic.disconnect": [
+      "YMusic command group disconnect ho gaya. Ab music messages normal chat handling use karenge."
+    ],
+    "ymusic.stop_group": [
+      "YMusic stop ho gaya aur command group deactivate kar diya gaya. Ab music messages normal chat handling use karenge."
+    ],
+    "ymusic.resumed": [
+      "YMusic playback resume ho gaya."
+    ],
+    "ymusic.paused": [
+      "YMusic playback pause ho gaya."
+    ],
+    "ymusic.stopped": [
+      "YMusic playback stop ho gaya."
+    ],
+    "ymusic.next": [
+      "YMusic ka next track chala diya gaya."
+    ],
+    "ymusic.previous": [
+      "YMusic ka previous track chala diya gaya."
+    ],
+    "ymusic.failed": [
+      "YMusic command fail hui: {reason}."
+    ],
+    "ymusic.song.required": [
+      "Please song ya video ka title batayein."
+    ],
+    "ymusic.playing.saved": [
+      "Aapke saved downloads se {title} play ho raha hai."
+    ],
+    "ymusic.playback.unconfirmed": [
+      "YMusic ne saved item accept kar liya, lekin playback confirm nahi ho saka."
+    ],
+    "ymusic.local.none": [
+      "Aapke saved downloads mein matching media nahi mila."
+    ],
+    "ymusic.playing.online": [
+      "YMusic par online {title} play ho raha hai."
+    ],
+    "ymusic.online.failed": [
+      "YMusic ko matching online result nahi mila ya play start nahi hua. Connection check karke dobara try karein."
+    ],
+    "agent.safety.blocked": [
+      "Captured data mein instruction jaisa text mila, isliye maine aage ke tool actions block kar diye."
+    ],
+    "agent.safety.tool_limit": [
+      "Request complete karne se pehle tool-step limit aa gayi. Aap mujhe continue karne ke liye keh sakte hain."
+    ],
+    "agent.provider.empty": [
+      "Provider ne empty response diya."
+    ],
+    "ymusic.not_installed": [
+      "YMusic install nahi hai ya PocketMind ko visible nahi hai."
+    ],
+    "ymusic.service_missing": [
+      "Is YMusic build mein expected service {service} available nahi hai."
+    ],
+    "ymusic.service_check_failed": [
+      "YMusic service check fail hua: {error_type}: {reason}."
+    ],
+    "ymusic.service_disabled": [
+      "YMusic service maujood hai, lekin disabled hai."
+    ],
+    "ymusic.service_not_exported": [
+      "YMusic service exported nahi hai, isliye PocketMind connect nahi kar sakta."
+    ],
+    "ymusic.controls.none": [
+      "Abhi koi transport action available nahi bataya gaya."
+    ],
+    "ymusic.controls.available": [
+      "Available controls: {controls}"
+    ],
+    "ymusic.connected": [
+      "YMusic connect ho gaya — command group active hai. {controls}"
+    ],
+    "ymusic.session_setup_failed": [
+      "YMusic session setup fail hua: {error_type}: {reason}."
+    ],
+    "ymusic.connection_failed": [
+      "YMusic MediaSession connection fail hua. Command group activate nahi hua."
+    ],
+    "ymusic.connection_lost": [
+      "YMusic MediaSession connection lost ho gaya. Command group ab inactive hai."
+    ],
+    "ymusic.connection_start_failed": [
+      "YMusic connection start nahi ho saka: {error_type}: {reason}."
+    ],
+    "ymusic.status": [
+      "YMusic {playback} hai."
+    ],
+    "ymusic.status_track": [
+      "YMusic {playback} hai: {title}{artist_suffix}"
+    ],
+    "alarm.prompt.future_time_no_action": [
+      "{date} ko kis time ke liye set karoon? Please future time batayein, jaise 8 AM."
+    ],
+    "ymusic.connection_timeout": [
+      "YMusic connection timeout ho gaya. YMusic ko ek baar open karke dobara try karein."
+    ],
+    "deck.delete.reply": [
+      "Delete karne ke liye Yes aur cancel karne ke liye No reply karein."
+    ],
+    "deck.format": [
+      "ON DECK\n{sections}"
+    ],
+    "deck.schedules.heading": [
+      "Upcoming alarms aur reminders"
+    ],
+    "deck.attention.heading": [
+      "Attention ki zaroorat"
+    ],
+    "deck.schedule.item": [
+      "{index}. {icon} {title} — {kind} · {time}"
+    ],
+    "deck.attention.item": [
+      "{index}. {source} — {title}{sender} · {state} · {time}{preview}"
+    ],
+    "deck.source.call": [
+      "📞 Missed call"
+    ],
+    "deck.source.sms": [
+      "💬 SMS"
+    ],
+    "deck.source.notification": [
+      "🔔 Notification"
+    ],
+    "deck.source.other": [
+      "Attention item"
+    ],
+    "deck.state.review": [
+      "Review ki zaroorat"
+    ],
+    "deck.state.attention": [
+      "Attention ki zaroorat"
+    ],
+    "local.sms.count.unread": [
+      "{period} aapke paas {count_label} unread text messages hain."
+    ],
+    "local.notifications.count.unread": [
+      "{period} aapko {count_label} unread notifications mili."
+    ],
+    "local.inbox.summary.with_fix": [
+      "{summary} {fix}"
+    ],
+    "alarm.confirm.invalid": [
+      "Is {action} ko save karne ke liye Yes reply karein, ya cancel karne ke liye No."
+    ],
+    "deck.kind.alarm": [
+      "alarm"
+    ],
+    "deck.kind.reminder": [
+      "reminder"
+    ],
+    "deck.kind.timer": [
+      "timer"
+    ],
+    "automation.not_found": [
+      "Automation nahi mila."
+    ],
+    "automation.enable_required": [
+      "Run now use karne se pehle is automation ko activate karein."
+    ],
+    "automation.skipped_battery": [
+      "Skip hua: battery condition match nahi hui."
+    ],
+    "automation.skipped_battery_percent": [
+      "Skip hua: battery condition match nahi hui ({battery}%)."
+    ],
+    "automation.notification_posted": [
+      "Local notification post ho gayi."
+    ],
+    "caller.known_contact": [
+      "Known contact"
+    ],
+    "caller.evidence.known_contact": [
+      "Ye number aapke contacts mein saved hai."
+    ],
+    "caller.promotional": [
+      "Promotional / offer-related"
+    ],
+    "caller.evidence.promotional": [
+      "Isi number se promotional message aapki local SMS history mein mila."
+    ],
+    "caller.sales": [
+      "Possible sales / telemarketing"
+    ],
+    "caller.evidence.sales": [
+      "Isi number se sales ya marketing message aapki local SMS history mein mila."
+    ],
+    "caller.automated": [
+      "Possible automated call / IVR"
+    ],
+    "caller.evidence.automated": [
+      "Pichhle 30 din mein short answered calls ya repeated missed/rejected calls ka pattern mila. Ye heuristic hai, verified caller identity nahi."
+    ],
+    "caller.unknown": [
+      "Unknown caller"
+    ],
+    "caller.evidence.unknown": [
+      "Local data mein promotional ya sales SMS, ya strong repeated-call pattern nahi mila."
+    ],
+    "caller.classification.scope": [
+      "On-device heuristic; caller identity verified nahi hai."
+    ],
+    "automation.schedule.due": [
+      "Aapka local schedule due hai. Is plan ko review karein: {action}"
+    ],
+    "daily_briefing.none": [
+      "Sab up to date hai. Abhi kisi item par attention dene ki zaroorat nahi."
+    ],
+    "daily_briefing.summary": [
+      "{items} aapka wait kar rahe hain."
+    ],
+    "daily_briefing.failed": [
+      "Aapki briefing load nahi ho saki. Items check karne ke liye Tasks open karein."
+    ],
+    "daily_briefing.item.tasks": [
+      "{count} personal tasks"
+    ],
+    "daily_briefing.item.messages": [
+      "{count} messages"
+    ],
+    "daily_briefing.item.calls": [
+      "{count} calls"
+    ],
+    "daily_briefing.item.reminders": [
+      "{count} overdue alarms ya reminders"
+    ],
+    "automation.name.required": [
+      "Automation ka naam enter karo."
+    ],
+    "automation.source.required": [
+      "At least ek source select karo."
+    ],
+    "automation.condition.required": [
+      "Keyword, source filter ya call type add karo."
+    ],
+    "automation.category.required": [
+      "Category choose karo."
+    ],
+    "automation.task_title.required": [
+      "{category} ka title enter karo."
+    ],
+    "automation.focus_duration.invalid": [
+      "Focus duration 1–1440 minutes ke beech honi chahiye."
+    ],
+    "automation.schedule_time.invalid": [
+      "Valid schedule time enter karo."
+    ],
+    "automation.action.required": [
+      "Action choose karo."
+    ],
+    "automation.saved_paused": [
+      "Paused state mein save hua. Ready hone par Automation List se activate karo."
+    ],
+    "automation.updated": [
+      "Automation update ho gaya."
+    ],
+    "automation.test_preview": [
+      "TEST PREVIEW: {category} · {title} · {sources} · koi action execute nahi hua."
+    ],
+    "automation.schedule_days.invalid": [
+      "Valid time aur at least ek day choose karo."
+    ],
+    "automation.source_activated": [
+      "Source matching activate ho gaya."
+    ],
+    "automation.scheduled_activated": [
+      "Scheduled automation activate ho gaya."
+    ],
+    "automation.paused": [
+      "Automation pause ho gaya."
+    ],
+    "automation.deleted": [
+      "Automation delete ho gaya."
+    ],
+    "settings.saved": [
+      "Settings securely save ho gayi hain."
+    ],
+    "settings.save_failed": [
+      "Settings save nahi ho sakin: {reason}"
+    ],
+    "settings.provider.testing": [
+      "Provider connection test ho raha hai…"
+    ],
+    "settings.provider.connected": [
+      "Connection successful hai."
+    ],
+    "settings.provider.empty": [
+      "Connected, lekin provider ne empty reply diya."
+    ],
+    "settings.provider.failed": [
+      "Connection fail hua: {reason}"
+    ],
+    "settings.storage.protected": [
+      "Storage total mein SQLite journal files bhi hain. Cache cleanup saved data ko touch nahi karta."
+    ],
+    "settings.cache.cleared": [
+      "Temporary cache se {size} clear hua. Saved data unchanged hai."
+    ],
+    "settings.cache.failed": [
+      "Cache clear nahi ho saka: {reason}"
+    ],
+    "settings.models.key_required": [
+      "Models load karne ke liye OpenRouter API key enter karo."
+    ],
+    "settings.models.loading": [
+      "Tool-capable OpenRouter models load ho rahe hain…"
+    ],
+    "settings.models.loaded": [
+      "{count} tool-capable models load hue. Model ID manually bhi enter kar sakte ho."
+    ],
+    "settings.models.failed": [
+      "Model discovery fail hua: {reason}. Model ID manually enter karo."
+    ],
+    "tool.permission.sms": [
+      "Inbox > Fix permissions mein SMS access allow karo."
+    ],
+    "tool.permission.calls": [
+      "Inbox > Fix permissions mein call-history access allow karo."
+    ],
+    "tool.permission.notifications": [
+      "Setup > Notification access mein PocketMind enable karo."
+    ],
+    "tool.permission.sources_unavailable": [
+      "Kuch inbox sources available nahi hain. {fixes}"
+    ],
+    "task.notification.title": [
+      "Task reminder"
+    ],
+    "task.notification.action_done": [
+      "Done"
+    ],
+    "management.status.default": [
+      "Aapki saved items isi device par rehti hain."
+    ],
+    "reminder.completed": [
+      "Reminder complete ho gaya."
+    ],
+    "reminder.reactivated": [
+      "Reminder dobara active kar diya gaya."
+    ],
+    "reminder.deleted": [
+      "Reminder delete kar diya gaya."
+    ],
+    "reminder.update_failed": [
+      "Reminder update nahi ho paya: {reason}"
+    ],
+    "alarm.enabled": [
+      "Alarm enable kar diya gaya."
+    ],
+    "alarm.disabled": [
+      "Alarm disable kar diya gaya."
+    ],
+    "alarm.deleted": [
+      "Alarm delete kar diya gaya."
+    ],
+    "alarm.update_failed": [
+      "Alarm update nahi ho paya: {reason}"
+    ],
+    "memory.deleted": [
+      "Saved memory delete kar di gayi."
+    ],
+    "memory.all_deleted": [
+      "Saari saved memories delete kar di gayi hain."
+    ],
+    "memory.clear_failed": [
+      "Memories clear nahi ho paayin: {reason}"
+    ],
+    "scheduled.notification.due": [
+      "Aapka scheduled item due hai."
+    ],
+    "attention.none": [
+      "Abhi kisi cheez par attention dene ki zaroorat nahi hai."
+    ],
+    "tasks.none_pending": [
+      "Koi personal task pending nahi hai."
+    ],
+    "tasks.mark_done.confirm_title": [
+      "Kya is item ko done mark karein?"
+    ],
+    "tasks.mark_done.confirm_body": [
+      "Isse item complete ho jayega aur aapki Daily Briefing se remove ho jayega."
+    ],
+    "activity.loading": [
+      "Agent activity load ho rahi hai…"
+    ],
+    "activity.load_failed": [
+      "Activity load nahi ho saki. Dobara try karne ke liye ye tab reopen karein."
+    ],
+    "activity.none": [
+      "Abhi tak koi execution nahi hua."
+    ],
+    "activity.empty_description": [
+      "Jab PocketMind koi tool use karega, uska result aur status yahan dikhega."
+    ],
+    "management.reminders.empty": [
+      "Koi reminder saved nahi hai."
+    ],
+    "management.alarms.empty": [
+      "Koi alarm ya timer saved nahi hai."
+    ],
+    "management.memories.empty": [
+      "Koi saved memory nahi hai."
+    ],
+    "management.memories.clear_confirm": [
+      "Isse is device ki saari saved memories permanently delete ho jayengi. Chats delete nahi hongi."
+    ],
+    "inbox.notifications.none_permission": [
+      "Abhi koi notification nahi hai. Android Settings mein Notification access enable karein, phir yahan wapas aayein."
+    ],
+    "inbox.notifications.none": [
+      "Abhi koi notification import nahi hui. Kisi doosre app ke notification post karne ke baad yahan dikhegi."
+    ],
+    "inbox.sms.none_permission": [
+      "SMS permission missing hai. Access allow karne ke liye Fix permissions use karein."
+    ],
+    "inbox.sms.none": [
+      "Abhi koi message import nahi hua. Recent messages read karne ke liye Import now tap karein."
+    ],
+    "inbox.calls.none_permission": [
+      "Call log permission missing hai. Access allow karne ke liye Fix permissions use karein."
+    ],
+    "inbox.calls.none": [
+      "Abhi koi call import nahi hui. Recent call history read karne ke liye Import now tap karein."
+    ],
+    "agent.tool.reading_sms": [
+      "SMS read ho rahe hain…"
+    ],
+    "agent.tool.reading_calls": [
+      "Call history read ho rahi hai…"
+    ],
+    "agent.tool.reading_notifications": [
+      "Notifications read ho rahi hain…"
+    ],
+    "agent.tool.checking_inbox": [
+      "Inbox check ho raha hai…"
+    ],
+    "agent.tool.running": [
+      "{tool} run ho raha hai…"
+    ],
+    "agent.tool.checked": [
+      "{count} {item} check kiye gaye."
+    ],
+    "agent.tool.completed": [
+      "{tool} complete ho gaya."
+    ],
+    "agent.tool.failed": [
+      "{tool} complete nahi ho paya."
+    ],
+    "chat.delete.choose_item": [
+      "Please first, second, third ya fourth bolkar item choose karein."
+    ],
+    "chat.delete.confirm_item": [
+      "{time} ke liye scheduled {task} ({kind}) delete karein? Yes ya No reply karein."
+    ],
+    "chat.delete.failed_item": [
+      "Main woh item delete nahi kar saka. Please phir try karein."
+    ],
+    "chat.delete.nothing": [
+      "Theek hai, kuch bhi delete nahi hua."
+    ],
+    "chat.deck.none": [
+      "Aapki deck mein koi upcoming active alarm ya reminder nahi hai."
+    ],
+    "chat.deck.no_match": [
+      "Matching upcoming item nahi mila. List dekhne ke liye “what's on deck?” boliye."
+    ],
+    "chat.make_notes.cancel_schedule": [
+      "Alarm ya reminder setup abhi chal raha hai. Pehle “cancel” boliye, phir make-notes command bhejiye."
+    ],
+    "chat.make_notes.usage": [
+      "Please “make a note for …” ya “make notes for …” use karein, taaki mujhe save karne wala text samajh aaye."
+    ],
+    "chat.make_notes.no_task_text": [
+      "“for” ke baad task text nahi mila. Example: Make a note for to work on this and read a book."
+    ],
+    "chat.make_notes.saved_tasks": [
+      "Tasks aur Attention Center mein save hua:\n{tasks}"
+    ],
+    "chat.provider.key_missing": [
+      "Settings mein kam se kam ek Gemini, Groq, OpenRouter ya OpenAI API key add karein."
+    ],
+    "chat.provider.request_failed": [
+      "Request fail hui: {reason}"
+    ],
+    "chat.local.answer_status": [
+      "Is device par answer diya gaya."
+    ],
+    "chat.local.learned_status": [
+      "Learned local request se match mila."
+    ],
+    "chat.search.failed": [
+      "Online search fail hui: {reason}"
+    ],
+    "chat.search.unavailable": [
+      "Online search available nahi hai. Baad mein try karein."
+    ],
+    "notification.background.channel": [
+      "PocketMind background service"
+    ],
+    "notification.background.title": [
+      "PocketMind active hai"
+    ],
+    "notification.background.body": [
+      "Local assistant service chal rahi hai"
+    ],
+    "notification.automation.channel": [
+      "Automation reminders"
+    ],
+    "notification.automation.channel_description": [
+      "PocketMind automation schedules ke local reminders"
+    ],
+    "notification.automation.title": [
+      "Automation due: {title}"
+    ],
+    "notification.automation.body": [
+      "Aapka local schedule due hai. Is plan ko review karein: {action}"
+    ],
+    "notification.scheduled.channel": [
+      "Alarms aur reminders"
+    ],
+    "notification.scheduled.channel_description": [
+      "PocketMind alarms aur reminders ke due hone par audible notifications"
+    ],
+    "notification.scheduled.alarm_title": [
+      "Alarm"
+    ],
+    "notification.scheduled.reminder_title": [
+      "Reminder"
+    ],
+    "notification.scheduled.timer_title": [
+      "Timer finish hua"
+    ],
+    "notification.scheduled.body": [
+      "{task} ka time ho gaya hai."
+    ],
+    "notification.task.channel": [
+      "Task check-ins"
+    ],
+    "notification.task.title": [
+      "Task reminder"
+    ],
+    "notification.task.body": [
+      "{task}"
+    ],
+    "notification.task.action_done": [
+      "Done"
+    ],
+    "notification.task.reading_title": [
+      "Task read aloud ho raha hai"
+    ],
+    "notification.task.reading_body": [
+      "PocketMind aapka task read kar raha hai."
+    ],
+    "local.calls.tag.incoming": [
+      "Incoming"
+    ],
+    "local.calls.tag.answered_incoming": [
+      "Answered · incoming"
+    ],
+    "local.calls.tag.outgoing": [
+      "Outgoing"
+    ],
+    "local.calls.tag.answered_outgoing": [
+      "Answered · outgoing"
+    ],
+    "local.calls.tag.missed": [
+      "Missed"
+    ],
+    "local.calls.tag.rejected": [
+      "Rejected"
+    ],
+    "local.calls.tag.blocked": [
+      "Blocked"
+    ],
+    "local.calls.tag.other": [
+      "Other"
+    ],
+    "local.calls.row": [
+      "{index}. {status} {task} — {time}{detail}"
+    ],
+    "local.calls.duration": [
+      "Duration: {time}"
+    ],
+    "local.calls.breakdown": [
+      "Breakdown: {summary}"
+    ],
+    "local.calls.most_recent": [
+      "Most recent: {time}."
+    ],
+    "local.calls.showing": [
+      "Latest {count} {item} show ho rahe hain."
+    ],
+    "local.messages.unread": [
+      "Unread"
+    ],
+    "local.messages.read": [
+      "Read"
+    ],
+    "local.lookup.unknown_caller": [
+      "Unknown caller"
+    ],
+    "local.lookup.unknown_sender": [
+      "Unknown sender"
+    ],
+    "local.lookup.unknown_app": [
+      "App"
+    ],
+    "automation.empty": [
+      "Abhi koi automation save nahi hai."
+    ],
+    "automation.home.description": [
+      "Local automations control karein aur unke triggers monitor karein."
+    ],
+    "automation.home.create": [
+      "Automation banayein"
+    ],
+    "automation.home.create_description": [
+      "Local trigger aur response build karein."
+    ],
+    "automation.home.manage": [
+      "Rules manage karein · {count}"
+    ],
+    "automation.home.manage_description": [
+      "Conditions review, test, pause ya saved rules remove karein."
+    ],
+    "automation.form.title": [
+      "Manual Automation"
+    ],
+    "automation.form.edit_title": [
+      "Automation edit karein"
+    ],
+    "automation.form.name_label": [
+      "Automation name"
+    ],
+    "automation.form.category": [
+      "Category"
+    ],
+    "automation.form.sources": [
+      "Detection sources — multiple select"
+    ],
+    "automation.form.filters": [
+      "Optional source filters"
+    ],
+    "automation.form.conditions": [
+      "Match conditions"
+    ],
+    "automation.form.schedule": [
+      "Schedule"
+    ],
+    "automation.form.test_button": [
+      "Test Automation"
+    ],
+    "automation.form.save_button": [
+      "Save Automation"
+    ],
+    "automation.form.save_changes_button": [
+      "Save Changes"
+    ],
+    "automation.list.title": [
+      "Automation List"
+    ],
+    "automation.list.empty": [
+      "Abhi koi automation save nahi hai."
+    ],
+    "automation.list.sources": [
+      "Sources: {sources}"
+    ],
+    "automation.list.schedule": [
+      "Schedule: {when}"
+    ],
+    "automation.list.conditions": [
+      "Conditions: {summary}"
+    ],
+    "automation.list.action": [
+      "Action: {action}"
+    ],
+    "automation.list.history": [
+      "Execution history"
+    ],
+    "automation.test.passed": [
+      "TEST PASSED: fields valid. Preview: {preview}. Koi action execute nahi hua."
+    ],
+    "automation.test.failed": [
+      "TEST FAILED: {reason}"
+    ],
+    "automation.test.no_action": [
+      "Koi action execute nahi hua."
+    ],
+    "automation.local_matching_note": [
+      "Local matching is device par incoming SMS, app notifications aur recent calls check karta hai. Actions alerts aur execution history ke roop mein dikhte hain."
+    ],
+    "attention.title": [
+      "Attention Center"
+    ],
+    "attention.description": [
+      "Messages, calls aur overdue alarms ya reminders review karein."
+    ],
+    "attention.all_clear": [
+      "Sab clear hai"
+    ],
+    "attention.needs_attention": [
+      "Attention chahiye"
+    ],
+    "attention.nothing_to_review": [
+      "Review karne ke liye kuch nahi hai."
+    ],
+    "attention.items_waiting": [
+      "Items aapka wait kar rahe hain"
+    ],
+    "attention.tasks.empty": [
+      "Koi pending task nahi"
+    ],
+    "attention.alarms.empty": [
+      "Koi overdue reminder nahi"
+    ],
+    "attention.messages.empty": [
+      "Review karne ke liye kuch nahi"
+    ],
+    "attention.calls.empty": [
+      "Review karne ke liye koi call nahi"
+    ],
+    "attention.completed.empty": [
+      "Koi completed item nahi"
+    ],
+    "attention.action.call_back": [
+      "Mujhe call back karna hai"
+    ],
+    "attention.action.add": [
+      "Attention mein add karein"
+    ],
+    "attention.action.not_relevant": [
+      "Relevant nahi"
+    ],
+    "attention.action.mark_completed": [
+      "Completed mark karein"
+    ],
+    "attention.action.dismiss": [
+      "Dismiss"
+    ],
+    "attention.alarms.confirm_empty": [
+      "Confirmation ke liye koi overdue alarm ya reminder nahi hai."
+    ],
+    "attention.messages.confirm_empty": [
+      "Review ke liye koi SMS ya notification nahi hai."
+    ],
+    "attention.calls.confirm_empty": [
+      "Review ke liye koi call nahi hai."
+    ],
+    "attention.dialog.reschedule_title": [
+      "Nayi date aur time choose karein"
+    ],
+    "attention.dialog.reschedule_body": [
+      "Aap confirm karenge tabhi existing item reschedule hoga."
+    ],
+    "attention.dialog.confirm_reschedule": [
+      "Reschedule confirm karein"
+    ],
+    "attention.dialog.cancel": [
+      "Cancel"
+    ],
+    "inbox.title": [
+      "Inbox"
+    ],
+    "inbox.device_status": [
+      "Device sync status"
+    ],
+    "inbox.stored_private": [
+      "Is device par privately stored"
+    ],
+    "inbox.importing": [
+      "Device activity import ho rahi hai…"
+    ],
+    "inbox.last_import.never": [
+      "Abhi tak import nahi hua"
+    ],
+    "inbox.permissions.fix": [
+      "Permissions fix karein"
+    ],
+    "inbox.diagnostics.copied": [
+      "Diagnostics copy ho gaye"
+    ],
+    "inbox.notifications.none_after_import": [
+      "Abhi notifications import nahi hui. Kisi doosre app ki nayi notification yahan dikhegi."
+    ],
+    "inbox.sms.none_after_import": [
+      "Abhi messages import nahi hue. Recent messages read karne ke liye Import now tap karein."
+    ],
+    "inbox.calls.none_after_import": [
+      "Abhi calls import nahi hui. Recent call history read karne ke liye Import now tap karein."
+    ],
+    "management.title": [
+      "Aapke saved items"
+    ],
+    "management.description": [
+      "Is device par locally stored reminders, alarms aur memories manage karein."
+    ],
+    "management.reminders.description": [
+      "Woh cheezein jinke liye aapne PocketMind se reminder manga."
+    ],
+    "management.alarms.description": [
+      "Is device par scheduled alarms aur timers."
+    ],
+    "management.memories.description": [
+      "Woh facts jo PocketMind future conversations mein use kar sakta hai."
+    ],
+    "management.delete_all.title": [
+      "Saari saved memories delete karein?"
+    ],
+    "management.delete_all.body": [
+      "Isse is device ki saari saved memories permanently delete ho jayengi. Chats delete nahi hongi."
+    ],
+    "management.delete_all.button": [
+      "Delete all"
+    ],
+    "management.reminder.status.due": [
+      "Due"
+    ],
+    "management.reminder.status.upcoming": [
+      "Upcoming"
+    ],
+    "management.alarm.status.enabled": [
+      "Enabled"
+    ],
+    "management.alarm.status.disabled": [
+      "Disabled"
+    ],
+    "settings.status.initial": [
+      "Settings is device par stored hain."
+    ],
+    "settings.storage.not_refreshed": [
+      "Storage information abhi refresh nahi hui."
+    ],
+    "settings.wallpaper.saved": [
+      "Chat wallpaper save hua."
+    ],
+    "settings.wallpaper.removed": [
+      "Chat wallpaper remove hua."
+    ],
+    "settings.provider.test.success": [
+      "Connection successful."
+    ],
+    "settings.provider.test.empty": [
+      "Connected, lekin provider ne empty reply diya."
+    ],
+    "settings.provider.test.failed": [
+      "Connection fail hui: {reason}"
+    ],
+    "settings.storage.summary": [
+      "Storage totals mein SQLite journal files bhi hain. Cache cleanup saved data ko touch nahi karta."
+    ],
+    "settings.cache.cleared.saved": [
+      "Temporary cache se {size} clear hua. Saved data change nahi hua."
+    ],
+    "setup.welcome": [
+      "PocketMind mein welcome"
+    ],
+    "setup.description": [
+      "Settings mein AI provider connect karein. Sirf wahi device access dein jo PocketMind use kare."
+    ],
+    "setup.notification_access.instructions": [
+      "Android iske liye special settings screen kholta hai. List mein PocketMind dhoondhein aur on karein."
+    ],
+    "setup.exact_alarms.info": [
+      "Android 12 aur newer mein exact alarm delivery ke liye special access chahiye."
+    ],
+    "setup.battery.info": [
+      "Background imports aur reminders ko zyada reliable chalane ke liye allow karein."
+    ],
+    "setup.service.info": [
+      "Enabled hone par visible local background-service notification rakhein."
+    ],
+    "setup.import.result": [
+      "{sms} SMS, {calls} calls import hui"
+    ],
+    "setup.import.result.errors": [
+      "{sms} SMS, {calls} calls import hui. {fixes}"
+    ],
+    "setup.continue": [
+      "Chat par continue karein"
+    ],
+    "chat.card.scheduled.unavailable": [
+      "Yeh scheduled item display nahi ho saka."
+    ],
+    "chat.card.activity.unavailable": [
+      "Yeh activity response display nahi ho saka."
+    ],
+    "chat.card.research.unavailable": [
+      "Yeh web research response display nahi ho saka."
+    ],
+    "chat.card.research.answer_heading": [
+      "Research answer"
+    ],
+    "chat.card.research.sources_heading": [
+      "Sources"
+    ],
+    "chat.card.research.open_source": [
+      "Source open karein"
+    ],
+    "chat.card.research.open_original": [
+      "Original article open karne ke liye tap karein"
+    ],
+    "chat.status.ready": [
+      "Ready"
+    ],
+    "chat.status.cleared": [
+      "Conversation clear hui"
+    ],
+    "chat.status.thinking": [
+      "PocketMind soch raha hai…"
+    ],
+    "chat.status.summary_loading": [
+      "Summary load ho rahi hai…"
+    ],
+    "chat.status.summary_unavailable": [
+      "Summary available nahi: {reason}"
+    ],
+    "chat.status.summary_empty_notifications": [
+      "Koi notifications nahi"
+    ],
+    "chat.status.summary_empty_sms": [
+      "Koi SMS nahi"
+    ],
+    "chat.status.summary_empty_calls": [
+      "Koi calls nahi"
+    ],
+    "chat.status.confirm_local_action": [
+      "PocketMind ‘{action}’ run karke local data change karna chahta hai."
+    ],
+    "chat.status.conversation_cleared": [
+      "Conversation clear hui"
+    ],
+    "chat.important.empty": [
+      "Is 24-hour window mein PocketMind ke importance keywords se koi message match nahi hua."
+    ],
+    "chat.important.no_matches": [
+      "Last 24 hours mein koi important {item} match nahi hua."
+    ],
+    "chat.important.showing": [
+      "Latest {count} items show ho rahe hain."
+    ],
+    "chat.important.checking": [
+      "Recent activity check ho rahi hai…"
+    ],
+    "chat.activity.loading": [
+      "Summary load ho rahi hai…"
+    ],
+    "chat.activity.unavailable": [
+      "Summary available nahi: {reason}"
+    ]
+  }
+}

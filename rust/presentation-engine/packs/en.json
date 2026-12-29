@@ -1,0 +1,1345 @@
+{
+  "schema_version": 1,
+  "phrases": {
+    "hello": [
+      "Hello!",
+      "Hi there!",
+      "Good to see you!"
+    ],
+    "good morning": [
+      "Good morning!",
+      "A very good morning!",
+      "Morning!"
+    ],
+    "how can i help?": [
+      "How can I help?",
+      "What would you like help with?",
+      "What can I do for you?"
+    ],
+    "you're all caught up. nothing new.": [
+      "You're all caught up. Nothing new.",
+      "Your notifications are clear.",
+      "It's quiet right now. No new notifications."
+    ],
+    "your alarm is set.": [
+      "Your alarm is set.",
+      "All set — your alarm is saved.",
+      "Done. Your alarm is ready."
+    ],
+    "your reminder is saved.": [
+      "Your reminder is saved.",
+      "Done — your reminder is in place.",
+      "All set. I'll remind you."
+    ],
+    "i couldn't complete that. please try again.": [
+      "I couldn't complete that. Please try again.",
+      "That didn't work this time. Please try again.",
+      "Something went wrong. You can try again."
+    ],
+    "nothing was changed.": [
+      "Nothing was changed.",
+      "Your saved details are unchanged.",
+      "No changes were made."
+    ],
+    "done.": [
+      "Done.",
+      "All set.",
+      "Completed."
+    ],
+    "cancelled.": [
+      "Cancelled.",
+      "Okay, that's cancelled.",
+      "The action was cancelled."
+    ],
+    "i'm here.": [
+      "I'm here.",
+      "I'm ready when you are.",
+      "Here to help."
+    ],
+    "i couldn't find a matching upcoming item.": [
+      "I couldn't find a matching upcoming item.",
+      "No upcoming item matched that description.",
+      "I couldn't find an upcoming match."
+    ],
+    "please reply yes to delete, or no to cancel.": [
+      "Please reply Yes to delete, or No to cancel.",
+      "Reply Yes to confirm deletion or No to keep it.",
+      "Say Yes to delete or No to cancel."
+    ],
+    "okay, nothing was deleted.": [
+      "Okay, nothing was deleted.",
+      "No problem. The item was kept.",
+      "Deletion cancelled. Nothing was removed."
+    ],
+    "your deck is clear.": [
+      "Your deck is clear.",
+      "Nothing is coming up in your deck.",
+      "There are no upcoming items in your deck."
+    ],
+    "i couldn't complete that local lookup. please try asking in a different way.": [
+      "I couldn't complete that local lookup. Please try asking in a different way.",
+      "That lookup didn't work. Try rephrasing your question.",
+      "I couldn't find an answer locally. Try asking another way."
+    ],
+    "conversation cleared": [
+      "Conversation cleared.",
+      "This conversation has been cleared.",
+      "Your chat history for this conversation is clear."
+    ]
+  },
+  "vocabulary": {
+    "greeting": [
+      "Hello",
+      "Hi there",
+      "Welcome back",
+      "Good to see you"
+    ],
+    "attention": [
+      "needs your attention",
+      "worth a look",
+      "needs a quick check"
+    ],
+    "notifications": [
+      "all caught up",
+      "nothing new",
+      "quiet right now",
+      "up to date"
+    ],
+    "alarm": [
+      "alarm",
+      "wake-up alert",
+      "scheduled alarm"
+    ],
+    "reminder": [
+      "reminder",
+      "gentle nudge",
+      "scheduled note"
+    ],
+    "reassurance": [
+      "No changes were made",
+      "Your saved details are unchanged",
+      "Everything remains as scheduled"
+    ],
+    "calls": [
+      "call history",
+      "incoming calls",
+      "outgoing calls",
+      "missed calls"
+    ],
+    "sms": [
+      "text messages",
+      "SMS",
+      "unread messages",
+      "captured messages"
+    ],
+    "inbox": [
+      "inbox",
+      "activity overview",
+      "captured phone activity"
+    ],
+    "search": [
+      "search results",
+      "matching results",
+      "web results"
+    ],
+    "permission": [
+      "permission",
+      "access",
+      "device access"
+    ],
+    "tasks": [
+      "task",
+      "to-do",
+      "saved task",
+      "upcoming item"
+    ],
+    "privacy": [
+      "captured locally",
+      "stored on this device",
+      "private device data"
+    ],
+    "errors": [
+      "couldn't complete",
+      "couldn't find",
+      "something went wrong",
+      "try again"
+    ]
+  },
+  "templates": {
+    "greeting.hello": [
+      "Hello! How can I help?",
+      "Hi there. What would you like to do?",
+      "Good to see you. What can I help with?"
+    ],
+    "notifications.none": [
+      "You're all caught up. Nothing new.",
+      "Your notifications are clear.",
+      "It's quiet right now. No new notifications."
+    ],
+    "alarm.created": [
+      "Your alarm for {task} is set for {time}.",
+      "Done — {task} is scheduled for {time}.",
+      "All set. Your {task} alarm is saved for {time}."
+    ],
+    "reminder.created": [
+      "Your reminder for {task} is set for {time}.",
+      "I'll remind you about {task} at {time}.",
+      "Saved. {task} is on your reminder list for {time}."
+    ],
+    "error.generic": [
+      "I couldn't complete that. Please try again.",
+      "That didn't work this time. Your saved data has not been changed.",
+      "Something went wrong. You can try again."
+    ],
+    "calls.none": [
+      "I couldn't find any calls {period} in PocketMind's captured call history. {coverage}",
+      "No captured calls were found {period}. {coverage}",
+      "There are no matching calls {period} in the call history PocketMind has captured. {coverage}"
+    ],
+    "sms.none": [
+      "I couldn't find any captured text messages {period}.",
+      "No captured SMS messages matched {period}.",
+      "There are no matching text messages in PocketMind's captured messages {period}."
+    ],
+    "notifications.none_for_period": [
+      "I couldn't find any captured notifications {period}.",
+      "No captured notifications matched {period}.",
+      "There are no matching notifications in PocketMind {period}."
+    ],
+    "inbox.summary": [
+      "Your PocketMind Inbox has {calls} calls, {sms} text messages ({unread_sms} unread), and {notifications} notifications ({unread_notifications} unread).",
+      "Inbox overview: {calls} calls, {sms} text messages ({unread_sms} unread), and {notifications} notifications ({unread_notifications} unread)."
+    ],
+    "permission.required": [
+      "I can't access {source} yet. {fix}",
+      "{source} access isn't enabled. {fix}",
+      "To use {source}, allow access first. {fix}"
+    ],
+    "lookup.failed": [
+      "I couldn't complete that local lookup. Please try asking in a different way.",
+      "That local lookup didn't complete. Try rephrasing your question.",
+      "I couldn't retrieve that device information. Please try another wording."
+    ],
+    "search.no_readable_text": [
+      "I found search results, but couldn't extract readable article text. Open a source below to read the original.",
+      "Search results are available, but the page text couldn't be extracted. Open a source to read it.",
+      "I found sources, but couldn't retrieve readable page text. You can open a source directly."
+    ],
+    "deck.clear": [
+      "Your deck is clear. No upcoming alarms or reminders and no pending calls, SMS, or notification attention items.",
+      "Nothing is currently waiting in your deck: no upcoming alarms or reminders and no pending attention items.",
+      "You're all clear. There are no upcoming alarms, reminders, or pending attention items."
+    ],
+    "delete.confirm": [
+      "Delete {title} ({kind}) scheduled for {time}? Reply Yes or No.",
+      "Do you want to delete {title} ({kind}), scheduled for {time}? Reply Yes to confirm or No to cancel."
+    ],
+    "delete.cancelled": [
+      "Okay, I cancelled it. Nothing was saved.",
+      "Cancelled. No new item was saved.",
+      "The setup was cancelled, and nothing was saved."
+    ],
+    "action.deleted": [
+      "{title} {kind} deleted.",
+      "Deleted {title} ({kind}).",
+      "The {kind} {title} was deleted."
+    ],
+    "action.delete_failed": [
+      "I couldn't delete that item. Please try again.",
+      "That item wasn't deleted. Please try again.",
+      "I couldn't remove the selected item."
+    ],
+    "schedule.save_failed": [
+      "I couldn't save it: {reason}"
+    ],
+    "calculation.answer": [
+      "The answer is {answer}.",
+      "That comes to {answer}.",
+      "Result: {answer}."
+    ],
+    "provider.failed": [
+      "The AI provider request failed: {reason}",
+      "I couldn't get a response from the selected AI provider. {reason}",
+      "The selected AI service couldn't complete the request. {reason}"
+    ],
+    "search.failed": [
+      "Online search failed: {reason}"
+    ],
+    "result.count": [
+      "Found {count} {item} {period}.",
+      "I found {count} matching {item} {period}.",
+      "There are {count} captured {item} {period}."
+    ],
+    "local.lookup.failed": [
+      "I couldn't complete that local lookup. Please try asking in a different way."
+    ],
+    "local.calculation.answer": [
+      "The answer is {answer}."
+    ],
+    "local.calls.none": [
+      "{prefix}I couldn't find any calls {period} in PocketMind's captured call history."
+    ],
+    "local.calls.count": [
+      "You have {count_label} {period}. {breakdown}{latest}"
+    ],
+    "local.calls.found": [
+      "{prefix}Here are the matching calls {period}.{suffix}"
+    ],
+    "local.sms.none": [
+      "I couldn't find any captured text messages {period}."
+    ],
+    "local.sms.count": [
+      "You have {count_label} text message(s) {period}."
+    ],
+    "local.sms.found": [
+      "Here are the matching text messages. {suffix}"
+    ],
+    "local.notifications.none": [
+      "I couldn't find any captured notifications {period}."
+    ],
+    "local.notifications.count": [
+      "You received {count_label} notification(s) {period}."
+    ],
+    "local.notifications.found": [
+      "Here are the matching notifications. {suffix}"
+    ],
+    "local.inbox.summary": [
+      "Your PocketMind Inbox has {calls} calls, {sms} text messages ({unread_sms} unread), and {notifications} notifications ({unread_notifications} unread)."
+    ],
+    "chat.greeting": [
+      "Hi! I'm here. You can chat with me or ask about calls, messages and notifications captured by PocketMind."
+    ],
+    "chat.thanks": [
+      "You're welcome! Let me know if you'd like help with anything else."
+    ],
+    "chat.how_are_you": [
+      "I'm doing well and ready to help. What would you like to work on?"
+    ],
+    "chat.identity": [
+      "I'm PocketMind, your assistant for everyday chat, reminders and locally captured phone activity."
+    ],
+    "chat.capabilities": [
+      "I can answer questions about SMS, calls and notifications in PocketMind's local database, help with calculations and reminders, and chat normally. Device-data answers depend on permissions and successful imports."
+    ],
+    "chat.goodbye": [
+      "Take care! I'll be here when you need me."
+    ],
+    "alarm.prompt.task": [
+      "What should I call this {action}?"
+    ],
+    "alarm.prompt.time": [
+      "What date and time should I set the {action} for? For example, tomorrow at 8 AM or in 30 minutes."
+    ],
+    "alarm.prompt.time_for_date": [
+      "What time {date} should I set the {action} for?"
+    ],
+    "alarm.prompt.future_time": [
+      "What time {date} should I set the {action} for? Please give a future time, such as 8 AM."
+    ],
+    "alarm.prompt.future_datetime": [
+      "What future date and time should I use? For example, tomorrow at 8 AM or in 30 minutes."
+    ],
+    "alarm.confirm.save": [
+      "Please reply Yes to save this {action}, or No to cancel."
+    ],
+    "alarm.confirm.details": [
+      "Please confirm this {action_title}:\nTask: {task_line}\nWhen: {when}\n{notes_line}Save it? Reply Yes or No."
+    ],
+    "deck.delete.failed": [
+      "I couldn't delete that item. Please try again."
+    ],
+    "deck.delete.cancelled": [
+      "Okay, nothing was deleted."
+    ],
+    "deck.delete.choose": [
+      "Please choose an item by saying first, second, third, or fourth."
+    ],
+    "deck.delete.confirm": [
+      "Delete {title} ({kind}) scheduled for {time}? Reply Yes or No."
+    ],
+    "deck.empty": [
+      "Your deck has no upcoming active alarms or reminders."
+    ],
+    "deck.no_match": [
+      "I couldn't find a matching upcoming item. Say “what's on deck?” to see your list."
+    ],
+    "deck.delete.single": [
+      "I found {title} ({kind}) for {time}. Delete it? Reply Yes or No."
+    ],
+    "deck.delete.multiple": [
+      "I found multiple matching upcoming items:\n{items}\nWhich one should I delete? Say first, second, third, or fourth."
+    ],
+    "make_notes.schedule_busy": [
+      "You have an alarm or reminder setup in progress. Say “cancel” first, then send the make-notes command again."
+    ],
+    "make_notes.syntax": [
+      "Please use “make a note for …” or “make notes for …” so I know which text to save."
+    ],
+    "make_notes.empty": [
+      "I didn't find any task text after “for”. Try: Make a note for to work on this and read a book."
+    ],
+    "make_notes.saved": [
+      "Saved to Tasks and Attention Center:\n{tasks}"
+    ],
+    "schedule.cancelled": [
+      "Okay, I cancelled it. Nothing was saved."
+    ],
+    "search.usage": [
+      "Use: search online <your question>"
+    ],
+    "search.no_readable_text.actual": [
+      "I found search results, but could not extract readable article text. Open a source below to read the original."
+    ],
+    "ymusic.disconnect": [
+      "YMusic command group disconnected. Music messages will now use normal chat handling."
+    ],
+    "ymusic.stop_group": [
+      "YMusic stopped and its command group deactivated. Music messages will now use normal chat handling."
+    ],
+    "ymusic.resumed": [
+      "Resumed YMusic playback."
+    ],
+    "ymusic.paused": [
+      "Paused YMusic playback."
+    ],
+    "ymusic.stopped": [
+      "Stopped YMusic playback."
+    ],
+    "ymusic.next": [
+      "Skipped to the next YMusic track."
+    ],
+    "ymusic.previous": [
+      "Skipped to the previous YMusic track."
+    ],
+    "ymusic.failed": [
+      "YMusic command failed: {reason}."
+    ],
+    "ymusic.song.required": [
+      "Please specify a song or video title."
+    ],
+    "ymusic.playing.saved": [
+      "Playing {title} from your saved downloads."
+    ],
+    "ymusic.playback.unconfirmed": [
+      "YMusic accepted the saved item, but playback could not be confirmed."
+    ],
+    "ymusic.local.none": [
+      "No matching media found in your saved downloads."
+    ],
+    "ymusic.playing.online": [
+      "Playing {title} online from YMusic."
+    ],
+    "ymusic.online.failed": [
+      "YMusic couldn't find or start a matching online result. Check your connection and try again."
+    ],
+    "agent.safety.blocked": [
+      "I found instruction-like text in captured data and blocked further tool actions."
+    ],
+    "agent.safety.tool_limit": [
+      "I reached the tool-step limit before completing this request. You can ask me to continue."
+    ],
+    "agent.provider.empty": [
+      "The provider returned an empty response."
+    ],
+    "ymusic.not_installed": [
+      "YMusic is not installed or is not visible to PocketMind."
+    ],
+    "ymusic.service_missing": [
+      "This YMusic build does not expose the expected service {service}."
+    ],
+    "ymusic.service_check_failed": [
+      "YMusic service check failed: {error_type}: {reason}."
+    ],
+    "ymusic.service_disabled": [
+      "YMusic service exists but is disabled."
+    ],
+    "ymusic.service_not_exported": [
+      "YMusic service is not exported, so PocketMind cannot connect."
+    ],
+    "ymusic.controls.none": [
+      "No transport actions currently advertised"
+    ],
+    "ymusic.controls.available": [
+      "Available controls: {controls}"
+    ],
+    "ymusic.connected": [
+      "YMusic connected — command group active. {controls}"
+    ],
+    "ymusic.session_setup_failed": [
+      "YMusic session setup failed: {error_type}: {reason}."
+    ],
+    "ymusic.connection_failed": [
+      "YMusic MediaSession connection failed. The command group was not activated."
+    ],
+    "ymusic.connection_lost": [
+      "YMusic MediaSession connection was lost. The command group is now inactive."
+    ],
+    "ymusic.connection_start_failed": [
+      "YMusic connection could not start: {error_type}: {reason}."
+    ],
+    "ymusic.status": [
+      "YMusic is {playback}."
+    ],
+    "ymusic.status_track": [
+      "YMusic is {playback}: {title}{artist_suffix}"
+    ],
+    "alarm.prompt.future_time_no_action": [
+      "What time {date} should I set it for? Please give a future time, such as 8 AM."
+    ],
+    "ymusic.connection_timeout": [
+      "YMusic connection timed out. Open YMusic once and retry."
+    ],
+    "deck.delete.reply": [
+      "Please reply Yes to delete, or No to cancel."
+    ],
+    "deck.format": [
+      "ON DECK\n{sections}"
+    ],
+    "deck.schedules.heading": [
+      "Upcoming alarms & reminders"
+    ],
+    "deck.attention.heading": [
+      "Needs attention"
+    ],
+    "deck.schedule.item": [
+      "{index}. {icon} {title} — {kind} · {time}"
+    ],
+    "deck.attention.item": [
+      "{index}. {source} — {title}{sender} · {state} · {time}{preview}"
+    ],
+    "deck.source.call": [
+      "📞 Missed call"
+    ],
+    "deck.source.sms": [
+      "💬 SMS"
+    ],
+    "deck.source.notification": [
+      "🔔 Notification"
+    ],
+    "deck.source.other": [
+      "Attention item"
+    ],
+    "deck.state.review": [
+      "Needs review"
+    ],
+    "deck.state.attention": [
+      "Needs attention"
+    ],
+    "local.sms.count.unread": [
+      "You have {count_label} unread text messages {period}."
+    ],
+    "local.notifications.count.unread": [
+      "You received {count_label} unread notifications {period}."
+    ],
+    "local.inbox.summary.with_fix": [
+      "{summary} {fix}"
+    ],
+    "alarm.confirm.invalid": [
+      "Please reply Yes to save this {action}, or No to cancel."
+    ],
+    "deck.kind.alarm": [
+      "alarm"
+    ],
+    "deck.kind.reminder": [
+      "reminder"
+    ],
+    "deck.kind.timer": [
+      "timer"
+    ],
+    "automation.not_found": [
+      "Automation not found."
+    ],
+    "automation.enable_required": [
+      "Activate this automation before using Run now."
+    ],
+    "automation.skipped_battery": [
+      "Skipped: battery condition not met."
+    ],
+    "automation.skipped_battery_percent": [
+      "Skipped: battery condition not met ({battery}%)."
+    ],
+    "automation.notification_posted": [
+      "Local notification posted."
+    ],
+    "caller.known_contact": [
+      "Known contact"
+    ],
+    "caller.evidence.known_contact": [
+      "The number is saved in your contacts."
+    ],
+    "caller.promotional": [
+      "Promotional / offer-related"
+    ],
+    "caller.evidence.promotional": [
+      "A promotional message from the same number was found in local SMS history."
+    ],
+    "caller.sales": [
+      "Possible sales / telemarketing"
+    ],
+    "caller.evidence.sales": [
+      "A sales or marketing message from the same number was found in local SMS history."
+    ],
+    "caller.automated": [
+      "Possible automated / IVR"
+    ],
+    "caller.evidence.automated": [
+      "Repeated incoming calls with short answered calls or repeated missed/rejected attempts were found in the last 30 days. This is a heuristic, not verified caller identity."
+    ],
+    "caller.unknown": [
+      "Unknown caller"
+    ],
+    "caller.evidence.unknown": [
+      "No matching promotional or sales SMS, or sufficiently strong repeated-call pattern, was found locally."
+    ],
+    "caller.classification.scope": [
+      "On-device heuristic; not verified caller identity."
+    ],
+    "automation.schedule.due": [
+      "Your local schedule is due. Review this plan: {action}"
+    ],
+    "daily_briefing.none": [
+      "You're all caught up. No items need attention right now."
+    ],
+    "daily_briefing.summary": [
+      "{items} waiting for you."
+    ],
+    "daily_briefing.failed": [
+      "Your briefing couldn't be loaded. Open Tasks to check your items."
+    ],
+    "daily_briefing.item.tasks": [
+      "{count} personal tasks"
+    ],
+    "daily_briefing.item.messages": [
+      "{count} messages"
+    ],
+    "daily_briefing.item.calls": [
+      "{count} calls"
+    ],
+    "daily_briefing.item.reminders": [
+      "{count} overdue alarms or reminders"
+    ],
+    "automation.name.required": [
+      "Enter an automation name."
+    ],
+    "automation.source.required": [
+      "Select at least one source."
+    ],
+    "automation.condition.required": [
+      "Add a keyword, source filter or call type."
+    ],
+    "automation.category.required": [
+      "Choose a category."
+    ],
+    "automation.task_title.required": [
+      "Enter a {category} title."
+    ],
+    "automation.focus_duration.invalid": [
+      "Focus duration must be 1–1440 minutes."
+    ],
+    "automation.schedule_time.invalid": [
+      "Enter a valid schedule time."
+    ],
+    "automation.action.required": [
+      "Choose an action."
+    ],
+    "automation.saved_paused": [
+      "Saved as paused. Activate it from Automation List when ready."
+    ],
+    "automation.updated": [
+      "Automation updated."
+    ],
+    "automation.test_preview": [
+      "TEST PREVIEW: {category} · {title} · {sources} · no action executed."
+    ],
+    "automation.schedule_days.invalid": [
+      "Choose a valid time and at least one day."
+    ],
+    "automation.source_activated": [
+      "Source matching activated."
+    ],
+    "automation.scheduled_activated": [
+      "Scheduled automation activated."
+    ],
+    "automation.paused": [
+      "Automation paused."
+    ],
+    "automation.deleted": [
+      "Automation deleted."
+    ],
+    "settings.saved": [
+      "Settings saved securely."
+    ],
+    "settings.save_failed": [
+      "Could not save settings: {reason}"
+    ],
+    "settings.provider.testing": [
+      "Testing provider connection…"
+    ],
+    "settings.provider.connected": [
+      "Connection successful."
+    ],
+    "settings.provider.empty": [
+      "Connected; provider returned an empty reply."
+    ],
+    "settings.provider.failed": [
+      "Connection failed: {reason}"
+    ],
+    "settings.storage.protected": [
+      "Storage totals include SQLite journal files. Cache cleanup never touches saved data."
+    ],
+    "settings.cache.cleared": [
+      "Cleared {size} of temporary cache. Saved data was not changed."
+    ],
+    "settings.cache.failed": [
+      "Could not clear cache: {reason}"
+    ],
+    "settings.models.key_required": [
+      "Enter an OpenRouter API key to load models."
+    ],
+    "settings.models.loading": [
+      "Loading tool-capable OpenRouter models…"
+    ],
+    "settings.models.loaded": [
+      "Loaded {count} tool-capable models. You can also enter a model ID manually."
+    ],
+    "settings.models.failed": [
+      "Model discovery failed: {reason}. Enter a model ID manually."
+    ],
+    "tool.permission.sms": [
+      "Allow SMS access in Inbox > Fix permissions."
+    ],
+    "tool.permission.calls": [
+      "Allow call-history access in Inbox > Fix permissions."
+    ],
+    "tool.permission.notifications": [
+      "Enable PocketMind under Setup > Notification access."
+    ],
+    "tool.permission.sources_unavailable": [
+      "Some inbox sources are unavailable. {fixes}"
+    ],
+    "task.notification.title": [
+      "Task reminder"
+    ],
+    "task.notification.action_done": [
+      "Done"
+    ],
+    "management.status.default": [
+      "Your saved items stay on this device."
+    ],
+    "reminder.completed": [
+      "Reminder completed."
+    ],
+    "reminder.reactivated": [
+      "Reminder reactivated."
+    ],
+    "reminder.deleted": [
+      "Reminder deleted."
+    ],
+    "reminder.update_failed": [
+      "Could not update reminder: {reason}"
+    ],
+    "alarm.enabled": [
+      "Alarm enabled."
+    ],
+    "alarm.disabled": [
+      "Alarm disabled."
+    ],
+    "alarm.deleted": [
+      "Alarm deleted."
+    ],
+    "alarm.update_failed": [
+      "Could not update alarm: {reason}"
+    ],
+    "memory.deleted": [
+      "Saved memory deleted."
+    ],
+    "memory.all_deleted": [
+      "All saved memories deleted."
+    ],
+    "memory.clear_failed": [
+      "Could not clear memories: {reason}"
+    ],
+    "scheduled.notification.due": [
+      "Your scheduled item is due."
+    ],
+    "attention.none": [
+      "Nothing currently needs attention."
+    ],
+    "tasks.none_pending": [
+      "No pending personal tasks."
+    ],
+    "tasks.mark_done.confirm_title": [
+      "Mark this item as done?"
+    ],
+    "tasks.mark_done.confirm_body": [
+      "This will mark the item completed and remove it from your Daily Briefing."
+    ],
+    "activity.loading": [
+      "Loading agent activity…"
+    ],
+    "activity.load_failed": [
+      "Activity could not be loaded. Reopen this tab to try again."
+    ],
+    "activity.none": [
+      "No executions yet"
+    ],
+    "activity.empty_description": [
+      "When PocketMind uses a tool, its result and status will appear here."
+    ],
+    "management.reminders.empty": [
+      "No reminders saved."
+    ],
+    "management.alarms.empty": [
+      "No alarms or timers saved."
+    ],
+    "management.memories.empty": [
+      "No saved memories."
+    ],
+    "management.memories.clear_confirm": [
+      "This permanently removes every saved memory from this device. This does not delete chats."
+    ],
+    "inbox.notifications.none_permission": [
+      "No notifications yet. Enable Notification access in Android Settings, then return here."
+    ],
+    "inbox.notifications.none": [
+      "No notifications imported yet. New notifications will appear after another app posts one."
+    ],
+    "inbox.sms.none_permission": [
+      "SMS permission is missing. Use Fix permissions to allow access."
+    ],
+    "inbox.sms.none": [
+      "No messages imported yet. Tap Import now to read recent messages."
+    ],
+    "inbox.calls.none_permission": [
+      "Call log permission is missing. Use Fix permissions to allow access."
+    ],
+    "inbox.calls.none": [
+      "No calls imported yet. Tap Import now to read recent call history."
+    ],
+    "agent.tool.reading_sms": [
+      "Reading SMS…"
+    ],
+    "agent.tool.reading_calls": [
+      "Reading call history…"
+    ],
+    "agent.tool.reading_notifications": [
+      "Reading notifications…"
+    ],
+    "agent.tool.checking_inbox": [
+      "Checking Inbox…"
+    ],
+    "agent.tool.running": [
+      "Running {tool}…"
+    ],
+    "agent.tool.checked": [
+      "Checked {count} {item}."
+    ],
+    "agent.tool.completed": [
+      "Completed {tool}."
+    ],
+    "agent.tool.failed": [
+      "Could not complete {tool}."
+    ],
+    "chat.delete.choose_item": [
+      "Please choose an item by saying first, second, third, or fourth."
+    ],
+    "chat.delete.confirm_item": [
+      "Delete {task} ({kind}) scheduled for {time}? Reply Yes or No."
+    ],
+    "chat.delete.failed_item": [
+      "I couldn't delete that item. Please try again."
+    ],
+    "chat.delete.nothing": [
+      "Okay, nothing was deleted."
+    ],
+    "chat.deck.none": [
+      "Your deck has no upcoming active alarms or reminders."
+    ],
+    "chat.deck.no_match": [
+      "I couldn't find a matching upcoming item. Say “what's on deck?” to see your list."
+    ],
+    "chat.make_notes.cancel_schedule": [
+      "You have an alarm or reminder setup in progress. Say “cancel” first, then send the make-notes command again."
+    ],
+    "chat.make_notes.usage": [
+      "Please use “make a note for …” or “make notes for …” so I know which text to save."
+    ],
+    "chat.make_notes.no_task_text": [
+      "I didn't find any task text after “for”. Try: Make a note for to work on this and read a book."
+    ],
+    "chat.make_notes.saved_tasks": [
+      "Saved to Tasks and Attention Center:\n{tasks}"
+    ],
+    "chat.provider.key_missing": [
+      "Add at least one Gemini, Groq, OpenRouter or OpenAI API key in Settings."
+    ],
+    "chat.provider.request_failed": [
+      "Request failed: {reason}"
+    ],
+    "chat.local.answer_status": [
+      "Answered on this device."
+    ],
+    "chat.local.learned_status": [
+      "Matched a learned local request."
+    ],
+    "chat.search.failed": [
+      "Online search failed: {reason}"
+    ],
+    "chat.search.unavailable": [
+      "Online search is unavailable. Try again later."
+    ],
+    "notification.background.channel": [
+      "PocketMind background service"
+    ],
+    "notification.background.title": [
+      "PocketMind is active"
+    ],
+    "notification.background.body": [
+      "Local assistant service is running"
+    ],
+    "notification.automation.channel": [
+      "Automation reminders"
+    ],
+    "notification.automation.channel_description": [
+      "Local reminders from PocketMind automation schedules"
+    ],
+    "notification.automation.title": [
+      "Automation due: {title}"
+    ],
+    "notification.automation.body": [
+      "Your local schedule is due. Review this plan: {action}"
+    ],
+    "notification.scheduled.channel": [
+      "Alarms and reminders"
+    ],
+    "notification.scheduled.channel_description": [
+      "Audible notifications when PocketMind alarms and reminders are due"
+    ],
+    "notification.scheduled.alarm_title": [
+      "Alarm"
+    ],
+    "notification.scheduled.reminder_title": [
+      "Reminder"
+    ],
+    "notification.scheduled.timer_title": [
+      "Timer finished"
+    ],
+    "notification.scheduled.body": [
+      "{task} is due now."
+    ],
+    "notification.task.channel": [
+      "Task check-ins"
+    ],
+    "notification.task.title": [
+      "Task reminder"
+    ],
+    "notification.task.body": [
+      "{task}"
+    ],
+    "notification.task.action_done": [
+      "Done"
+    ],
+    "notification.task.reading_title": [
+      "Reading task aloud"
+    ],
+    "notification.task.reading_body": [
+      "PocketMind is reading your task."
+    ],
+    "local.calls.tag.incoming": [
+      "Incoming"
+    ],
+    "local.calls.tag.answered_incoming": [
+      "Answered · incoming"
+    ],
+    "local.calls.tag.outgoing": [
+      "Outgoing"
+    ],
+    "local.calls.tag.answered_outgoing": [
+      "Answered · outgoing"
+    ],
+    "local.calls.tag.missed": [
+      "Missed"
+    ],
+    "local.calls.tag.rejected": [
+      "Rejected"
+    ],
+    "local.calls.tag.blocked": [
+      "Blocked"
+    ],
+    "local.calls.tag.other": [
+      "Other"
+    ],
+    "local.calls.row": [
+      "{index}. {status} {task} — {time}{detail}"
+    ],
+    "local.calls.duration": [
+      "Duration: {time}"
+    ],
+    "local.calls.breakdown": [
+      "Breakdown: {summary}"
+    ],
+    "local.calls.most_recent": [
+      "Most recent: {time}."
+    ],
+    "local.calls.showing": [
+      "Showing the latest {count} {item}."
+    ],
+    "local.messages.unread": [
+      "Unread"
+    ],
+    "local.messages.read": [
+      "Read"
+    ],
+    "local.lookup.unknown_caller": [
+      "Unknown caller"
+    ],
+    "local.lookup.unknown_sender": [
+      "Unknown sender"
+    ],
+    "local.lookup.unknown_app": [
+      "App"
+    ],
+    "automation.empty": [
+      "No automations saved yet."
+    ],
+    "automation.home.description": [
+      "Control local automations and monitor their triggers."
+    ],
+    "automation.home.create": [
+      "Create an automation"
+    ],
+    "automation.home.create_description": [
+      "Build a local trigger and response."
+    ],
+    "automation.home.manage": [
+      "Manage rules · {count}"
+    ],
+    "automation.home.manage_description": [
+      "Review conditions, test, pause or remove saved rules."
+    ],
+    "automation.form.title": [
+      "Manual Automation"
+    ],
+    "automation.form.edit_title": [
+      "Edit Automation"
+    ],
+    "automation.form.name_label": [
+      "Automation name"
+    ],
+    "automation.form.category": [
+      "Category"
+    ],
+    "automation.form.sources": [
+      "Detection sources — multi select"
+    ],
+    "automation.form.filters": [
+      "Optional source filters"
+    ],
+    "automation.form.conditions": [
+      "Match conditions"
+    ],
+    "automation.form.schedule": [
+      "Schedule"
+    ],
+    "automation.form.test_button": [
+      "Test Automation"
+    ],
+    "automation.form.save_button": [
+      "Save Automation"
+    ],
+    "automation.form.save_changes_button": [
+      "Save Changes"
+    ],
+    "automation.list.title": [
+      "Automation List"
+    ],
+    "automation.list.empty": [
+      "No automations saved yet."
+    ],
+    "automation.list.sources": [
+      "Sources: {sources}"
+    ],
+    "automation.list.schedule": [
+      "Schedule: {when}"
+    ],
+    "automation.list.conditions": [
+      "Conditions: {summary}"
+    ],
+    "automation.list.action": [
+      "Action: {action}"
+    ],
+    "automation.list.history": [
+      "Execution history"
+    ],
+    "automation.test.passed": [
+      "TEST PASSED: fields valid. Preview: {preview}. No action executed."
+    ],
+    "automation.test.failed": [
+      "TEST FAILED: {reason}"
+    ],
+    "automation.test.no_action": [
+      "No action was executed."
+    ],
+    "automation.local_matching_note": [
+      "Local matching checks incoming SMS, app notifications and recent calls on this device. Actions currently surface as alerts and execution history."
+    ],
+    "attention.title": [
+      "Attention Center"
+    ],
+    "attention.description": [
+      "Review messages, calls and overdue alarms or reminders."
+    ],
+    "attention.all_clear": [
+      "All clear"
+    ],
+    "attention.needs_attention": [
+      "Needs attention"
+    ],
+    "attention.nothing_to_review": [
+      "Nothing needs review."
+    ],
+    "attention.items_waiting": [
+      "Items waiting for you"
+    ],
+    "attention.tasks.empty": [
+      "No pending tasks"
+    ],
+    "attention.alarms.empty": [
+      "No overdue reminders"
+    ],
+    "attention.messages.empty": [
+      "Nothing to review"
+    ],
+    "attention.calls.empty": [
+      "No calls to review"
+    ],
+    "attention.completed.empty": [
+      "No completed items"
+    ],
+    "attention.action.call_back": [
+      "I need to call back"
+    ],
+    "attention.action.add": [
+      "Add to attention"
+    ],
+    "attention.action.not_relevant": [
+      "Not relevant"
+    ],
+    "attention.action.mark_completed": [
+      "Mark completed"
+    ],
+    "attention.action.dismiss": [
+      "Dismiss"
+    ],
+    "attention.alarms.confirm_empty": [
+      "No overdue alarms or reminders need confirmation."
+    ],
+    "attention.messages.confirm_empty": [
+      "No SMS or notifications need review."
+    ],
+    "attention.calls.confirm_empty": [
+      "No calls need review."
+    ],
+    "attention.dialog.reschedule_title": [
+      "Choose a new date and time"
+    ],
+    "attention.dialog.reschedule_body": [
+      "The existing item will be rescheduled only after you confirm."
+    ],
+    "attention.dialog.confirm_reschedule": [
+      "Confirm reschedule"
+    ],
+    "attention.dialog.cancel": [
+      "Cancel"
+    ],
+    "inbox.title": [
+      "Inbox"
+    ],
+    "inbox.device_status": [
+      "Device sync status"
+    ],
+    "inbox.stored_private": [
+      "Stored privately on this device"
+    ],
+    "inbox.importing": [
+      "Importing device activity…"
+    ],
+    "inbox.last_import.never": [
+      "Never imported"
+    ],
+    "inbox.permissions.fix": [
+      "Fix permissions"
+    ],
+    "inbox.diagnostics.copied": [
+      "Diagnostics copied"
+    ],
+    "inbox.notifications.none_after_import": [
+      "No notifications imported yet. New notifications will appear after another app posts one."
+    ],
+    "inbox.sms.none_after_import": [
+      "No messages imported yet. Tap Import now to read recent messages."
+    ],
+    "inbox.calls.none_after_import": [
+      "No calls imported yet. Tap Import now to read recent call history."
+    ],
+    "management.title": [
+      "Your saved items"
+    ],
+    "management.description": [
+      "Manage reminders, alarms and memories stored locally on this device."
+    ],
+    "management.reminders.description": [
+      "Things you asked PocketMind to remind you about."
+    ],
+    "management.alarms.description": [
+      "Scheduled alarms and timers on this device."
+    ],
+    "management.memories.description": [
+      "Facts PocketMind can use in future conversations."
+    ],
+    "management.delete_all.title": [
+      "Delete all saved memories?"
+    ],
+    "management.delete_all.body": [
+      "This permanently removes every saved memory from this device. This does not delete chats."
+    ],
+    "management.delete_all.button": [
+      "Delete all"
+    ],
+    "management.reminder.status.due": [
+      "Due"
+    ],
+    "management.reminder.status.upcoming": [
+      "Upcoming"
+    ],
+    "management.alarm.status.enabled": [
+      "Enabled"
+    ],
+    "management.alarm.status.disabled": [
+      "Disabled"
+    ],
+    "settings.status.initial": [
+      "Settings are stored on this device."
+    ],
+    "settings.storage.not_refreshed": [
+      "Storage information has not been refreshed."
+    ],
+    "settings.wallpaper.saved": [
+      "Chat wallpaper saved."
+    ],
+    "settings.wallpaper.removed": [
+      "Chat wallpaper removed."
+    ],
+    "settings.provider.test.success": [
+      "Connection successful."
+    ],
+    "settings.provider.test.empty": [
+      "Connected; provider returned an empty reply."
+    ],
+    "settings.provider.test.failed": [
+      "Connection failed: {reason}"
+    ],
+    "settings.storage.summary": [
+      "Storage totals include SQLite journal files. Cache cleanup never touches saved data."
+    ],
+    "settings.cache.cleared.saved": [
+      "Cleared {size} of temporary cache. Saved data was not changed."
+    ],
+    "setup.welcome": [
+      "Welcome to PocketMind"
+    ],
+    "setup.description": [
+      "Connect an AI provider in Settings. Grant only the device access you want PocketMind to use."
+    ],
+    "setup.notification_access.instructions": [
+      "Android only allows this from a special settings screen. Find PocketMind in the list and turn it on."
+    ],
+    "setup.exact_alarms.info": [
+      "Android 12 and later require special access for exact alarm delivery."
+    ],
+    "setup.battery.info": [
+      "Allow background imports and reminders to run more reliably."
+    ],
+    "setup.service.info": [
+      "Keep a visible local background-service notification while enabled."
+    ],
+    "setup.import.result": [
+      "Imported {sms} SMS, {calls} calls"
+    ],
+    "setup.import.result.errors": [
+      "Imported {sms} SMS, {calls} calls. {fixes}"
+    ],
+    "setup.continue": [
+      "Continue to Chat"
+    ],
+    "chat.card.scheduled.unavailable": [
+      "This scheduled item could not be displayed."
+    ],
+    "chat.card.activity.unavailable": [
+      "This activity response could not be displayed."
+    ],
+    "chat.card.research.unavailable": [
+      "This web research response could not be displayed."
+    ],
+    "chat.card.research.answer_heading": [
+      "Research answer"
+    ],
+    "chat.card.research.sources_heading": [
+      "Sources"
+    ],
+    "chat.card.research.open_source": [
+      "Open source"
+    ],
+    "chat.card.research.open_original": [
+      "Tap to open original article"
+    ],
+    "chat.status.ready": [
+      "Ready"
+    ],
+    "chat.status.cleared": [
+      "Conversation cleared"
+    ],
+    "chat.status.thinking": [
+      "PocketMind is thinking…"
+    ],
+    "chat.status.summary_loading": [
+      "Loading summary…"
+    ],
+    "chat.status.summary_unavailable": [
+      "Summary unavailable: {reason}"
+    ],
+    "chat.status.summary_empty_notifications": [
+      "No notifications"
+    ],
+    "chat.status.summary_empty_sms": [
+      "No SMS"
+    ],
+    "chat.status.summary_empty_calls": [
+      "No calls"
+    ],
+    "chat.status.confirm_local_action": [
+      "PocketMind wants to run ‘{action}’ and change local data."
+    ],
+    "chat.status.conversation_cleared": [
+      "Conversation cleared"
+    ],
+    "chat.important.empty": [
+      "No messages matched PocketMind's importance keywords in this 24-hour window."
+    ],
+    "chat.important.no_matches": [
+      "No matching important {item} in the last 24 hours."
+    ],
+    "chat.important.showing": [
+      "Showing the latest {count} items."
+    ],
+    "chat.important.checking": [
+      "Checking recent activity…"
+    ],
+    "chat.activity.loading": [
+      "Loading summary…"
+    ],
+    "chat.activity.unavailable": [
+      "Summary unavailable: {reason}"
+    ]
+  }
+}
