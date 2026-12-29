@@ -277,13 +277,13 @@
       "The answer is {answer}."
     ],
     "local.calls.none": [
-      "{prefix}I couldn't find any calls {period} in PocketMind's captured call history. {window}{coverage}"
+      "{prefix}I couldn't find any calls {period} in PocketMind's captured call history."
     ],
     "local.calls.count": [
-      "You have {count_label} {period}. {breakdown}{latest}{window}{coverage}"
+      "You have {count_label} {period}. {breakdown}{latest}"
     ],
     "local.calls.found": [
-      "{prefix}{count} call(s) {period}.{suffix}"
+      "{prefix}Here are the matching calls {period}.{suffix}"
     ],
     "local.sms.none": [
       "I couldn't find any captured text messages {period}."
@@ -292,7 +292,7 @@
       "You have {count_label} text message(s) {period}."
     ],
     "local.sms.found": [
-      "Found {count} captured text message(s).{suffix}"
+      "Here are the matching text messages. {suffix}"
     ],
     "local.notifications.none": [
       "I couldn't find any captured notifications {period}."
@@ -301,7 +301,7 @@
       "You received {count_label} notification(s) {period}."
     ],
     "local.notifications.found": [
-      "Received {count} captured notification(s).{suffix}"
+      "Here are the matching notifications. {suffix}"
     ],
     "local.inbox.summary": [
       "Your PocketMind Inbox has {calls} calls, {sms} text messages ({unread_sms} unread), and {notifications} notifications ({unread_notifications} unread)."
@@ -982,7 +982,7 @@
       "Most recent: {time}."
     ],
     "local.calls.showing": [
-      "Showing {count} of {item} matching records."
+      "Showing the latest {count} {item}."
     ],
     "local.messages.unread": [
       "Unread"
