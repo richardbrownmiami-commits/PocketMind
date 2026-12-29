@@ -351,6 +351,8 @@ mod tests {
             ("icon".to_owned(), "⏰".to_owned()),
             ("sender".to_owned(), " · Example sender".to_owned()),
             ("state".to_owned(), "Needs attention".to_owned()),
+            ("status".to_owned(), "completed".to_owned()),
+            ("detail".to_owned(), " · example detail".to_owned()),
             ("preview".to_owned(), "\\n   Example preview".to_owned()),
             ("category".to_owned(), "Reminder".to_owned()),
             ("sources".to_owned(), "SMS, Calls".to_owned()),
