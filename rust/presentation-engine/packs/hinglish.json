@@ -761,6 +761,60 @@
     ],
     "scheduled.notification.due": [
       "Aapka scheduled item due hai."
+    ],
+    "attention.none": [
+      "Abhi kisi cheez par attention dene ki zaroorat nahi hai."
+    ],
+    "tasks.none_pending": [
+      "Koi personal task pending nahi hai."
+    ],
+    "tasks.mark_done.confirm_title": [
+      "Kya is item ko done mark karein?"
+    ],
+    "tasks.mark_done.confirm_body": [
+      "Isse item complete ho jayega aur aapki Daily Briefing se remove ho jayega."
+    ],
+    "activity.loading": [
+      "Agent activity load ho rahi hai…"
+    ],
+    "activity.load_failed": [
+      "Activity load nahi ho saki. Dobara try karne ke liye ye tab reopen karein."
+    ],
+    "activity.none": [
+      "Abhi tak koi execution nahi hua."
+    ],
+    "activity.empty_description": [
+      "Jab PocketMind koi tool use karega, uska result aur status yahan dikhega."
+    ],
+    "management.reminders.empty": [
+      "Koi reminder saved nahi hai."
+    ],
+    "management.alarms.empty": [
+      "Koi alarm ya timer saved nahi hai."
+    ],
+    "management.memories.empty": [
+      "Koi saved memory nahi hai."
+    ],
+    "management.memories.clear_confirm": [
+      "Isse is device ki saari saved memories permanently delete ho jayengi. Chats delete nahi hongi."
+    ],
+    "inbox.notifications.none_permission": [
+      "Abhi koi notification nahi hai. Android Settings mein Notification access enable karein, phir yahan wapas aayein."
+    ],
+    "inbox.notifications.none": [
+      "Abhi koi notification import nahi hui. Kisi doosre app ke notification post karne ke baad yahan dikhegi."
+    ],
+    "inbox.sms.none_permission": [
+      "SMS permission missing hai. Access allow karne ke liye Fix permissions use karein."
+    ],
+    "inbox.sms.none": [
+      "Abhi koi message import nahi hua. Recent messages read karne ke liye Import now tap karein."
+    ],
+    "inbox.calls.none_permission": [
+      "Call log permission missing hai. Access allow karne ke liye Fix permissions use karein."
+    ],
+    "inbox.calls.none": [
+      "Abhi koi call import nahi hui. Recent call history read karne ke liye Import now tap karein."
     ]
   }
 }
