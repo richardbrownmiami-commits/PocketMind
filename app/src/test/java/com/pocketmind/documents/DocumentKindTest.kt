@@ -25,6 +25,21 @@ class DocumentKindTest {
     }
 
     @Test
+    fun detectsOpenDocumentFormatsForOfflineTextPreview() {
+        assertEquals(DocumentKind.WORD, DocumentKind.detect("notes.odt", null))
+        assertEquals(DocumentKind.SPREADSHEET, DocumentKind.detect("budget.ods", null))
+        assertEquals(DocumentKind.PRESENTATION, DocumentKind.detect("slides.odp", null))
+    }
+
+    @Test
+    fun leavesLegacyBinaryOfficeFormatsUnsupported() {
+        assertEquals(DocumentKind.UNSUPPORTED, DocumentKind.detect("old.doc", null))
+        assertEquals(DocumentKind.UNSUPPORTED, DocumentKind.detect("old.xls", null))
+        assertEquals(DocumentKind.UNSUPPORTED, DocumentKind.detect("old.ppt", null))
+        assertEquals(DocumentKind.UNSUPPORTED, DocumentKind.detect("notes.rtf", null))
+    }
+
+    @Test
     fun detectsEpubAndUnknownFiles() {
         assertEquals(DocumentKind.EPUB, DocumentKind.detect("book.epub", null))
         assertEquals(DocumentKind.UNSUPPORTED, DocumentKind.detect("archive.unknown", null))

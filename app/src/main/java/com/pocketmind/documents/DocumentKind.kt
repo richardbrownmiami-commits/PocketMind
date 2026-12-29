@@ -8,8 +8,8 @@ import java.util.Locale
  * Gander: https://github.com/mokshablr/gander
  * Copyright (c) 2026 Arjun Maniyani; MIT licence.
  *
- * PocketMind currently previews PDF and plain-text formats. Office and EPUB formats
- * are identified here so the UI can explain their status without misclassifying them.
+ * Routes only formats handled by the local readers. Legacy binary Office formats and RTF
+ * remain unsupported until a compatible offline parser is bundled.
  */
 internal enum class DocumentKind {
     PDF,
@@ -28,7 +28,7 @@ internal enum class DocumentKind {
             "css", "sh", "bash", "c", "cpp", "h", "hpp", "rs", "go",
             "rb", "php", "sql", "swift", "dart", "gradle"
         )
-        private val wordExtensions = setOf("doc", "docx", "docm", "dotx", "odt", "ott", "rtf")
+        private val wordExtensions = setOf("docx", "docm", "dotx", "odt", "ott")
         private val spreadsheetExtensions = setOf("xlsx", "xlsm", "xltx", "ods", "ots")
         private val presentationExtensions = setOf("pptx", "pptm", "ppsx", "potx", "odp", "otp")
 
@@ -60,23 +60,18 @@ internal enum class DocumentKind {
             "application/x-subrip", "application/x-ruby", "application/x-sql"
         )
         private val wordMimeTypes = setOf(
-            "application/msword",
-            "application/rtf",
-            "text/rtf",
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
             "application/vnd.openxmlformats-officedocument.wordprocessingml.template",
             "application/vnd.oasis.opendocument.text",
             "application/vnd.oasis.opendocument.text-template"
         )
         private val spreadsheetMimeTypes = setOf(
-            "application/vnd.ms-excel",
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
             "application/vnd.openxmlformats-officedocument.spreadsheetml.template",
             "application/vnd.oasis.opendocument.spreadsheet",
             "application/vnd.oasis.opendocument.spreadsheet-template"
         )
         private val presentationMimeTypes = setOf(
-            "application/vnd.ms-powerpoint",
             "application/vnd.openxmlformats-officedocument.presentationml.presentation",
             "application/vnd.openxmlformats-officedocument.presentationml.slideshow",
             "application/vnd.openxmlformats-officedocument.presentationml.template",
