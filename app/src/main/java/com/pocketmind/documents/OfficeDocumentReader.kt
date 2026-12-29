@@ -141,27 +141,27 @@ internal object OfficeDocumentReader {
                     "page" -> {
                         if (kind == "presentation") {
                             slide++
-                            out.append("\\n\\nSlide ").append(slide).append("\\n")
+                            out.append("\n\nSlide ").append(slide).append("\n")
                         }
                     }
                     "table-row" -> {
                         if (kind == "spreadsheet") {
-                            if (rowOpen) out.append('\\n')
+                            if (rowOpen) out.append('\n')
                             rowOpen = true
                         }
                     }
                     "table-cell", "covered-table-cell" -> {
                         if (kind == "spreadsheet") {
-                            if (inCell) out.append('\\t')
+                            if (inCell) out.append('\t')
                             inCell = true
                         }
                     }
                     "p", "h" -> {
-                        if (out.isNotEmpty() && out.last() != '\\n' && out.last() != '\\t') out.append('\\n')
+                        if (out.isNotEmpty() && out.last() != '\n' && out.last() != '\t') out.append('\n')
                         inParagraph = true
                     }
-                    "tab" -> if (inParagraph) out.append('\\t')
-                    "line-break" -> if (inParagraph) out.append('\\n')
+                    "tab" -> if (inParagraph) out.append('\t')
+                    "line-break" -> if (inParagraph) out.append('\n')
                     "s" -> if (inParagraph) {
                         val count = parser.getAttributeValue(null, "c")?.toIntOrNull()?.coerceIn(1, 32) ?: 1
                         repeat(count) { out.append(' ') }
@@ -171,20 +171,20 @@ internal object OfficeDocumentReader {
                 XmlPullParser.END_TAG -> when (parser.name.substringAfter(":").lowercase()) {
                     "p", "h" -> {
                         inParagraph = false
-                        if (out.isNotEmpty() && out.last() != '\\n') out.append('\\n')
+                        if (out.isNotEmpty() && out.last() != '\n') out.append('\n')
                     }
                     "table-cell", "covered-table-cell" -> inCell = false
                     "table-row" -> {
                         rowOpen = false
-                        if (out.isNotEmpty() && out.last() != '\\n') out.append('\\n')
+                        if (out.isNotEmpty() && out.last() != '\n') out.append('\n')
                     }
                 }
             }
             parser.next()
         }
         return out.toString()
-            .replace(Regex("[ \\t]+\\n"), "\\n")
-            .replace(Regex("\\n{3,}"), "\\n\\n")
+            .replace(Regex("[ \\t]+\\n"), "\n")
+            .replace(Regex("\\n{3,}"), "\n\n")
             .trim()
             .ifBlank { "No readable text was found." }
     }
