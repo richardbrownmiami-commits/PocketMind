@@ -815,6 +815,30 @@
     ],
     "inbox.calls.none": [
       "Abhi koi call import nahi hui. Recent call history read karne ke liye Import now tap karein."
+    ],
+    "agent.tool.reading_sms": [
+      "SMS read ho rahe hain…"
+    ],
+    "agent.tool.reading_calls": [
+      "Call history read ho rahi hai…"
+    ],
+    "agent.tool.reading_notifications": [
+      "Notifications read ho rahi hain…"
+    ],
+    "agent.tool.checking_inbox": [
+      "Inbox check ho raha hai…"
+    ],
+    "agent.tool.running": [
+      "{tool} run ho raha hai…"
+    ],
+    "agent.tool.checked": [
+      "{count} {item} check kiye gaye."
+    ],
+    "agent.tool.completed": [
+      "{tool} complete ho gaya."
+    ],
+    "agent.tool.failed": [
+      "{tool} complete nahi ho paya."
     ]
   }
 }
