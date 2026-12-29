@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -41,7 +40,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.awaitDispose
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
@@ -227,6 +226,9 @@ private fun PdfDocumentPreview(uri: Uri, modifier: Modifier = Modifier) {
         }
     }
 
+    val pdfInfo = info
+    val pageCount = pdfInfo?.pageCount
+
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
         val targetWidth = with(LocalDensity.current) { maxWidth.toPx().toInt() }
             .coerceIn(320, 2048)
@@ -235,11 +237,11 @@ private fun PdfDocumentPreview(uri: Uri, modifier: Modifier = Modifier) {
             uri,
             pageIndex,
             targetWidth,
-            info?.pageCount
+            pageCount
         ) {
             value = when {
-                info == null -> PdfPageState.Loading
-                info.pageCount == null || pageIndex !in 0 until info.pageCount ->
+                pdfInfo == null -> PdfPageState.Loading
+                pageCount == null || pageIndex !in 0 until pageCount ->
                     PdfPageState.Failed
                 else -> withContext(Dispatchers.IO) {
                     renderPdfPage(context.contentResolver, uri, pageIndex, targetWidth)
@@ -247,9 +249,10 @@ private fun PdfDocumentPreview(uri: Uri, modifier: Modifier = Modifier) {
                         ?: PdfPageState.Failed
                 }
             }
-            awaitDispose {
-                (value as? PdfPageState.Ready)?.bitmap?.recycle()
-            }
+        }
+        DisposableEffect(pageState) {
+            val bitmap = (pageState as? PdfPageState.Ready)?.bitmap
+            onDispose { bitmap?.recycle() }
         }
 
         Column(
@@ -262,8 +265,8 @@ private fun PdfDocumentPreview(uri: Uri, modifier: Modifier = Modifier) {
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    if (info?.pageCount != null && info.pageCount > 0)
-                        "Page ${pageIndex + 1} of ${info.pageCount}"
+                    if (pageCount != null && pageCount > 0)
+                        "Page ${pageIndex + 1} of ${pageCount}"
                     else "PDF preview",
                     style = MaterialTheme.typography.labelLarge
                 )
@@ -279,13 +282,13 @@ private fun PdfDocumentPreview(uri: Uri, modifier: Modifier = Modifier) {
                 }
             }
             when {
-                info == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                pdfInfo == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()
                 }
-                info.pageCount == null -> PreviewMessage(
+                pageCount == null -> PreviewMessage(
                     "This PDF could not be opened. It may be damaged, encrypted or unavailable."
                 )
-                info.pageCount == 0 -> PreviewMessage("This PDF contains no pages.")
+                pageCount == 0 -> PreviewMessage("This PDF contains no pages.")
                 pageState == PdfPageState.Loading -> Box(
                     Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center
@@ -328,19 +331,20 @@ private fun TextDocumentPreview(uri: Uri, modifier: Modifier = Modifier) {
             readTextPreview(context.contentResolver, uri)
         }
     }
+    val currentPreview = preview
     Card(
         modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         when {
-            preview == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            currentPreview == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator()
             }
-            preview.text == null -> Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
+            currentPreview.text == null -> Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
                 Text("This text file could not be read.")
             }
             else -> Column(Modifier.fillMaxSize().padding(12.dp)) {
-                if (preview.truncated) {
+                if (currentPreview.truncated) {
                     Text(
                         "Showing the first 512 KB.",
                         style = MaterialTheme.typography.labelSmall,
@@ -349,7 +353,7 @@ private fun TextDocumentPreview(uri: Uri, modifier: Modifier = Modifier) {
                 }
                 SelectionContainer {
                     Text(
-                        preview.text,
+                        currentPreview.text,
                         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
                         fontFamily = FontFamily.Monospace,
                         fontSize = 13.sp,
