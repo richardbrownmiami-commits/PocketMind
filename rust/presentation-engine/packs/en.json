@@ -722,6 +722,45 @@
     ],
     "task.notification.action_done": [
       "Done"
+    ],
+    "management.status.default": [
+      "Your saved items stay on this device."
+    ],
+    "reminder.completed": [
+      "Reminder completed."
+    ],
+    "reminder.reactivated": [
+      "Reminder reactivated."
+    ],
+    "reminder.deleted": [
+      "Reminder deleted."
+    ],
+    "reminder.update_failed": [
+      "Could not update reminder: {reason}"
+    ],
+    "alarm.enabled": [
+      "Alarm enabled."
+    ],
+    "alarm.disabled": [
+      "Alarm disabled."
+    ],
+    "alarm.deleted": [
+      "Alarm deleted."
+    ],
+    "alarm.update_failed": [
+      "Could not update alarm: {reason}"
+    ],
+    "memory.deleted": [
+      "Saved memory deleted."
+    ],
+    "memory.all_deleted": [
+      "All saved memories deleted."
+    ],
+    "memory.clear_failed": [
+      "Could not clear memories: {reason}"
+    ],
+    "scheduled.notification.due": [
+      "Your scheduled item is due."
     ]
   }
 }
