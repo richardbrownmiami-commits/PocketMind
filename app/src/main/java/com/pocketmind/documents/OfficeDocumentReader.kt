@@ -43,11 +43,7 @@ internal object OfficeDocumentReader {
                 it.key.substringAfter("slide").substringBefore(".").toIntOrNull() ?: Int.MAX_VALUE
             }.mapIndexed { index, item -> "Slide " + (index + 1) + "\n" + xmlText(item.value, setOf("t")) }
                 .joinToString("\n\n")
-            "epub" -> parts.filterKeys { it.endsWith(".xhtml") || it.endsWith(".html") || it.endsWith(".htm") }
-                .toSortedMap().entries.joinToString("\n\n") {
-                    it.key.substringAfterLast("/") + "\n" +
-                        xmlText(it.value, setOf("p", "h1", "h2", "h3", "h4", "li", "blockquote", "title"))
-                }
+            "epub" -> epubText(parts)
             else -> error("Legacy binary Office files are not supported by this reader")
         }
         return text.take(MAX_CHARS).ifBlank { "No readable text was found." }
@@ -60,9 +56,110 @@ internal object OfficeDocumentReader {
             "xlsx", "xlsm", "xltx" -> p == "xl/sharedstrings.xml" ||
                 Regex("xl/worksheets/sheet[0-9]+\\.xml").matches(p)
             "pptx", "pptm", "ppsx", "potx" -> Regex("ppt/slides/slide[0-9]+\\.xml").matches(p)
-            "epub" -> p.endsWith(".xhtml") || p.endsWith(".html") || p.endsWith(".htm")
+            "epub" -> p == "meta-inf/container.xml" || p.endsWith(".opf") ||
+                p.endsWith(".xhtml") || p.endsWith(".html") || p.endsWith(".htm")
             else -> false
         }
+    }
+
+    /**
+     * EPUB chapters must follow the package document's spine, not ZIP entry or
+     * filename order (for example, chapter10.xhtml may precede chapter2.xhtml).
+     * Fall back to a stable path order only for malformed/incomplete packages.
+     */
+    private fun epubText(parts: Map<String, ByteArray>): String {
+        val container = parts.entries.firstOrNull { it.key.equals("META-INF/container.xml", true) }?.value
+        val opfPath = container?.let { bytes ->
+            val parser = newParser(bytes)
+            var found: String? = null
+            while (parser.eventType != XmlPullParser.END_DOCUMENT) {
+                if (parser.eventType == XmlPullParser.START_TAG &&
+                    parser.name.substringAfter(":").equals("rootfile", true)) {
+                    found = parser.getAttributeValue(null, "full-path")
+                    if (!found.isNullOrBlank()) break
+                }
+                parser.next()
+            }
+            found
+        }
+        val opf = opfPath?.let { path -> parts.entries.firstOrNull { it.key == path }?.value }
+        val orderedPaths = if (opf != null && opfPath != null) {
+            val manifest = LinkedHashMap<String, String>()
+            val spine = ArrayList<String>()
+            val parser = newParser(opf)
+            while (parser.eventType != XmlPullParser.END_DOCUMENT) {
+                if (parser.eventType == XmlPullParser.START_TAG) {
+                    when (parser.name.substringAfter(":")) {
+                        "item" -> {
+                            val id = parser.getAttributeValue(null, "id")
+                            val href = parser.getAttributeValue(null, "href")
+                            if (!id.isNullOrBlank() && !href.isNullOrBlank()) manifest[id] = href
+                        }
+                        "itemref" -> parser.getAttributeValue(null, "idref")?.let { spine.add(it) }
+                    }
+                }
+                parser.next()
+            }
+            val base = opfPath.substringBeforeLast("/", "")
+            spine.mapNotNull { manifest[it] }.map { href ->
+                val decoded = UriPath.decode(href.substringBefore("#"))
+                normalizeArchivePath(if (base.isEmpty()) decoded else "$base/$decoded")
+            }
+        } else emptyList()
+        val chapterPaths = orderedPaths.filter { path ->
+            parts.keys.any { it == path } &&
+                path.substringAfterLast(".", "").lowercase() in setOf("xhtml", "html", "htm")
+        }.distinct()
+        val fallback = parts.keys.filter {
+            it.substringAfterLast(".", "").lowercase() in setOf("xhtml", "html", "htm")
+        }.sorted()
+        val paths = (chapterPaths + fallback.filterNot { it in chapterPaths }).distinct()
+        return paths.joinToString("\n\n") { path ->
+            path.substringAfterLast("/") + "\n" + htmlText(parts.getValue(path))
+        }
+    }
+
+    private fun htmlText(bytes: ByteArray): String {
+        val parser = newParser(bytes)
+        val out = StringBuilder()
+        val ignored = ArrayList<String>()
+        val blocks = setOf("p", "div", "h1", "h2", "h3", "h4", "h5", "h6", "li", "blockquote", "br")
+        while (parser.eventType != XmlPullParser.END_DOCUMENT && out.length < MAX_CHARS) {
+            when (parser.eventType) {
+                XmlPullParser.START_TAG -> {
+                    val tag = parser.name.substringAfter(":").lowercase()
+                    if (tag == "script" || tag == "style") ignored.add(tag)
+                    if (tag in blocks) out.append('\n')
+                }
+                XmlPullParser.TEXT -> if (ignored.isEmpty()) out.append(parser.text)
+                XmlPullParser.END_TAG -> {
+                    val tag = parser.name.substringAfter(":").lowercase()
+                    if ((tag == "script" || tag == "style") && ignored.lastOrNull() == tag) ignored.removeAt(ignored.lastIndex)
+                    if (tag in blocks) out.append('\n')
+                }
+            }
+            parser.next()
+        }
+        return out.toString().replace(Regex("[ \\t]+"), " ")
+            .replace(Regex("\\n{3,}"), "\n\n").trim()
+    }
+
+    private fun normalizeArchivePath(path: String): String {
+        val stack = ArrayList<String>()
+        path.replace('\\\\', '/').split('/').forEach { part ->
+            when (part) {
+                "", "." -> Unit
+                ".." -> if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex)
+                else -> stack.add(part)
+            }
+        }
+        return stack.joinToString("/")
+    }
+
+    private object UriPath {
+        fun decode(path: String): String = java.net.URLDecoder.decode(
+            path.replace("+", "%2B"), Charsets.UTF_8.name()
+        )
     }
 
     private fun workbookText(parts: Map<String, ByteArray>): String {
