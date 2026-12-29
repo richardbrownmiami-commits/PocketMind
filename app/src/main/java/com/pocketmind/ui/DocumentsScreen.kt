@@ -120,7 +120,7 @@ fun DocumentsScreen() {
                 ) {
                     Text("Your documents", style = MaterialTheme.typography.titleLarge)
                     Text(
-                        "Choose a PDF, text, Markdown, CSV, JSON or XML file to read offline.",
+                        "Choose a PDF, text, Markdown, CSV, JSON, XML, DOCX, XLSX, PPTX, EPUB or OpenDocument file to read offline.",
                         modifier = Modifier.padding(top = 8.dp),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant

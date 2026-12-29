@@ -44,7 +44,10 @@ internal object OfficeDocumentReader {
             }.mapIndexed { index, item -> "Slide " + (index + 1) + "\n" + xmlText(item.value, setOf("t")) }
                 .joinToString("\n\n")
             "epub" -> epubText(parts)
-            else -> error("Legacy binary Office files are not supported by this reader")
+            "odt", "ott" -> openDocumentText(parts.values.first(), "document")
+            "ods", "ots" -> openDocumentText(parts.values.first(), "spreadsheet")
+            "odp", "otp" -> openDocumentText(parts.values.first(), "presentation")
+            else -> error("This Office format is not supported by the offline reader")
         }
         return text.take(MAX_CHARS).ifBlank { "No readable text was found." }
     }
@@ -58,6 +61,7 @@ internal object OfficeDocumentReader {
             "pptx", "pptm", "ppsx", "potx" -> Regex("ppt/slides/slide[0-9]+\\.xml").matches(p)
             "epub" -> p == "meta-inf/container.xml" || p.endsWith(".opf") ||
                 p.endsWith(".xhtml") || p.endsWith(".html") || p.endsWith(".htm")
+            "odt", "ott", "ods", "ots", "odp", "otp" -> p == "content.xml"
             else -> false
         }
     }
@@ -117,6 +121,72 @@ internal object OfficeDocumentReader {
         return paths.joinToString("\n\n") { path ->
             path.substringAfterLast("/") + "\n" + htmlText(parts.getValue(path))
         }
+    }
+
+    /**
+     * Extract readable paragraphs, table cells and slide text from OpenDocument packages.
+     * The archive is still subject to the same decompressed-byte limits as OOXML/EPUB.
+     * This is a text reader, not a layout-faithful office renderer.
+     */
+    private fun openDocumentText(bytes: ByteArray, kind: String): String {
+        val parser = newParser(bytes)
+        val out = StringBuilder()
+        var inCell = false
+        var inParagraph = false
+        var rowOpen = false
+        var slide = 0
+        while (parser.eventType != XmlPullParser.END_DOCUMENT && out.length < MAX_CHARS) {
+            when (parser.eventType) {
+                XmlPullParser.START_TAG -> when (parser.name.substringAfter(":").lowercase()) {
+                    "page" -> {
+                        if (kind == "presentation") {
+                            slide++
+                            out.append("\\n\\nSlide ").append(slide).append("\\n")
+                        }
+                    }
+                    "table-row" -> {
+                        if (kind == "spreadsheet") {
+                            if (rowOpen) out.append('\\n')
+                            rowOpen = true
+                        }
+                    }
+                    "table-cell", "covered-table-cell" -> {
+                        if (kind == "spreadsheet") {
+                            if (inCell) out.append('\\t')
+                            inCell = true
+                        }
+                    }
+                    "p", "h" -> {
+                        if (out.isNotEmpty() && out.last() != '\\n' && out.last() != '\\t') out.append('\\n')
+                        inParagraph = true
+                    }
+                    "tab" -> if (inParagraph) out.append('\\t')
+                    "line-break" -> if (inParagraph) out.append('\\n')
+                    "s" -> if (inParagraph) {
+                        val count = parser.getAttributeValue(null, "c")?.toIntOrNull()?.coerceIn(1, 32) ?: 1
+                        repeat(count) { out.append(' ') }
+                    }
+                }
+                XmlPullParser.TEXT -> if (inParagraph) out.append(parser.text)
+                XmlPullParser.END_TAG -> when (parser.name.substringAfter(":").lowercase()) {
+                    "p", "h" -> {
+                        inParagraph = false
+                        if (out.isNotEmpty() && out.last() != '\\n') out.append('\\n')
+                    }
+                    "table-cell", "covered-table-cell" -> inCell = false
+                    "table-row" -> {
+                        rowOpen = false
+                        if (out.isNotEmpty() && out.last() != '\\n') out.append('\\n')
+                    }
+                }
+            }
+            parser.next()
+        }
+        return out.toString()
+            .replace(Regex("[ \\t]+\\n"), "\\n")
+            .replace(Regex("\\n{3,}"), "\\n\\n")
+            .trim()
+            .ifBlank { "No readable text was found." }
     }
 
     private fun htmlText(bytes: ByteArray): String {

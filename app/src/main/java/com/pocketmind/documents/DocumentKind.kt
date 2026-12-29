@@ -29,8 +29,8 @@ internal enum class DocumentKind {
             "rb", "php", "sql", "swift", "dart", "gradle"
         )
         private val wordExtensions = setOf("doc", "docx", "docm", "dotx", "odt", "ott", "rtf")
-        private val spreadsheetExtensions = setOf("xls", "xlsx", "xlsm", "xlsb", "xltx", "ods")
-        private val presentationExtensions = setOf("ppt", "pptx", "pptm", "pps", "ppsx", "pot", "potx")
+        private val spreadsheetExtensions = setOf("xlsx", "xlsm", "xltx", "ods", "ots")
+        private val presentationExtensions = setOf("pptx", "pptm", "ppsx", "potx", "odp", "otp")
 
         fun detect(displayName: String?, mimeType: String?): DocumentKind {
             val extension = displayName
@@ -65,19 +65,23 @@ internal enum class DocumentKind {
             "text/rtf",
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
             "application/vnd.openxmlformats-officedocument.wordprocessingml.template",
-            "application/vnd.oasis.opendocument.text"
+            "application/vnd.oasis.opendocument.text",
+            "application/vnd.oasis.opendocument.text-template"
         )
         private val spreadsheetMimeTypes = setOf(
             "application/vnd.ms-excel",
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
             "application/vnd.openxmlformats-officedocument.spreadsheetml.template",
-            "application/vnd.oasis.opendocument.spreadsheet"
+            "application/vnd.oasis.opendocument.spreadsheet",
+            "application/vnd.oasis.opendocument.spreadsheet-template"
         )
         private val presentationMimeTypes = setOf(
             "application/vnd.ms-powerpoint",
             "application/vnd.openxmlformats-officedocument.presentationml.presentation",
             "application/vnd.openxmlformats-officedocument.presentationml.slideshow",
-            "application/vnd.openxmlformats-officedocument.presentationml.template"
+            "application/vnd.openxmlformats-officedocument.presentationml.template",
+            "application/vnd.oasis.opendocument.presentation",
+            "application/vnd.oasis.opendocument.presentation-template"
         )
     }
 }
