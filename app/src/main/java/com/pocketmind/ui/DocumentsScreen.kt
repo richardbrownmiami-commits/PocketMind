@@ -52,6 +52,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pocketmind.documents.DocumentKind
+import com.pocketmind.documents.OfficeDocumentReader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
@@ -147,11 +148,41 @@ fun DocumentsScreen() {
             when (kind) {
                 DocumentKind.PDF -> PdfDocumentPreview(selectedUri!!, Modifier.weight(1f))
                 DocumentKind.TEXT -> TextDocumentPreview(selectedUri!!, Modifier.weight(1f))
-                DocumentKind.WORD -> UnsupportedDocumentPreview("Word documents")
-                DocumentKind.SPREADSHEET -> UnsupportedDocumentPreview("spreadsheets")
-                DocumentKind.PRESENTATION -> UnsupportedDocumentPreview("PowerPoint presentations")
-                DocumentKind.EPUB -> UnsupportedDocumentPreview("EPUB books")
+                DocumentKind.WORD, DocumentKind.SPREADSHEET, DocumentKind.PRESENTATION, DocumentKind.EPUB ->
+                    StructuredDocumentPreview(selectedUri!!, documentName, Modifier.weight(1f))
                 DocumentKind.UNSUPPORTED -> UnsupportedDocumentPreview("this file type")
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun StructuredDocumentPreview(uri: Uri, name: String, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val extension = name.substringAfterLast('.', "").lowercase()
+    val content by produceState<String?>(initialValue = null, uri, extension) {
+        value = withContext(Dispatchers.IO) {
+            runCatching { OfficeDocumentReader.read(context.contentResolver, uri, extension) }
+                .getOrElse { error -> "Unable to preview this document: " + (error.message ?: "invalid or unsupported file") }
+        }
+    }
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        when (val text = content) {
+            null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator()
+            }
+            else -> SelectionContainer {
+                Text(
+                    text,
+                    modifier = Modifier.fillMaxSize().padding(12.dp).verticalScroll(rememberScrollState()),
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 13.sp,
+                    lineHeight = 19.sp
+                )
             }
         }
     }
