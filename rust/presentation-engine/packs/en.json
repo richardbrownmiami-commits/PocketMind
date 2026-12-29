@@ -815,6 +815,30 @@
     ],
     "inbox.calls.none": [
       "No calls imported yet. Tap Import now to read recent call history."
+    ],
+    "agent.tool.reading_sms": [
+      "Reading SMS…"
+    ],
+    "agent.tool.reading_calls": [
+      "Reading call history…"
+    ],
+    "agent.tool.reading_notifications": [
+      "Reading notifications…"
+    ],
+    "agent.tool.checking_inbox": [
+      "Checking Inbox…"
+    ],
+    "agent.tool.running": [
+      "Running {tool}…"
+    ],
+    "agent.tool.checked": [
+      "Checked {count} {item}."
+    ],
+    "agent.tool.completed": [
+      "Completed {tool}."
+    ],
+    "agent.tool.failed": [
+      "Could not complete {tool}."
     ]
   }
 }
