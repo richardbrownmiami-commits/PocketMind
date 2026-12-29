@@ -352,6 +352,10 @@ mod tests {
             ("sender".to_owned(), " · Example sender".to_owned()),
             ("state".to_owned(), "Needs attention".to_owned()),
             ("preview".to_owned(), "\\n   Example preview".to_owned()),
+            ("category".to_owned(), "Reminder".to_owned()),
+            ("sources".to_owned(), "SMS, Calls".to_owned()),
+            ("size".to_owned(), "1.2 MB".to_owned()),
+            ("fixes".to_owned(), "Allow the required permissions.".to_owned()),
         ]);
         for language in Language::ALL {
             for key in template_keys(language) {
