@@ -21,12 +21,12 @@ data class ParsedSmartSchedule(
 
 /**
  * Offline, category-agnostic parser activated only by the exact user command
- * "set schedule below for" at the end of a message.
+ * "set shedule below for" at the end of a message.
  *
  * Weekday numbers follow java.time.DayOfWeek (Monday=1 ... Sunday=7).
  */
 object SmartScheduleTextParser {
-    const val ACTIVATION_COMMAND = "set schedule below for"
+    const val ACTIVATION_COMMAND = "set shedule below for"
 
     private val timeRegex = Regex(
         "(?i)(?<!\\d)(\\d{1,2})(?::([0-5]\\d))?\\s*(a\\.?m\\.?|p\\.?m\\.?)?(?!\\d)"
