@@ -20,7 +20,7 @@ jobs:
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: 8.10.2
+          gradle-version: 8.11.1
       - name: Install Android SDK platform and build tools
         shell: bash
         run: |
@@ -28,7 +28,7 @@ jobs:
           SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -path '*/bin/sdkmanager' -print -quit)"
           test -n "$SDKMANAGER"
           yes | "$SDKMANAGER" --licenses >/dev/null || true
-          "$SDKMANAGER" --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+          "$SDKMANAGER" --install "platform-tools" "platforms;android-36" "build-tools;36.0.0"
       - name: Configure password-protected development signing
         shell: bash
         env:
@@ -51,17 +51,49 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          export PATH="$ANDROID_HOME/build-tools/35.0.0:$PATH"
+          export PATH="$ANDROID_HOME/build-tools/36.0.0:$PATH"
           APK="app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "$APK"
           entries="$(unzip -Z1 "$APK")"
           if grep -Eiq '(^|/)(pocketmind_engine\.py|libpocketmind_micropython\.so|micropython)' <<< "$entries"; then
             echo "Unexpected MicroPython runtime content found"
             exit 1
           fi
-          if grep -Eq '^lib/' <<< "$entries"; then
-            echo "Unexpected native libraries found in Kotlin-only APK"
+          grep -Fxq 'lib/armeabi-v7a/libodr_jni.so' <<< "$entries"
+          grep -Fxq 'lib/armeabi-v7a/libc++_shared.so' <<< "$entries"
+          if grep -E '^lib/' <<< "$entries" | grep -Ev '^lib/armeabi-v7a/(libodr_jni\.so|libc\+\+_shared\.so)
+          aapt dump badging "$APK" | grep -E "package: name='com\.pocketmind'"
+          printf '%s\n' "$entries" > app-release.entries.txt
+      - name: Verify and summarize R8 release reports
+        shell: bash
+        run: |
+          set -euo pipefail
+          REPORT_DIR="app/build/outputs/mapping/release"
+          test -s "$REPORT_DIR/mapping.txt"
+          {
+            echo "## R8 release report inventory"
+            echo
+            find "$REPORT_DIR" -maxdepth 1 -type f -printf '%f (%s bytes)\n' | sort
+            echo
+            if [[ -s "$REPORT_DIR/usage.txt" ]]; then
+              echo "R8 usage.txt is present: inspect it for code removed by shrinking."
+            else
+              echo "R8 usage.txt was not emitted by this AGP/R8 build."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload installable APK and R8 reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: pocketmind-installable-release-apk
+          if-no-files-found: error
+          path: |
+            app/build/outputs/apk/release/app-release.apk
+            app/build/outputs/mapping/release/**
+            app-release.entries.txt
+          retention-days: 30
+; then
+            echo "Unexpected ABI or native library found"
             exit 1
           fi
           aapt dump badging "$APK" | grep -E "package: name='com\.pocketmind'"
