@@ -149,21 +149,22 @@ object UniversalScheduleManager {
         val daysJson = item.optJSONArray("days") ?: JSONArray()
         val days = (0 until daysJson.length()).map { daysJson.optInt(it) }.filter { it in 1..7 }.toSet()
         val activities = item.optJSONArray("activities") ?: return null
-        var best: Pair<Long, Int>? = null
         var date = maxOf(start, now.toLocalDate())
         while (!date.isAfter(end)) {
             val allowed = if (days.isEmpty()) true else date.dayOfWeek.value in days
             if (allowed) {
+                var dayBest: Pair<Long, Int>? = null
                 for (index in 0 until activities.length()) {
                     val activity = activities.optJSONObject(index) ?: continue
                     val time = runCatching { LocalTime.parse(activity.optString("time")) }.getOrNull() ?: continue
                     val at = date.atTime(time).atZone(zone).toInstant().toEpochMilli()
-                    if (at > nowMillis && (best == null || at < best!!.first)) best = at to index
+                    if (at > nowMillis && (dayBest == null || at < dayBest.first)) dayBest = at to index
                 }
+                if (dayBest != null) return dayBest
             }
             date = date.plusDays(1)
         }
-        return best
+        return null
     }
 
     private fun activityDescription(item: JSONObject, index: Int): String =
@@ -193,12 +194,12 @@ object UniversalScheduleManager {
         }
         val detail = buildString {
             append("What to do: ").append(activity)
-            if (instructions.isNotBlank()) append("\\nInstructions: ").append(instructions)
+            if (instructions.isNotBlank()) append("\nInstructions: ").append(instructions)
             if (notes.length() > 0) {
-                append("\\nSpecial notes:")
-                for (i in 0 until notes.length()) append("\\n• ").append(notes.optString(i))
+                append("\nSpecial notes:")
+                for (i in 0 until notes.length()) append("\n• ").append(notes.optString(i))
             }
-            append("\\n").append(nextText)
+            append("\n").append(nextText)
         }
         val open = PendingIntent.getActivity(
             context, id.hashCode(), Intent(context, MainActivity::class.java),
