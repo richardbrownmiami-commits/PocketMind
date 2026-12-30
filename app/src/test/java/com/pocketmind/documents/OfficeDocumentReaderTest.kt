@@ -1,0 +1,127 @@
+package com.pocketmind.documents
+
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [30])
+class OfficeDocumentReaderTest {
+    @Test
+    fun readsOpenDocumentTextParagraphsAndHeadings() {
+        val content = """
+            <office:document-content
+              xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+              xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0">
+              <office:body><office:text>
+                <text:h>Quarterly report</text:h>
+                <text:p>Stored <text:span>offline</text:span> on device.</text:p>
+              </office:text></office:body>
+            </office:document-content>
+        """.trimIndent()
+
+        val text = readArchive("odt", "content.xml" to content)
+
+        assertTrue(text.contains("Quarterly report"))
+        assertTrue(text.contains("Stored offline on device."))
+    }
+
+    @Test
+    fun readsOpenDocumentSpreadsheetRowsAndCells() {
+        val content = """
+            <office:document-content
+              xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+              xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"
+              xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0">
+              <office:body><office:spreadsheet><table:table>
+                <table:table-row>
+                  <table:table-cell><text:p>Item</text:p></table:table-cell>
+                  <table:table-cell><text:p>Amount</text:p></table:table-cell>
+                </table:table-row>
+                <table:table-row>
+                  <table:table-cell><text:p>Books</text:p></table:table-cell>
+                  <table:table-cell><text:p>42</text:p></table:table-cell>
+                </table:table-row>
+              </table:table></office:spreadsheet></office:body>
+            </office:document-content>
+        """.trimIndent()
+
+        val text = readArchive("ods", "content.xml" to content)
+
+        assertTrue(text.contains("Item"))
+        assertTrue(text.contains("Amount"))
+        assertTrue(text.contains("Books"))
+        assertTrue(text.contains("42"))
+    }
+
+    @Test
+    fun readsOpenDocumentPresentationSlides() {
+        val content = """
+            <office:document-content
+              xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+              xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"
+              xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0">
+              <office:body><office:presentation>
+                <draw:page><text:p>Welcome</text:p></draw:page>
+                <draw:page><text:p>Next steps</text:p></draw:page>
+              </office:presentation></office:body>
+            </office:document-content>
+        """.trimIndent()
+
+        val text = readArchive("odp", "content.xml" to content)
+
+        assertTrue(text.contains("Slide 1"))
+        assertTrue(text.contains("Welcome"))
+        assertTrue(text.contains("Slide 2"))
+        assertTrue(text.contains("Next steps"))
+    }
+
+    @Test
+    fun followsEpubSpineRatherThanZipEntryOrder() {
+        val container = """
+            <container xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
+              <rootfiles><rootfile full-path="OPS/book.opf"/></rootfiles>
+            </container>
+        """.trimIndent()
+        val opf = """
+            <package xmlns="http://www.idpf.org/2007/opf">
+              <manifest>
+                <item id="later" href="chapter2.xhtml" media-type="application/xhtml+xml"/>
+                <item id="first" href="chapter1.xhtml" media-type="application/xhtml+xml"/>
+              </manifest>
+              <spine><itemref idref="first"/><itemref idref="later"/></spine>
+            </package>
+        """.trimIndent()
+        val first = "<html><body><p>First chapter</p></body></html>"
+        val second = "<html><body><p>Second chapter</p></body></html>"
+        val text = readArchive(
+            "epub",
+            "OPS/chapter2.xhtml" to second,
+            "META-INF/container.xml" to container,
+            "OPS/book.opf" to opf,
+            "OPS/chapter1.xhtml" to first
+        )
+
+        assertTrue(text.indexOf("First chapter") in 0 until text.indexOf("Second chapter"))
+    }
+
+    private fun readArchive(extension: String, vararg entries: Pair<String, String>): String {
+        val bytes = ByteArrayOutputStream().use { output ->
+            ZipOutputStream(output).use { zip ->
+                entries.forEach { (name, content) ->
+                    zip.putNextEntry(ZipEntry(name))
+                    zip.write(content.toByteArray(Charsets.UTF_8))
+                    zip.closeEntry()
+                }
+            }
+            output.toByteArray()
+        }
+        return OfficeDocumentReader.read(ByteArrayInputStream(bytes), extension)
+    }
+}
