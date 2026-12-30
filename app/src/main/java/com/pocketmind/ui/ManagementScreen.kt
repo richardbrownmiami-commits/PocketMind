@@ -19,6 +19,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.Tab
 import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,6 +37,7 @@ import java.util.Date
 @Composable
 fun ManagementScreen(viewModel: ManagementViewModel, onBack: () -> Unit) {
     val state by viewModel.state.collectAsState()
+    LaunchedEffect(Unit) { viewModel.refreshSmartSchedules() }
     var confirmClear by remember { mutableStateOf(false) }
     var selectedSection by remember { mutableStateOf(0) }
     Column(
@@ -50,9 +52,9 @@ fun ManagementScreen(viewModel: ManagementViewModel, onBack: () -> Unit) {
         Text("Manage reminders, alarms and memories stored locally on this device.")
         Card(Modifier.fillMaxWidth()) { Text(state.status, modifier = Modifier.padding(14.dp).testTag("management_status"), style = MaterialTheme.typography.bodyMedium) }
         ScrollableTabRow(selectedTabIndex = selectedSection, modifier = Modifier.fillMaxWidth().testTag("management_sections")) {
-            listOf("Reminders", "Alarms", "Memories").forEachIndexed { index, label ->
+            listOf("Reminders", "Alarms", "Memories", "Smart schedules").forEachIndexed { index, label ->
                 Tab(selected = selectedSection == index, onClick = { selectedSection = index },
-                    text = { Text(label + " · " + when (index) { 0 -> state.reminders.size; 1 -> state.alarms.size; else -> state.memories.size }) },
+                    text = { Text(label + " · " + when (index) { 0 -> state.reminders.size; 1 -> state.alarms.size; 2 -> state.memories.size; else -> state.smartSchedules.size }) },
                     modifier = Modifier.testTag("management_section_$index"))
             }
         }
@@ -69,7 +71,7 @@ fun ManagementScreen(viewModel: ManagementViewModel, onBack: () -> Unit) {
                 if (state.alarms.isEmpty()) EmptySection("No alarms or timers saved.")
                 state.alarms.forEach { item -> AlarmRow(item, viewModel) }
             }
-            else -> {
+            2 -> {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Column(Modifier.weight(1f)) {
                         Text("Saved memories", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
@@ -84,6 +86,28 @@ fun ManagementScreen(viewModel: ManagementViewModel, onBack: () -> Unit) {
                 }
                 if (state.memories.isEmpty()) EmptySection("No saved memories.")
                 state.memories.forEach { item -> MemoryRow(item, viewModel) }
+            }
+            else -> {
+                Text("Plans created with “set schedule below for”.", style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (state.smartSchedules.isEmpty()) EmptySection("No smart schedules saved.")
+                state.smartSchedules.forEach { item ->
+                    Card(Modifier.fillMaxWidth().testTag("management_smart_schedule_" + item.id)) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(item.name, style = MaterialTheme.typography.titleMedium)
+                            Text("${item.activityCount} activities · ${item.startDate} to ${if (item.endDate.year == 2099) "Until stopped" else item.endDate}")
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text(if (item.enabled) "Active" else "Paused or completed")
+                                Switch(
+                                    checked = item.enabled,
+                                    onCheckedChange = { viewModel.setSmartScheduleEnabled(item, it) },
+                                    modifier = Modifier.testTag("management_smart_schedule_enabled_" + item.id)
+                                )
+                            }
+                            TextButton(onClick = { viewModel.deleteSmartSchedule(item) }) { Text("Delete schedule") }
+                        }
+                    }
+                }
             }
         }
     }
