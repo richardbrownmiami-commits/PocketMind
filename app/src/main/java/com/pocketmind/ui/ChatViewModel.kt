@@ -656,7 +656,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 val date = parseSmartScheduleStartDate(answer)
                 if (date == null) {
-                    startDateChoicePrompt("I couldn't understand that answer. Please choose Today, Tomorrow, or Choose date.")
+                    startDateChoicePrompt("Actually, I didn't understand your answer. Please choose one of these options: Today, Tomorrow, or Choose date.")
                 } else if (date.isBefore(LocalDate.now())) {
                     startDateChoicePrompt("That date has already passed. Please choose Today, Tomorrow, or Choose date.")
                 } else {
