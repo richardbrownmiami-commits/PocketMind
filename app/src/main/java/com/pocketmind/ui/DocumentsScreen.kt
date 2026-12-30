@@ -125,7 +125,7 @@ fun DocumentsScreen() {
                 ) {
                     Text("Your documents", style = MaterialTheme.typography.titleLarge)
                     Text(
-                        "Choose a PDF, text, Markdown, CSV, JSON, XML, DOCX, XLSX, PPTX, EPUB or OpenDocument file to read offline.",
+                        "Choose a PDF, text, Markdown, CSV, JSON, XML, RTF, DOCX, XLSX, PPTX, EPUB or OpenDocument file to read offline.",
                         modifier = Modifier.padding(top = 8.dp),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -155,7 +155,7 @@ fun DocumentsScreen() {
                 DocumentKind.RTF -> RtfDocumentPreview(selectedUri!!, Modifier.weight(1f))
                 DocumentKind.WORD, DocumentKind.SPREADSHEET, DocumentKind.PRESENTATION, DocumentKind.EPUB ->
                     StructuredDocumentPreview(selectedUri!!, documentName, Modifier.weight(1f))
-                DocumentKind.UNSUPPORTED -> UnsupportedDocumentPreview("this file type")
+                DocumentKind.UNSUPPORTED -> UnsupportedDocumentPreview(documentName.substringAfterLast('.', "unknown").uppercase())
             }
         }
     }
@@ -241,7 +241,7 @@ private fun UnsupportedDocumentPreview(format: String) {
         ) {
             Text("Preview not available yet", style = MaterialTheme.typography.titleMedium)
             Text(
-                "PocketMind has identified this as $format, but its in-app renderer is not included in this first stage. The next stage will adapt Gander's offline document renderers.",
+                "PocketMind does not include an offline reader for .$format. Legacy DOC, XLS and PPT files are not supported; export them as DOCX, XLSX or PPTX to preview them.",
                 modifier = Modifier.padding(top = 8.dp),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
