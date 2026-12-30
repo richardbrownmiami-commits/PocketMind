@@ -1,0 +1,101 @@
+/*
+ * epub.html, outside the book: the ground, the strip above a chapter and the two buttons
+ * under it. A link's address is the app's to show (#91), and the contents list is the app's (ContentsList.kt). The chapter itself is styled in epub.js, since a shadow tree
+ * takes no rule from here.
+ *
+ * A book is prose, so this page follows the phone's theme as md.html and text.html do, and
+ * has no night mode of its own: see test_theme.py for the two families.
+ */
+:root {
+  --epub-paper: #ffffff;
+  --epub-ink: #1E1B15;
+  --epub-quiet: #6B655A;
+  --epub-line: #E2DDD2;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --epub-paper: #17130A;
+    --epub-ink: #E7E2D9;
+    --epub-quiet: #A8A294;
+    --epub-line: #3A362D;
+  }
+}
+
+body { background: #ffffff; background: var(--epub-paper); }
+
+/*
+ * What Gander says on this page is set in the phone's own sans-serif, asked for by that word
+ * alone. A book's fonts are named in this page's head, where a name counts for the whole
+ * page, so one that called a font of its own Roboto would have the address of a link drawn
+ * in letters of its choosing. No font a page brings can be had by the word sans-serif.
+ */
+body { font-family: sans-serif; }
+
+/*
+ * What Gander says on this page stays the size the phone asks for, however large the reader
+ * has set the book's type. That size is the WebView's own zoom, which reaches every letter
+ * on the page, a button's as much as a chapter's: at 250% the strip's words would be taller
+ * than a line of the book. So each size below is multiplied by --epub-own, which epub.js
+ * keeps at the phone's share of the zoom over the whole of it.
+ */
+
+/*
+ * Around the book, so that nothing a book says of itself is weighed against the page's own
+ * parts: a stylesheet in a shadow tree can place the element
+ * the tree hangs on anywhere and give it any z-index, and nothing here outranks it there.
+ */
+.epub-frame { isolation: isolate; }
+
+/* The ink a chapter inherits where the book names none of its own */
+#book {
+  display: block;
+  color: var(--epub-ink);
+}
+
+/* An element with a display of its own would otherwise ignore the attribute */
+[hidden] { display: none !important; }
+
+.epub-bar, .epub-turn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  box-sizing: border-box;
+  max-width: 42em;
+  margin: 0 auto;
+  padding: 0 8px;
+}
+
+.epub-bar { border-bottom: 1px solid var(--epub-line); }
+.epub-turn { border-top: 1px solid var(--epub-line); padding-bottom: 24px; }
+
+/* 48 px, the least Android asks of anything tapped, and this page is laid out in dp */
+.epub-bar button, .epub-turn button {
+  min-height: 48px;
+  padding: 0 12px;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: calc(15px * var(--epub-own, 1));
+  font-weight: 500;
+  color: var(--vw-accent);
+}
+
+.epub-turn button[disabled] { color: var(--epub-quiet); opacity: 0.5; }
+
+/* Half the strip each, since Next is tapped at the foot of every chapter and of every page
+   of a comic: the word stays in its corner and the whole of its side takes the tap. The
+   strip goes the way the book does, so in a book read right to left Next is on the left */
+.epub-turn button { flex: 1; }
+#epub-prev { text-align: start; }
+#epub-next { text-align: end; }
+
+.epub-where {
+  min-width: 0;
+  padding: 0 12px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: calc(13px * var(--epub-own, 1));
+  color: var(--epub-quiet);
+}

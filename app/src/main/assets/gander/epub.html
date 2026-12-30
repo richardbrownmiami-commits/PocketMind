@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<!-- The policy in ViewerPolicy.kt, which says why each part is there. ViewerPolicyTest
+     keeps this copy word for word the same as that one, in every page. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self'; worker-src 'self'; frame-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Book</title>
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="epub.css">
+<script src="lib/jszip3.min.js"></script>
+<script src="lib/purify.min.js"></script>
+</head>
+<body>
+<div id="vw-status" class="vw-status vw-wait">Opening book…</div>
+
+<!-- The chapter's name. The contents list is the app's, from its menu, as a PDF's is -->
+<div id="epub-bar" class="epub-bar" hidden>
+  <span id="epub-where" class="epub-where"></span>
+</div>
+
+<!-- The chapter being read, drawn inside this element's shadow tree: see epub.js. The
+     frame keeps it under what opens over it: see epub.css -->
+<div class="epub-frame"><main id="book"></main></div>
+
+<div id="epub-turn" class="epub-turn" hidden>
+  <button type="button" id="epub-prev">Previous</button>
+  <button type="button" id="epub-next">Next</button>
+</div>
+
+<script src="app.js"></script>
+<script src="find.js"></script>
+<script src="epub-css.js"></script>
+<script src="epub.js"></script>
+</body>
+</html>

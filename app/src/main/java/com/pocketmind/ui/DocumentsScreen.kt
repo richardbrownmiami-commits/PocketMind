@@ -152,13 +152,21 @@ fun DocumentsScreen() {
             when (kind) {
                 DocumentKind.PDF -> PdfDocumentPreview(selectedUri!!, Modifier.weight(1f))
                 DocumentKind.TEXT -> TextDocumentPreview(selectedUri!!, Modifier.weight(1f))
-                DocumentKind.RTF -> RtfDocumentPreview(selectedUri!!, Modifier.weight(1f))
-                DocumentKind.WORD, DocumentKind.SPREADSHEET, DocumentKind.PRESENTATION, DocumentKind.EPUB ->
-                    if (documentName.substringAfterLast('.', "").lowercase() in setOf("docx", "xlsx", "pptx")) {
-                        OfficeCanvasPreview(selectedUri!!, documentName.substringAfterLast('.', "").lowercase(), Modifier.weight(1f))
-                    } else {
-                        StructuredDocumentPreview(selectedUri!!, documentName, Modifier.weight(1f))
+                DocumentKind.RTF, DocumentKind.WORD, DocumentKind.SPREADSHEET,
+                DocumentKind.PRESENTATION, DocumentKind.EPUB -> {
+                    val extension = documentName.substringAfterLast('.', "").lowercase()
+                    when {
+                        extension in setOf("docx", "docm", "dotx", "xlsx", "xlsm", "xltx", "pptx", "pptm", "ppsx", "potx") ->
+                            OfficeCanvasPreview(selectedUri!!, extension, Modifier.weight(1f))
+                        extension in setOf("epub") ->
+                            GanderDocumentPreview(selectedUri!!, documentName, extension, "epub.html", Modifier.weight(1f))
+                        extension in setOf("xls", "xlt", "xlsb", "ods", "ots") ->
+                            GanderDocumentPreview(selectedUri!!, documentName, extension, "xlsx.html", Modifier.weight(1f))
+                        extension in setOf("doc", "dot", "odt", "ott", "fodt", "rtf", "ppt", "pps", "pot") ->
+                            GanderDocumentPreview(selectedUri!!, documentName, extension, "prose.html", Modifier.weight(1f))
+                        else -> StructuredDocumentPreview(selectedUri!!, documentName, Modifier.weight(1f))
                     }
+                }
                 DocumentKind.UNSUPPORTED -> UnsupportedDocumentPreview(documentName.substringAfterLast('.', "unknown").uppercase())
             }
         }
@@ -178,6 +186,26 @@ private fun OfficeCanvasPreview(uri: Uri, extension: String, modifier: Modifier 
             modifier = Modifier.fillMaxSize(),
             factory = { context -> OfficeCanvasView(context).apply { load(uri, extension) } },
             update = { view -> view.load(uri, extension) }
+        )
+    }
+}
+
+@Composable
+private fun GanderDocumentPreview(
+    uri: Uri,
+    name: String,
+    extension: String,
+    page: String,
+    modifier: Modifier = Modifier
+) {
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        AndroidView(
+            modifier = Modifier.fillMaxSize(),
+            factory = { context -> GanderDocumentView(context).apply { load(uri, name, extension, page) } },
+            update = { view -> view.load(uri, name, extension, page) }
         )
     }
 }

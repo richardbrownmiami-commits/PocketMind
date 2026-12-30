@@ -28,9 +28,9 @@ internal enum class DocumentKind {
             "css", "sh", "bash", "c", "cpp", "h", "hpp", "rs", "go",
             "rb", "php", "sql", "swift", "dart", "gradle"
         )
-        private val wordExtensions = setOf("docx", "docm", "dotx", "odt", "ott")
-        private val spreadsheetExtensions = setOf("xlsx", "xlsm", "xltx", "ods", "ots")
-        private val presentationExtensions = setOf("pptx", "pptm", "ppsx", "potx", "odp", "otp")
+        private val wordExtensions = setOf("doc", "dot", "docx", "docm", "dotx", "odt", "ott", "fodt")
+        private val spreadsheetExtensions = setOf("xls", "xlt", "xlsx", "xlsm", "xlsb", "xltx", "ods", "ots")
+        private val presentationExtensions = setOf("ppt", "pps", "pot", "pptx", "pptm", "ppsx", "potx", "odp", "otp")
 
         fun detect(displayName: String?, mimeType: String?): DocumentKind {
             val extension = displayName
