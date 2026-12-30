@@ -3,6 +3,8 @@ val releaseStoreFile = System.getenv("POCKETMIND_RELEASE_STORE_FILE")
 val releaseStorePassword = System.getenv("POCKETMIND_RELEASE_STORE_PASSWORD")
 val releaseKeyAlias = System.getenv("POCKETMIND_RELEASE_KEY_ALIAS")
 val releaseKeyPassword = System.getenv("POCKETMIND_RELEASE_KEY_PASSWORD")
+val ooxmlWebjar by configurations.creating
+val generatedOfficeAssets = layout.buildDirectory.dir("generated/office-assets")
 val hasReleaseSigning = listOf(releaseStoreFile, releaseStorePassword, releaseKeyAlias, releaseKeyPassword)
     .all { !it.isNullOrBlank() && it != "null" }
 
@@ -38,7 +40,7 @@ android {
 }
 configurations.configureEach { exclude(group = "androidx.graphics", module = "graphics-path") }
 ksp { arg("room.schemaLocation", "$buildDir/room-schemas") }
-dependencies {
+dependencies {\n    ooxmlWebjar("org.webjars.npm:silurus__ooxml:0.80.2")\n    implementation("androidx.webkit:webkit:1.9.0")
     implementation(platform(libs.compose.bom))
     implementation(libs.activity.compose)
     implementation(libs.compose.ui)
@@ -71,3 +73,40 @@ dependencies {
 tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
     systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
 }
+
+
+// Bundle the offline OOXML renderer from its MIT-licensed Maven WebJar.
+// Only dist runtime files are shipped; no runtime network fetches are used.
+android.sourceSets.getByName("main").assets.srcDir(generatedOfficeAssets)
+val packageOfficeRenderer = tasks.register("packageOfficeRenderer") {
+    inputs.files(ooxmlWebjar)
+    outputs.dir(generatedOfficeAssets)
+    doLast {
+        val jar = ooxmlWebjar.singleFile
+        val outDir = generatedOfficeAssets.get().asFile.apply { mkdirs() }
+        java.util.zip.ZipFile(jar).use { source ->
+            val marker = source.entries().asSequence()
+                .firstOrNull { !it.isDirectory && it.name.endsWith("dist/docx.mjs") }
+                ?: error("OOXML renderer WebJar has no dist/docx.mjs")
+            val root = marker.name.removeSuffix("dist/docx.mjs")
+            java.util.zip.ZipOutputStream(
+                java.io.BufferedOutputStream(java.io.FileOutputStream(java.io.File(outDir, "ooxml.zip")))
+            ).use { output ->
+                val entries = source.entries()
+                while (entries.hasMoreElements()) {
+                    val entry = entries.nextElement()
+                    if (entry.isDirectory || !entry.name.startsWith(root)) continue
+                    val name = entry.name.removePrefix(root).removePrefix("dist/")
+                    if (name.isBlank() || name.startsWith("types/") ||
+                        name.endsWith(".d.ts") || name == "node.mjs"
+                    ) continue
+                    output.putNextEntry(java.util.zip.ZipEntry(name))
+                    source.getInputStream(entry).use { it.copyTo(output) }
+                    output.closeEntry()
+                }
+            }
+        }
+        java.io.File(outDir, "ooxml-version.txt").writeText("0.80.2")
+    }
+}
+tasks.named("preBuild").configure { dependsOn(packageOfficeRenderer) }

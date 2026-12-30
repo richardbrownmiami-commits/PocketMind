@@ -154,7 +154,11 @@ fun DocumentsScreen() {
                 DocumentKind.TEXT -> TextDocumentPreview(selectedUri!!, Modifier.weight(1f))
                 DocumentKind.RTF -> RtfDocumentPreview(selectedUri!!, Modifier.weight(1f))
                 DocumentKind.WORD, DocumentKind.SPREADSHEET, DocumentKind.PRESENTATION, DocumentKind.EPUB ->
-                    StructuredDocumentPreview(selectedUri!!, documentName, Modifier.weight(1f))
+                    if (documentName.substringAfterLast('.', "").lowercase() in setOf("docx", "xlsx", "pptx")) {
+                        OfficeCanvasPreview(selectedUri!!, documentName.substringAfterLast('.', "").lowercase(), Modifier.weight(1f))
+                    } else {
+                        StructuredDocumentPreview(selectedUri!!, documentName, Modifier.weight(1f))
+                    }
                 DocumentKind.UNSUPPORTED -> UnsupportedDocumentPreview(documentName.substringAfterLast('.', "unknown").uppercase())
             }
         }
@@ -162,6 +166,21 @@ fun DocumentsScreen() {
 }
 
 
+
+
+@Composable
+private fun OfficeCanvasPreview(uri: Uri, extension: String, modifier: Modifier = Modifier) {
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        AndroidView(
+            modifier = Modifier.fillMaxSize(),
+            factory = { context -> OfficeCanvasView(context).apply { load(uri, extension) } },
+            update = { view -> view.load(uri, extension) }
+        )
+    }
+}
 
 @Composable
 private fun RtfDocumentPreview(uri: Uri, modifier: Modifier = Modifier) {
