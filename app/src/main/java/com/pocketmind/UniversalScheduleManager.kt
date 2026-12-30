@@ -1,0 +1,250 @@
+package com.pocketmind
+
+import android.app.AlarmManager
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import org.json.JSONArray
+import org.json.JSONObject
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.ZoneId
+
+/** Persistent, category-agnostic grouped schedules. All scheduling is local and offline. */
+data class UniversalScheduleDraft(
+    val name: String,
+    val activities: List<SmartScheduleActivity>,
+    val daysOfWeek: Set<Int>,
+    val startDate: LocalDate,
+    val endDate: LocalDate,
+    val specialNotes: List<String>
+)
+
+object UniversalScheduleManager {
+    const val ACTION_FIRE = "com.pocketmind.action.FIRE_UNIVERSAL_SCHEDULE"
+    private const val PREFS = "pocketmind_universal_schedules"
+    private const val KEY_SCHEDULES = "items"
+    private const val CHANNEL = "pocketmind_universal_schedule_alerts"
+
+    fun save(context: Context, draft: UniversalScheduleDraft): Long {
+        require(draft.name.isNotBlank())
+        require(draft.activities.isNotEmpty())
+        require(!draft.endDate.isBefore(draft.startDate))
+        require(draft.daysOfWeek.all { it in 1..7 })
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val schedules = readAll(context)
+        val id = (schedules.maxOfOrNull { it.optLong("id") } ?: 0L) + 1L
+        val activities = JSONArray().apply {
+            draft.activities.forEachIndexed { index, activity ->
+                put(JSONObject()
+                    .put("index", index)
+                    .put("time", activity.time.toString())
+                    .put("description", activity.description)
+                    .put("instructions", activity.instructions))
+            }
+        }
+        val days = JSONArray().apply { draft.daysOfWeek.sorted().forEach(::put) }
+        val notes = JSONArray().apply { draft.specialNotes.forEach(::put) }
+        schedules.put(JSONObject()
+            .put("id", id)
+            .put("name", draft.name.trim())
+            .put("activities", activities)
+            .put("days", days)
+            .put("startEpochDay", draft.startDate.toEpochDay())
+            .put("endEpochDay", draft.endDate.toEpochDay())
+            .put("specialNotes", notes)
+            .put("enabled", true))
+        prefs.edit().putString(KEY_SCHEDULES, schedules.toString()).apply()
+        scheduleNext(context, id)
+        return id
+    }
+
+    fun restore(context: Context) {
+        readAll(context).let { schedules ->
+            for (i in 0 until schedules.length()) {
+                val item = schedules.optJSONObject(i) ?: continue
+                if (item.optBoolean("enabled", false)) scheduleNext(context, item.optLong("id"))
+            }
+        }
+    }
+
+    fun setEnabled(context: Context, id: Long, enabled: Boolean) {
+        val all = readAll(context)
+        for (i in 0 until all.length()) {
+            val item = all.optJSONObject(i) ?: continue
+            if (item.optLong("id") == id) item.put("enabled", enabled)
+        }
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString(KEY_SCHEDULES, all.toString()).apply()
+        if (enabled) scheduleNext(context, id) else cancel(context, id)
+    }
+
+    fun delete(context: Context, id: Long) {
+        val all = readAll(context)
+        val kept = JSONArray()
+        for (i in 0 until all.length()) {
+            val item = all.optJSONObject(i) ?: continue
+            if (item.optLong("id") != id) kept.put(item)
+        }
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString(KEY_SCHEDULES, kept.toString()).apply()
+        cancel(context, id)
+    }
+
+    internal fun scheduleNext(context: Context, id: Long, nowMillis: Long = System.currentTimeMillis()) {
+        val item = find(context, id) ?: return
+        if (!item.optBoolean("enabled", false)) return
+        val next = nextOccurrence(item, nowMillis) ?: run {
+            setEnabled(context, id, false)
+            return
+        }
+        val intent = Intent(context, UniversalScheduleReceiver::class.java)
+            .setAction(ACTION_FIRE)
+            .putExtra("schedule_id", id)
+            .putExtra("activity_index", next.second)
+        intent.data = android.net.Uri.parse("pocketmind://universal-schedule/$id")
+        val pending = PendingIntent.getBroadcast(
+            context, id.hashCode(), intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val manager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        try {
+            manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next.first, pending)
+        } catch (_: SecurityException) {
+            manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next.first, pending)
+        }
+    }
+
+    internal fun fire(context: Context, id: Long, activityIndex: Int) {
+        val item = find(context, id) ?: return
+        if (!item.optBoolean("enabled", false)) return
+        val activities = item.optJSONArray("activities") ?: return
+        val activity = activities.optJSONObject(activityIndex) ?: return
+        val name = item.optString("name", "My Schedule")
+        val description = activity.optString("description")
+        val instructions = activity.optString("instructions")
+        val notes = item.optJSONArray("specialNotes") ?: JSONArray()
+        val next = nextOccurrence(item, System.currentTimeMillis() + 1_000L)
+        val nextText = next?.let {
+            val delta = (it.first - System.currentTimeMillis()).coerceAtLeast(0L)
+            "Next: ${activityDescription(item, it.second)} in ${formatDuration(delta)}"
+        } ?: "No more activities are scheduled in this plan."
+        postNotification(context, id, name, description, instructions, notes, nextText)
+        scheduleNext(context, id, System.currentTimeMillis() + 1_000L)
+    }
+
+    private fun nextOccurrence(item: JSONObject, nowMillis: Long): Pair<Long, Int>? {
+        val zone = ZoneId.systemDefault()
+        val now = Instant.ofEpochMilli(nowMillis).atZone(zone)
+        val start = LocalDate.ofEpochDay(item.optLong("startEpochDay"))
+        val end = LocalDate.ofEpochDay(item.optLong("endEpochDay"))
+        if (now.toLocalDate().isAfter(end)) return null
+        val daysJson = item.optJSONArray("days") ?: JSONArray()
+        val days = (0 until daysJson.length()).map { daysJson.optInt(it) }.filter { it in 1..7 }.toSet()
+        val activities = item.optJSONArray("activities") ?: return null
+        var best: Pair<Long, Int>? = null
+        var date = maxOf(start, now.toLocalDate())
+        while (!date.isAfter(end)) {
+            val allowed = if (days.isEmpty()) date == start else date.dayOfWeek.value in days
+            if (allowed) {
+                for (index in 0 until activities.length()) {
+                    val activity = activities.optJSONObject(index) ?: continue
+                    val time = runCatching { LocalTime.parse(activity.optString("time")) }.getOrNull() ?: continue
+                    val at = date.atTime(time).atZone(zone).toInstant().toEpochMilli()
+                    if (at > nowMillis && (best == null || at < best!!.first)) best = at to index
+                }
+            }
+            date = date.plusDays(1)
+        }
+        return best
+    }
+
+    private fun activityDescription(item: JSONObject, index: Int): String =
+        item.optJSONArray("activities")?.optJSONObject(index)?.optString("description").orEmpty()
+
+    private fun formatDuration(millis: Long): String {
+        val minutes = millis / 60_000L
+        val days = minutes / 1440L
+        val hours = (minutes % 1440L) / 60L
+        val remaining = minutes % 60L
+        return buildString {
+            if (days > 0) append("${days}d ")
+            if (hours > 0) append("${hours}h ")
+            append("${remaining}m")
+        }.trim()
+    }
+
+    private fun postNotification(
+        context: Context, id: Long, name: String, activity: String,
+        instructions: String, notes: JSONArray, nextText: String
+    ) {
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            manager.createNotificationChannel(NotificationChannel(
+                CHANNEL, "Smart schedule alerts", NotificationManager.IMPORTANCE_HIGH
+            ).apply { description = "Activities and notes from your saved schedules" })
+        }
+        val detail = buildString {
+            append("What to do: ").append(activity)
+            if (instructions.isNotBlank()) append("\\nInstructions: ").append(instructions)
+            if (notes.length() > 0) {
+                append("\\nSpecial notes:")
+                for (i in 0 until notes.length()) append("\\n• ").append(notes.optString(i))
+            }
+            append("\\n").append(nextText)
+        }
+        val open = PendingIntent.getActivity(
+            context, id.hashCode(), Intent(context, MainActivity::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        manager.notify(
+            (id.hashCode() xor 0x534348),
+            NotificationCompat.Builder(context, CHANNEL)
+                .setSmallIcon(android.R.drawable.ic_dialog_info)
+                .setContentTitle(name)
+                .setContentText(activity)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(detail))
+                .setContentIntent(open)
+                .setAutoCancel(true)
+                .setPriority(NotificationCompat.PRIORITY_MAX)
+                .build()
+        )
+    }
+
+    private fun find(context: Context, id: Long): JSONObject? =
+        readAll(context).let { all ->
+            (0 until all.length()).mapNotNull { all.optJSONObject(it) }.firstOrNull { it.optLong("id") == id }
+        }
+
+    private fun readAll(context: Context): JSONArray = runCatching {
+        JSONArray(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_SCHEDULES, "[]"))
+    }.getOrDefault(JSONArray())
+
+    private fun cancel(context: Context, id: Long) {
+        val intent = Intent(context, UniversalScheduleReceiver::class.java).setAction(ACTION_FIRE)
+        intent.data = android.net.Uri.parse("pocketmind://universal-schedule/$id")
+        val pending = PendingIntent.getBroadcast(
+            context, id.hashCode(), intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        (context.getSystemService(Context.ALARM_SERVICE) as AlarmManager).cancel(pending)
+        pending.cancel()
+    }
+}
+
+class UniversalScheduleReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent?) {
+        if (intent?.action != UniversalScheduleManager.ACTION_FIRE) return
+        val id = intent.getLongExtra("schedule_id", -1L)
+        val index = intent.getIntExtra("activity_index", -1)
+        if (id <= 0L || index < 0) return
+        UniversalScheduleManager.fire(context.applicationContext, id, index)
+    }
+}
