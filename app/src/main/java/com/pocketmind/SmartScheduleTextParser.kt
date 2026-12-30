@@ -1,6 +1,8 @@
 package com.pocketmind
 
+import java.time.LocalDate
 import java.time.LocalTime
+import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 data class SmartScheduleActivity(
@@ -14,7 +16,8 @@ data class ParsedSmartSchedule(
     val daysOfWeek: Set<Int>,
     val activities: List<SmartScheduleActivity>,
     val specialNotes: List<String>,
-    val hasExplicitDays: Boolean
+    val hasExplicitDays: Boolean,
+    val inferredDurationDays: Int? = null
 ) {
     fun isValid(): Boolean = activities.isNotEmpty()
 }
@@ -143,10 +146,45 @@ object SmartScheduleTextParser {
             daysOfWeek = days,
             activities = activities.sortedBy { it.time },
             specialNotes = specialNotes.filter { it.isNotBlank() }.distinct(),
-            hasExplicitDays = days.isNotEmpty()
+            hasExplicitDays = days.isNotEmpty(),
+            inferredDurationDays = inferDurationDays(source, days.isNotEmpty())
         )
     }
 
+
+
+    /**
+     * Explicit duration/date spans take priority. A plan naming weekdays but
+     * no duration defaults to one week from the selected start date.
+     */
+    private fun inferDurationDays(source: String, hasDays: Boolean): Int? {
+        val dates = Regex("\\b\\d{4}-\\d{2}-\\d{2}\\b")
+            .findAll(source).mapNotNull { runCatching { LocalDate.parse(it.value) }.getOrNull() }
+            .distinct().toList()
+        if (dates.size >= 2) {
+            val span = ChronoUnit.DAYS.between(dates.first(), dates.last()) + 1L
+            if (span in 1L..3650L) return span.toInt()
+        }
+
+        val numericDays = Regex("(?i)\\b(\\d{1,3})\\s*(?:days?|d)\\b").find(source)
+        if (numericDays != null) {
+            val days = numericDays.groupValues[1].toIntOrNull()
+            if (days != null && days in 1..3650) return days
+        }
+        val numericWeeks = Regex("(?i)\\b(\\d{1,2})\\s*(?:weeks?|wks?)\\b").find(source)
+        if (numericWeeks != null) {
+            val weeks = numericWeeks.groupValues[1].toIntOrNull()
+            if (weeks != null && weeks in 1..520) return weeks * 7
+        }
+        val wordWeeks = mapOf("one" to 1, "two" to 2, "three" to 3, "four" to 4, "five" to 5,
+            "six" to 6, "seven" to 7, "eight" to 8, "nine" to 9, "ten" to 10)
+        val wordWeek = Regex("(?i)\\b(one|two|three|four|five|six|seven|eight|nine|ten)\\s+weeks?\\b")
+            .find(source)
+        if (wordWeek != null) return (wordWeeks[wordWeek.groupValues[1].lowercase(Locale.ROOT)] ?: 1) * 7
+        if (Regex("(?i)\\b(?:a|one)\\s+week\\b|\\bweekly\\b|\\bfor\\s+the\\s+week\\b").containsMatchIn(source)) return 7
+        if (hasDays) return 7
+        return null
+    }
 
     private fun parseTime(match: MatchResult): LocalTime? = runCatching {
         require(match.groupValues[2].isNotBlank() || match.groupValues[3].isNotBlank())
