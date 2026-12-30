@@ -22,6 +22,7 @@ import java.util.zip.ZipInputStream
  * assets, and one token-scoped document are reachable from the appassets origin.
  */
 internal class OfficeCanvasView(context: Context) : FrameLayout(context) {
+    private val appContext = context.applicationContext
     private val main = Handler(Looper.getMainLooper())
     private val io = Executors.newSingleThreadExecutor()
     private val token = java.util.UUID.randomUUID().toString()
@@ -74,7 +75,7 @@ internal class OfficeCanvasView(context: Context) : FrameLayout(context) {
         io.execute {
             val result = runCatching {
                 documentFile.parentFile?.mkdirs()
-                val input = context.contentResolver.openInputStream(uri)
+                val input = appContext.contentResolver.openInputStream(uri)
                     ?: error("Cannot open the selected document")
                 input.use { source ->
                     documentFile.outputStream().buffered().use { output ->
@@ -95,7 +96,7 @@ internal class OfficeCanvasView(context: Context) : FrameLayout(context) {
                 // Reuse PocketMind's bounded archive/XML validator before handing
                 // bytes to the renderer. This rejects oversized and malformed packages.
                 documentFile.inputStream().use { OfficeDocumentReader.read(it, extension) }
-                val root = RendererAssets.ensureExtracted(context)
+                val root = RendererAssets.ensureExtracted(appContext)
                 root
             }
             main.post {
