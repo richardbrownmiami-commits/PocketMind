@@ -623,8 +623,9 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         }
         append("You selected $choice ($date) as the start date. Is that correct?\n")
         if (date == today) {
-            append("If you confirm Today, the schedule will activate now and queue only activities whose times are still ahead today. ")
-            append("For example, if the next activity is at 6:00 PM, its first alarm will be set for 6:00 PM; activities earlier than now will be skipped.\n")
+            append("If you confirm Today and then approve the final schedule preview, the schedule becomes active immediately. It queues only activities whose times are still ahead today. ")
+            append("For example, if the next activity is at 6:00 PM, its first alarm will be set for 6:00 PM; activities earlier than now are skipped. ")
+            append("If all activity times have already passed, the next eligible activity is queued for the next allowed day within the duration.\n")
         } else {
             append("The first activity will be queued for its planned time on that date.\n")
         }
