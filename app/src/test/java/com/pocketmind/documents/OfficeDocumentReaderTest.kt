@@ -190,6 +190,51 @@ class OfficeDocumentReaderTest {
         }
     }
 
+
+    @Test
+    fun rejectsXmlWithMultipleDocumentRoots() {
+        val malformed = "<document><body/></document><second/>"
+        try {
+            readArchive("odt", "content.xml" to malformed)
+            throw AssertionError("XML with multiple roots should be rejected")
+        } catch (_: org.xmlpull.v1.XmlPullParserException) {
+            // XML packages must contain exactly one complete document root.
+        }
+    }
+
+    @Test
+    fun rejectsAbsoluteArchivePaths() {
+        assertUnsafeEntryRejected("/outside.txt")
+    }
+
+    @Test
+    fun rejectsWindowsDriveArchivePaths() {
+        assertUnsafeEntryRejected("C:/outside.txt")
+    }
+
+    @Test
+    fun rejectsBackslashArchivePaths() {
+        assertUnsafeEntryRejected("word\\..\\outside.txt")
+    }
+
+    @Test
+    fun rejectsNonCanonicalArchivePathAliases() {
+        assertUnsafeEntryRejected("word/./document.xml")
+    }
+
+    private fun assertUnsafeEntryRejected(path: String) {
+        try {
+            readArchive(
+                "docx",
+                path to "must not be accepted",
+                "word/document.xml" to "<document><p>safe</p></document>"
+            )
+            throw AssertionError("Unsafe archive entry should be rejected: $path")
+        } catch (_: IllegalArgumentException) {
+            // Every entry path is checked, including entries unrelated to the document body.
+        }
+    }
+
     private fun readArchive(extension: String, vararg entries: Pair<String, String>): String {
         val bytes = ByteArrayOutputStream().use { output ->
             ZipOutputStream(output).use { zip ->
