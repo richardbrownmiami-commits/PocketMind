@@ -6,9 +6,9 @@ import java.time.LocalTime
 
 class SmartScheduleTextParserTest {
     @Test fun activationCommandMustBeTheOnlySupportedSuffix() {
-        val plan = "7:00 AM - Water\\nset schedule below for"
+        val plan = "7:00 AM - Water\nset schedule below for"
         assertEquals("7:00 AM - Water", SmartScheduleTextParser.extractCommandPayload(plan))
-        assertEquals("7:00 AM - Water", SmartScheduleTextParser.extractCommandPayload("7:00 AM - Water\\nSET SCHEDULE BELOW FOR"))
+        assertEquals("7:00 AM - Water", SmartScheduleTextParser.extractCommandPayload("7:00 AM - Water\nSET SCHEDULE BELOW FOR"))
         assertNull(SmartScheduleTextParser.extractCommandPayload("Please set schedule below for this"))
         assertNull(SmartScheduleTextParser.extractCommandPayload("set schedule"))
         assertNull(SmartScheduleTextParser.extractCommandPayload("7:00 AM - Water"))
@@ -47,7 +47,7 @@ class SmartScheduleTextParserTest {
             """.trimIndent()
         )
         assertEquals(1, parsed.activities.size)
-        assertEquals("Complete chapter four.\\nPractice 20 questions.", parsed.activities.single().instructions)
+        assertEquals("Complete chapter four.\nPractice 20 questions.", parsed.activities.single().instructions)
         assertEquals(listOf("Keep notebook ready.", "Revise yesterday's topics."), parsed.specialNotes)
         assertFalse(parsed.hasExplicitDays)
     }
