@@ -151,6 +151,45 @@ class OfficeDocumentReaderTest {
         }
     }
 
+
+    @Test
+    fun rejectsZipEntryPathTraversal() {
+        try {
+            readArchive(
+                "docx",
+                "../outside.txt" to "must not escape",
+                "word/document.xml" to "<document><p>safe</p></document>"
+            )
+            throw AssertionError("Path traversal entry should be rejected")
+        } catch (_: IllegalArgumentException) {
+            // Expected: every archive path is normalized and checked before use.
+        }
+    }
+
+    @Test
+    fun rejectsArchivesWithTooManyEntries() {
+        val entries = ArrayList<Pair<String, String>>()
+        entries.add("word/document.xml" to "<document><p>safe</p></document>")
+        repeat(4096) { index -> entries.add("extra/$index.bin" to "") }
+        try {
+            readArchive("docx", *entries.toTypedArray())
+            throw AssertionError("Archive entry-count limit should be enforced")
+        } catch (_: IllegalArgumentException) {
+            // Expected: limits prevent metadata-only ZIP resource exhaustion.
+        }
+    }
+
+    @Test
+    fun rejectsOversizedDecompressedArchive() {
+        val large = "x".repeat(24 * 1024 * 1024 + 1)
+        try {
+            readArchive("docx", "word/document.xml" to large)
+            throw AssertionError("Decompressed archive limit should be enforced")
+        } catch (_: IllegalArgumentException) {
+            // Expected: decompressed bytes, not just compressed size, are bounded.
+        }
+    }
+
     private fun readArchive(extension: String, vararg entries: Pair<String, String>): String {
         val bytes = ByteArrayOutputStream().use { output ->
             ZipOutputStream(output).use { zip ->

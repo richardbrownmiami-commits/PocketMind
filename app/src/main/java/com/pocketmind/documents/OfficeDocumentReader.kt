@@ -11,6 +11,7 @@ import java.util.zip.ZipInputStream
 internal object OfficeDocumentReader {
     private const val MAX_PART = 4 * 1024 * 1024
     private const val MAX_TOTAL = 24 * 1024 * 1024
+    private const val MAX_ENTRIES = 4096
     private const val MAX_CHARS = 1_000_000
 
     fun read(resolver: ContentResolver, uri: Uri, extension: String): String {
@@ -21,10 +22,23 @@ internal object OfficeDocumentReader {
     /** Stream entry point kept separate so archive parsing can be exercised with JVM fixtures. */
     internal fun read(input: java.io.InputStream, extension: String): String {
         val parts = LinkedHashMap<String, ByteArray>()
+        val seenEntries = HashSet<String>()
         var total = 0
+        var entryCount = 0
         ZipInputStream(input).use { zip ->
             while (true) {
                 val entry = zip.nextEntry ?: break
+                entryCount++
+                require(entryCount <= MAX_ENTRIES) { "Document archive contains too many entries" }
+                val rawName = entry.name
+                require(rawName.isNotBlank() && !rawName.startsWith("/") &&
+                    !rawName.contains('\\\\') && !rawName.contains('\\u0000') &&
+                    !Regex("^[A-Za-z]:").containsMatchIn(rawName)
+                ) { "Document archive contains an unsafe entry path" }
+                val normalizedName = normalizeArchivePath(rawName.trimEnd('/'))
+                require(normalizedName != null && normalizedName == rawName.trimEnd('/') &&
+                    seenEntries.add(normalizedName)
+                ) { "Document archive contains an unsafe or duplicate entry path" }
                 if (!entry.isDirectory) {
                     // Count every decompressed entry, including entries we do not parse, so
                     // closeEntry() cannot silently inflate an unbounded zip-bomb payload.
