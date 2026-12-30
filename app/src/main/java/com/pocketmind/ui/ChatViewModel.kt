@@ -663,10 +663,18 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     pending.startDate = date
                     val inferredDays = pending.parsed.inferredDurationDays
                     if (inferredDays != null) {
-                        val end = date.plusDays((inferredDays - 1).toLong())
-                        pending.endDate = end
-                        pending.phase = PendingSmartSchedule.Phase.CONFIRM
-                        buildSmartSchedulePreview(pending, end)
+                        if (
+                            inferredDays == 1 && date == LocalDate.now() &&
+                            pending.parsed.daysOfWeek.isEmpty() &&
+                            pending.parsed.activities.all { !it.time.isAfter(java.time.LocalTime.now()) }
+                        ) {
+                            startDateChoicePrompt("All activities in this one-day plan have already passed today. Please choose Tomorrow or another start date.")
+                        } else {
+                            val end = date.plusDays((inferredDays - 1).toLong())
+                            pending.endDate = end
+                            pending.phase = PendingSmartSchedule.Phase.CONFIRM
+                            buildSmartSchedulePreview(pending, end)
+                        }
                     } else {
                         pending.phase = PendingSmartSchedule.Phase.DURATION
                         "Start date set to $date. How long should this plan run?\nSuggested answers: 1 week, 2 weeks, 1 month, or 3 months. You can also say 10 days, 6 weeks, a custom end date (YYYY-MM-DD), or until I stop it."
@@ -681,7 +689,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 val end = parseSmartScheduleEndDate(answer, start)
                 if (end == null || end.isBefore(start) || end.isAfter(LocalDate.of(2099, 12, 31))) {
-                    "Choose 1, 7, 15 or 30 days, a valid end date on/after $start, or “until I stop it”."
+                    "Please enter a duration such as 10 days, 2 weeks, 1 month, or a valid end date on/after $start (YYYY-MM-DD), or say “until I stop it”."
                 } else if (
                     start == LocalDate.now() && end == start &&
                     pending.parsed.daysOfWeek.isEmpty() &&
