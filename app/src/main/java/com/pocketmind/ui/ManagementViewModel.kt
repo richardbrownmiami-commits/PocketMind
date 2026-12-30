@@ -4,6 +4,8 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.pocketmind.ReminderAlarmScheduler
+import com.pocketmind.UniversalScheduleInfo
+import com.pocketmind.UniversalScheduleManager
 import com.pocketmind.data.AlarmEntity
 import com.pocketmind.data.MemoryEntity
 import com.pocketmind.data.PocketMindDatabase
@@ -17,6 +19,7 @@ data class ManagementUiState(
     val reminders: List<ReminderEntity> = emptyList(),
     val alarms: List<AlarmEntity> = emptyList(),
     val memories: List<MemoryEntity> = emptyList(),
+    val smartSchedules: List<UniversalScheduleInfo> = emptyList(),
     val status: String = "Your saved items stay on this device."
 )
 
@@ -26,11 +29,35 @@ class ManagementViewModel(application: Application) : AndroidViewModel(applicati
     val state = _state.asStateFlow()
 
     init {
+        refreshSmartSchedules()
         viewModelScope.launch {
             combine(dao.observeReminders(), dao.observeAlarms(), dao.observeMemories()) { reminders, alarms, memories ->
                 ManagementUiState(reminders, alarms, memories, _state.value.status)
             }.collect { _state.value = it }
         }
+    }
+
+
+    fun refreshSmartSchedules() {
+        _state.value = _state.value.copy(smartSchedules = UniversalScheduleManager.list(getApplication()))
+    }
+
+    fun setSmartScheduleEnabled(item: UniversalScheduleInfo, enabled: Boolean) {
+        runCatching { UniversalScheduleManager.setEnabled(getApplication(), item.id, enabled) }
+            .onSuccess {
+                refreshSmartSchedules()
+                setStatus(if (enabled) "Schedule resumed." else "Schedule paused.")
+            }
+            .onFailure { setStatus("Could not update schedule: " + (it.message ?: "unknown error")) }
+    }
+
+    fun deleteSmartSchedule(item: UniversalScheduleInfo) {
+        runCatching { UniversalScheduleManager.delete(getApplication(), item.id) }
+            .onSuccess {
+                refreshSmartSchedules()
+                setStatus("Schedule deleted.")
+            }
+            .onFailure { setStatus("Could not delete schedule: " + (it.message ?: "unknown error")) }
     }
 
     fun setReminderCompleted(item: ReminderEntity, completed: Boolean) {
