@@ -93,6 +93,10 @@ object SmartScheduleTextParser {
             if (genericHeading.matches(line) ||
                 Regex("(?i)^\\s*(?:daily|every day|each day)\\s*:?\\s*$").matches(line)
             ) continue
+            if (inSpecialNotes) {
+                specialNotes += line.removePrefix("-").removePrefix("•").trim()
+                continue
+            }
 
             val timeMatch = timeRegex.findAll(line).firstOrNull { parseTime(it) != null }
             val parsedTime = timeMatch?.let { parseTime(it) }
