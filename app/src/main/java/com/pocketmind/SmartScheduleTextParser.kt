@@ -111,7 +111,7 @@ object SmartScheduleTextParser {
 
             // Day-only headings and date labels are metadata, not activity notes.
             if (weekdayRegex.containsMatchIn(line) &&
-                line.replace(weekdayRegex, "").replace(Regex("[,;/\\s]+"), "").isBlank()
+                line.replace(weekdayRegex, "").replace(Regex("(?i)\\b(?:and|on|every|each)\\b"), "").replace(Regex("[,;/\\s]+"), "").isBlank()
             ) continue
 
             if (inSpecialNotes) {
