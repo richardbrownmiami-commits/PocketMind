@@ -1,3 +1,10 @@
+import java.io.BufferedOutputStream
+import java.io.File
+import java.io.FileOutputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
+
 plugins { alias(libs.plugins.android.application); alias(libs.plugins.kotlin.android); alias(libs.plugins.kotlin.compose); alias(libs.plugins.ksp) }
 val releaseStoreFile = System.getenv("POCKETMIND_RELEASE_STORE_FILE")
 val releaseStorePassword = System.getenv("POCKETMIND_RELEASE_STORE_PASSWORD")
@@ -84,13 +91,13 @@ val packageOfficeRenderer = tasks.register("packageOfficeRenderer") {
     doLast {
         val jar = ooxmlWebjar.singleFile
         val outDir = generatedOfficeAssets.get().asFile.apply { mkdirs() }
-        java.util.zip.ZipFile(jar).use { source ->
+        ZipFile(jar).use { source ->
             val marker = source.entries().asSequence()
                 .firstOrNull { !it.isDirectory && it.name.endsWith("dist/docx.mjs") }
                 ?: error("OOXML renderer WebJar has no dist/docx.mjs")
             val root = marker.name.removeSuffix("dist/docx.mjs")
-            java.util.zip.ZipOutputStream(
-                java.io.BufferedOutputStream(java.io.FileOutputStream(java.io.File(outDir, "ooxml.zip")))
+            ZipOutputStream(
+                BufferedOutputStream(FileOutputStream(File(outDir, "ooxml.zip")))
             ).use { output ->
                 val entries = source.entries()
                 while (entries.hasMoreElements()) {
@@ -100,7 +107,7 @@ val packageOfficeRenderer = tasks.register("packageOfficeRenderer") {
                     if (name.isBlank() || name.startsWith("types/") ||
                         name.endsWith(".d.ts") || name == "node.mjs"
                     ) continue
-                    output.putNextEntry(java.util.zip.ZipEntry(name))
+                    output.putNextEntry(ZipEntry(name))
                     source.getInputStream(entry).use { it.copyTo(output) }
                     output.closeEntry()
                 }
