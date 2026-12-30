@@ -47,7 +47,9 @@ android {
 }
 configurations.configureEach { exclude(group = "androidx.graphics", module = "graphics-path") }
 ksp { arg("room.schemaLocation", "$buildDir/room-schemas") }
-dependencies {\n    ooxmlWebjar("org.webjars.npm:silurus__ooxml:0.80.2")\n    implementation("androidx.webkit:webkit:1.9.0")
+dependencies {
+    ooxmlWebjar("org.webjars.npm:silurus__ooxml:0.80.2")
+    implementation("androidx.webkit:webkit:1.9.0")
     implementation(platform(libs.compose.bom))
     implementation(libs.activity.compose)
     implementation(libs.compose.ui)
@@ -113,7 +115,7 @@ val packageOfficeRenderer = tasks.register("packageOfficeRenderer") {
                 }
             }
         }
-        java.io.File(outDir, "ooxml-version.txt").writeText("0.80.2")
+        File(outDir, "ooxml-version.txt").writeText("0.80.2")
     }
 }
 tasks.named("preBuild").configure { dependsOn(packageOfficeRenderer) }
