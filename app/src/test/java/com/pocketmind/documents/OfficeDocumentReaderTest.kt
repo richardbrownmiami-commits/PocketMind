@@ -111,6 +111,46 @@ class OfficeDocumentReaderTest {
         assertTrue(text.indexOf("First chapter") in 0 until text.indexOf("Second chapter"))
     }
 
+
+    @Test
+    fun epubSpineExcludesUnreferencedNavigationHtml() {
+        val container = """<container><rootfiles><rootfile full-path="OPS/book.opf"/></rootfiles></container>"""
+        val opf = """<package><manifest>
+            <item id="chapter" href="chapter.xhtml" media-type="application/xhtml+xml"/>
+            <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml"/>
+            </manifest><spine><itemref idref="chapter"/></spine></package>"""
+        val text = readArchive(
+            "epub",
+            "OPS/nav.xhtml" to "<html><body><p>Navigation only</p></body></html>",
+            "OPS/chapter.xhtml" to "<html><body><p>Actual chapter</p></body></html>",
+            "META-INF/container.xml" to container,
+            "OPS/book.opf" to opf
+        )
+        assertTrue(text.contains("Actual chapter"))
+        org.junit.Assert.assertFalse(text.contains("Navigation only"))
+    }
+
+    @Test
+    fun rejectsMalformedXmlInsteadOfRenderingPartialContent() {
+        val malformed = "<office:document-content><office:body>"
+        try {
+            readArchive("odt", "content.xml" to malformed)
+            throw AssertionError("Malformed XML should be rejected")
+        } catch (_: org.xmlpull.v1.XmlPullParserException) {
+            // Expected: invalid XML is not silently presented as a complete document.
+        }
+    }
+
+    @Test
+    fun rejectsZipWithoutRecognizedDocumentParts() {
+        try {
+            readArchive("docx", "word/media/image1.png" to "not a document part")
+            throw AssertionError("Archive without a document body should be rejected")
+        } catch (_: IllegalArgumentException) {
+            // Expected: no supported document content.
+        }
+    }
+
     private fun readArchive(extension: String, vararg entries: Pair<String, String>): String {
         val bytes = ByteArrayOutputStream().use { output ->
             ZipOutputStream(output).use { zip ->

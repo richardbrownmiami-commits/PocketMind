@@ -122,7 +122,9 @@ internal object OfficeDocumentReader {
         val fallback = parts.keys.filter {
             it.substringAfterLast(".", "").lowercase() in setOf("xhtml", "html", "htm")
         }.sorted()
-        val paths = (chapterPaths + fallback.filterNot { it in chapterPaths }).distinct()
+        // When a valid spine exists, render only its resources. Navigation pages and
+        // unreferenced HTML files are not part of the reading sequence.
+        val paths = if (chapterPaths.isNotEmpty()) chapterPaths else fallback
         return paths.joinToString("\n\n") { path ->
             path.substringAfterLast("/") + "\n" + htmlText(parts.getValue(path))
         }
@@ -219,12 +221,15 @@ internal object OfficeDocumentReader {
             .replace(Regex("\\n{3,}"), "\n\n").trim()
     }
 
-    private fun normalizeArchivePath(path: String): String {
+    private fun normalizeArchivePath(path: String): String? {
         val stack = ArrayList<String>()
         path.replace('\\', '/').split('/').forEach { part ->
             when (part) {
                 "", "." -> Unit
-                ".." -> if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex)
+                ".." -> {
+                    if (stack.isEmpty()) return null
+                    stack.removeAt(stack.lastIndex)
+                }
                 else -> stack.add(part)
             }
         }
