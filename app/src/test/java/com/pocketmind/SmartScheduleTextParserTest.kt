@@ -127,4 +127,61 @@ class SmartScheduleTextParserTest {
         assertEquals(listOf("Prepare everything on Sunday."), parsed.specialNotes)
     }
 
+
+    @Test fun suggestsDietLabelFromRepeatedFoodAndMealTermsAcrossPlan() {
+        val parsed = SmartScheduleTextParser.parse(
+            """
+            8:00 AM - Breakfast: oats, milk and fruit
+            1:00 PM - Lunch: rice, dal, roti and sabzi
+            7:00 PM - Dinner: paneer and vegetables
+            Special Notes:
+            Track calories and keep meal portions consistent.
+            """.trimIndent()
+        )
+        val suggestion = SmartScheduleLabelSuggester.suggest(parsed)
+        assertEquals("Diet Schedule", suggestion.label)
+        assertTrue(suggestion.isConfident)
+        assertTrue(suggestion.scores.getValue("Diet Schedule") >= 3)
+    }
+
+    @Test fun suggestsSelfCareForMedicineAndExerciseLanguage() {
+        val parsed = SmartScheduleTextParser.parse(
+            """
+            7:00 AM - Take medicine and vitamin tablet
+            8:00 AM - Exercise and stretching
+            6:00 PM - Workout and walk
+            Special Notes:
+            Follow the medication dose prescribed by doctor.
+            """.trimIndent()
+        )
+        val suggestion = SmartScheduleLabelSuggester.suggest(parsed)
+        assertEquals("Self Care Schedule", suggestion.label)
+        assertTrue(suggestion.isConfident)
+    }
+
+    @Test fun suggestsSelfFocusForMotivationWorkAndPlanningLanguage() {
+        val parsed = SmartScheduleTextParser.parse(
+            """
+            8:00 AM - Read motivational goals and plan work
+            10:00 AM - Focus on project tasks
+            2:00 PM - Productivity planning and priorities
+            """.trimIndent()
+        )
+        val suggestion = SmartScheduleLabelSuggester.suggest(parsed)
+        assertEquals("Self Focus Schedule", suggestion.label)
+        assertTrue(suggestion.isConfident)
+    }
+
+    @Test fun ambiguousOrUnmatchedPlanUsesNewScheduleFallback() {
+        val parsed = SmartScheduleTextParser.parse(
+            """
+            8:00 AM - Water the plants
+            9:00 AM - Check the weather
+            """.trimIndent()
+        )
+        val suggestion = SmartScheduleLabelSuggester.suggest(parsed)
+        assertEquals("New Schedule", suggestion.label)
+        assertFalse(suggestion.isConfident)
+    }
+
 }
