@@ -1,0 +1,160 @@
+package com.pocketmind
+
+import java.time.LocalTime
+import java.util.Locale
+
+data class SmartScheduleActivity(
+    val time: LocalTime,
+    val description: String,
+    val instructions: String = ""
+)
+
+data class ParsedSmartSchedule(
+    val sourceText: String,
+    val daysOfWeek: Set<Int>,
+    val activities: List<SmartScheduleActivity>,
+    val specialNotes: List<String>,
+    val hasExplicitDays: Boolean
+) {
+    fun isValid(): Boolean = activities.isNotEmpty()
+}
+
+/**
+ * Offline, category-agnostic parser activated only by the exact user command
+ * "set schedule below for" at the end of a message.
+ *
+ * Weekday numbers follow java.time.DayOfWeek (Monday=1 ... Sunday=7).
+ */
+object SmartScheduleTextParser {
+    const val ACTIVATION_COMMAND = "set schedule below for"
+
+    private val timeRegex = Regex(
+        "(?i)(?<!\\d)(\\d{1,2})(?::([0-5]\\d))?\\s*(a\\.?m\\.?|p\\.?m\\.?)?(?!\\d)"
+    )
+    private val weekdayRegex = Regex(
+        "(?i)\\b(monday|mon|tuesday|tue|tues|wednesday|wed|thursday|thu|thur|thurs|friday|fri|saturday|sat|sunday|sun)\\b"
+    )
+    private val specialHeading = Regex(
+        "(?i)^\\s*(?:special\\s+(?:notes?|instructions?)|important\\s+notes?|preparation|prepare\\s+ahead|follow[- ]?up|additional\\s+notes?)\\s*:?\\s*$"
+    )
+    private val genericHeading = Regex("(?i)^\\s*(?:schedule|plan|timetable)(?:\\s+for\\s+.*)?\\s*:?\\s*$")
+
+    /** Returns the plan text only when the one supported command is the final phrase. */
+    fun extractCommandPayload(message: String): String? {
+        val trimmed = message.trim()
+        if (trimmed.length < ACTIVATION_COMMAND.length) return null
+        val start = trimmed.length - ACTIVATION_COMMAND.length
+        if (!trimmed.regionMatches(start, ACTIVATION_COMMAND, 0, ACTIVATION_COMMAND.length, ignoreCase = true)) return null
+        if (start > 0 && trimmed[start - 1].isLetterOrDigit()) return null
+        return trimmed.substring(0, start).trim().trimEnd('-', ':', ';', ',')
+            .takeIf { it.isNotBlank() }
+    }
+
+    fun parse(source: String): ParsedSmartSchedule {
+        val days = linkedSetOf<Int>()
+        weekdayRegex.findAll(source).forEach { match ->
+            weekdayNumber(match.value)?.let(days::add)
+        }
+        if (Regex("(?i)\\b(?:daily|every\\s+day|each\\s+day)\\b").containsMatchIn(source)) {
+            days.addAll(1..7)
+        }
+
+        val activities = mutableListOf<SmartScheduleActivity>()
+        val specialNotes = mutableListOf<String>()
+        var inSpecialNotes = false
+        var currentDescription: StringBuilder? = null
+        var currentInstructions = StringBuilder()
+
+        fun flushActivity() {
+            val description = currentDescription?.toString()?.trim().orEmpty()
+            if (description.isNotBlank()) {
+                activities += SmartScheduleActivity(
+                    time = pendingTime ?: return,
+                    description = description,
+                    instructions = currentInstructions.toString().trim()
+                )
+            }
+            currentDescription = null
+            currentInstructions = StringBuilder()
+            pendingTime = null
+        }
+
+        for (rawLine in source.lines()) {
+            val line = rawLine.trim()
+            if (line.isBlank()) continue
+            if (specialHeading.matches(line)) {
+                flushActivity()
+                inSpecialNotes = true
+                val inline = line.substringAfter(':', "").trim()
+                if (inline.isNotBlank()) specialNotes += inline
+                continue
+            }
+            if (genericHeading.matches(line)) continue
+
+            val timeMatch = timeRegex.find(line)
+            val parsedTime = timeMatch?.let { parseTime(it) }
+            if (parsedTime != null) {
+                flushActivity()
+                pendingTime = parsedTime
+                val afterTime = line.substring(timeMatch.range.last + 1)
+                    .trim().trimStart('-', '–', '—', ':', '.', ' ')
+                val activityText = afterTime
+                    .replace(weekdayRegex, "")
+                    .trim().trim(',', ';')
+                if (activityText.isNotBlank()) currentDescription = StringBuilder(activityText)
+                inSpecialNotes = false
+                continue
+            }
+
+            // Day-only headings and date labels are metadata, not activity notes.
+            if (weekdayRegex.containsMatchIn(line) &&
+                line.replace(weekdayRegex, "").replace(Regex("[,;/\\s]+"), "").isBlank()
+            ) continue
+
+            if (inSpecialNotes) {
+                specialNotes += line.removePrefix("-").removePrefix("•").trim()
+            } else if (currentDescription != null) {
+                if (currentInstructions.isNotEmpty()) currentInstructions.append('\\n')
+                currentInstructions.append(line.removePrefix("-").removePrefix("•").trim())
+            } else {
+                // Keep useful untimed plan context as a general note rather than
+                // inventing an alarm time for it.
+                specialNotes += line.removePrefix("-").removePrefix("•").trim()
+            }
+        }
+        flushActivity()
+
+        return ParsedSmartSchedule(
+            sourceText = source,
+            daysOfWeek = days,
+            activities = activities.sortedBy { it.time },
+            specialNotes = specialNotes.filter { it.isNotBlank() }.distinct(),
+            hasExplicitDays = days.isNotEmpty()
+        )
+    }
+
+    private var pendingTime: LocalTime? = null
+
+    private fun parseTime(match: MatchResult): LocalTime? = runCatching {
+        val rawHour = match.groupValues[1].toInt()
+        val minute = match.groupValues[2].ifBlank { "00" }.toInt()
+        val suffix = match.groupValues[3].lowercase(Locale.ROOT).replace(".", "")
+        val hour = when (suffix) {
+            "am" -> if (rawHour == 12) 0 else rawHour.also { require(it in 1..11) }
+            "pm" -> if (rawHour == 12) 12 else rawHour + 12.also { require(rawHour in 1..11) }
+            else -> rawHour.also { require(it in 0..23) }
+        }
+        LocalTime.of(hour, minute)
+    }.getOrNull()
+
+    private fun weekdayNumber(value: String): Int? = when (value.lowercase(Locale.ROOT).take(3)) {
+        "mon" -> 1
+        "tue" -> 2
+        "wed" -> 3
+        "thu" -> 4
+        "fri" -> 5
+        "sat" -> 6
+        "sun" -> 7
+        else -> null
+    }
+}
