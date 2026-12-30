@@ -69,9 +69,9 @@ internal class OpenDocumentCoreView(context: Context) : FrameLayout(context) {
         addView(web, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
     }
 
-    fun load(uri: Uri, name: String, extension: String) {
+    fun load(uri: Uri, extension: String) {
         val ext = extension.lowercase()
-        val identity = "$uri|$name|$ext"
+        val identity = "$uri|$ext"
         if (destroyed || loaded == identity) return
         loaded = identity
         worker.execute {

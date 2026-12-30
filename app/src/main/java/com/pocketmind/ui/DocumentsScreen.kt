@@ -152,7 +152,7 @@ fun DocumentsScreen() {
             when (kind) {
                 DocumentKind.PDF -> PdfDocumentPreview(selectedUri!!, Modifier.weight(1f))
                 DocumentKind.TEXT -> TextDocumentPreview(selectedUri!!, Modifier.weight(1f))
-                DocumentKind.RTF -> RtfDocumentPreview(selectedUri!!, Modifier.weight(1f))
+                DocumentKind.RTF -> GanderDocumentPreview(selectedUri!!, documentName, "rtf", "prose.html", Modifier.weight(1f))
                 DocumentKind.EPUB -> GanderDocumentPreview(
                     selectedUri!!, documentName, "epub", "epub.html", Modifier.weight(1f)
                 )
@@ -164,7 +164,7 @@ fun DocumentsScreen() {
                         extension == "xlsb" ->
                             GanderDocumentPreview(selectedUri!!, documentName, extension, "xlsx.html", Modifier.weight(1f))
                         extension in setOf("doc", "dot", "xls", "xlt", "ppt", "pps", "pot", "odt", "ott", "fodt", "ods", "ots", "fods", "odp", "otp", "fodp") ->
-                            OpenDocumentCorePreview(selectedUri!!, documentName, extension, Modifier.weight(1f))
+                            OpenDocumentCorePreview(selectedUri!!, extension, Modifier.weight(1f))
                         else -> StructuredDocumentPreview(selectedUri!!, documentName, Modifier.weight(1f))
                     }
                 }
@@ -194,7 +194,6 @@ private fun OfficeCanvasPreview(uri: Uri, extension: String, modifier: Modifier 
 @Composable
 private fun OpenDocumentCorePreview(
     uri: Uri,
-    name: String,
     extension: String,
     modifier: Modifier = Modifier
 ) {
@@ -204,8 +203,8 @@ private fun OpenDocumentCorePreview(
     ) {
         AndroidView(
             modifier = Modifier.fillMaxSize(),
-            factory = { context -> OpenDocumentCoreView(context).apply { load(uri, name, extension) } },
-            update = { view -> view.load(uri, name, extension) }
+            factory = { context -> OpenDocumentCoreView(context).apply { load(uri, extension) } },
+            update = { view -> view.load(uri, extension) }
         )
     }
 }
