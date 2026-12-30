@@ -554,8 +554,13 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             val payload = SmartScheduleTextParser.extractCommandPayload(message) ?: return null
             val parsed = SmartScheduleTextParser.parse(payload)
             if (!parsed.isValid()) return "I found the schedule command, but couldn't detect valid time-and-activity entries. Include entries such as 7:00 AM - Breakfast and try again."
-            pendingSmartSchedule = PendingSmartSchedule(parsed)
-            return "I detected ${parsed.activities.size} activities. What would you like to name this schedule?"
+            val suggestion = SmartScheduleLabelSuggester.suggest(parsed)
+            pendingSmartSchedule = PendingSmartSchedule(parsed, name = suggestion.label)
+            return if (suggestion.isConfident) {
+                "I detected ${parsed.activities.size} activities. Suggested schedule name: ${suggestion.label}. Reply OK to use this name, or type your own schedule name."
+            } else {
+                "I detected ${parsed.activities.size} activities, but couldn't confidently identify one schedule type. Suggested name: New Schedule. Reply OK to use it, or type your own schedule name."
+            }
         }
         val answer = message.trim()
         if (answer.equals("cancel", true) || answer.equals("stop", true)) {
@@ -565,9 +570,12 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         }
         return when (pending.phase) {
             PendingSmartSchedule.Phase.NAME -> {
-                if (answer.isBlank() || answer.length > 80) "Please enter a schedule name (1–80 characters)."
+                if (answer.isBlank() || (answer.length > 80 && !answer.equals("not sure", true))) "Please enter a schedule name (1–80 characters), or reply OK to use the suggested name."
                 else {
-                    pending.name = answer
+                    val acceptSuggestion = answer.equals("ok", true) || answer.equals("okay", true) ||
+                        answer.equals("yes", true) || answer.equals("confirm", true) ||
+                        answer.equals("use it", true) || answer.equals("not sure", true)
+                    if (!acceptSuggestion) pending.name = answer
                     pending.phase = PendingSmartSchedule.Phase.START
                     "When should “${pending.name}” start? Reply “today” for the current day, or “choose date” to open the calendar."
                 }
