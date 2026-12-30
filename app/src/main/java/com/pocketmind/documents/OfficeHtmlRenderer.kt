@@ -30,7 +30,7 @@ internal object OfficeHtmlRenderer {
 
     private fun renderParagraphs(content: String): String =
         content.trim().lines().filter { it.isNotBlank() }
-            .joinToString("") { "<p>\${escape(it)}</p>" }
+            .joinToString("") { "<p>${escape(it)}</p>" }
             .ifBlank { "<p>No readable text was found.</p>" }
 
     private fun renderSheets(content: String): String {
