@@ -18,14 +18,14 @@ class DocumentKindTest {
     }
 
     @Test
-    fun identifiesOfficeFormatsWithoutClaimingTheyArePreviewable() {
+    fun detectsOfficeFormatsForVisualPreview() {
         assertEquals(DocumentKind.WORD, DocumentKind.detect("report.docx", null))
         assertEquals(DocumentKind.SPREADSHEET, DocumentKind.detect("budget.xlsx", null))
         assertEquals(DocumentKind.PRESENTATION, DocumentKind.detect("slides.pptx", null))
     }
 
     @Test
-    fun detectsOpenDocumentFormatsForOfflineTextPreview() {
+    fun detectsOpenDocumentFormatsForVisualPreview() {
         assertEquals(DocumentKind.WORD, DocumentKind.detect("notes.odt", null))
         assertEquals(DocumentKind.SPREADSHEET, DocumentKind.detect("budget.ods", null))
         assertEquals(DocumentKind.PRESENTATION, DocumentKind.detect("slides.odp", null))
@@ -38,10 +38,20 @@ class DocumentKindTest {
     }
 
     @Test
-    fun leavesLegacyBinaryOfficeFormatsUnsupported() {
-        assertEquals(DocumentKind.UNSUPPORTED, DocumentKind.detect("old.doc", null))
-        assertEquals(DocumentKind.UNSUPPORTED, DocumentKind.detect("old.xls", null))
-        assertEquals(DocumentKind.UNSUPPORTED, DocumentKind.detect("old.ppt", null))
+    fun detectsLegacyBinaryOfficeFormatsForVisualPreview() {
+        assertEquals(DocumentKind.WORD, DocumentKind.detect("old.doc", null))
+        assertEquals(DocumentKind.SPREADSHEET, DocumentKind.detect("old.xls", null))
+        assertEquals(DocumentKind.PRESENTATION, DocumentKind.detect("old.ppt", null))
+    }
+
+    @Test
+    fun detectsFlatOpenDocumentFormatsAndLegacyTemplates() {
+        assertEquals(DocumentKind.WORD, DocumentKind.detect("notes.fodt", null))
+        assertEquals(DocumentKind.SPREADSHEET, DocumentKind.detect("budget.fods", null))
+        assertEquals(DocumentKind.PRESENTATION, DocumentKind.detect("slides.fodp", null))
+        assertEquals(DocumentKind.WORD, DocumentKind.detect("template.dot", null))
+        assertEquals(DocumentKind.SPREADSHEET, DocumentKind.detect("template.xlt", null))
+        assertEquals(DocumentKind.PRESENTATION, DocumentKind.detect("template.pot", null))
     }
 
     @Test
