@@ -117,8 +117,13 @@ object SmartScheduleTextParser {
             if (inSpecialNotes) {
                 specialNotes += line.removePrefix("-").removePrefix("•").trim()
             } else if (currentDescription != null) {
-                if (currentInstructions.isNotEmpty()) currentInstructions.append('\n')
-                currentInstructions.append(line.removePrefix("-").removePrefix("•").trim())
+                val continuation = line.removePrefix("-").removePrefix("•").trim()
+                if (currentDescription.isNullOrBlank()) {
+                    currentDescription?.append(continuation)
+                } else {
+                    if (currentInstructions.isNotEmpty()) currentInstructions.append('\n')
+                    currentInstructions.append(continuation)
+                }
             } else {
                 // Keep useful untimed plan context as a general note rather than
                 // inventing an alarm time for it.
