@@ -661,8 +661,16 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     startDateChoicePrompt("That date has already passed. Please choose Today, Tomorrow, or Choose date.")
                 } else {
                     pending.startDate = date
-                    pending.phase = PendingSmartSchedule.Phase.DURATION
-                    "Start date set to $date. How long should this plan run? Reply 1 day, 7 days, 15 days, 30 days, choose end date, or until I stop it."
+                    val inferredDays = pending.parsed.inferredDurationDays
+                    if (inferredDays != null) {
+                        val end = date.plusDays((inferredDays - 1).toLong())
+                        pending.endDate = end
+                        pending.phase = PendingSmartSchedule.Phase.CONFIRM
+                        buildSmartSchedulePreview(pending, end)
+                    } else {
+                        pending.phase = PendingSmartSchedule.Phase.DURATION
+                        "Start date set to $date. How long should this plan run? Reply 1 day, 7 days, 15 days, 30 days, choose end date, or until I stop it."
+                    }
                 }
             }
             PendingSmartSchedule.Phase.DURATION -> {
@@ -695,27 +703,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 } else {
                     pending.endDate = end
                     pending.phase = PendingSmartSchedule.Phase.CONFIRM
-                    buildString {
-                        append("SCHEDULE PREVIEW\nName: ").append(pending.name)
-                        append("\nStarts: ").append(start)
-                        append("\nEnds: ").append(if (end.year == 2099) "Until stopped" else end)
-                        append("\nDays: ").append(if (pending.parsed.hasExplicitDays) {
-                            pending.parsed.daysOfWeek.sorted().joinToString { day ->
-                                listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")[day - 1]
-                            }
-                        } else if (start == end) "One day only" else "Every day")
-                        append("\n\nACTIVITIES\n")
-                        pending.parsed.activities.forEach { activity ->
-                            append(activity.time).append(" — ").append(activity.description)
-                            if (activity.instructions.isNotBlank()) append("\n  Instructions: ").append(activity.instructions)
-                            append('\n')
-                        }
-                        if (pending.parsed.specialNotes.isNotEmpty()) {
-                            append("\nSPECIAL NOTES\n")
-                            pending.parsed.specialNotes.forEach { append("• ").append(it).append('\n') }
-                        }
-                        append("\nReply YES to create alarms, or NO to cancel.")
-                    }
+                    buildSmartSchedulePreview(pending, end)
                 }
             }
             PendingSmartSchedule.Phase.CONFIRM -> when {
@@ -745,6 +733,31 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 else -> "Please reply YES to create this schedule, or NO to cancel."
             }
+        }
+    }
+
+    private fun buildSmartSchedulePreview(pending: PendingSmartSchedule, end: LocalDate): String {
+        val start = requireNotNull(pending.startDate)
+        return buildString {
+            append("SCHEDULE PREVIEW\nName: ").append(pending.name)
+            append("\nStarts: ").append(start)
+            append("\nEnds: ").append(if (end.year == 2099) "Until stopped" else end)
+            append("\nDays: ").append(if (pending.parsed.hasExplicitDays) {
+                pending.parsed.daysOfWeek.sorted().joinToString { day ->
+                    listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")[day - 1]
+                }
+            } else if (start == end) "One day only" else "Every day")
+            append("\n\nACTIVITIES\n")
+            pending.parsed.activities.forEach { activity ->
+                append(activity.time).append(" — ").append(activity.description)
+                if (activity.instructions.isNotBlank()) append("\n  Instructions: ").append(activity.instructions)
+                append('\n')
+            }
+            if (pending.parsed.specialNotes.isNotEmpty()) {
+                append("\nSPECIAL NOTES\n")
+                pending.parsed.specialNotes.forEach { append("• ").append(it).append('\n') }
+            }
+            append("\nReply YES to create alarms, or NO to cancel.")
         }
     }
 
