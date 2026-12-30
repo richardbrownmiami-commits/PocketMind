@@ -193,6 +193,7 @@ class ReminderNotificationReceiver : BroadcastReceiver() {
         val pending = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
+                UniversalScheduleManager.restore(context.applicationContext)
                 val dao = ReminderAlarmRuntime.databaseProvider(context.applicationContext).dao()
                 when (kind) {
                     ReminderAlarmScheduler.KIND_REMINDER -> dao.markReminderFired(id, System.currentTimeMillis())
