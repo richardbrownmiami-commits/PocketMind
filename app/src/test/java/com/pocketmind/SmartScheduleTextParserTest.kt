@@ -81,6 +81,11 @@ class SmartScheduleTextParserTest {
         assertEquals(7, SmartScheduleTextParser.parse("From 2026-12-01 to 2026-12-07\n7:00 AM - Exercise").inferredDurationDays)
     }
 
+    @Test fun infersMonthDurations() {
+        assertEquals(30, SmartScheduleTextParser.parse("For 1 month\\n7:00 AM - Exercise").inferredDurationDays)
+        assertEquals(60, SmartScheduleTextParser.parse("For two months\\n7:00 AM - Exercise").inferredDurationDays)
+    }
+
     @Test fun leavesDurationUnspecifiedWhenPlanOnlyContainsTimes() {
         assertNull(SmartScheduleTextParser.parse("7:00 AM - Exercise\n8:00 AM - Breakfast").inferredDurationDays)
     }
