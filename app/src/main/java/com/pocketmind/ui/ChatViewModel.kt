@@ -665,7 +665,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     scheduleLabelMessage(
                         message = "Schedule name selected:",
                         label = pending.name,
-                        suffix = "When should this schedule start? Reply “today” for the current day, or “choose date” to open the calendar."
+                        suffix = startDateChoicePrompt()
                     )
                 }
             }
