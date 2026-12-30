@@ -180,7 +180,7 @@ class SmartScheduleTextParserTest {
             """.trimIndent()
         )
         val suggestion = SmartScheduleLabelSuggester.suggest(parsed)
-        assertEquals("New Schedule", suggestion.label)
+        assertEquals("New Scheduler", suggestion.label)
         assertFalse(suggestion.isConfident)
     }
 
