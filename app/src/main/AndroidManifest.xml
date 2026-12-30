@@ -73,6 +73,7 @@
         </receiver>
         <service android:name=".TaskPromptSpeechService" android:exported="false" />
         <receiver android:name=".ReminderNotificationReceiver" android:exported="false" />
+        <receiver android:name=".UniversalScheduleReceiver" android:exported="false" />
         <receiver android:name=".AutomationAlarmReceiver" android:exported="false" />
         <receiver android:name=".AutomationBootReceiver" android:enabled="true" android:exported="false">
             <intent-filter>
