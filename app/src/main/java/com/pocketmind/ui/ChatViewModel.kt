@@ -558,7 +558,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private fun isCalendarDateChoice(answer: String): Boolean {
         val value = answer.trim().lowercase()
         return value in setOf("choose date", "calendar", "pick a date", "select a date", "choose a day", "custom date") ||
-            Regex("\\b(open|show)\\s+(the\\s+)?calendar\\b").containsMatchIn(value)
+            Regex("\\b(open|show)\\s+(the\\s+)?calendar\\b").containsMatchIn(value) ||
+            Regex("\\b(choose|pick|select)\\s+(a\\s+)?(date|day|calendar)\\b").containsMatchIn(value)
     }
 
     /** Understands common conversational answers without requiring an exact one-word reply. */
@@ -571,14 +572,19 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         if (Regex("\\b(tomorrow|next day|starting tomorrow)\\b").containsMatchIn(normalized)) {
             return LocalDate.now().plusDays(1)
         }
-        runCatching { LocalDate.parse(value) }.getOrNull()?.let { return it }
+        val dateText = value.replace(
+            Regex("(?i)^(please\\s+)?(start|begin|schedule|set)\\s+(it\\s+)?(on\\s+)?"),
+            ""
+        ).replace(Regex("(?i)^on\\s+"), "").trim()
+        runCatching { LocalDate.parse(dateText) }.getOrNull()?.let { return it }
         val formats = listOf(
             "d/M/uuuu", "d-M-uuuu", "d.M.uuuu",
-            "d MMM uuuu", "d MMMM uuuu", "MMM d, uuuu", "MMMM d, uuuu"
+            "d MMM uuuu", "d MMMM uuuu", "MMM d, uuuu", "MMMM d, uuuu",
+            "MMM d uuuu", "MMMM d uuuu"
         )
         return formats.firstNotNullOfOrNull { pattern ->
             runCatching {
-                LocalDate.parse(value, DateTimeFormatter.ofPattern(pattern, java.util.Locale.ENGLISH))
+                LocalDate.parse(dateText, DateTimeFormatter.ofPattern(pattern, java.util.Locale.ENGLISH))
             }.getOrNull()
         }
     }
@@ -669,8 +675,10 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     return "Choose the start date in the calendar. After you select it, I will show the date and ask you to confirm."
                 }
                 val date = parseSmartScheduleStartDate(answer)
-                if (date == null || date.isBefore(LocalDate.now())) {
+                if (date == null) {
                     startDateChoicePrompt("I couldn't understand that start-date answer.")
+                } else if (date.isBefore(LocalDate.now())) {
+                    startDateChoicePrompt("That date is in the past. Please choose today or a future date.")
                 } else {
                     pending.startDate = date
                     pending.phase = PendingSmartSchedule.Phase.START_CONFIRM
@@ -693,9 +701,10 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             }
             PendingSmartSchedule.Phase.DURATION -> {
                 var start = requireNotNull(pending.startDate)
-                if (answer.equals("tomorrow", true)) {
+                if (Regex("\\b(tomorrow|next day)\\b").containsMatchIn(answer.lowercase())) {
                     pending.startDate = start.plusDays(1)
-                    return "Start date changed to ${pending.startDate}. Now choose the duration: 1 day, 7 days, 15 days, 30 days, an end date, or “until I stop it”."
+                    pending.phase = PendingSmartSchedule.Phase.START_CONFIRM
+                    return startDateConfirmationPrompt(requireNotNull(pending.startDate), "I changed the start date to tomorrow.")
                 }
                 if (answer.equals("choose end date", true) || answer.equals("end date", true)) {
                     _scheduleDatePickerRequested.value = true
