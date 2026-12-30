@@ -176,6 +176,16 @@ object SmartScheduleTextParser {
             val weeks = numericWeeks.groupValues[1].toIntOrNull()
             if (weeks != null && weeks in 1..520) return weeks * 7
         }
+        val numericMonths = Regex("(?i)\\b(\\d{1,2})\\s*months?\\b").find(source)
+        if (numericMonths != null) {
+            val months = numericMonths.groupValues[1].toIntOrNull()
+            if (months != null && months in 1..120) return months * 30
+        }
+        val wordMonths = mapOf("one" to 1, "two" to 2, "three" to 3, "four" to 4, "five" to 5,
+            "six" to 6, "seven" to 7, "eight" to 8, "nine" to 9, "ten" to 10, "eleven" to 11, "twelve" to 12)
+        val wordMonth = Regex("(?i)\\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\\s+months?\\b")
+            .find(source)
+        if (wordMonth != null) return (wordMonths[wordMonth.groupValues[1].lowercase(Locale.ROOT)] ?: 1) * 30
         val wordWeeks = mapOf("one" to 1, "two" to 2, "three" to 3, "four" to 4, "five" to 5,
             "six" to 6, "seven" to 7, "eight" to 8, "nine" to 9, "ten" to 10)
         val wordWeek = Regex("(?i)\\b(one|two|three|four|five|six|seven|eight|nine|ten)\\s+weeks?\\b")
