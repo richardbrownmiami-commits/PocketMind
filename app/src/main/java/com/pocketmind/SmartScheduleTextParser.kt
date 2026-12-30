@@ -35,7 +35,7 @@ object SmartScheduleTextParser {
         "(?i)\\b(monday|mon|tuesday|tue|tues|wednesday|wed|thursday|thu|thur|thurs|friday|fri|saturday|sat|sunday|sun)\\b"
     )
     private val specialHeading = Regex(
-        "(?i)^\\s*(?:special\\s+(?:notes?|instructions?)|important\\s+notes?|preparation|prepare\\s+ahead|follow[- ]?up|additional\\s+notes?)\\s*:?\\s*$"
+        "(?i)^\\s*(?:special\\s+(?:notes?|instructions?|planning)|important\\s+notes?|extra\\s+notes?|additional\\s+(?:notes?|planning)|preparation|prepare\\s+ahead|follow[- ]?up|instructions?|tips?|how\\s+to\\s+do)\\s*:?\\s*$"
     )
     private val genericHeading = Regex("(?i)^\\s*(?:schedule|plan|timetable)(?:\\s+for\\s+.*)?\\s*:?\\s*$")
 
@@ -52,10 +52,11 @@ object SmartScheduleTextParser {
 
     fun parse(source: String): ParsedSmartSchedule {
         val days = linkedSetOf<Int>()
-        weekdayRegex.findAll(source).forEach { match ->
+        val scheduleHeaderText = source.lines().takeWhile { !specialHeading.matches(it.trim()) }.joinToString("\\n")
+        weekdayRegex.findAll(scheduleHeaderText).forEach { match ->
             weekdayNumber(match.value)?.let(days::add)
         }
-        if (Regex("(?i)\\b(?:daily|every\\s+day|each\\s+day)\\b").containsMatchIn(source)) {
+        if (Regex("(?i)\\b(?:daily|every\\s+day|each\\s+day)\\b").containsMatchIn(scheduleHeaderText)) {
             days.addAll(1..7)
         }
 
