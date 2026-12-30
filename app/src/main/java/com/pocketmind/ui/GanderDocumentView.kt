@@ -17,8 +17,7 @@ import java.util.UUID
 import java.util.zip.ZipInputStream
 
 /**
- * Hosts Gander's MIT-licensed offline readers for legacy Office, OpenDocument,
- * EPUB and spreadsheets. The document is served only to this WebView from cache;
+ * Hosts Gander's MIT-licensed offline EPUB and XLSB readers. The document is served only to this WebView from cache;
  * all renderer assets are bundled in the APK and all network requests are denied.
  */
 internal class GanderDocumentView(context: Context) : FrameLayout(context) {
@@ -175,7 +174,7 @@ internal class GanderDocumentView(context: Context) : FrameLayout(context) {
         const val MAX_EXPANDED_BYTES = 128L * 1024 * 1024
         const val MAX_ENTRIES = 4096
         const val MAX_ENTRY_BYTES = 32L * 1024 * 1024
-        val ZIP_FORMATS = setOf("epub", "odt", "ott", "ods", "ots", "xlsb")
+        val ZIP_FORMATS = setOf("epub", "xlsb")
 
         fun validateZip(file: File) {
             val seen = HashSet<String>()
