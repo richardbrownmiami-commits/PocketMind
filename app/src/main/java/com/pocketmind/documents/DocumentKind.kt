@@ -8,8 +8,7 @@ import java.util.Locale
  * Gander: https://github.com/mokshablr/gander
  * Copyright (c) 2026 Arjun Maniyani; MIT licence.
  *
- * Routes only formats handled by the local readers. Legacy binary Office formats and RTF
- * remain unsupported until a compatible offline parser is bundled.
+ * Routes formats handled by the local offline readers. Legacy binary Office formats remain unsupported.
  */
 internal enum class DocumentKind {
     PDF,
@@ -49,6 +48,7 @@ internal enum class DocumentKind {
                 extension in spreadsheetExtensions || mime in spreadsheetMimeTypes -> SPREADSHEET
                 extension in presentationExtensions || mime in presentationMimeTypes -> PRESENTATION
                 extension == "epub" || mime == "application/epub+zip" -> EPUB
+                extension == "rtf" || mime == "application/rtf" || mime == "text/rtf" -> RTF
                 else -> UNSUPPORTED
             }
         }

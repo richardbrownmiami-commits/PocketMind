@@ -16,3 +16,8 @@ The document reader in this first PocketMind stage is implemented with Android's
 platform `PdfRenderer` and Storage Access Framework. Gander's bundled WebView
 renderers and their separate third-party licences have **not** been copied into
 PocketMind in this stage.
+
+
+## RTF reader
+
+PocketMind includes a small in-house bounded RTF text extractor in `RtfDocumentReader.kt`. It has no third-party runtime dependency and normalizes formatting to text; embedded images and exact page layout are not rendered.

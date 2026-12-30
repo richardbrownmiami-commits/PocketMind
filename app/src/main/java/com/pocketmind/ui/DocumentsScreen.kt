@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pocketmind.documents.DocumentKind
 import com.pocketmind.documents.OfficeDocumentReader
+import com.pocketmind.documents.RtfDocumentReader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
@@ -150,6 +151,7 @@ fun DocumentsScreen() {
             when (kind) {
                 DocumentKind.PDF -> PdfDocumentPreview(selectedUri!!, Modifier.weight(1f))
                 DocumentKind.TEXT -> TextDocumentPreview(selectedUri!!, Modifier.weight(1f))
+                DocumentKind.RTF -> RtfDocumentPreview(selectedUri!!, Modifier.weight(1f))
                 DocumentKind.WORD, DocumentKind.SPREADSHEET, DocumentKind.PRESENTATION, DocumentKind.EPUB ->
                     StructuredDocumentPreview(selectedUri!!, documentName, Modifier.weight(1f))
                 DocumentKind.UNSUPPORTED -> UnsupportedDocumentPreview("this file type")
@@ -158,6 +160,27 @@ fun DocumentsScreen() {
     }
 }
 
+
+
+@Composable
+private fun RtfDocumentPreview(uri: Uri, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val content by produceState<String?>(initialValue = null, uri) {
+        value = withContext(Dispatchers.IO) {
+            runCatching { RtfDocumentReader.read(context.contentResolver, uri) }
+                .getOrElse { error -> "Unable to preview this RTF document: " + (error.message ?: "invalid file") }
+        }
+    }
+    Card(modifier = modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+        when (val text = content) {
+            null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            else -> SelectionContainer {
+                Text(text, modifier = Modifier.fillMaxSize().padding(12.dp).verticalScroll(rememberScrollState()),
+                    fontFamily = FontFamily.SansSerif, fontSize = 15.sp, lineHeight = 22.sp)
+            }
+        }
+    }
+}
 
 @Composable
 private fun StructuredDocumentPreview(uri: Uri, name: String, modifier: Modifier = Modifier) {
