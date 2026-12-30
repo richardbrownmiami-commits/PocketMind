@@ -38,10 +38,10 @@ internal object OfficeHtmlRenderer {
         var rows = ArrayList<String>()
         fun flush() {
             if (rows.isEmpty()) return
-            out.append("<div class=\\"sheet\\"><table>")
+            out.append("<div class=\"sheet\"><table>")
             rows.forEach { row ->
                 out.append("<tr>")
-                row.split('\\t').forEach { cell -> out.append("<td>").append(escape(cell)).append("</td>") }
+                row.split('\t').forEach { cell -> out.append("<td>").append(escape(cell)).append("</td>") }
                 out.append("</tr>")
             }
             out.append("</table></div>")
@@ -51,7 +51,7 @@ internal object OfficeHtmlRenderer {
             if (line.startsWith("Sheet ")) {
                 flush()
                 out.append("<h2>").append(escape(line)).append("</h2>")
-            } else if (line.contains('\\t')) rows.add(line)
+            } else if (line.contains('\t')) rows.add(line)
             else if (line.isNotBlank()) {
                 if (rows.isEmpty()) out.append("<h2>").append(escape(line)).append("</h2>")
                 else rows.add(line)
@@ -67,10 +67,10 @@ internal object OfficeHtmlRenderer {
         content.lines().forEach { line ->
             if (line.startsWith("Slide ")) {
                 if (open) out.append("</section>")
-                out.append("<section class=\\"slide\\"><h1>").append(escape(line)).append("</h1>")
+                out.append("<section class=\"slide\"><h1>").append(escape(line)).append("</h1>")
                 open = true
             } else if (line.isNotBlank()) {
-                if (!open) { out.append("<section class=\\"slide\\">"); open = true }
+                if (!open) { out.append("<section class=\"slide\">"); open = true }
                 out.append("<p>").append(escape(line)).append("</p>")
             }
         }
