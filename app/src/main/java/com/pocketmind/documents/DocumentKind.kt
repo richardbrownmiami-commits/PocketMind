@@ -8,7 +8,7 @@ import java.util.Locale
  * Gander: https://github.com/mokshablr/gander
  * Copyright (c) 2026 Arjun Maniyani; MIT licence.
  *
- * Routes formats handled by the local offline readers. Legacy binary Office formats remain unsupported.
+ * Routes formats to the bundled offline readers; legacy Word, Excel and PowerPoint use Gander's readers.
  */
 internal enum class DocumentKind {
     PDF,

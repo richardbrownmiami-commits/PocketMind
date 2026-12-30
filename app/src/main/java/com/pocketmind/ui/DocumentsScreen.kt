@@ -288,7 +288,7 @@ private fun UnsupportedDocumentPreview(format: String) {
         ) {
             Text("Preview not available yet", style = MaterialTheme.typography.titleMedium)
             Text(
-                "PocketMind does not include an offline reader for .$format. Legacy DOC, XLS and PPT files are not supported; export them as DOCX, XLSX or PPTX to preview them.",
+                "PocketMind does not include a visual offline reader for .$format yet.",
                 modifier = Modifier.padding(top = 8.dp),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
