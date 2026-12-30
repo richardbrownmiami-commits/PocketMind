@@ -64,6 +64,7 @@ object SmartScheduleTextParser {
         var inSpecialNotes = false
         var currentDescription: StringBuilder? = null
         var currentInstructions = StringBuilder()
+        var pendingTime: LocalTime? = null
 
         fun flushActivity() {
             val description = currentDescription?.toString()?.trim().orEmpty()
@@ -133,9 +134,9 @@ object SmartScheduleTextParser {
         )
     }
 
-    private var pendingTime: LocalTime? = null
 
     private fun parseTime(match: MatchResult): LocalTime? = runCatching {
+        require(match.groupValues[2].isNotBlank() || match.groupValues[3].isNotBlank())
         val rawHour = match.groupValues[1].toInt()
         val minute = match.groupValues[2].ifBlank { "00" }.toInt()
         val suffix = match.groupValues[3].lowercase(Locale.ROOT).replace(".", "")
