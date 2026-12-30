@@ -5,13 +5,14 @@ import org.junit.Test
 import java.time.LocalTime
 
 class SmartScheduleTextParserTest {
-    @Test fun activationCommandMustBeTheOnlySupportedSuffix() {
-        val plan = "7:00 AM - Water\nset shedule below for"
+    @Test fun activationCommandMustBeTheOnlySupportedPrefix() {
+        val plan = "set shedule for below\n7:00 AM - Water"
         assertEquals("7:00 AM - Water", SmartScheduleTextParser.extractCommandPayload(plan))
-        assertNull(SmartScheduleTextParser.extractCommandPayload("7:00 AM - Water\nSET SCHEDULE BELOW FOR"))
-        assertEquals("7:00 AM - Water", SmartScheduleTextParser.extractCommandPayload("7:00 AM - Water\nSET SHEDULE BELOW FOR"))
-        assertNull(SmartScheduleTextParser.extractCommandPayload("Please set shedule below for this"))
-        assertNull(SmartScheduleTextParser.extractCommandPayload("set schedule"))
+        assertEquals("7:00 AM - Water", SmartScheduleTextParser.extractCommandPayload("SET SHEDULE FOR BELOW:\n7:00 AM - Water"))
+        assertNull(SmartScheduleTextParser.extractCommandPayload("set schedule for below\n7:00 AM - Water"))
+        assertNull(SmartScheduleTextParser.extractCommandPayload("7:00 AM - Water\nset shedule for below"))
+        assertNull(SmartScheduleTextParser.extractCommandPayload("Please set shedule for below this"))
+        assertNull(SmartScheduleTextParser.extractCommandPayload("set shedule for below"))
         assertNull(SmartScheduleTextParser.extractCommandPayload("7:00 AM - Water"))
     }
 
