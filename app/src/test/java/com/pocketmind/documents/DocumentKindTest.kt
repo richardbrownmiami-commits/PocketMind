@@ -32,11 +32,16 @@ class DocumentKindTest {
     }
 
     @Test
+    fun detectsRtfForOfflineTextPreview() {
+        assertEquals(DocumentKind.RTF, DocumentKind.detect("notes.rtf", null))
+        assertEquals(DocumentKind.RTF, DocumentKind.detect("notes.bin", "application/rtf"))
+    }
+
+    @Test
     fun leavesLegacyBinaryOfficeFormatsUnsupported() {
         assertEquals(DocumentKind.UNSUPPORTED, DocumentKind.detect("old.doc", null))
         assertEquals(DocumentKind.UNSUPPORTED, DocumentKind.detect("old.xls", null))
         assertEquals(DocumentKind.UNSUPPORTED, DocumentKind.detect("old.ppt", null))
-        assertEquals(DocumentKind.UNSUPPORTED, DocumentKind.detect("notes.rtf", null))
     }
 
     @Test
