@@ -104,7 +104,7 @@ object SmartScheduleTextParser {
                 val activityText = afterTime
                     .replace(weekdayRegex, "")
                     .trim().trim(',', ';')
-                if (activityText.isNotBlank()) currentDescription = StringBuilder(activityText)
+                currentDescription = StringBuilder(activityText)
                 inSpecialNotes = false
                 continue
             }
