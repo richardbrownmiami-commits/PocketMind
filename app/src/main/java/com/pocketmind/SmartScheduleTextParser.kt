@@ -241,7 +241,7 @@ object SmartScheduleLabelSuggester {
         val confident = winner != null && winner.value >= 3 &&
             (runnerUp == 0 || winner.value * 4 >= runnerUp * 5)
         return SmartScheduleLabelSuggestion(
-            label = if (confident) winner!!.key else "New Schedule",
+            label = if (confident) winner!!.key else "New Scheduler",
             scores = scores,
             isConfident = confident
         )
