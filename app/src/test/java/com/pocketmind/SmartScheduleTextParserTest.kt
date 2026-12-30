@@ -69,6 +69,22 @@ class SmartScheduleTextParserTest {
         assertEquals(listOf("Drink 2-3 litres of water."), parsed.specialNotes)
     }
 
+    @Test fun infersOneWeekForWeekdaysAndWeeklyPlans() {
+        val weekdayPlan = SmartScheduleTextParser.parse("Monday, Wednesday and Friday\n7:00 AM - Exercise")
+        assertEquals(7, weekdayPlan.inferredDurationDays)
+        val weeklyPlan = SmartScheduleTextParser.parse("Weekly plan\n7:00 AM - Exercise")
+        assertEquals(7, weeklyPlan.inferredDurationDays)
+    }
+
+    @Test fun infersExplicitDurationAndDateRange() {
+        assertEquals(21, SmartScheduleTextParser.parse("For 3 weeks\n7:00 AM - Exercise").inferredDurationDays)
+        assertEquals(7, SmartScheduleTextParser.parse("From 2026-12-01 to 2026-12-07\n7:00 AM - Exercise").inferredDurationDays)
+    }
+
+    @Test fun leavesDurationUnspecifiedWhenPlanOnlyContainsTimes() {
+        assertNull(SmartScheduleTextParser.parse("7:00 AM - Exercise\n8:00 AM - Breakfast").inferredDurationDays)
+    }
+
     @Test fun supportsTwelveHourAndTwentyFourHourFormats() {
         val parsed = SmartScheduleTextParser.parse(
             """
