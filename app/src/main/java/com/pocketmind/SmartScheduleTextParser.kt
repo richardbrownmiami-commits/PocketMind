@@ -35,7 +35,7 @@ object SmartScheduleTextParser {
         "(?i)\\b(monday|mon|tuesday|tue|tues|wednesday|wed|thursday|thu|thur|thurs|friday|fri|saturday|sat|sunday|sun)\\b"
     )
     private val specialHeading = Regex(
-        "(?i)^\\s*(?:special\\s+(?:notes?|instructions?|planning)|important\\s+notes?|extra\\s+notes?|additional\\s+(?:notes?|planning)|preparation|prepare\\s+ahead|follow[- ]?up|instructions?|tips?|how\\s+to\\s+do)\\s*:?\\s*$"
+        "(?i)^\\s*(?:special\\s+(?:notes?|instructions?|planning)|important\\s+notes?|general\\s+notes?|extra\\s+(?:notes?|planning)|additional\\s+(?:notes?|planning)|notes?|preparation|prepare\\s+ahead|follow[- ]?up|instructions?|tips?|how\\s+to\\s+do(?:\\s+it)?)\\s*:?\\s*$"
     )
     private val genericHeading = Regex("(?i)^\\s*(?:schedule|plan|timetable)(?:\\s+for\\s+.*)?\\s*:?\\s*$")
 
