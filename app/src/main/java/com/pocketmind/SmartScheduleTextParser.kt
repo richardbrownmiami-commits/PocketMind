@@ -21,12 +21,12 @@ data class ParsedSmartSchedule(
 
 /**
  * Offline, category-agnostic parser activated only by the exact user command
- * "set shedule below for" at the end of a message.
+ * "set shedule for below" at the beginning of a message.
  *
  * Weekday numbers follow java.time.DayOfWeek (Monday=1 ... Sunday=7).
  */
 object SmartScheduleTextParser {
-    const val ACTIVATION_COMMAND = "set shedule below for"
+    const val ACTIVATION_COMMAND = "set shedule for below"
 
     private val timeRegex = Regex(
         "(?i)(?<!\\d)(\\d{1,2})(?::([0-5]\\d))?\\s*(a\\.?m\\.?|p\\.?m\\.?)?(?!\\d)"
@@ -39,14 +39,15 @@ object SmartScheduleTextParser {
     )
     private val genericHeading = Regex("(?i)^\\s*(?:schedule|plan|timetable)(?:\\s+for\\s+.*)?\\s*:?\\s*$")
 
-    /** Returns the plan text only when the one supported command is the final phrase. */
+    /** Returns the pasted plan only when the one supported command starts the message. */
     fun extractCommandPayload(message: String): String? {
         val trimmed = message.trim()
-        if (trimmed.length < ACTIVATION_COMMAND.length) return null
-        val start = trimmed.length - ACTIVATION_COMMAND.length
-        if (!trimmed.regionMatches(start, ACTIVATION_COMMAND, 0, ACTIVATION_COMMAND.length, ignoreCase = true)) return null
-        if (start > 0 && trimmed[start - 1].isLetterOrDigit()) return null
-        return trimmed.substring(0, start).trim().trimEnd('-', ':', ';', ',')
+        if (trimmed.length <= ACTIVATION_COMMAND.length) return null
+        if (!trimmed.regionMatches(0, ACTIVATION_COMMAND, 0, ACTIVATION_COMMAND.length, ignoreCase = true)) return null
+        val next = trimmed[ACTIVATION_COMMAND.length]
+        if (!next.isWhitespace() && next !in charArrayOf(':', '-', '—', ';')) return null
+        return trimmed.substring(ACTIVATION_COMMAND.length).trim()
+            .trimStart('-', '—', ':', ';', ',')
             .takeIf { it.isNotBlank() }
     }
 
