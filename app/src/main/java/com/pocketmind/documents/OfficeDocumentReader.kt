@@ -110,7 +110,7 @@ internal object OfficeDocumentReader {
                 parser.next()
             }
             val base = opfPath.substringBeforeLast("/", "")
-            spine.mapNotNull { manifest[it] }.map { href ->
+            spine.mapNotNull { manifest[it] }.mapNotNull { href ->
                 val decoded = UriPath.decode(href.substringBefore("#"))
                 normalizeArchivePath(if (base.isEmpty()) decoded else "$base/$decoded")
             }
