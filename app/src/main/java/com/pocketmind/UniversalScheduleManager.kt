@@ -18,6 +18,15 @@ import java.time.LocalTime
 import java.time.ZoneId
 
 /** Persistent, category-agnostic grouped schedules. All scheduling is local and offline. */
+data class UniversalScheduleInfo(
+    val id: Long,
+    val name: String,
+    val startDate: LocalDate,
+    val endDate: LocalDate,
+    val activityCount: Int,
+    val enabled: Boolean
+)
+
 data class UniversalScheduleDraft(
     val name: String,
     val activities: List<SmartScheduleActivity>,
@@ -64,6 +73,24 @@ object UniversalScheduleManager {
         prefs.edit().putString(KEY_SCHEDULES, schedules.toString()).apply()
         scheduleNext(context, id)
         return id
+    }
+
+    fun list(context: Context): List<UniversalScheduleInfo> {
+        val all = readAll(context)
+        return (0 until all.length()).mapNotNull { index ->
+            val item = all.optJSONObject(index) ?: return@mapNotNull null
+            val activities = item.optJSONArray("activities") ?: JSONArray()
+            runCatching {
+                UniversalScheduleInfo(
+                    id = item.getLong("id"),
+                    name = item.optString("name"),
+                    startDate = LocalDate.ofEpochDay(item.getLong("startEpochDay")),
+                    endDate = LocalDate.ofEpochDay(item.getLong("endEpochDay")),
+                    activityCount = activities.length(),
+                    enabled = item.optBoolean("enabled", false)
+                )
+            }.getOrNull()
+        }.sortedBy { it.startDate }
     }
 
     fun restore(context: Context) {
