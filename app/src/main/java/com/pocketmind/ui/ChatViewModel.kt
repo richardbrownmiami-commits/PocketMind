@@ -580,7 +580,11 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
             PendingSmartSchedule.Phase.DURATION -> {
-                val start = requireNotNull(pending.startDate)
+                var start = requireNotNull(pending.startDate)
+                if (answer.equals("tomorrow", true)) {
+                    pending.startDate = start.plusDays(1)
+                    return "Start date changed to ${pending.startDate}. Now choose the duration: 1 day, 7 days, 15 days, 30 days, an end date, or “until I stop it”."
+                }
                 val end = when (answer.lowercase()) {
                     "1 day", "one day", "once" -> start
                     "7 days", "one week", "7" -> start.plusDays(6)
@@ -591,6 +595,17 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 if (end == null || end.isBefore(start) || end.isAfter(LocalDate.of(2099, 12, 31))) {
                     "Choose 1, 7, 15 or 30 days, a valid end date on/after $start, or “until I stop it”."
+                } else if (
+                    start == LocalDate.now() && end == start &&
+                    pending.parsed.daysOfWeek.isEmpty() &&
+                    pending.parsed.activities.all { !it.time.isAfter(java.time.LocalTime.now()) }
+                ) {
+                    "All activities in this one-day plan have already passed today. Reply “tomorrow” to start tomorrow, or choose a different start date."
+                } else if (
+                    start == end && pending.parsed.daysOfWeek.isNotEmpty() &&
+                    start.dayOfWeek.value !in pending.parsed.daysOfWeek
+                ) {
+                    "The selected start date is not one of the plan's specified weekdays. Choose a matching date or a longer duration."
                 } else {
                     pending.endDate = end
                     pending.phase = PendingSmartSchedule.Phase.CONFIRM
