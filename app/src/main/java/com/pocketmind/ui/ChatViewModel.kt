@@ -605,28 +605,28 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun startDateChoicePrompt(prefix: String = ""): String = buildString {
-        if (prefix.isNotBlank()) append(prefix).append("\\n\\n")
-        append("When should this schedule start? Choose one:\\n")
-        append("• Today — starts with the next activity time that has not passed today. Earlier times today are skipped.\\n")
-        append("• Tomorrow — starts with the first activity time tomorrow.\\n")
-        append("• Choose date — opens the calendar so you can select another date.\\n")
+        if (prefix.isNotBlank()) append(prefix).append("\n\n")
+        append("When should this schedule start? Choose one:\n")
+        append("• Today — starts with the next activity time that has not passed today. Earlier times today are skipped.\n")
+        append("• Tomorrow — starts with the first activity time tomorrow.\n")
+        append("• Choose date — opens the calendar so you can select another date.\n")
         append("You can also answer naturally, for example “start it today”, “please begin tomorrow”, or enter a date such as 2027-01-15.")
     }
 
     private fun startDateConfirmationPrompt(date: LocalDate, prefix: String = ""): String = buildString {
-        if (prefix.isNotBlank()) append(prefix).append("\\n\\n")
+        if (prefix.isNotBlank()) append(prefix).append("\n\n")
         val today = LocalDate.now()
         val choice = when (date) {
             today -> "Today"
             today.plusDays(1) -> "Tomorrow"
             else -> date.toString()
         }
-        append("You selected $choice ($date) as the start date. Is that correct?\\n")
+        append("You selected $choice ($date) as the start date. Is that correct?\n")
         if (date == today) {
             append("If you confirm Today, the schedule will activate now and queue only activities whose times are still ahead today. ")
-            append("For example, if the next activity is at 6:00 PM, its first alarm will be set for 6:00 PM; activities earlier than now will be skipped.\\n")
+            append("For example, if the next activity is at 6:00 PM, its first alarm will be set for 6:00 PM; activities earlier than now will be skipped.\n")
         } else {
-            append("The first activity will be queued for its planned time on that date.\\n")
+            append("The first activity will be queued for its planned time on that date.\n")
         }
         append("Reply YES to confirm this date, NO to choose again, or CANCEL to stop setup.")
     }
