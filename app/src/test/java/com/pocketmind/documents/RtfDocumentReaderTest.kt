@@ -21,7 +21,7 @@ class RtfDocumentReaderTest {
     }
 
     @Test fun decodesWindows1252HexEscapesAndSkipsIgnorableDestinations() {
-        val rtf = """{\\rtf1\\ansi Caf\\'e9 {\\*\\generator hidden metadata} visible}"""
+        val rtf = """{\rtf1\ansi Caf\'e9 {\*\generator hidden metadata} visible}"""
         val text = RtfDocumentReader.read(ByteArrayInputStream(rtf.toByteArray(Charsets.ISO_8859_1)))
         assertTrue(text.contains("Café"))
         assertTrue(text.contains("visible"))
