@@ -198,8 +198,33 @@ fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}, onOpenD
     val status by viewModel.status.collectAsState()
     val error by viewModel.error.collectAsState()
     val confirmation by viewModel.confirmation.collectAsState()
+    val scheduleDatePickerRequested by viewModel.scheduleDatePickerRequested.collectAsState()
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
+    LaunchedEffect(scheduleDatePickerRequested) {
+        if (scheduleDatePickerRequested) {
+            val today = java.util.Calendar.getInstance().apply {
+                set(java.util.Calendar.HOUR_OF_DAY, 0)
+                set(java.util.Calendar.MINUTE, 0)
+                set(java.util.Calendar.SECOND, 0)
+                set(java.util.Calendar.MILLISECOND, 0)
+            }
+            android.app.DatePickerDialog(
+                context,
+                { _, year, month, day ->
+                    viewModel.submitSmartScheduleStartDate(java.time.LocalDate.of(year, month + 1, day))
+                },
+                today.get(java.util.Calendar.YEAR),
+                today.get(java.util.Calendar.MONTH),
+                today.get(java.util.Calendar.DAY_OF_MONTH)
+            ).apply {
+                datePicker.minDate = today.timeInMillis
+                setOnCancelListener { viewModel.dismissSmartScheduleDatePicker() }
+                setOnDismissListener { viewModel.dismissSmartScheduleDatePicker() }
+                show()
+            }
+        }
+    }
     var editingMessageId by remember { mutableStateOf<Long?>(null) }
     var editingText by remember { mutableStateOf("") }
     var pinnedIds by remember { mutableStateOf(context.getSharedPreferences("chat_ui", android.content.Context.MODE_PRIVATE).getStringSet("pinned_ids", emptySet())?.toSet() ?: emptySet()) }
