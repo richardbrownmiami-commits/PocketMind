@@ -32,7 +32,7 @@ internal object OfficeDocumentReader {
                 require(entryCount <= MAX_ENTRIES) { "Document archive contains too many entries" }
                 val rawName = entry.name
                 require(rawName.isNotBlank() && !rawName.startsWith("/") &&
-                    !rawName.contains('\\\\') && !rawName.contains('\\u0000') &&
+                    !rawName.contains('\\') && !rawName.contains('\u0000') &&
                     !Regex("^[A-Za-z]:").containsMatchIn(rawName)
                 ) { "Document archive contains an unsafe entry path" }
                 val normalizedName = normalizeArchivePath(rawName.trimEnd('/'))
