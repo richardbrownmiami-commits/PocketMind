@@ -32,7 +32,7 @@ class ManagementViewModel(application: Application) : AndroidViewModel(applicati
         refreshSmartSchedules()
         viewModelScope.launch {
             combine(dao.observeReminders(), dao.observeAlarms(), dao.observeMemories()) { reminders, alarms, memories ->
-                ManagementUiState(reminders, alarms, memories, _state.value.status)
+                ManagementUiState(reminders, alarms, memories, _state.value.status, UniversalScheduleManager.list(getApplication()))
             }.collect { _state.value = it }
         }
     }
