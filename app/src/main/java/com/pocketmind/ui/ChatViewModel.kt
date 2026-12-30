@@ -24,6 +24,10 @@ import com.pocketmind.ProviderClient
 import com.pocketmind.ProviderConfig
 import com.pocketmind.ProviderKind
 import com.pocketmind.ReminderAlarmScheduler
+import com.pocketmind.SmartScheduleTextParser
+import com.pocketmind.ParsedSmartSchedule
+import com.pocketmind.UniversalScheduleDraft
+import com.pocketmind.UniversalScheduleManager
 import com.pocketmind.ToolRegistry
 import com.pocketmind.WebToolService
 import com.pocketmind.data.ChatMessageEntity
@@ -35,6 +39,7 @@ import com.pocketmind.data.ImportanceCountGroup
 import com.pocketmind.data.ActivitySummary
 import com.pocketmind.data.SummaryPeriod
 import java.util.Calendar
+import java.time.LocalDate
 import com.pocketmind.data.PocketMindDatabase
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -55,6 +60,15 @@ data class ImportantMessagesSnapshot(val kind: String, val totalMatches: Int, va
 private data class DeckItem(val kind: String, val id: Long, val title: String, val triggerAt: Long, val isTimer: Boolean = false)
 private data class DeckSnapshot(val schedules: List<DeckItem>, val attention: List<AttentionItemEntity>)
 private data class PendingDeckDelete(val matches: List<DeckItem>)
+private data class PendingSmartSchedule(
+    val parsed: ParsedSmartSchedule,
+    var name: String = "",
+    var startDate: LocalDate? = null,
+    var endDate: LocalDate? = null,
+    var phase: Phase = Phase.NAME
+) {
+    enum class Phase { NAME, START, DURATION, CONFIRM }
+}
 
 class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private val appContext: Application = application
@@ -78,6 +92,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private var localConversationContext: LocalIntent? = null
     private val alarmReminderConversation = AlarmReminderConversation()
     private var pendingDeckDelete: PendingDeckDelete? = null
+    private var pendingSmartSchedule: PendingSmartSchedule? = null
     private val _dbSessionActive = MutableStateFlow(false)
     val dbSessionActive: StateFlow<Boolean> = _dbSessionActive.asStateFlow()
     private val _pendingMessageReviewCount = MutableStateFlow(0)
@@ -215,6 +230,16 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 val notificationContext = localConversationContext
                     ?.takeIf { dbSessionEnabled && it.kind == LocalIntentKind.NOTIFICATIONS }
                 val toolRegistry = createToolRegistry(dbSessionEnabled)
+
+                val smartScheduleResponse = handleSmartScheduleMessage(text)
+                if (smartScheduleResponse != null) {
+                    saveChatMessage("user", text)
+                    saveChatMessage("assistant", smartScheduleResponse)
+                    _status.value = if (smartScheduleResponse.startsWith("Saved schedule:")) "Smart schedule saved locally" else "Setting up smart schedule locally"
+                    _error.value = false
+                    lastFailedMessage = null
+                    return@launch
+                }
 
                 // YMusic is controlled through its exported MediaSession service, not its UI.
                 val musicResponse = com.pocketmind.YMusicIntegration.handle(appContext, text)
@@ -515,6 +540,107 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             } finally {
                 _sending.value = false
                 activeSendJob = null
+            }
+        }
+    }
+
+
+    /** Offline command and setup flow for multi-activity schedules. */
+    private fun handleSmartScheduleMessage(message: String): String? {
+        val pending = pendingSmartSchedule
+        if (pending == null) {
+            val payload = SmartScheduleTextParser.extractCommandPayload(message) ?: return null
+            val parsed = SmartScheduleTextParser.parse(payload)
+            if (!parsed.isValid()) return "I found the schedule command, but couldn't detect valid time-and-activity entries. Include entries such as 7:00 AM - Breakfast and try again."
+            pendingSmartSchedule = PendingSmartSchedule(parsed)
+            return "I detected ${parsed.activities.size} activities. What would you like to name this schedule?"
+        }
+        val answer = message.trim()
+        if (answer.equals("cancel", true) || answer.equals("stop", true)) {
+            pendingSmartSchedule = null
+            return "Schedule setup cancelled. No alarms were created."
+        }
+        return when (pending.phase) {
+            PendingSmartSchedule.Phase.NAME -> {
+                if (answer.isBlank() || answer.length > 80) "Please enter a schedule name (1–80 characters)."
+                else {
+                    pending.name = answer
+                    pending.phase = PendingSmartSchedule.Phase.START
+                    "When should “${pending.name}” start? Reply “today” or enter a calendar date as YYYY-MM-DD."
+                }
+            }
+            PendingSmartSchedule.Phase.START -> {
+                val date = if (answer.equals("today", true) || answer.equals("current day", true)) LocalDate.now()
+                    else runCatching { LocalDate.parse(answer) }.getOrNull()
+                if (date == null || date.isBefore(LocalDate.now())) "Choose today or a future date in YYYY-MM-DD format."
+                else {
+                    pending.startDate = date
+                    pending.phase = PendingSmartSchedule.Phase.DURATION
+                    "How long should it run? Reply 1 day, 7 days, 15 days, 30 days, enter an end date (YYYY-MM-DD), or say “until I stop it”."
+                }
+            }
+            PendingSmartSchedule.Phase.DURATION -> {
+                val start = requireNotNull(pending.startDate)
+                val end = when (answer.lowercase()) {
+                    "1 day", "one day", "once" -> start
+                    "7 days", "one week", "7" -> start.plusDays(6)
+                    "15 days", "15" -> start.plusDays(14)
+                    "30 days", "30" -> start.plusDays(29)
+                    "until i stop it", "until stopped" -> LocalDate.of(2099, 12, 31)
+                    else -> runCatching { LocalDate.parse(answer) }.getOrNull()
+                }
+                if (end == null || end.isBefore(start) || end.isAfter(LocalDate.of(2099, 12, 31))) {
+                    "Choose 1, 7, 15 or 30 days, a valid end date on/after $start, or “until I stop it”."
+                } else {
+                    pending.endDate = end
+                    pending.phase = PendingSmartSchedule.Phase.CONFIRM
+                    buildString {
+                        append("SCHEDULE PREVIEW\nName: ").append(pending.name)
+                        append("\nStarts: ").append(start)
+                        append("\nEnds: ").append(if (end.year == 2099) "Until stopped" else end)
+                        append("\nDays: ").append(if (pending.parsed.hasExplicitDays) {
+                            pending.parsed.daysOfWeek.sorted().joinToString { day ->
+                                listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")[day - 1]
+                            }
+                        } else if (start == end) "One day only" else "Every day")
+                        append("\n\nACTIVITIES\n")
+                        pending.parsed.activities.forEach { activity ->
+                            append(activity.time).append(" — ").append(activity.description)
+                            if (activity.instructions.isNotBlank()) append("\n  Instructions: ").append(activity.instructions)
+                            append('\n')
+                        }
+                        if (pending.parsed.specialNotes.isNotEmpty()) {
+                            append("\nSPECIAL NOTES\n")
+                            pending.parsed.specialNotes.forEach { append("• ").append(it).append('\n') }
+                        }
+                        append("\nReply YES to create alarms, or NO to cancel.")
+                    }
+                }
+            }
+            PendingSmartSchedule.Phase.CONFIRM -> when {
+                answer.equals("yes", true) || answer.equals("confirm", true) || answer.equals("save", true) -> {
+                    val id = runCatching {
+                        UniversalScheduleManager.save(
+                            appContext,
+                            UniversalScheduleDraft(
+                                name = pending.name,
+                                activities = pending.parsed.activities,
+                                daysOfWeek = pending.parsed.daysOfWeek,
+                                startDate = requireNotNull(pending.startDate),
+                                endDate = requireNotNull(pending.endDate),
+                                specialNotes = pending.parsed.specialNotes
+                            )
+                        )
+                    }.getOrNull()
+                    pendingSmartSchedule = null
+                    if (id == null) "I couldn't save this schedule. Please check its dates and try again."
+                    else "Saved schedule: ${pending.name}. Alarms are stored locally on this device."
+                }
+                answer.equals("no", true) -> {
+                    pendingSmartSchedule = null
+                    "Schedule cancelled. No alarms were created."
+                }
+                else -> "Please reply YES to create this schedule, or NO to cancel."
             }
         }
     }
