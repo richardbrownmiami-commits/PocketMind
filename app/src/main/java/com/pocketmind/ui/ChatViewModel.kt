@@ -597,8 +597,11 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     _scheduleDatePickerRequested.value = true
                     return "Choose the start date in the calendar."
                 }
-                val date = if (answer.equals("today", true) || answer.equals("current day", true)) LocalDate.now()
-                    else runCatching { LocalDate.parse(answer) }.getOrNull()
+                val date = when {
+                    answer.equals("today", true) || answer.equals("current day", true) -> LocalDate.now()
+                    answer.equals("tomorrow", true) -> LocalDate.now().plusDays(1)
+                    else -> runCatching { LocalDate.parse(answer) }.getOrNull()
+                }
                 if (date == null || date.isBefore(LocalDate.now())) "Choose today or a future date in YYYY-MM-DD format."
                 else {
                     pending.startDate = date
