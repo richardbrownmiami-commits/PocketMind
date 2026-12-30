@@ -153,6 +153,29 @@ private fun StructuredEventMessage(payload: String) {
 }
 
 @Composable
+private fun ScheduleLabelMessage(payload: String) {
+    val data = remember(payload) { runCatching { JSONObject(payload) }.getOrNull() }
+    if (data == null) {
+        Text("This schedule name could not be displayed.")
+        return
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Text(data.optString("message"), style = MaterialTheme.typography.bodyMedium)
+        Text(
+            data.optString("label"),
+            style = MaterialTheme.typography.titleMedium.copy(
+                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                fontSize = 19.sp
+            ),
+            color = Color(0xFF48E5FF)
+        )
+        data.optString("suffix").takeIf { it.isNotBlank() }?.let {
+            Text(it, style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
+
+@Composable
 private fun WebResearchMessage(payload: String) {
     val data = remember(payload) { runCatching { JSONObject(payload) }.getOrNull() }
     if (data == null) { Text("This web research response could not be displayed."); return }
@@ -446,7 +469,9 @@ fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}, onOpenD
                                         Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                                         verticalArrangement = Arrangement.spacedBy(2.dp)
                                     ) {
-                                        if (!isUser && message.content.startsWith(com.pocketmind.OnlineSearchCommand.MESSAGE_PREFIX)) {
+                                        if (!isUser && message.content.startsWith("PM_SCHEDULE_LABEL_V1:")) {
+                                            ScheduleLabelMessage(message.content.removePrefix("PM_SCHEDULE_LABEL_V1:"))
+                                        } else if (!isUser && message.content.startsWith(com.pocketmind.OnlineSearchCommand.MESSAGE_PREFIX)) {
                                             WebResearchMessage(message.content.removePrefix(com.pocketmind.OnlineSearchCommand.MESSAGE_PREFIX))
                                         } else if (!isUser && message.content.startsWith("PM_SCHEDULE_V1:")) {
                                             ScheduledActionCard(message.content.removePrefix("PM_SCHEDULE_V1:"))
