@@ -68,7 +68,7 @@ private data class PendingSmartSchedule(
     var endDate: LocalDate? = null,
     var phase: Phase = Phase.NAME
 ) {
-    enum class Phase { NAME, START, START_CONFIRM, DURATION, CONFIRM }
+    enum class Phase { NAME, START, DURATION, CONFIRM }
 }
 
 class ChatViewModel(application: Application) : AndroidViewModel(application) {
@@ -606,33 +606,12 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun startDateChoicePrompt(prefix: String = ""): String = buildString {
         if (prefix.isNotBlank()) append(prefix).append("\n\n")
-        append("When should this schedule start? Choose one:\n")
-        append("• Today — starts with the next activity time that has not passed today. Earlier times today are skipped.\n")
-        append("• Tomorrow — starts with the first activity time tomorrow.\n")
-        append("• Choose date — opens the calendar so you can select another date.\n")
-        append("You can also answer naturally, for example “start it today”, “please begin tomorrow”, or enter a date such as 2027-01-15.")
+        append("From when do you want to start this plan?\n")
+        append("Today — starts at the next upcoming activity time in today's schedule.\n")
+        append("Tomorrow — starts at the first scheduled activity time tomorrow.\n")
+        append("Choose date — opens the calendar so you can select the start date yourself.")
     }
 
-    private fun startDateConfirmationPrompt(date: LocalDate, prefix: String = ""): String = buildString {
-        if (prefix.isNotBlank()) append(prefix).append("\n\n")
-        val today = LocalDate.now()
-        val choice = when (date) {
-            today -> "Today"
-            today.plusDays(1) -> "Tomorrow"
-            else -> date.toString()
-        }
-        append("You selected $choice ($date) as the start date. Is that correct?\n")
-        if (date == today) {
-            append("If you confirm Today and then approve the final schedule preview, the schedule becomes active immediately. It queues only activities whose times are still ahead today. ")
-            append("For example, if the next activity is at 6:00 PM, its first alarm will be set for 6:00 PM; activities earlier than now are skipped. ")
-            append("If all activity times have already passed, the next eligible activity is queued for the next allowed day within the duration.\n")
-        } else {
-            append("The first activity will be queued for its planned time on that date.\n")
-        }
-        append("Reply YES to confirm this date, NO to choose again, or CANCEL to stop setup.")
-    }
-
-    /** Offline command and setup flow for multi-activity schedules. */
     private fun handleSmartScheduleMessage(message: String): String? {
         val pending = pendingSmartSchedule
         if (pending == null) {
@@ -673,40 +652,21 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             PendingSmartSchedule.Phase.START -> {
                 if (isCalendarDateChoice(answer)) {
                     _scheduleDatePickerRequested.value = true
-                    return "Choose the start date in the calendar. After you select it, I will show the date and ask you to confirm."
+                    return "Choose your start date in the calendar."
                 }
                 val date = parseSmartScheduleStartDate(answer)
                 if (date == null) {
-                    startDateChoicePrompt("I couldn't understand that start-date answer.")
+                    startDateChoicePrompt("I couldn't understand that answer. Please choose Today, Tomorrow, or Choose date.")
                 } else if (date.isBefore(LocalDate.now())) {
-                    startDateChoicePrompt("That date is in the past. Please choose today or a future date.")
+                    startDateChoicePrompt("That date has already passed. Please choose Today, Tomorrow, or Choose date.")
                 } else {
                     pending.startDate = date
-                    pending.phase = PendingSmartSchedule.Phase.START_CONFIRM
-                    startDateConfirmationPrompt(date)
-                }
-            }
-            PendingSmartSchedule.Phase.START_CONFIRM -> {
-                when {
-                    isNaturalYes(answer) -> {
-                        pending.phase = PendingSmartSchedule.Phase.DURATION
-                        "Start date confirmed: ${requireNotNull(pending.startDate)}. How long should it run? Reply 1 day, 7 days, 15 days, 30 days, reply “choose end date” to open the calendar, or say “until I stop it”."
-                    }
-                    isNaturalNo(answer) -> {
-                        pending.startDate = null
-                        pending.phase = PendingSmartSchedule.Phase.START
-                        startDateChoicePrompt("No problem. Choose the start day again.")
-                    }
-                    else -> startDateConfirmationPrompt(requireNotNull(pending.startDate), "I couldn't understand that confirmation.")
+                    pending.phase = PendingSmartSchedule.Phase.DURATION
+                    "Start date set to $date. How long should this plan run? Reply 1 day, 7 days, 15 days, 30 days, choose end date, or until I stop it."
                 }
             }
             PendingSmartSchedule.Phase.DURATION -> {
                 var start = requireNotNull(pending.startDate)
-                if (Regex("\\b(tomorrow|next day)\\b").containsMatchIn(answer.lowercase())) {
-                    pending.startDate = start.plusDays(1)
-                    pending.phase = PendingSmartSchedule.Phase.START_CONFIRM
-                    return startDateConfirmationPrompt(requireNotNull(pending.startDate), "I changed the start date to tomorrow.")
-                }
                 if (answer.equals("choose end date", true) || answer.equals("end date", true)) {
                     _scheduleDatePickerRequested.value = true
                     return "Choose the final date for this schedule."
