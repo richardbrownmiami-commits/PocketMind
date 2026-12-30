@@ -47,6 +47,9 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.viewinterop.AndroidView
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -174,15 +177,29 @@ private fun StructuredDocumentPreview(uri: Uri, name: String, modifier: Modifier
             null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator()
             }
-            else -> SelectionContainer {
-                Text(
-                    text,
-                    modifier = Modifier.fillMaxSize().padding(12.dp).verticalScroll(rememberScrollState()),
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 13.sp,
-                    lineHeight = 19.sp
-                )
-            }
+            else -> AndroidView(
+                modifier = Modifier.fillMaxSize(),
+                factory = { viewContext ->
+                    WebView(viewContext).apply {
+                        settings.javaScriptEnabled = false
+                        settings.domStorageEnabled = false
+                        settings.allowFileAccess = false
+                        settings.allowContentAccess = false
+                        settings.loadsImagesAutomatically = false
+                        settings.blockNetworkLoads = true
+                        webViewClient = object : WebViewClient() {
+                            override fun shouldOverrideUrlLoading(
+                                view: WebView,
+                                request: android.webkit.WebResourceRequest
+                            ): Boolean = true
+                        }
+                    }
+                },
+                update = { webView ->
+                    webView.loadDataWithBaseURL(null, OfficeHtmlRenderer.render(text, extension),
+                        "text/html", "UTF-8", null)
+                }
+            )
         }
     }
 }
