@@ -58,7 +58,6 @@ internal object RtfDocumentReader {
             when (val ch = source[i]) {
                 '{' -> {
                     skipStack.add(skip)
-                    skip = skip
                     atGroupStart = true
                     i++
                 }
@@ -82,13 +81,14 @@ internal object RtfDocumentReader {
                                 val hex = source.substring(i + 1, i + 3)
                                 val value = hex.toIntOrNull(16)
                                 if (fallback > 0) fallback-- else if (value != null) {
-                                    emit(byteArrayOf(value.toByte()).toString(Charsets.UTF_8))
+                                    emit(byteArrayOf(value.toByte()).toString(Charsets.forName("windows-1252")))
                                 }
                                 i += 3
                             } else i = source.length
                             atGroupStart = false
                         }
                         next == '*' -> {
+                            skip = true
                             i++
                             while (i < source.length && source[i].isWhitespace()) i++
                             val start = i

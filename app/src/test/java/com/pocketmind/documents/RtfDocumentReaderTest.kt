@@ -20,6 +20,14 @@ class RtfDocumentReaderTest {
         assertEquals("Visible text", text)
     }
 
+    @Test fun decodesWindows1252HexEscapesAndSkipsIgnorableDestinations() {
+        val rtf = """{\\rtf1\\ansi Caf\\'e9 {\\*\\generator hidden metadata} visible}"""
+        val text = RtfDocumentReader.read(ByteArrayInputStream(rtf.toByteArray(Charsets.ISO_8859_1)))
+        assertTrue(text.contains("Café"))
+        assertTrue(text.contains("visible"))
+        org.junit.Assert.assertFalse(text.contains("hidden metadata"))
+    }
+
     @Test fun decodesUnicodeAndFallbackCharacters() {
         val rtf = """{\rtf1\ansi\uc1 Caf\u233? and \u8217?quote}"""
         val text = RtfDocumentReader.read(ByteArrayInputStream(rtf.toByteArray(Charsets.ISO_8859_1)))
