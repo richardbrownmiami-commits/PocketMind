@@ -152,7 +152,7 @@ object UniversalScheduleManager {
         var best: Pair<Long, Int>? = null
         var date = maxOf(start, now.toLocalDate())
         while (!date.isAfter(end)) {
-            val allowed = if (days.isEmpty()) date == start else date.dayOfWeek.value in days
+            val allowed = if (days.isEmpty()) true else date.dayOfWeek.value in days
             if (allowed) {
                 for (index in 0 until activities.length()) {
                     val activity = activities.optJSONObject(index) ?: continue
