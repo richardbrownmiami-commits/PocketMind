@@ -172,3 +172,78 @@ object SmartScheduleTextParser {
         else -> null
     }
 }
+
+/** Deterministic, offline schedule-heading suggestion based on repeated plan vocabulary. */
+data class SmartScheduleLabelSuggestion(
+    val label: String,
+    val scores: Map<String, Int>,
+    val isConfident: Boolean
+)
+
+object SmartScheduleLabelSuggester {
+    private data class Keyword(val term: String, val weight: Int = 1)
+
+    private val keywords = linkedMapOf(
+        "Diet Schedule" to listOf(
+            Keyword("breakfast", 2), Keyword("lunch", 2), Keyword("dinner", 2),
+            Keyword("snack", 2), Keyword("meal", 2), Keyword("calorie", 3),
+            Keyword("nutrition", 3), Keyword("diet", 3), Keyword("food", 2),
+            Keyword("eating", 2), Keyword("eat", 1), Keyword("roti", 3),
+            Keyword("chapati", 3), Keyword("phulka", 3), Keyword("rice", 3),
+            Keyword("dal", 3), Keyword("daal", 3), Keyword("lentil", 2),
+            Keyword("sabzi", 3), Keyword("vegetable", 2), Keyword("fruit", 2),
+            Keyword("paneer", 3), Keyword("curd", 3), Keyword("yogurt", 3),
+            Keyword("milk", 2), Keyword("oats", 2), Keyword("chilla", 3),
+            Keyword("paratha", 3), Keyword("protein", 2), Keyword("carbohydrate", 2),
+            Keyword("carbs", 2), Keyword("portion", 2)
+        ),
+        "Self Care Schedule" to listOf(
+            Keyword("medicine", 3), Keyword("medication", 3), Keyword("tablet", 3),
+            Keyword("pill", 3), Keyword("capsule", 3), Keyword("dosage", 3),
+            Keyword("dose", 2), Keyword("prescription", 3), Keyword("supplement", 2),
+            Keyword("vitamin", 2), Keyword("exercise", 3), Keyword("workout", 3),
+            Keyword("gym", 2), Keyword("yoga", 2), Keyword("fitness", 3),
+            Keyword("stretch", 2), Keyword("walking", 2), Keyword("walk", 1),
+            Keyword("running", 2), Keyword("jogging", 2), Keyword("health", 2),
+            Keyword("doctor", 2), Keyword("blood pressure", 3), Keyword("glucose", 3),
+            Keyword("insulin", 3), Keyword("therapy", 2), Keyword("sleep", 2),
+            Keyword("hygiene", 2), Keyword("self care", 3), Keyword("physiotherapy", 3)
+        ),
+        "Self Focus Schedule" to listOf(
+            Keyword("motivation", 3), Keyword("motivational", 2), Keyword("focus", 3),
+            Keyword("work", 2), Keyword("work task", 3), Keyword("productivity", 3),
+            Keyword("planning", 3), Keyword("plan", 1), Keyword("goal", 2),
+            Keyword("project", 2), Keyword("office", 2), Keyword("meeting", 2),
+            Keyword("deadline", 2), Keyword("task", 2), Keyword("priority", 2),
+            Keyword("concentration", 3), Keyword("deep work", 3), Keyword("study", 2),
+            Keyword("revision", 2), Keyword("learning", 2), Keyword("career", 2),
+            Keyword("habit", 1), Keyword("journal", 1), Keyword("organize", 2),
+            Keyword("organise", 2)
+        )
+    )
+
+    /** Counts weighted keyword occurrences across activities, instructions and notes. */
+    fun suggest(parsed: ParsedSmartSchedule): SmartScheduleLabelSuggestion {
+        val text = parsed.sourceText
+        val scores = keywords.mapValues { (_, terms) ->
+            terms.sumOf { keyword ->
+                val pattern = Regex(
+                    "(?i)(?<![\\p{L}\\p{N}])" +
+                        Regex.escape(keyword.term) +
+                        "(?:s|es)?(?![\\p{L}\\p{N}])"
+                )
+                pattern.findAll(text).count() * keyword.weight
+            }
+        }
+        val ranked = scores.entries.sortedByDescending { it.value }
+        val winner = ranked.firstOrNull()
+        val runnerUp = ranked.getOrNull(1)?.value ?: 0
+        val confident = winner != null && winner.value >= 3 &&
+            (runnerUp == 0 || winner.value * 4 >= runnerUp * 5)
+        return SmartScheduleLabelSuggestion(
+            label = if (confident) winner!!.key else "New Schedule",
+            scores = scores,
+            isConfident = confident
+        )
+    }
+}
