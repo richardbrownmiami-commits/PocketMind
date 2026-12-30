@@ -40,6 +40,7 @@ import com.pocketmind.data.ActivitySummary
 import com.pocketmind.data.SummaryPeriod
 import java.util.Calendar
 import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import com.pocketmind.data.PocketMindDatabase
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -67,7 +68,7 @@ private data class PendingSmartSchedule(
     var endDate: LocalDate? = null,
     var phase: Phase = Phase.NAME
 ) {
-    enum class Phase { NAME, START, DURATION, CONFIRM }
+    enum class Phase { NAME, START, START_CONFIRM, DURATION, CONFIRM }
 }
 
 class ChatViewModel(application: Application) : AndroidViewModel(application) {
@@ -554,6 +555,76 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             .put("suffix", suffix)
             .toString()
 
+    private fun isCalendarDateChoice(answer: String): Boolean {
+        val value = answer.trim().lowercase()
+        return value in setOf("choose date", "calendar", "pick a date", "select a date", "choose a day", "custom date") ||
+            Regex("\\b(open|show)\\s+(the\\s+)?calendar\\b").containsMatchIn(value)
+    }
+
+    /** Understands common conversational answers without requiring an exact one-word reply. */
+    private fun parseSmartScheduleStartDate(answer: String): LocalDate? {
+        val value = answer.trim()
+        val normalized = value.lowercase()
+        if (Regex("\\b(today|current day|start now|starting today)\\b").containsMatchIn(normalized)) {
+            return LocalDate.now()
+        }
+        if (Regex("\\b(tomorrow|next day|starting tomorrow)\\b").containsMatchIn(normalized)) {
+            return LocalDate.now().plusDays(1)
+        }
+        runCatching { LocalDate.parse(value) }.getOrNull()?.let { return it }
+        val formats = listOf(
+            "d/M/uuuu", "d-M-uuuu", "d.M.uuuu",
+            "d MMM uuuu", "d MMMM uuuu", "MMM d, uuuu", "MMMM d, uuuu"
+        )
+        return formats.firstNotNullOfOrNull { pattern ->
+            runCatching {
+                LocalDate.parse(value, DateTimeFormatter.ofPattern(pattern, java.util.Locale.ENGLISH))
+            }.getOrNull()
+        }
+    }
+
+    private fun isNaturalYes(answer: String): Boolean {
+        val value = answer.trim().lowercase().replace(Regex("[.!?,]+$"), "")
+        return value in setOf("yes", "y", "yeah", "yep", "sure", "correct", "that's right",
+            "that is right", "confirm", "go ahead", "proceed", "okay", "ok", "start", "start it") ||
+            Regex("^(yes|yeah|yep|sure|correct|confirm|go ahead|proceed|okay|ok)\\b").containsMatchIn(value)
+    }
+
+    private fun isNaturalNo(answer: String): Boolean {
+        val value = answer.trim().lowercase().replace(Regex("[.!?,]+$"), "")
+        return value in setOf("no", "n", "nope", "not right", "change it", "change date",
+            "choose again", "choose another date", "pick another day", "different day") ||
+            Regex("^(no|nope)\\b").containsMatchIn(value) ||
+            Regex("\\b(change|choose|pick)\\s+(another|a different|the)\\s+(date|day)\\b").containsMatchIn(value)
+    }
+
+    private fun startDateChoicePrompt(prefix: String = ""): String = buildString {
+        if (prefix.isNotBlank()) append(prefix).append("\\n\\n")
+        append("When should this schedule start? Choose one:\\n")
+        append("• Today — starts with the next activity time that has not passed today. Earlier times today are skipped.\\n")
+        append("• Tomorrow — starts with the first activity time tomorrow.\\n")
+        append("• Choose date — opens the calendar so you can select another date.\\n")
+        append("You can also answer naturally, for example “start it today”, “please begin tomorrow”, or enter a date such as 2027-01-15.")
+    }
+
+    private fun startDateConfirmationPrompt(date: LocalDate, prefix: String = ""): String = buildString {
+        if (prefix.isNotBlank()) append(prefix).append("\\n\\n")
+        val today = LocalDate.now()
+        val choice = when (date) {
+            today -> "Today"
+            today.plusDays(1) -> "Tomorrow"
+            else -> date.toString()
+        }
+        append("You selected $choice ($date) as the start date. Is that correct?\\n")
+        if (date == today) {
+            append("If you confirm Today, the schedule will activate now and queue only activities whose times are still ahead today. ")
+            append("For example, if the next activity is at 6:00 PM, its first alarm will be set for 6:00 PM; activities earlier than now will be skipped.\\n")
+        } else {
+            append("The first activity will be queued for its planned time on that date.\\n")
+        }
+        append("Reply YES to confirm this date, NO to choose again, or CANCEL to stop setup.")
+    }
+
     /** Offline command and setup flow for multi-activity schedules. */
     private fun handleSmartScheduleMessage(message: String): String? {
         val pending = pendingSmartSchedule
@@ -593,20 +664,31 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
             PendingSmartSchedule.Phase.START -> {
-                if (answer.equals("choose date", true) || answer.equals("calendar", true)) {
+                if (isCalendarDateChoice(answer)) {
                     _scheduleDatePickerRequested.value = true
-                    return "Choose the start date in the calendar."
+                    return "Choose the start date in the calendar. After you select it, I will show the date and ask you to confirm."
                 }
-                val date = when {
-                    answer.equals("today", true) || answer.equals("current day", true) -> LocalDate.now()
-                    answer.equals("tomorrow", true) -> LocalDate.now().plusDays(1)
-                    else -> runCatching { LocalDate.parse(answer) }.getOrNull()
-                }
-                if (date == null || date.isBefore(LocalDate.now())) "Choose today or a future date in YYYY-MM-DD format."
-                else {
+                val date = parseSmartScheduleStartDate(answer)
+                if (date == null || date.isBefore(LocalDate.now())) {
+                    startDateChoicePrompt("I couldn't understand that start-date answer.")
+                } else {
                     pending.startDate = date
-                    pending.phase = PendingSmartSchedule.Phase.DURATION
-                    "How long should it run? Reply 1 day, 7 days, 15 days, 30 days, reply “choose end date” to open the calendar, or say “until I stop it”."
+                    pending.phase = PendingSmartSchedule.Phase.START_CONFIRM
+                    startDateConfirmationPrompt(date)
+                }
+            }
+            PendingSmartSchedule.Phase.START_CONFIRM -> {
+                when {
+                    isNaturalYes(answer) -> {
+                        pending.phase = PendingSmartSchedule.Phase.DURATION
+                        "Start date confirmed: ${requireNotNull(pending.startDate)}. How long should it run? Reply 1 day, 7 days, 15 days, 30 days, reply “choose end date” to open the calendar, or say “until I stop it”."
+                    }
+                    isNaturalNo(answer) -> {
+                        pending.startDate = null
+                        pending.phase = PendingSmartSchedule.Phase.START
+                        startDateChoicePrompt("No problem. Choose the start day again.")
+                    }
+                    else -> startDateConfirmationPrompt(requireNotNull(pending.startDate), "I couldn't understand that confirmation.")
                 }
             }
             PendingSmartSchedule.Phase.DURATION -> {
