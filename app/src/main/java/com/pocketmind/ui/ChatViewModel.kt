@@ -93,6 +93,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private val alarmReminderConversation = AlarmReminderConversation()
     private var pendingDeckDelete: PendingDeckDelete? = null
     private var pendingSmartSchedule: PendingSmartSchedule? = null
+    private val _scheduleDatePickerRequested = MutableStateFlow(false)
+    val scheduleDatePickerRequested: StateFlow<Boolean> = _scheduleDatePickerRequested.asStateFlow()
     private val _dbSessionActive = MutableStateFlow(false)
     val dbSessionActive: StateFlow<Boolean> = _dbSessionActive.asStateFlow()
     private val _pendingMessageReviewCount = MutableStateFlow(0)
@@ -558,6 +560,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         val answer = message.trim()
         if (answer.equals("cancel", true) || answer.equals("stop", true)) {
             pendingSmartSchedule = null
+            _scheduleDatePickerRequested.value = false
             return "Schedule setup cancelled. No alarms were created."
         }
         return when (pending.phase) {
@@ -566,7 +569,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 else {
                     pending.name = answer
                     pending.phase = PendingSmartSchedule.Phase.START
-                    "When should “${pending.name}” start? Reply “today” or enter a calendar date as YYYY-MM-DD."
+                    _scheduleDatePickerRequested.value = true
+                    "When should “${pending.name}” start? Choose a date in the calendar, or reply “today”."
                 }
             }
             PendingSmartSchedule.Phase.START -> {
@@ -648,16 +652,27 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                         )
                     }.getOrNull()
                     pendingSmartSchedule = null
+                    _scheduleDatePickerRequested.value = false
                     if (id == null) "I couldn't save this schedule. Please check its dates and try again."
                     else "Saved schedule: ${pending.name}. Alarms are stored locally on this device."
                 }
                 answer.equals("no", true) -> {
                     pendingSmartSchedule = null
+                    _scheduleDatePickerRequested.value = false
                     "Schedule cancelled. No alarms were created."
                 }
                 else -> "Please reply YES to create this schedule, or NO to cancel."
             }
         }
+    }
+
+    fun submitSmartScheduleStartDate(date: LocalDate) {
+        _scheduleDatePickerRequested.value = false
+        send(date.toString())
+    }
+
+    fun dismissSmartScheduleDatePicker() {
+        _scheduleDatePickerRequested.value = false
     }
 
     fun stopGeneration() {
