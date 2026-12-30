@@ -49,7 +49,9 @@ object UniversalScheduleManager {
         require(draft.daysOfWeek.all { it in 1..7 })
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val schedules = readAll(context)
-        val id = (schedules.maxOfOrNull { it.optLong("id") } ?: 0L) + 1L
+        var highestId = 0L
+        for (index in 0 until schedules.length()) highestId = maxOf(highestId, schedules.optJSONObject(index)?.optLong("id") ?: 0L)
+        val id = highestId + 1L
         val activities = JSONArray().apply {
             draft.activities.forEachIndexed { index, activity ->
                 put(JSONObject()
@@ -59,8 +61,8 @@ object UniversalScheduleManager {
                     .put("instructions", activity.instructions))
             }
         }
-        val days = JSONArray().apply { draft.daysOfWeek.sorted().forEach(::put) }
-        val notes = JSONArray().apply { draft.specialNotes.forEach(::put) }
+        val days = JSONArray().apply { draft.daysOfWeek.sorted().forEach { put(it) } }
+        val notes = JSONArray().apply { draft.specialNotes.forEach { put(it) } }
         schedules.put(JSONObject()
             .put("id", id)
             .put("name", draft.name.trim())
