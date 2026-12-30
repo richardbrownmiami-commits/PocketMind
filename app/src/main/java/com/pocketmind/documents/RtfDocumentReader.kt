@@ -4,6 +4,7 @@ import android.content.ContentResolver
 import android.net.Uri
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
+import java.nio.charset.Charset
 
 /**
  * Bounded RTF text reader. It honours groups, common formatting controls, Unicode escapes,
@@ -36,7 +37,7 @@ internal object RtfDocumentReader {
             }
             out.toByteArray()
         }
-        val source = bytes.toString(Charsets.ISO_8859_1.name())
+        val source = bytes.toString(Charset.forName("ISO-8859-1"))
         require(source.trimStart().startsWith("{\\rtf")) { "Invalid RTF document" }
         return parse(source).take(MAX_OUTPUT_CHARS).ifBlank { "No readable text was found." }
     }
@@ -81,7 +82,7 @@ internal object RtfDocumentReader {
                                 val hex = source.substring(i + 1, i + 3)
                                 val value = hex.toIntOrNull(16)
                                 if (fallback > 0) fallback-- else if (value != null) {
-                                    emit(byteArrayOf(value.toByte()).toString(Charsets.forName("windows-1252")))
+                                    emit(byteArrayOf(value.toByte()).toString(Charset.forName("windows-1252")))
                                 }
                                 i += 3
                             } else i = source.length

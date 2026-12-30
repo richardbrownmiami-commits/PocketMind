@@ -17,6 +17,7 @@ internal enum class DocumentKind {
     SPREADSHEET,
     PRESENTATION,
     EPUB,
+    RTF,
     UNSUPPORTED;
 
     companion object {

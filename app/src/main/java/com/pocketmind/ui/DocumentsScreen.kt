@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pocketmind.documents.DocumentKind
 import com.pocketmind.documents.OfficeDocumentReader
+import com.pocketmind.documents.OfficeHtmlRenderer
 import com.pocketmind.documents.RtfDocumentReader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
