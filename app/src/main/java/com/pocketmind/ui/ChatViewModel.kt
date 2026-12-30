@@ -569,18 +569,21 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 else {
                     pending.name = answer
                     pending.phase = PendingSmartSchedule.Phase.START
-                    _scheduleDatePickerRequested.value = true
-                    "When should “${pending.name}” start? Choose a date in the calendar, or reply “today”."
+                    "When should “${pending.name}” start? Reply “today” for the current day, or “choose date” to open the calendar."
                 }
             }
             PendingSmartSchedule.Phase.START -> {
+                if (answer.equals("choose date", true) || answer.equals("calendar", true)) {
+                    _scheduleDatePickerRequested.value = true
+                    return "Choose the start date in the calendar."
+                }
                 val date = if (answer.equals("today", true) || answer.equals("current day", true)) LocalDate.now()
                     else runCatching { LocalDate.parse(answer) }.getOrNull()
                 if (date == null || date.isBefore(LocalDate.now())) "Choose today or a future date in YYYY-MM-DD format."
                 else {
                     pending.startDate = date
                     pending.phase = PendingSmartSchedule.Phase.DURATION
-                    "How long should it run? Reply 1 day, 7 days, 15 days, 30 days, enter an end date (YYYY-MM-DD), or say “until I stop it”."
+                    "How long should it run? Reply 1 day, 7 days, 15 days, 30 days, reply “choose end date” to open the calendar, or say “until I stop it”."
                 }
             }
             PendingSmartSchedule.Phase.DURATION -> {
@@ -588,6 +591,10 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 if (answer.equals("tomorrow", true)) {
                     pending.startDate = start.plusDays(1)
                     return "Start date changed to ${pending.startDate}. Now choose the duration: 1 day, 7 days, 15 days, 30 days, an end date, or “until I stop it”."
+                }
+                if (answer.equals("choose end date", true) || answer.equals("end date", true)) {
+                    _scheduleDatePickerRequested.value = true
+                    return "Choose the final date for this schedule."
                 }
                 val end = when (answer.lowercase()) {
                     "1 day", "one day", "once" -> start
