@@ -547,6 +547,13 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     }
 
 
+    private fun scheduleLabelMessage(message: String, label: String, suffix: String = ""): String =
+        "PM_SCHEDULE_LABEL_V1:" + JSONObject()
+            .put("message", message)
+            .put("label", label)
+            .put("suffix", suffix)
+            .toString()
+
     /** Offline command and setup flow for multi-activity schedules. */
     private fun handleSmartScheduleMessage(message: String): String? {
         val pending = pendingSmartSchedule
@@ -556,11 +563,12 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             if (!parsed.isValid()) return "I found the schedule command, but couldn't detect valid time-and-activity entries. Include entries such as 7:00 AM - Breakfast and try again."
             val suggestion = SmartScheduleLabelSuggester.suggest(parsed)
             pendingSmartSchedule = PendingSmartSchedule(parsed, name = suggestion.label)
-            return if (suggestion.isConfident) {
-                "I detected ${parsed.activities.size} activities. Suggested schedule name: ${suggestion.label}. Reply OK to use this name, or type your own schedule name."
-            } else {
-                "I detected ${parsed.activities.size} activities, but couldn't confidently identify one schedule type. Suggested name: New Schedule. Reply OK to use it, or type your own schedule name."
-            }
+            val suggestedName = if (suggestion.isConfident) suggestion.label else "New Scheduler"
+            return scheduleLabelMessage(
+                message = "I detected ${parsed.activities.size} activities. Suggested schedule name:",
+                label = suggestedName,
+                suffix = "Reply OK to use this name, or type your own schedule name."
+            )
         }
         val answer = message.trim()
         if (answer.equals("cancel", true) || answer.equals("stop", true)) {
@@ -570,14 +578,18 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         }
         return when (pending.phase) {
             PendingSmartSchedule.Phase.NAME -> {
-                if (answer.isBlank() || (answer.length > 80 && !answer.equals("not sure", true))) "Please enter a schedule name (1–80 characters), or reply OK to use the suggested name."
+                if (answer.isBlank() || answer.length > 80) "Please enter a schedule name (1–80 characters), or reply OK to use the suggested name."
                 else {
                     val acceptSuggestion = answer.equals("ok", true) || answer.equals("okay", true) ||
                         answer.equals("yes", true) || answer.equals("confirm", true) ||
-                        answer.equals("use it", true) || answer.equals("not sure", true)
+                        answer.equals("use it", true)
                     if (!acceptSuggestion) pending.name = answer
                     pending.phase = PendingSmartSchedule.Phase.START
-                    "When should “${pending.name}” start? Reply “today” for the current day, or “choose date” to open the calendar."
+                    scheduleLabelMessage(
+                        message = "Schedule name selected:",
+                        label = pending.name,
+                        suffix = "When should this schedule start? Reply “today” for the current day, or “choose date” to open the calendar."
+                    )
                 }
             }
             PendingSmartSchedule.Phase.START -> {
