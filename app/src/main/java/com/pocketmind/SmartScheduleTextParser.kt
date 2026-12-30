@@ -115,7 +115,7 @@ object SmartScheduleTextParser {
             if (inSpecialNotes) {
                 specialNotes += line.removePrefix("-").removePrefix("•").trim()
             } else if (currentDescription != null) {
-                if (currentInstructions.isNotEmpty()) currentInstructions.append('\\n')
+                if (currentInstructions.isNotEmpty()) currentInstructions.append('\n')
                 currentInstructions.append(line.removePrefix("-").removePrefix("•").trim())
             } else {
                 // Keep useful untimed plan context as a general note rather than
