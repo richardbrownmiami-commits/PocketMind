@@ -8,7 +8,8 @@ class SmartScheduleTextParserTest {
     @Test fun activationCommandMustBeTheOnlySupportedSuffix() {
         val plan = "7:00 AM - Water\nset shedule below for"
         assertEquals("7:00 AM - Water", SmartScheduleTextParser.extractCommandPayload(plan))
-        assertEquals("7:00 AM - Water", SmartScheduleTextParser.extractCommandPayload("7:00 AM - Water\nSET SCHEDULE BELOW FOR"))
+        assertNull(SmartScheduleTextParser.extractCommandPayload("7:00 AM - Water\nSET SCHEDULE BELOW FOR"))
+        assertEquals("7:00 AM - Water", SmartScheduleTextParser.extractCommandPayload("7:00 AM - Water\nSET SHEDULE BELOW FOR"))
         assertNull(SmartScheduleTextParser.extractCommandPayload("Please set shedule below for this"))
         assertNull(SmartScheduleTextParser.extractCommandPayload("set schedule"))
         assertNull(SmartScheduleTextParser.extractCommandPayload("7:00 AM - Water"))
