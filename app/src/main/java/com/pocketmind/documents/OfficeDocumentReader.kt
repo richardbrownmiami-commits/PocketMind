@@ -322,9 +322,42 @@ internal object OfficeDocumentReader {
             .replace(Regex("\\n{3,}"), "\n\n").trim()
     }
 
-    private fun newParser(bytes: ByteArray): XmlPullParser = Xml.newPullParser().apply {
-        setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, false)
-        setInput(ByteArrayInputStream(bytes), "UTF-8")
+    /**
+     * Android's pull parser can reach END_DOCUMENT for a truncated XML stream
+     * without reporting an unclosed element. Validate the complete document
+     * before any extractor consumes it, so malformed archive parts fail closed.
+     */
+    private fun newParser(bytes: ByteArray): XmlPullParser {
+        val validator = Xml.newPullParser().apply {
+            setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, false)
+            setFeature(XmlPullParser.FEATURE_PROCESS_DOCDECL, false)
+            setInput(ByteArrayInputStream(bytes), "UTF-8")
+        }
+        var depth = 0
+        var roots = 0
+        while (true) {
+            when (validator.next()) {
+                XmlPullParser.START_TAG -> {
+                    if (depth == 0) roots++
+                    depth++
+                }
+                XmlPullParser.END_TAG -> {
+                    depth--
+                    if (depth < 0) {
+                        throw org.xmlpull.v1.XmlPullParserException("Unexpected closing XML element")
+                    }
+                }
+                XmlPullParser.END_DOCUMENT -> break
+            }
+        }
+        if (depth != 0 || roots != 1) {
+            throw org.xmlpull.v1.XmlPullParserException("Incomplete or invalid XML document")
+        }
+        return Xml.newPullParser().apply {
+            setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, false)
+            setFeature(XmlPullParser.FEATURE_PROCESS_DOCDECL, false)
+            setInput(ByteArrayInputStream(bytes), "UTF-8")
+        }
     }
 
     private fun ZipInputStream.readLimited(limit: Int): ByteArray {
