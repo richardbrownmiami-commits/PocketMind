@@ -62,13 +62,13 @@ private data class DeckItem(val kind: String, val id: Long, val title: String, v
 private data class DeckSnapshot(val schedules: List<DeckItem>, val attention: List<AttentionItemEntity>)
 private data class PendingDeckDelete(val matches: List<DeckItem>)
 private data class PendingSmartSchedule(
-    val parsed: ParsedSmartSchedule,
+    var parsed: ParsedSmartSchedule,
     var name: String = "",
     var startDate: LocalDate? = null,
     var endDate: LocalDate? = null,
     var phase: Phase = Phase.NAME
 ) {
-    enum class Phase { NAME, START, DURATION, CONFIRM }
+    enum class Phase { NAME, START, DURATION, CONFIRM, CORRECT }
 }
 
 class ChatViewModel(application: Application) : AndroidViewModel(application) {
@@ -669,7 +669,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                         buildSmartSchedulePreview(pending, end)
                     } else {
                         pending.phase = PendingSmartSchedule.Phase.DURATION
-                        "Start date set to $date. How long should this plan run? Reply 1 day, 7 days, 15 days, 30 days, choose end date, or until I stop it."
+                        "Start date set to $date. How long should this plan run?\nSuggested answers: 1 week, 2 weeks, 1 month, or 3 months. You can also say 10 days, 6 weeks, a custom end date (YYYY-MM-DD), or until I stop it."
                     }
                 }
             }
@@ -679,14 +679,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     _scheduleDatePickerRequested.value = true
                     return "Choose the final date for this schedule."
                 }
-                val end = when (answer.lowercase()) {
-                    "1 day", "one day", "once" -> start
-                    "7 days", "one week", "7" -> start.plusDays(6)
-                    "15 days", "15" -> start.plusDays(14)
-                    "30 days", "30" -> start.plusDays(29)
-                    "until i stop it", "until stopped" -> LocalDate.of(2099, 12, 31)
-                    else -> runCatching { LocalDate.parse(answer) }.getOrNull()
-                }
+                val end = parseSmartScheduleEndDate(answer, start)
                 if (end == null || end.isBefore(start) || end.isAfter(LocalDate.of(2099, 12, 31))) {
                     "Choose 1, 7, 15 or 30 days, a valid end date on/after $start, or “until I stop it”."
                 } else if (
@@ -727,12 +720,101 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     else "Saved schedule: ${pending.name}. Alarms are stored locally on this device."
                 }
                 answer.equals("no", true) -> {
-                    pendingSmartSchedule = null
-                    _scheduleDatePickerRequested.value = false
-                    "Schedule cancelled. No alarms were created."
+                    pending.phase = PendingSmartSchedule.Phase.CORRECT
+                    "No problem. What would you like to correct?\nYou can paste a corrected plan, or say: change duration to 10 days; change start date to tomorrow; or change schedule name to My Plan. No alarms have been created."
                 }
-                else -> "Please reply YES to create this schedule, or NO to cancel."
+                else -> "Please reply YES to create this schedule, or NO to make corrections."
             }
+            PendingSmartSchedule.Phase.CORRECT -> {
+                val replacementPlan = SmartScheduleTextParser.extractCommandPayload(answer)
+                if (replacementPlan != null) {
+                    val corrected = SmartScheduleTextParser.parse(replacementPlan)
+                    if (!corrected.isValid()) {
+                        "I couldn't detect valid activities in that replacement. Paste the corrected plan with times and activities."
+                    } else {
+                        pending.parsed = corrected
+                        val inferred = corrected.inferredDurationDays
+                        if (inferred != null) {
+                            val end = requireNotNull(pending.startDate).plusDays((inferred - 1L).toLong())
+                            pending.endDate = end
+                            pending.phase = PendingSmartSchedule.Phase.CONFIRM
+                            buildSmartSchedulePreview(pending, end)
+                        } else {
+                            pending.phase = PendingSmartSchedule.Phase.DURATION
+                            "Updated the plan. How long should it run? Suggested answers: 1 week, 2 weeks, 1 month, or 3 months. You can also enter a custom duration such as 10 days."
+                        }
+                    }
+                } else {
+                    val normalized = answer.lowercase()
+                    when {
+                        normalized.startsWith("change duration to ") || normalized.startsWith("duration ") -> {
+                            val value = answer.substringAfter("to ", answer.substringAfter("duration ", "")).trim()
+                            val start = requireNotNull(pending.startDate)
+                            val end = parseSmartScheduleEndDate(value, start)
+                            if (end == null || end.isBefore(start) || end.isAfter(LocalDate.of(2099, 12, 31))) {
+                                "I couldn't understand that duration. Try 10 days, 2 weeks, 1 month, or a date like 2027-01-31."
+                            } else {
+                                pending.endDate = end
+                                pending.phase = PendingSmartSchedule.Phase.CONFIRM
+                                buildSmartSchedulePreview(pending, end)
+                            }
+                        }
+                        normalized.startsWith("change start date to ") -> {
+                            val value = answer.substringAfter("change start date to ").trim()
+                            val date = parseSmartScheduleStartDate(value)
+                            if (date == null || date.isBefore(LocalDate.now())) {
+                                "Please provide a valid start date that is today or later, such as tomorrow or 2027-01-05."
+                            } else {
+                                val oldStart = requireNotNull(pending.startDate)
+                                val oldEnd = requireNotNull(pending.endDate)
+                                val span = java.time.temporal.ChronoUnit.DAYS.between(oldStart, oldEnd)
+                                pending.startDate = date
+                                val end = date.plusDays(span.coerceAtLeast(0L))
+                                pending.endDate = end
+                                pending.phase = PendingSmartSchedule.Phase.CONFIRM
+                                buildSmartSchedulePreview(pending, end)
+                            }
+                        }
+                        normalized.startsWith("change schedule name to ") -> {
+                            val name = answer.substringAfter("change schedule name to ").trim()
+                            if (name.isBlank() || name.length > 80) "Please enter a schedule name between 1 and 80 characters."
+                            else {
+                                pending.name = name
+                                pending.phase = PendingSmartSchedule.Phase.CONFIRM
+                                buildSmartSchedulePreview(pending, requireNotNull(pending.endDate))
+                            }
+                        }
+                        else -> "I didn't recognize that correction. Paste the corrected plan, or use: change duration to 10 days; change start date to tomorrow; change schedule name to My Plan."
+                    }
+                }
+            }
+        }
+    }
+
+    private fun parseSmartScheduleEndDate(value: String, start: LocalDate): LocalDate? {
+        val text = value.trim().lowercase()
+        if (text in setOf("until i stop it", "until stopped", "until i stop")) return LocalDate.of(2099, 12, 31)
+        val explicitDate = runCatching { LocalDate.parse(value.trim()) }.getOrNull()
+        if (explicitDate != null) return explicitDate
+        val amount = Regex("^(?:for\\s+)?(\\d{1,4})\\s*(days?|d|weeks?|wks?|months?)$").matchEntire(text)
+        if (amount != null) {
+            val count = amount.groupValues[1].toLongOrNull() ?: return null
+            val unit = amount.groupValues[2]
+            val days = when {
+                unit.startsWith("w") -> count * 7L
+                unit.startsWith("month") -> count * 30L
+                else -> count
+            }
+            if (days !in 1L..3650L) return null
+            return start.plusDays(days - 1L)
+        }
+        return when (text) {
+            "once", "one day", "1 day" -> start
+            "one week", "a week", "weekly", "1 week", "7 days" -> start.plusDays(6)
+            "two weeks", "2 weeks" -> start.plusDays(13)
+            "one month", "a month", "1 month" -> start.plusDays(29)
+            "three months", "3 months" -> start.plusDays(89)
+            else -> null
         }
     }
 
