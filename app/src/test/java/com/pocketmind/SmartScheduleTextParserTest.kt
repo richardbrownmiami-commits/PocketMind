@@ -94,4 +94,35 @@ class SmartScheduleTextParserTest {
         assertTrue(parsed.activities.isEmpty())
         assertFalse(parsed.isValid())
     }
+    @Test fun handlesWeekdayHeadingAndActivityOnNextLine() {
+        val parsed = SmartScheduleTextParser.parse(
+            """
+            Every Monday, Wednesday and Friday
+            7:00 AM
+            Drink water
+            8:30 AM
+            Breakfast
+            Special Notes:
+            Prepare ingredients on Sunday.
+            """.trimIndent()
+        )
+        assertEquals(setOf(1, 3, 5), parsed.daysOfWeek)
+        assertEquals(2, parsed.activities.size)
+        assertEquals("Drink water", parsed.activities[0].description)
+        assertEquals("Breakfast", parsed.activities[1].description)
+        assertEquals(listOf("Prepare ingredients on Sunday."), parsed.specialNotes)
+    }
+
+    @Test fun specialNoteWeekdaysDoNotBecomeScheduleDays() {
+        val parsed = SmartScheduleTextParser.parse(
+            """
+            7:00 AM - Start the day
+            Special planning:
+            Prepare everything on Sunday.
+            """.trimIndent()
+        )
+        assertFalse(parsed.hasExplicitDays)
+        assertEquals(listOf("Prepare everything on Sunday."), parsed.specialNotes)
+    }
+
 }
