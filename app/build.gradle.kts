@@ -50,6 +50,7 @@ ksp { arg("room.schemaLocation", "$buildDir/room-schemas") }
 dependencies {
     ooxmlWebjar("org.webjars.npm:silurus__ooxml:0.80.2")
     implementation("androidx.webkit:webkit:1.9.0")
+    implementation("app.opendocument:odr-core-android:7.5.2")
     implementation(platform(libs.compose.bom))
     implementation(libs.activity.compose)
     implementation(libs.compose.ui)

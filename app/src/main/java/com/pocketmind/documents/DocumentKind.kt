@@ -8,7 +8,7 @@ import java.util.Locale
  * Gander: https://github.com/mokshablr/gander
  * Copyright (c) 2026 Arjun Maniyani; MIT licence.
  *
- * Routes formats to the bundled offline readers; legacy Word, Excel and PowerPoint use Gander's readers.
+ * Routes document formats to the bundled offline renderers.
  */
 internal enum class DocumentKind {
     PDF,
@@ -29,8 +29,8 @@ internal enum class DocumentKind {
             "rb", "php", "sql", "swift", "dart", "gradle"
         )
         private val wordExtensions = setOf("doc", "dot", "docx", "docm", "dotx", "odt", "ott", "fodt")
-        private val spreadsheetExtensions = setOf("xls", "xlt", "xlsx", "xlsm", "xlsb", "xltx", "ods", "ots")
-        private val presentationExtensions = setOf("ppt", "pps", "pot", "pptx", "pptm", "ppsx", "potx", "odp", "otp")
+        private val spreadsheetExtensions = setOf("xls", "xlt", "xlsx", "xlsm", "xlsb", "xltx", "ods", "ots", "fods")
+        private val presentationExtensions = setOf("ppt", "pps", "pot", "pptx", "pptm", "ppsx", "potx", "odp", "otp", "fodp")
 
         fun detect(displayName: String?, mimeType: String?): DocumentKind {
             val extension = displayName

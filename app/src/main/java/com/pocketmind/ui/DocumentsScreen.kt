@@ -152,18 +152,19 @@ fun DocumentsScreen() {
             when (kind) {
                 DocumentKind.PDF -> PdfDocumentPreview(selectedUri!!, Modifier.weight(1f))
                 DocumentKind.TEXT -> TextDocumentPreview(selectedUri!!, Modifier.weight(1f))
-                DocumentKind.RTF, DocumentKind.WORD, DocumentKind.SPREADSHEET,
-                DocumentKind.PRESENTATION, DocumentKind.EPUB -> {
+                DocumentKind.RTF -> RtfDocumentPreview(selectedUri!!, Modifier.weight(1f))
+                DocumentKind.EPUB -> GanderDocumentPreview(
+                    selectedUri!!, documentName, "epub", "epub.html", Modifier.weight(1f)
+                )
+                DocumentKind.WORD, DocumentKind.SPREADSHEET, DocumentKind.PRESENTATION -> {
                     val extension = documentName.substringAfterLast('.', "").lowercase()
                     when {
                         extension in setOf("docx", "docm", "dotx", "xlsx", "xlsm", "xltx", "pptx", "pptm", "ppsx", "potx") ->
                             OfficeCanvasPreview(selectedUri!!, extension, Modifier.weight(1f))
-                        extension in setOf("epub") ->
-                            GanderDocumentPreview(selectedUri!!, documentName, extension, "epub.html", Modifier.weight(1f))
-                        extension in setOf("xls", "xlt", "xlsb", "ods", "ots") ->
+                        extension == "xlsb" ->
                             GanderDocumentPreview(selectedUri!!, documentName, extension, "xlsx.html", Modifier.weight(1f))
-                        extension in setOf("doc", "dot", "odt", "ott", "fodt", "rtf", "ppt", "pps", "pot") ->
-                            GanderDocumentPreview(selectedUri!!, documentName, extension, "prose.html", Modifier.weight(1f))
+                        extension in setOf("doc", "dot", "xls", "xlt", "ppt", "pps", "pot", "odt", "ott", "fodt", "ods", "ots", "fods", "odp", "otp", "fodp") ->
+                            OpenDocumentCorePreview(selectedUri!!, documentName, extension, Modifier.weight(1f))
                         else -> StructuredDocumentPreview(selectedUri!!, documentName, Modifier.weight(1f))
                     }
                 }
@@ -186,6 +187,25 @@ private fun OfficeCanvasPreview(uri: Uri, extension: String, modifier: Modifier 
             modifier = Modifier.fillMaxSize(),
             factory = { context -> OfficeCanvasView(context).apply { load(uri, extension) } },
             update = { view -> view.load(uri, extension) }
+        )
+    }
+}
+
+@Composable
+private fun OpenDocumentCorePreview(
+    uri: Uri,
+    name: String,
+    extension: String,
+    modifier: Modifier = Modifier
+) {
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        AndroidView(
+            modifier = Modifier.fillMaxSize(),
+            factory = { context -> OpenDocumentCoreView(context).apply { load(uri, name, extension) } },
+            update = { view -> view.load(uri, name, extension) }
         )
     }
 }
