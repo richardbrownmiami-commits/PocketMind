@@ -99,10 +99,8 @@ internal class OpenDocumentCoreView(context: Context) : FrameLayout(context) {
                 val renderedPages = Odr.open(input.absolutePath).use { decoded ->
                     val config = HtmlConfig().apply {
                         embedImages = true
-                        embedFonts = true
                         embedShippedResources = true
                         allowExternalContent = false
-                        lazyLayout = true
                         spreadsheetLimitByContent = true
                     }
                     Html.translate(decoded, config).use { service ->
