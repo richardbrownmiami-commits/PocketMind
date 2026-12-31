@@ -10,6 +10,7 @@ import com.pocketmind.DataSync
 import com.pocketmind.attention.MakeNotesParser
 import com.pocketmind.CaptureSanitizer
 import com.pocketmind.EncryptedProviderKeyStore
+import com.pocketmind.LocalAgentIntentClassifier
 import com.pocketmind.LocalAnswerEngine
 import com.pocketmind.LocalConversationResponder
 import com.pocketmind.LocalIntent
@@ -80,6 +81,10 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private var pendingDeckDelete: PendingDeckDelete? = null
     private val _dbSessionActive = MutableStateFlow(false)
     val dbSessionActive: StateFlow<Boolean> = _dbSessionActive.asStateFlow()
+    private val _localAgentEnabled = MutableStateFlow(settings.getBoolean("local_agent_enabled", false))
+    val localAgentEnabled: StateFlow<Boolean> = _localAgentEnabled.asStateFlow()
+    private var localAgentClassifier: LocalAgentIntentClassifier? = null
+    private var localAgentLoadAttempted = false
     private val _pendingMessageReviewCount = MutableStateFlow(0)
     val pendingMessageReviewCount: StateFlow<Int> = _pendingMessageReviewCount.asStateFlow()
     private val _summary = MutableStateFlow<ActivitySummary?>(null)
@@ -151,6 +156,19 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
     }
+    fun setLocalAgentEnabled(enabled: Boolean) {
+        settings.edit().putBoolean("local_agent_enabled", enabled).apply()
+        _localAgentEnabled.value = enabled
+    }
+
+    private fun getLocalAgentClassifier(): LocalAgentIntentClassifier? {
+        if (!localAgentLoadAttempted) {
+            localAgentClassifier = LocalAgentIntentClassifier.load(appContext)
+            localAgentLoadAttempted = true
+        }
+        return localAgentClassifier
+    }
+
     fun setDbSessionActive(active: Boolean) {
         val wasActive = _dbSessionActive.value
         _dbSessionActive.value = active
@@ -416,13 +434,23 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     return@launch
                 }
 
-                val parsedQuery = LocalQuestionParser().parse(text, notificationContext)
+                val existingParsedQuery = LocalQuestionParser().parse(text, notificationContext)
+                // The experimental model is only a paraphrase recognizer. It is consulted
+                // after the existing parser misses, and only while both opt-in switches are on.
+                val localAgentKind = if (
+                    dbSessionEnabled && _localAgentEnabled.value && existingParsedQuery == null
+                ) {
+                    withContext(Dispatchers.Default) { getLocalAgentClassifier()?.classify(text) }
+                } else null
+                val parsedQuery = existingParsedQuery ?: localAgentKind?.let { inferredKind ->
+                    LocalQuestionParser().parse(text, notificationContext, inferredKind = inferredKind)
+                }
                 val learning = PocketMindLearning(dao)
                 // Phone-data questions and their follow-ups use the local DB only while enabled.
                 // Calculations remain local regardless of DB-session state.
                 val mayAnswerLocally = parsedQuery?.kind == LocalIntentKind.CALCULATION || dbSessionEnabled
                 val localResult = if (mayAnswerLocally) {
-                    LocalAnswerEngine(toolRegistry).answer(text, notificationContext)
+                    LocalAnswerEngine(toolRegistry).answer(text, notificationContext, localAgentKind)
                 } else {
                     com.pocketmind.LocalEngineResult(handled = false)
                 }
@@ -436,7 +464,11 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                         _importantButtonKind.value = parsedQuery?.kind
                     }
                     lastFailedMessage = null
-                    _status.value = "Answered on this device (Kotlin)"
+                    _status.value = if (localAgentKind != null && parsedQuery != null) {
+                        "Answered using Local Agent and on-device data"
+                    } else {
+                        "Answered on this device (Kotlin)"
+                    }
                     return@launch
                 }
                 if (dbSessionEnabled && parsedQuery == null) {
@@ -706,5 +738,5 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         if (_sending.value) return
         viewModelScope.launch { dao.clearChatMessages(); lastFailedMessage = null; localConversationContext = null; _error.value = false; _status.value = "Conversation cleared" }
     }
-    override fun onCleared() { confirmationResult?.cancel(); super.onCleared() }
+    override fun onCleared() { confirmationResult?.cancel(); localAgentClassifier?.close(); super.onCleared() }
 }
