@@ -159,10 +159,10 @@ object UniversalScheduleManager {
             }
             item.put("name", draft.name.trim())
                 .put("activities", activities)
-                .put("days", JSONArray().apply { draft.daysOfWeek.sorted().forEach(::put) })
+                .put("days", JSONArray().apply { draft.daysOfWeek.sorted().forEach { put(it) } })
                 .put("startEpochDay", draft.startDate.toEpochDay())
                 .put("endEpochDay", draft.endDate.toEpochDay())
-                .put("specialNotes", JSONArray().apply { draft.specialNotes.forEach(::put) })
+                .put("specialNotes", JSONArray().apply { draft.specialNotes.forEach { put(it) } })
             updated = true
             break
         }
@@ -262,13 +262,14 @@ object UniversalScheduleManager {
         val name = item.optString("name", "My Schedule")
         val description = activity.optString("description")
         val instructions = activity.optString("instructions")
+        val activityNotes = activity.optString("notes")
         val notes = item.optJSONArray("specialNotes") ?: JSONArray()
         val next = nextOccurrence(context, item, id, System.currentTimeMillis() + 1_000L)
         val nextText = next?.let {
             val delta = (it.first - System.currentTimeMillis()).coerceAtLeast(0L)
             "Next: ${activityDescription(item, it.second)} in ${formatDuration(delta)}"
         } ?: "No more activities are scheduled in this plan."
-        postNotification(context, id, name, description, instructions, notes, nextText)
+        postNotification(context, id, name, description, instructions, activityNotes, notes, nextText)
         scheduleNext(context, id, System.currentTimeMillis() + 1_000L)
     }
 
@@ -375,7 +376,7 @@ object UniversalScheduleManager {
 
     private fun postNotification(
         context: Context, id: Long, name: String, activity: String,
-        instructions: String, notes: JSONArray, nextText: String
+        instructions: String, activityNotes: String, notes: JSONArray, nextText: String
     ) {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -386,6 +387,7 @@ object UniversalScheduleManager {
         val detail = buildString {
             append("What to do: ").append(activity)
             if (instructions.isNotBlank()) append("\nInstructions: ").append(instructions)
+            if (activityNotes.isNotBlank()) append("\nActivity notes: ").append(activityNotes)
             if (notes.length() > 0) {
                 append("\nSpecial notes:")
                 for (i in 0 until notes.length()) append("\n• ").append(notes.optString(i))
