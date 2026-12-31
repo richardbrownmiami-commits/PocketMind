@@ -7,7 +7,7 @@
 {"text":"has anybody called today","label":"CALLS"}
 {"text":"list the calls from yesterday","label":"CALLS"}
 {"text":"how many calls did i receive","label":"CALLS"}
-{"text":"tell me who rang earlier","label":"CALLS"}
+{"text":"who rang me earlier","label":"CALLS"}
 {"text":"did john call me","label":"CALLS"}
 {"text":"show incoming calls","label":"CALLS"}
 {"text":"show outgoing calls","label":"CALLS"}
@@ -27,7 +27,7 @@
 {"text":"did i get a call from mom","label":"CALLS"}
 {"text":"show the latest phone call","label":"CALLS"}
 {"text":"who was the last person to call","label":"CALLS"}
-{"text":"anyone called since morning","label":"CALLS"}
+{"text":"any calls since morning","label":"CALLS"}
 {"text":"show my recent text messages","label":"SMS"}
 {"text":"who sent me a text","label":"SMS"}
 {"text":"did i get any sms today","label":"SMS"}
@@ -48,7 +48,7 @@
 {"text":"show messages mentioning delivery","label":"SMS"}
 {"text":"who has been texting me","label":"SMS"}
 {"text":"give me my sms history","label":"SMS"}
-{"text":"look for a message about an appointment","label":"SMS"}
+{"text":"find a message about an appointment","label":"SMS"}
 {"text":"did i receive a message from john yesterday","label":"SMS"}
 {"text":"show texts i got in the last 48 hours","label":"SMS"}
 {"text":"find messages containing electricity bill","label":"SMS"}
@@ -92,7 +92,7 @@
 {"text":"summarise my messages and calls","label":"INBOX_SUMMARY"}
 {"text":"what is in my inbox","label":"INBOX_SUMMARY"}
 {"text":"show my inbox summary","label":"INBOX_SUMMARY"}
-{"text":"how busy has my phone been","label":"INBOX_SUMMARY"}
+{"text":"give me an overview of my phone activity","label":"INBOX_SUMMARY"}
 {"text":"give me a summary of my phone activity","label":"INBOX_SUMMARY"}
 {"text":"how many calls and messages do i have","label":"INBOX_SUMMARY"}
 {"text":"show an overview of calls and texts","label":"INBOX_SUMMARY"}
@@ -100,12 +100,12 @@
 {"text":"summarize my inbox","label":"INBOX_SUMMARY"}
 {"text":"check my communication activity","label":"INBOX_SUMMARY"}
 {"text":"show me the combined inbox","label":"INBOX_SUMMARY"}
-{"text":"how much communication came in recently","label":"INBOX_SUMMARY"}
+{"text":"show me a summary of my recent communication","label":"INBOX_SUMMARY"}
 {"text":"give me my messages and calls overview","label":"INBOX_SUMMARY"}
 {"text":"what has come into my phone","label":"INBOX_SUMMARY"}
 {"text":"show a summary of my recent activity","label":"INBOX_SUMMARY"}
 {"text":"count my calls and messages","label":"INBOX_SUMMARY"}
-{"text":"tell me what's happening in my inbox","label":"INBOX_SUMMARY"}
+{"text":"show me what's happening in my inbox","label":"INBOX_SUMMARY"}
 {"text":"give me a combined messages and calls report","label":"INBOX_SUMMARY"}
 {"text":"how many communications did i receive","label":"INBOX_SUMMARY"}
 {"text":"show my phone communication summary","label":"INBOX_SUMMARY"}
@@ -157,7 +157,7 @@
 {"text":"who has been trying to contact me by phone","label":"CALLS"}
 {"text":"was i called by someone today","label":"CALLS"}
 {"text":"show the phone calls i missed","label":"CALLS"}
-{"text":"tell me who phoned me yesterday","label":"CALLS"}
+{"text":"who phoned me yesterday","label":"CALLS"}
 {"text":"what number rang my phone last","label":"CALLS"}
 {"text":"did i receive a phone call from alex","label":"CALLS"}
 {"text":"who did i speak with on the phone","label":"CALLS"}
@@ -178,11 +178,11 @@
 {"text":"did somebody send me a text today","label":"SMS"}
 {"text":"how many text messages came in yesterday","label":"SMS"}
 {"text":"find the message with my otp code","label":"SMS"}
-{"text":"look for an sms about the electricity bill","label":"SMS"}
+{"text":"find an sms about the electricity bill","label":"SMS"}
 {"text":"what was john's last text to me","label":"SMS"}
 {"text":"show unread sms from my bank","label":"SMS"}
 {"text":"did the courier send a text","label":"SMS"}
-{"text":"pull up the latest message from mom","label":"SMS"}
+{"text":"show me the latest message from mom","label":"SMS"}
 {"text":"list text messages received this morning","label":"SMS"}
 {"text":"check for a verification code in my texts","label":"SMS"}
 {"text":"who sent me the most recent sms","label":"SMS"}
@@ -197,7 +197,7 @@
 {"text":"show alerts that appeared on my screen","label":"NOTIFICATIONS"}
 {"text":"which apps sent me alerts today","label":"NOTIFICATIONS"}
 {"text":"did whatsapp send a phone alert","label":"NOTIFICATIONS"}
-{"text":"bring up my recent notification history","label":"NOTIFICATIONS"}
+{"text":"show me my recent notification history","label":"NOTIFICATIONS"}
 {"text":"show unread alerts on my phone","label":"NOTIFICATIONS"}
 {"text":"how many app alerts came in today","label":"NOTIFICATIONS"}
 {"text":"what did gmail alert me about","label":"NOTIFICATIONS"}
@@ -207,7 +207,7 @@
 {"text":"list the alerts i received yesterday","label":"NOTIFICATIONS"}
 {"text":"what appeared in my notification shade","label":"NOTIFICATIONS"}
 {"text":"show the latest app alert","label":"NOTIFICATIONS"}
-{"text":"tell me what my phone notified me about","label":"NOTIFICATIONS"}
+{"text":"what did my phone notify me about","label":"NOTIFICATIONS"}
 {"text":"how many notifications did whatsapp send","label":"NOTIFICATIONS"}
 {"text":"show alerts from the last hour","label":"NOTIFICATIONS"}
 {"text":"what did youtube send as a notification","label":"NOTIFICATIONS"}
@@ -220,7 +220,7 @@
 {"text":"give me an overview of recent phone conversations","label":"INBOX_SUMMARY"}
 {"text":"show a daily communication digest","label":"INBOX_SUMMARY"}
 {"text":"what is the total activity across calls and messages","label":"INBOX_SUMMARY"}
-{"text":"report my recent calls and text messages","label":"INBOX_SUMMARY"}
+{"text":"show me my recent calls and text messages","label":"INBOX_SUMMARY"}
 {"text":"give me an at a glance inbox report","label":"INBOX_SUMMARY"}
 {"text":"show an overview of communication on my phone","label":"INBOX_SUMMARY"}
 {"text":"how many calls plus messages did i get","label":"INBOX_SUMMARY"}
@@ -229,10 +229,10 @@
 {"text":"give me a report covering my inbox activity","label":"INBOX_SUMMARY"}
 {"text":"what is my communication summary for today","label":"INBOX_SUMMARY"}
 {"text":"show the total of my recent messages and calls","label":"INBOX_SUMMARY"}
-{"text":"how much communication did i have yesterday","label":"INBOX_SUMMARY"}
+{"text":"give me a summary of my communication yesterday","label":"INBOX_SUMMARY"}
 {"text":"give me an overview of phone contacts and messages","label":"INBOX_SUMMARY"}
 {"text":"show a digest of calls and sms","label":"INBOX_SUMMARY"}
-{"text":"report what came in through calls and messages","label":"INBOX_SUMMARY"}
+{"text":"show me what came in through calls and messages","label":"INBOX_SUMMARY"}
 {"text":"how can i call someone from my phone","label":"NONE"}
 {"text":"write a text message to alex","label":"NONE"}
 {"text":"explain how sms works","label":"NONE"}
@@ -260,7 +260,7 @@
 {"text":"were there any calls i missed","label":"CALLS"}
 {"text":"show me the people who called","label":"CALLS"}
 {"text":"can you check who called me today","label":"CALLS"}
-{"text":"anyone ring me while i was out","label":"CALLS"}
+{"text":"did anyone ring me while i was out","label":"CALLS"}
 {"text":"who did i get a call from last","label":"CALLS"}
 {"text":"was my phone called this afternoon","label":"CALLS"}
 {"text":"how many people phoned me today","label":"CALLS"}
@@ -279,10 +279,10 @@
 {"text":"is there a message from alex","label":"SMS"}
 {"text":"show me unread messages from today","label":"SMS"}
 {"text":"what did the courier text me","label":"SMS"}
-{"text":"look through my texts for an otp","label":"SMS"}
+{"text":"search my texts for an otp","label":"SMS"}
 {"text":"which messages came in yesterday","label":"SMS"}
 {"text":"did mom send me a message","label":"SMS"}
-{"text":"bring up my latest text message","label":"SMS"}
+{"text":"show me my latest text message","label":"SMS"}
 {"text":"what alerts have shown up recently","label":"NOTIFICATIONS"}
 {"text":"which apps have notified me today","label":"NOTIFICATIONS"}
 {"text":"did i get any phone alerts this afternoon","label":"NOTIFICATIONS"}
@@ -296,10 +296,10 @@
 {"text":"did instagram send me anything today","label":"NOTIFICATIONS"}
 {"text":"which notifications arrived this morning","label":"NOTIFICATIONS"}
 {"text":"what alerts did i miss yesterday","label":"NOTIFICATIONS"}
-{"text":"pull up the latest phone notification","label":"NOTIFICATIONS"}
+{"text":"show me the latest phone notification","label":"NOTIFICATIONS"}
 {"text":"has youtube sent me a notification","label":"NOTIFICATIONS"}
 {"text":"show me an overview of my communication inbox","label":"INBOX_SUMMARY"}
-{"text":"can i see an overview of my calls and messages","label":"INBOX_SUMMARY"}
+{"text":"can you show an overview of my calls and messages","label":"INBOX_SUMMARY"}
 {"text":"give me a summary of my inbox activity today","label":"INBOX_SUMMARY"}
 {"text":"show me an overview of my phone activity","label":"INBOX_SUMMARY"}
 {"text":"give me the total for calls texts and alerts","label":"INBOX_SUMMARY"}
@@ -311,7 +311,7 @@
 {"text":"give me a quick digest of my inbox","label":"INBOX_SUMMARY"}
 {"text":"what has been happening across my phone today","label":"INBOX_SUMMARY"}
 {"text":"show me the combined activity from calls and texts","label":"INBOX_SUMMARY"}
-{"text":"how does my recent communication add up","label":"INBOX_SUMMARY"}
+{"text":"show me how my recent communication adds up","label":"INBOX_SUMMARY"}
 {"text":"show me the overall inbox situation","label":"INBOX_SUMMARY"}
 {"text":"what exactly counts as a missed call","label":"NONE"}
 {"text":"why do i keep getting notifications","label":"NONE"}
