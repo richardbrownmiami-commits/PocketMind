@@ -25,6 +25,8 @@ class LocalAgentIntentClassifier private constructor(
         if (text.isBlank() || text.length > 4000) return null
         return runCatching {
             val features = Array(1) { vectorize(text, vocabulary) }
+            // Abstain when the utterance has too little overlap with the reviewed training vocabulary.
+            if (features[0].count { it > 0f } < 2) return null
             val scores = Array(1) { FloatArray(labels.size) }
             interpreter.run(features, scores)
             val bestIndex = scores[0].indices.maxByOrNull { scores[0][it] } ?: return null
