@@ -42,9 +42,11 @@ class LocalAgentIntentRoutingTest {
     fun vectorizerUsesTrainingVocabularyAndBinaryFeatures() {
         val vector = LocalAgentIntentClassifier.vectorize(
             "Calls, CALLS and messages!",
-            mapOf("calls" to 0, "messages" to 1)
+            mapOf("calls" to 0, "messages" to 1, "calls__and" to 2, "and__messages" to 3)
         )
         assertEquals(1f, vector[0])
         assertEquals(1f, vector[1])
+        assertEquals(1f, vector[2])
+        assertEquals(1f, vector[3])
     }
 }
