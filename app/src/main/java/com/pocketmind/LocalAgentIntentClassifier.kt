@@ -42,6 +42,7 @@ class LocalAgentIntentClassifier private constructor(
         }.getOrNull()
     }
 
+    @Synchronized
     override fun close() {
         interpreter.close()
     }
