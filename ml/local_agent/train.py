@@ -61,14 +61,14 @@ def main():
 
     model = tf.keras.Sequential([
         tf.keras.layers.Input(shape=(len(vocabulary),), dtype=tf.float32, name="token_features"),
-        tf.keras.layers.Dense(48, activation="relu"),
-        tf.keras.layers.Dropout(0.15),
+        tf.keras.layers.Dense(32, activation="relu", kernel_regularizer=tf.keras.regularizers.l2(0.001)),
+        tf.keras.layers.Dropout(0.30),
         tf.keras.layers.Dense(len(labels), activation="softmax", name="intent_scores")
     ])
     model.compile(optimizer=tf.keras.optimizers.Adam(learning_rate=0.003),
                   loss="categorical_crossentropy", metrics=["accuracy"])
     model.fit(x_train, y_train, validation_split=0.15, epochs=100, batch_size=16,
-              callbacks=[tf.keras.callbacks.EarlyStopping(monitor="val_loss", patience=12,
+              callbacks=[tf.keras.callbacks.EarlyStopping(monitor="val_loss", patience=8,
                                                            restore_best_weights=True)],
               verbose=2)
     probabilities = model.predict(x_test, verbose=0)
@@ -78,7 +78,15 @@ def main():
     print(classification_report(test_labels, predicted, labels=list(range(len(labels))),
                                 target_names=labels, zero_division=0))
 
-    converter = tf.lite.TFLiteConverter.from_keras_model(model)
+    # Convert a concrete serving function instead of the Keras model wrapper.
+    @tf.function(input_signature=[
+        tf.TensorSpec(shape=[1, len(vocabulary)], dtype=tf.float32, name="token_features")
+    ])
+    def serve(token_features):
+        return model(token_features, training=False)
+
+    concrete = serve.get_concrete_function()
+    converter = tf.lite.TFLiteConverter.from_concrete_functions([concrete], model)
     converter.optimizations = [tf.lite.Optimize.DEFAULT]
     model_bytes = converter.convert()
     OUTPUT.mkdir(parents=True, exist_ok=True)
