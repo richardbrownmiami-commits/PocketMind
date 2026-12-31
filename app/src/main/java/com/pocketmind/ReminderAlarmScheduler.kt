@@ -229,6 +229,9 @@ class ReminderBootReceiver : BroadcastReceiver() {
         val pending = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
+                // Universal schedules live in SharedPreferences, not Room. Restore them
+                // independently so a Room reconciliation failure cannot block their alarms.
+                runCatching { UniversalScheduleManager.restore(context.applicationContext) }
                 val dao = ReminderAlarmRuntime.databaseProvider(context.applicationContext).dao()
                 // Reconcile overdue items on boot/time changes as well as app resume.
                 ScheduledAttentionReconciler.reconcile(dao)
