@@ -19,11 +19,16 @@ ROOT = Path(__file__).resolve().parent
 DATA = ROOT / "training_data.jsonl"
 OUTPUT = Path(os.environ.get("POCKETMIND_MODEL_OUTPUT", ROOT.parent.parent / "app/src/main/assets/local_agent"))
 SEED = 41
-MAX_VOCAB = 1200
+MAX_VOCAB = 2500
 TOKEN_RE = re.compile(r"[a-z0-9']+")
 
 def tokenize(text):
     return TOKEN_RE.findall(text.lower())
+
+def feature_tokens(text):
+    tokens = tokenize(text)
+    bigrams = [left + "__" + right for left, right in zip(tokens, tokens[1:])]
+    return tokens + bigrams
 
 def main():
     tf.keras.utils.set_random_seed(SEED)
@@ -42,14 +47,14 @@ def main():
         texts, [labels.index(row["label"]) for row in records],
         test_size=0.20, random_state=SEED, stratify=[row["label"] for row in records]
     )
-    counts = Counter(token for text in train_texts for token in tokenize(text))
+    counts = Counter(token for text in train_texts for token in feature_tokens(text))
     vocabulary = [token for token, _ in counts.most_common(MAX_VOCAB)]
     token_index = {token: index for index, token in enumerate(vocabulary)}
 
     def encode(items):
         matrix = np.zeros((len(items), len(vocabulary)), dtype=np.float32)
         for row_index, text in enumerate(items):
-            for token in set(tokenize(text)):
+            for token in set(feature_tokens(text)):
                 index = token_index.get(token)
                 if index is not None:
                     matrix[row_index, index] = 1.0
