@@ -1,7 +1,7 @@
 {
   "format": 1,
   "input": "binary_unigram_bigram_bag",
-  "vocabulary_size": 1098,
+  "vocabulary_size": 1079,
   "labels": [
     "CALLS",
     "INBOX_SUMMARY",
@@ -12,6 +12,6 @@
   "confidence_threshold": 0.78,
   "holdout_accuracy": 0.9394,
   "keras_holdout_accuracy": 0.9394,
-  "training_examples": 330,
+  "training_examples": 329,
   "tensorflow_version": "2.15.1"
 }
