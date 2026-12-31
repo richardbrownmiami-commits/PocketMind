@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
  fun load(d:AutomationDraft){edit=d;category=d.category;name=d.title;sources=d.sources.toSet();calls=d.callTypes.toSet();senderName=d.senderNameFilter;contact=d.contactFilter;number=d.senderFilter;app=d.appFilter;keywords=d.keywords.joinToString(", ");excluded=d.excludedWords.joinToString(", ");matchAll=d.matchAll;taskTitle=d.taskTitle;details=d.taskDescription;priority=d.priority;due=d.dueDate;lead=d.reminderMinutesBefore.toString();alert=d.alertTiming;schedule=d.scheduleMode;time=d.scheduleTime;days=d.daysOfWeek.toSet();focus=d.focusDurationMinutes.toString();auto=d.autoCreate;duplicates=d.ignoreDuplicates;pause=d.pauseAfterMatch;maxRuns=d.maxExecutions.toString();test=""}
  Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp).testTag("automation_center"),verticalArrangement=Arrangement.spacedBy(12.dp)){
   Text("Agents",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold)
+  if(page=="home") PlannerSchedulerPanel(viewModel)
   when(page){
    "home"->{
     Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
