@@ -1,0 +1,51 @@
+name: Train PocketMind Local Agent model
+
+on:
+  push:
+    branches: [experiment/local-agent-tflite]
+    paths:
+      - 'ml/local_agent/**'
+      - '.github/workflows/train-local-agent.yml'
+      - '!app/src/main/assets/local_agent/**'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: local-agent-model-training
+  cancel-in-progress: false
+
+jobs:
+  train:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+      - name: Install training dependencies
+        run: python -m pip install --upgrade pip numpy==1.26.4 scikit-learn==1.5.2 tensorflow-cpu==2.16.2
+      - name: Train and export TensorFlow Lite model
+        run: python ml/local_agent/train.py
+      - name: Commit generated on-device model assets to experiment branch
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BRANCH_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add app/src/main/assets/local_agent/model.tflite \
+                  app/src/main/assets/local_agent/vocabulary.json \
+                  app/src/main/assets/local_agent/labels.json \
+                  app/src/main/assets/local_agent/model_info.json
+          if git diff --cached --quiet; then
+            echo "Model assets are unchanged."
+            exit 0
+          fi
+          git commit -m "Add trained PocketMind Local Agent model"
+          git push origin "HEAD:${BRANCH_NAME}"
