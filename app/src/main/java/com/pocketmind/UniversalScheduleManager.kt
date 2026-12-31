@@ -41,6 +41,7 @@ object UniversalScheduleManager {
     private const val PREFS = "pocketmind_universal_schedules"
     private const val KEY_SCHEDULES = "items"
     private const val CHANNEL = "pocketmind_universal_schedule_alerts"
+    private const val SAME_TIME_SPACING_MILLIS = 30_000L
 
     fun save(context: Context, draft: UniversalScheduleDraft): Long {
         require(draft.name.isNotBlank())
@@ -130,7 +131,7 @@ object UniversalScheduleManager {
     internal fun scheduleNext(context: Context, id: Long, nowMillis: Long = System.currentTimeMillis()) {
         val item = find(context, id) ?: return
         if (!item.optBoolean("enabled", false)) return
-        val next = nextOccurrence(item, nowMillis) ?: run {
+        val next = nextOccurrence(context, item, id, nowMillis) ?: run {
             setEnabled(context, id, false)
             return
         }
@@ -160,7 +161,7 @@ object UniversalScheduleManager {
         val description = activity.optString("description")
         val instructions = activity.optString("instructions")
         val notes = item.optJSONArray("specialNotes") ?: JSONArray()
-        val next = nextOccurrence(item, System.currentTimeMillis() + 1_000L)
+        val next = nextOccurrence(context, item, id, System.currentTimeMillis() + 1_000L)
         val nextText = next?.let {
             val delta = (it.first - System.currentTimeMillis()).coerceAtLeast(0L)
             "Next: ${activityDescription(item, it.second)} in ${formatDuration(delta)}"
@@ -169,7 +170,17 @@ object UniversalScheduleManager {
         scheduleNext(context, id, System.currentTimeMillis() + 1_000L)
     }
 
-    private fun nextOccurrence(item: JSONObject, nowMillis: Long): Pair<Long, Int>? {
+    /**
+     * Returns the next occurrence for this schedule while spacing activities that share
+     * the same local date and time. Ordering by schedule ID, then activity index makes
+     * the 30-second slots deterministic across saves, process death, and reboot restore.
+     */
+    private fun nextOccurrence(
+        context: Context,
+        item: JSONObject,
+        scheduleId: Long,
+        nowMillis: Long
+    ): Pair<Long, Int>? {
         val zone = ZoneId.systemDefault()
         val now = Instant.ofEpochMilli(nowMillis).atZone(zone)
         val start = LocalDate.ofEpochDay(item.optLong("startEpochDay"))
@@ -178,22 +189,68 @@ object UniversalScheduleManager {
         val daysJson = item.optJSONArray("days") ?: JSONArray()
         val days = (0 until daysJson.length()).map { daysJson.optInt(it) }.filter { it in 1..7 }.toSet()
         val activities = item.optJSONArray("activities") ?: return null
+        val allSchedules = readAll(context)
         var date = maxOf(start, now.toLocalDate())
+        var best: Pair<Long, Int>? = null
+
         while (!date.isAfter(end)) {
-            val allowed = if (days.isEmpty()) true else date.dayOfWeek.value in days
+            val allowed = days.isEmpty() || date.dayOfWeek.value in days
             if (allowed) {
-                var dayBest: Pair<Long, Int>? = null
                 for (index in 0 until activities.length()) {
                     val activity = activities.optJSONObject(index) ?: continue
                     val time = runCatching { LocalTime.parse(activity.optString("time")) }.getOrNull() ?: continue
-                    val at = date.atTime(time).atZone(zone).toInstant().toEpochMilli()
-                    if (at > nowMillis && (dayBest == null || at < dayBest.first)) dayBest = at to index
+                    val rawAt = date.atTime(time).atZone(zone).toInstant().toEpochMilli()
+                    val earlierCollisions = countEarlierSameTimeActivities(
+                        allSchedules, scheduleId, index, date, time
+                    )
+                    val scheduledAt = rawAt + earlierCollisions * SAME_TIME_SPACING_MILLIS
+                    if (scheduledAt > nowMillis && (best == null || scheduledAt < best.first)) {
+                        best = scheduledAt to index
+                    }
                 }
-                if (dayBest != null) return dayBest
             }
+
+            // If the best event is before tomorrow begins, no later date can beat it.
+            val nextDayStart = date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+            if (best != null && best.first < nextDayStart) return best
             date = date.plusDays(1)
         }
-        return null
+        return best
+    }
+
+    private fun countEarlierSameTimeActivities(
+        schedules: JSONArray,
+        targetScheduleId: Long,
+        targetActivityIndex: Int,
+        date: LocalDate,
+        time: LocalTime
+    ): Long {
+        var count = 0L
+        for (schedulePosition in 0 until schedules.length()) {
+            val schedule = schedules.optJSONObject(schedulePosition) ?: continue
+            if (!schedule.optBoolean("enabled", false)) continue
+            val otherId = schedule.optLong("id")
+            if (otherId > targetScheduleId) continue
+            val otherStart = runCatching { LocalDate.ofEpochDay(schedule.getLong("startEpochDay")) }.getOrNull() ?: continue
+            val otherEnd = runCatching { LocalDate.ofEpochDay(schedule.getLong("endEpochDay")) }.getOrNull() ?: continue
+            if (date.isBefore(otherStart) || date.isAfter(otherEnd)) continue
+
+            val otherDaysJson = schedule.optJSONArray("days") ?: JSONArray()
+            val otherDays = (0 until otherDaysJson.length())
+                .map { otherDaysJson.optInt(it) }
+                .filter { it in 1..7 }
+                .toSet()
+            if (otherDays.isNotEmpty() && date.dayOfWeek.value !in otherDays) continue
+
+            val otherActivities = schedule.optJSONArray("activities") ?: continue
+            for (otherIndex in 0 until otherActivities.length()) {
+                if (otherId == targetScheduleId && otherIndex >= targetActivityIndex) continue
+                val otherActivity = otherActivities.optJSONObject(otherIndex) ?: continue
+                val otherTime = runCatching { LocalTime.parse(otherActivity.optString("time")) }.getOrNull()
+                if (otherTime == time) count++
+            }
+        }
+        return count
     }
 
     private fun activityDescription(item: JSONObject, index: Int): String =
