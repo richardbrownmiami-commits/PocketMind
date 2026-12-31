@@ -159,6 +159,11 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     fun setLocalAgentEnabled(enabled: Boolean) {
         settings.edit().putBoolean("local_agent_enabled", enabled).apply()
         _localAgentEnabled.value = enabled
+        if (!enabled) {
+            localAgentClassifier?.close()
+            localAgentClassifier = null
+            localAgentLoadAttempted = false
+        }
     }
 
     private fun getLocalAgentClassifier(): LocalAgentIntentClassifier? {
