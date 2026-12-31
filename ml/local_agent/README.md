@@ -24,7 +24,7 @@ enabled, and the database session is active.
 `LocalQuestionParser` capabilities. Run:
 
 ```bash
-python -m pip install numpy==1.26.4 scikit-learn==1.5.2 tensorflow-cpu==2.16.2
+python -m pip install numpy==1.26.4 scikit-learn==1.5.2 tensorflow-cpu==2.15.1
 python ml/local_agent/train.py
 ```
 
