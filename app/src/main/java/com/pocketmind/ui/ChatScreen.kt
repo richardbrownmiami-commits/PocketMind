@@ -51,6 +51,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -89,6 +90,9 @@ import java.util.Locale
 import com.pocketmind.data.SummaryPeriod
 import com.pocketmind.taskEmojiFor
 import com.pocketmind.documents.ChatDocumentReader
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 
 @Composable
@@ -255,6 +259,8 @@ fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}, onOpenD
     var draft by remember { mutableStateOf("") }
     var selectedAttachment by remember { mutableStateOf<ChatAttachment?>(null) }
     var attachmentError by remember { mutableStateOf<String?>(null) }
+    var attachmentLoading by remember { mutableStateOf(false) }
+    val attachmentScope = rememberCoroutineScope()
     var ttsEngine by remember { mutableStateOf<TextToSpeech?>(null) }
     var attachmentMenuExpanded by remember { mutableStateOf(false) }
     val dbSessionActive by viewModel.dbSessionActive.collectAsState()
@@ -277,17 +283,21 @@ fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}, onOpenD
         }
     }
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if (uri != null) {
-            runCatching { readChatAttachment(context, uri, true) }
-                .onSuccess { selectedAttachment = it; attachmentError = null }
-                .onFailure { attachmentError = it.message ?: "Could not read the selected image." }
+        if (uri != null) attachmentScope.launch {
+            attachmentLoading = true
+            val result = withContext(Dispatchers.IO) { runCatching { readChatAttachment(context, uri, true) } }
+            result.onSuccess { selectedAttachment = it; attachmentError = null }
+                .onFailure { selectedAttachment = null; attachmentError = it.message ?: "Could not read the selected image." }
+            attachmentLoading = false
         }
     }
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            runCatching { readChatAttachment(context, uri, false) }
-                .onSuccess { selectedAttachment = it; attachmentError = null }
+        if (uri != null) attachmentScope.launch {
+            attachmentLoading = true
+            val result = withContext(Dispatchers.IO) { runCatching { readChatAttachment(context, uri, false) } }
+            result.onSuccess { selectedAttachment = it; attachmentError = null }
                 .onFailure { selectedAttachment = null; attachmentError = it.message ?: "Could not read the selected document." }
+            attachmentLoading = false
         }
     }
     DisposableEffect(context) {
@@ -590,6 +600,9 @@ fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}, onOpenD
             modifier = Modifier.fillMaxWidth().padding(horizontal = 9.dp, vertical = 7.dp).border(1.dp, Color(0xFF52739A).copy(alpha = 0.45f), RoundedCornerShape(28.dp))
         ) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 7.dp, vertical = 5.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                if (attachmentLoading) {
+                    Text("Reading attachment…", style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 8.dp))
+                }
                 selectedAttachment?.let { attachment ->
                     AssistChip(
                         onClick = { selectedAttachment = null; attachmentError = null },
@@ -657,7 +670,7 @@ fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}, onOpenD
                         selectedAttachment = null
                         attachmentError = null
                     },
-                    enabled = draft.isNotBlank() || selectedAttachment != null,
+                    enabled = !attachmentLoading && (draft.isNotBlank() || selectedAttachment != null),
                     modifier = Modifier.size(48.dp).testTag("chat_send").semantics { contentDescription = "Send message" }
                 ) {
                     Surface(color = Color(0xFF00C9E8), shape = CircleShape, modifier = Modifier.size(36.dp)) {
