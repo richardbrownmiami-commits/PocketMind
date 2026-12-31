@@ -105,6 +105,10 @@ object SmartScheduleTextParser {
             if (genericHeading.matches(line) ||
                 Regex("(?i)^\\s*(?:daily|every day|each day)\\s*:?\\s*$").matches(line)
             ) continue
+            if (!inSpecialNotes && currentDescription == null && pendingTime == null &&
+                (isWeekdayMetadataLine(line) ||
+                    Regex("(?i)^\\s*(?:daily|every day|each day)\\s*:?\\s*$").matches(line))
+            ) continue
             if (inSpecialNotes) {
                 specialNotes += line.removePrefix("-").removePrefix("•").trim()
                 continue
