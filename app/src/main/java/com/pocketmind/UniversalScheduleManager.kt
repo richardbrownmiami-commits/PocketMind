@@ -74,7 +74,7 @@ object UniversalScheduleManager {
             .put("specialNotes", notes)
             .put("enabled", true))
         prefs.edit().putString(KEY_SCHEDULES, schedules.toString()).apply()
-        scheduleNext(context, id)
+        rescheduleAll(context)
         return id
     }
 
@@ -97,11 +97,23 @@ object UniversalScheduleManager {
     }
 
     fun restore(context: Context) {
-        readAll(context).let { schedules ->
-            for (i in 0 until schedules.length()) {
-                val item = schedules.optJSONObject(i) ?: continue
-                if (item.optBoolean("enabled", false)) scheduleNext(context, item.optLong("id"))
-            }
+        rescheduleAll(context)
+    }
+
+    /**
+     * Rebuild every enabled schedule alarm whenever the set of schedules changes.
+     * Collision offsets depend on all enabled schedules, so updating only the
+     * edited schedule can leave another schedule registered at a stale time.
+     */
+    private fun rescheduleAll(context: Context) {
+        val schedules = readAll(context)
+        for (i in 0 until schedules.length()) {
+            val id = schedules.optJSONObject(i)?.optLong("id") ?: continue
+            cancel(context, id)
+        }
+        for (i in 0 until schedules.length()) {
+            val item = schedules.optJSONObject(i) ?: continue
+            if (item.optBoolean("enabled", false)) scheduleNext(context, item.optLong("id"))
         }
     }
 
@@ -113,7 +125,8 @@ object UniversalScheduleManager {
         }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putString(KEY_SCHEDULES, all.toString()).apply()
-        if (enabled) scheduleNext(context, id) else cancel(context, id)
+        if (!enabled) cancel(context, id)
+        rescheduleAll(context)
     }
 
     fun delete(context: Context, id: Long) {
@@ -126,13 +139,14 @@ object UniversalScheduleManager {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putString(KEY_SCHEDULES, kept.toString()).apply()
         cancel(context, id)
+        rescheduleAll(context)
     }
 
     internal fun scheduleNext(context: Context, id: Long, nowMillis: Long = System.currentTimeMillis()) {
         val item = find(context, id) ?: return
         if (!item.optBoolean("enabled", false)) return
         val next = nextOccurrence(context, item, id, nowMillis) ?: run {
-            setEnabled(context, id, false)
+            markDisabled(context, id)
             return
         }
         val intent = Intent(context, UniversalScheduleReceiver::class.java)
@@ -150,6 +164,17 @@ object UniversalScheduleManager {
         } catch (_: SecurityException) {
             manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next.first, pending)
         }
+    }
+
+    private fun markDisabled(context: Context, id: Long) {
+        val all = readAll(context)
+        for (i in 0 until all.length()) {
+            val item = all.optJSONObject(i) ?: continue
+            if (item.optLong("id") == id) item.put("enabled", false)
+        }
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString(KEY_SCHEDULES, all.toString()).apply()
+        cancel(context, id)
     }
 
     internal fun fire(context: Context, id: Long, activityIndex: Int) {
@@ -203,7 +228,7 @@ object UniversalScheduleManager {
                     val earlierCollisions = countEarlierSameTimeActivities(
                         allSchedules, scheduleId, index, date, time
                     )
-                    val scheduledAt = rawAt + earlierCollisions * SAME_TIME_SPACING_MILLIS
+                    val scheduledAt = rawAt + collisionOffsetMillis(earlierCollisions)
                     if (scheduledAt > nowMillis && (best == null || scheduledAt < best.first)) {
                         best = scheduledAt to index
                     }
@@ -217,6 +242,9 @@ object UniversalScheduleManager {
         }
         return best
     }
+
+    internal fun collisionOffsetMillis(earlierCollisions: Long): Long =
+        earlierCollisions.coerceAtLeast(0L) * SAME_TIME_SPACING_MILLIS
 
     private fun countEarlierSameTimeActivities(
         schedules: JSONArray,
