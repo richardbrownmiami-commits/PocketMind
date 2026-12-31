@@ -88,13 +88,32 @@ def main():
     converter.optimizations = [tf.lite.Optimize.DEFAULT]
     model_bytes = converter.convert()
 
+    # Validate the exported flatbuffer on the host before packaging it for Android.
+    lite = tf.lite.Interpreter(model_content=model_bytes, num_threads=1)
+    lite.allocate_tensors()
+    input_detail = lite.get_input_details()[0]
+    output_detail = lite.get_output_details()[0]
+    if input_detail["shape"].tolist() != [1, len(vocabulary)]:
+        raise SystemExit(f"Unexpected TFLite input shape: {input_detail['shape']}")
+    if output_detail["shape"].tolist() != [1, len(labels)]:
+        raise SystemExit(f"Unexpected TFLite output shape: {output_detail['shape']}")
+    lite_predictions = []
+    for sample in x_test:
+        lite.set_tensor(input_detail["index"], sample.reshape(1, -1))
+        lite.invoke()
+        lite_predictions.append(int(lite.get_tensor(output_detail["index"])[0].argmax()))
+    lite_accuracy = float(accuracy_score(test_labels, lite_predictions))
+    print(f"TFLite holdout accuracy: {lite_accuracy:.3f}")
+    if abs(lite_accuracy - accuracy) > 0.08:
+        raise SystemExit("TFLite export accuracy diverges too far from the Keras model.")
+
     OUTPUT.mkdir(parents=True, exist_ok=True)
     (OUTPUT / "model.tflite").write_bytes(model_bytes)
     (OUTPUT / "vocabulary.json").write_text(json.dumps(vocabulary, ensure_ascii=False), encoding="utf-8")
     (OUTPUT / "labels.json").write_text(json.dumps(labels), encoding="utf-8")
     (OUTPUT / "model_info.json").write_text(json.dumps({
-        "format": 1, "input": "binary_bag_of_words", "vocabulary_size": len(vocabulary),
-        "labels": labels, "confidence_threshold": 0.78, "holdout_accuracy": round(accuracy, 4),
+        "format": 1, "input": "binary_unigram_bigram_bag", "vocabulary_size": len(vocabulary),
+        "labels": labels, "confidence_threshold": 0.78, "holdout_accuracy": round(lite_accuracy, 4), "keras_holdout_accuracy": round(accuracy, 4),
         "training_examples": len(records), "tensorflow_version": tf.__version__
     }, indent=2) + "\n", encoding="utf-8")
     print(f"Exported {len(model_bytes)} bytes to {OUTPUT}")
