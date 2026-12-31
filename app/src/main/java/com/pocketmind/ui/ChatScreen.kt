@@ -1098,10 +1098,20 @@ private fun readChatAttachment(context: android.content.Context, uri: Uri, image
     val name = context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
         if (cursor.moveToFirst()) cursor.getString(0) else null
     } ?: if (image) "image" else "attachment"
-    val bytes = context.contentResolver.openInputStream(uri)?.use { input -> input.readBytes() }
-        ?: error("PocketMind could not open the selected file.")
+    val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
+        val output = ByteArrayOutputStream()
+        val buffer = ByteArray(8192)
+        var total = 0
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            total += count
+            require(total <= 5 * 1024 * 1024) { "Attachments must be 5 MB or smaller." }
+            output.write(buffer, 0, count)
+        }
+        output.toByteArray()
+    } ?: error("PocketMind could not open the selected file.")
     require(bytes.isNotEmpty()) { "The selected file is empty." }
-    require(bytes.size <= 5 * 1024 * 1024) { "Attachments must be 5 MB or smaller." }
     if (image) {
         val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: error("This image format could not be read.")
         val scale = minOf(1f, 1600f / maxOf(bitmap.width, bitmap.height))
