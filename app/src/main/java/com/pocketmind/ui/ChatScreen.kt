@@ -88,6 +88,11 @@ import java.util.Date
 import java.util.Locale
 import com.pocketmind.data.SummaryPeriod
 import com.pocketmind.taskEmojiFor
+import com.pocketmind.documents.DocumentKind
+import com.pocketmind.documents.OfficeDocumentReader
+import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
+import com.tom_roush.pdfbox.pdmodel.PDDocument
+import com.tom_roush.pdfbox.text.PDFTextStripper
 
 
 @Composable
@@ -253,6 +258,7 @@ fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}, onOpenD
     var pinnedIds by remember { mutableStateOf(context.getSharedPreferences("chat_ui", android.content.Context.MODE_PRIVATE).getStringSet("pinned_ids", emptySet())?.toSet() ?: emptySet()) }
     var draft by remember { mutableStateOf("") }
     var selectedAttachment by remember { mutableStateOf<ChatAttachment?>(null) }
+    var attachmentError by remember { mutableStateOf<String?>(null) }
     var ttsEngine by remember { mutableStateOf<TextToSpeech?>(null) }
     var attachmentMenuExpanded by remember { mutableStateOf(false) }
     val dbSessionActive by viewModel.dbSessionActive.collectAsState()
@@ -275,10 +281,18 @@ fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}, onOpenD
         }
     }
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if (uri != null) selectedAttachment = readChatAttachment(context, uri, true)
+        if (uri != null) {
+            runCatching { readChatAttachment(context, uri, true) }
+                .onSuccess { selectedAttachment = it; attachmentError = null }
+                .onFailure { attachmentError = it.message ?: "Could not read the selected image." }
+        }
     }
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) selectedAttachment = readChatAttachment(context, uri, false)
+        if (uri != null) {
+            runCatching { readChatAttachment(context, uri, false) }
+                .onSuccess { selectedAttachment = it; attachmentError = null }
+                .onFailure { selectedAttachment = null; attachmentError = it.message ?: "Could not read the selected document." }
+        }
     }
     DisposableEffect(context) {
         val engine = TextToSpeech(context) { state -> if (state == TextToSpeech.SUCCESS) engineLocaleReady(ttsEngine) }
@@ -579,7 +593,17 @@ fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}, onOpenD
             color = Color(0xF20E192B), tonalElevation = 0.dp, shape = RoundedCornerShape(28.dp),
             modifier = Modifier.fillMaxWidth().padding(horizontal = 9.dp, vertical = 7.dp).border(1.dp, Color(0xFF52739A).copy(alpha = 0.45f), RoundedCornerShape(28.dp))
         ) {
-            Row(Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 7.dp, vertical = 5.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                selectedAttachment?.let { attachment ->
+                    AssistChip(
+                        onClick = { selectedAttachment = null; attachmentError = null },
+                        label = { Text("Attached: ${attachment.displayName} · tap to remove", maxLines = 1) }
+                    )
+                }
+                attachmentError?.let { message ->
+                    Text(message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 8.dp))
+                }
+                Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 Box {
                     IconButton(onClick = { attachmentMenuExpanded = true }, enabled = !sending, modifier = Modifier.size(38.dp).testTag("chat_attachment_menu")) {
                         Text("＋", style = MaterialTheme.typography.titleLarge, color = Color(0xFFB8C9E3))
@@ -599,7 +623,14 @@ fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}, onOpenD
                             color = Color(0xFF71829A).copy(alpha = 0.42f),
                             thickness = 0.7.dp
                         )
-                        DropdownMenuItem(text = { Text("File") }, onClick = { attachmentMenuExpanded = false; filePicker.launch(arrayOf("text/plain", "text/markdown", "application/json")) })
+                        DropdownMenuItem(text = { Text("File (PDF, DOCX, TXT)") }, onClick = {
+                            attachmentMenuExpanded = false
+                            filePicker.launch(arrayOf(
+                                "application/pdf", "text/*", "application/json",
+                                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                                "application/vnd.openxmlformats-officedocument.wordprocessingml.template"
+                            ))
+                        })
                     }
                 }
                 androidx.compose.material3.TextField(
@@ -632,6 +663,7 @@ fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}, onOpenD
                             else -> viewModel.send(text, selectedAttachment)
                         }
                         selectedAttachment = null
+                        attachmentError = null
                     },
                     enabled = draft.isNotBlank() || selectedAttachment != null,
                     modifier = Modifier.size(48.dp).testTag("chat_send").semantics { contentDescription = "Send message" }
@@ -1062,27 +1094,43 @@ private fun isDbSessionStopPhrase(text: String): Boolean {
 
 private fun engineLocaleReady(engine: TextToSpeech?) { engine?.language = Locale.getDefault() }
 
-private fun readChatAttachment(context: android.content.Context, uri: Uri, image: Boolean): ChatAttachment? {
-    return runCatching {
-        val name = context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
-            if (cursor.moveToFirst()) cursor.getString(0) else null
-        } ?: if (image) "image" else "attachment.txt"
-        context.contentResolver.openInputStream(uri)?.use { input ->
-            val bytes = input.readBytes()
-            require(bytes.isNotEmpty() && bytes.size <= 5 * 1024 * 1024) { "Attachment must be smaller than 5 MB." }
-            if (!image) {
-                require(bytes.size <= 256 * 1024) { "Text files must be smaller than 256 KB." }
-                ChatAttachment(name, textContent = String(bytes, Charsets.UTF_8))
-            } else {
-                val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: error("Unsupported image.")
-                val scale = minOf(1f, 1600f / maxOf(bitmap.width, bitmap.height))
-                val resized = if (scale < 1f) Bitmap.createScaledBitmap(bitmap, (bitmap.width * scale).toInt().coerceAtLeast(1), (bitmap.height * scale).toInt().coerceAtLeast(1), true) else bitmap
-                val output = ByteArrayOutputStream()
-                resized.compress(Bitmap.CompressFormat.JPEG, 82, output)
-                if (resized !== bitmap) resized.recycle()
-                bitmap.recycle()
-                ChatAttachment(name, imageDataUri = "data:image/jpeg;base64," + Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP))
+private fun readChatAttachment(context: android.content.Context, uri: Uri, image: Boolean): ChatAttachment {
+    val name = context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+        if (cursor.moveToFirst()) cursor.getString(0) else null
+    } ?: if (image) "image" else "attachment"
+    val bytes = context.contentResolver.openInputStream(uri)?.use { input -> input.readBytes() }
+        ?: error("PocketMind could not open the selected file.")
+    require(bytes.isNotEmpty()) { "The selected file is empty." }
+    require(bytes.size <= 5 * 1024 * 1024) { "Attachments must be 5 MB or smaller." }
+    if (image) {
+        val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: error("This image format could not be read.")
+        val scale = minOf(1f, 1600f / maxOf(bitmap.width, bitmap.height))
+        val resized = if (scale < 1f) Bitmap.createScaledBitmap(bitmap, (bitmap.width * scale).toInt().coerceAtLeast(1), (bitmap.height * scale).toInt().coerceAtLeast(1), true) else bitmap
+        val output = ByteArrayOutputStream()
+        resized.compress(Bitmap.CompressFormat.JPEG, 82, output)
+        if (resized !== bitmap) resized.recycle()
+        bitmap.recycle()
+        return ChatAttachment(name, imageDataUri = "data:image/jpeg;base64," + Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP))
+    }
+
+    val extension = name.substringAfterLast('.', "").lowercase(Locale.ROOT)
+    val mimeType = context.contentResolver.getType(uri)
+    val kind = DocumentKind.detect(name, mimeType)
+    val extractedText = when {
+        kind == DocumentKind.PDF -> {
+            PDFBoxResourceLoader.init(context.applicationContext)
+            PDDocument.load(bytes).use { document ->
+                require(!document.isEncrypted) { "Password-protected PDFs are not supported yet." }
+                PDFTextStripper().getText(document)
             }
         }
-    }.getOrNull()
+        kind == DocumentKind.TEXT -> String(bytes, Charsets.UTF_8)
+        kind == DocumentKind.WORD && extension in setOf("docx", "docm", "dotx") ->
+            OfficeDocumentReader.read(java.io.ByteArrayInputStream(bytes), extension)
+        else -> error("${extension.ifBlank { "This" }} files are not supported in Chat yet. Use PDF, DOCX, TXT, Markdown, JSON or CSV.")
+    }
+    val normalizedText = extractedText.trim()
+    require(normalizedText.isNotBlank()) { "No selectable text was found in this document. Scanned PDFs need OCR, which is not available in Chat yet." }
+    require(normalizedText.length <= 280_000) { "The extracted document text is too long for one Chat message. Please use a shorter document." }
+    return ChatAttachment(name, textContent = normalizedText)
 }
