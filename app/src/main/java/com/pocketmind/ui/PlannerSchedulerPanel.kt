@@ -22,6 +22,8 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -43,6 +45,7 @@ private val plannerDayNames = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "
 @Composable
 fun PlannerSchedulerPanel(viewModel: AutomationCenterViewModel) {
     val state by viewModel.state.collectAsState()
+    LaunchedEffect(Unit) { viewModel.refreshPlannerSchedules() }
     var selectedId by remember { mutableStateOf<Long?>(null) }
     var detail by remember { mutableStateOf<UniversalScheduleDetails?>(null) }
     var name by remember { mutableStateOf("") }
@@ -133,6 +136,7 @@ fun PlannerSchedulerPanel(viewModel: AutomationCenterViewModel) {
                 OutlinedTextField(endDate, { endDate = it }, Modifier.fillMaxWidth(),
                     label = { Text("End date (YYYY-MM-DD) · controls duration") }, singleLine = true)
                 Text("Scheduled days", fontWeight = FontWeight.SemiBold)
+                Text("Leave all days unselected for every day.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                     plannerDayNames.forEachIndexed { index, day ->
                         FilterChip(
@@ -157,7 +161,12 @@ fun PlannerSchedulerPanel(viewModel: AutomationCenterViewModel) {
                         var description by remember(selectedId, index) { mutableStateOf(activity.description) }
                         var instructions by remember(selectedId, index) { mutableStateOf(activity.instructions) }
                         var notes by remember(selectedId, index) { mutableStateOf(activity.notes) }
-                        OutlinedTextField(activityTime, { activityTime = it; activities[index] = activity.copy(time = runCatching { LocalTime.parse(it) }.getOrDefault(activity.time)) },
+                        OutlinedTextField(activityTime, { value ->
+                            activityTime = value
+                            val parsedTime = runCatching { LocalTime.parse(value) }.getOrNull()
+                            if (parsedTime == null) error = "Invalid activity time: use HH:MM for Activity ${index + 1}."
+                            else { activities[index] = activity.copy(time = parsedTime); error = "" }
+                        },
                             Modifier.fillMaxWidth(), label = { Text("Time (HH:MM)") }, singleLine = true)
                         OutlinedTextField(description, { description = it; activities[index] = activity.copy(description = it) },
                             Modifier.fillMaxWidth(), label = { Text("Activity") }, minLines = 1)
@@ -181,7 +190,9 @@ fun PlannerSchedulerPanel(viewModel: AutomationCenterViewModel) {
                                 val time = runCatching { LocalTime.parse(activity.time.toString()) }.getOrNull()
                                 if (activity.description.isBlank()) null else activity.copy(time = time ?: activity.time)
                             }
-                            if (name.isBlank() || parsedStart == null || parsedEnd == null ||
+                            if (error.startsWith("Invalid activity time")) {
+                                // Keep the editor open until every activity time is valid.
+                            } else if (name.isBlank() || parsedStart == null || parsedEnd == null ||
                                 parsedEnd.isBefore(parsedStart) || validActivities.isEmpty() ||
                                 (selectedDays.isEmpty() && detail?.daysOfWeek?.isNotEmpty() == true)
                             ) {
