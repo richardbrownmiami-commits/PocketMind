@@ -1,7 +1,7 @@
 {
   "format": 1,
   "input": "binary_unigram_bigram_bag",
-  "vocabulary_size": 898,
+  "vocabulary_size": 1098,
   "labels": [
     "CALLS",
     "INBOX_SUMMARY",
@@ -10,8 +10,8 @@
     "SMS"
   ],
   "confidence_threshold": 0.78,
-  "holdout_accuracy": 0.8431,
-  "keras_holdout_accuracy": 0.8431,
-  "training_examples": 255,
+  "holdout_accuracy": 0.9394,
+  "keras_holdout_accuracy": 0.9394,
+  "training_examples": 330,
   "tensorflow_version": "2.15.1"
 }
