@@ -33,9 +33,10 @@ data class LocalEngineResult(
 /**
  * The only conversation-vs-device-data routing layer.
  *
- * It first recognizes a stored-data entity (calls, SMS, notifications, Inbox), then extracts
- * query intent and available slots (person/sender, app/source, time, call type). It does not
- * recognize complete question phrases and never creates SQL from user text.
+ * It extracts intent and available slots (person/sender, app/source, time, call type) for
+ * calls, SMS, notifications and Inbox. A high-confidence Local Agent hint may supply the
+ * entity kind when wording omits its keyword; this parser still applies its definition/advice
+ * guards and never creates SQL from user text.
  */
 class LocalQuestionParser {
     private val datePhrases = listOf(
