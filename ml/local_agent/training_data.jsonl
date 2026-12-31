@@ -253,3 +253,78 @@
 {"text":"help me write an email","label":"NONE"}
 {"text":"set an alarm for seven tomorrow","label":"NONE"}
 {"text":"tell me how to save a new contact","label":"NONE"}
+{"text":"who's been ringing me lately","label":"CALLS"}
+{"text":"did i have any phone calls today","label":"CALLS"}
+{"text":"has anyone tried to phone me","label":"CALLS"}
+{"text":"who was calling earlier on","label":"CALLS"}
+{"text":"were there any calls i missed","label":"CALLS"}
+{"text":"show me the people who called","label":"CALLS"}
+{"text":"can you check who called me today","label":"CALLS"}
+{"text":"anyone ring me while i was out","label":"CALLS"}
+{"text":"who did i get a call from last","label":"CALLS"}
+{"text":"was my phone called this afternoon","label":"CALLS"}
+{"text":"how many people phoned me today","label":"CALLS"}
+{"text":"which calls came in yesterday","label":"CALLS"}
+{"text":"did anybody ring from the office","label":"CALLS"}
+{"text":"show the calls that came through recently","label":"CALLS"}
+{"text":"who have i been talking to on the phone","label":"CALLS"}
+{"text":"what texts have come in recently","label":"SMS"}
+{"text":"who's been sending me messages","label":"SMS"}
+{"text":"did i get a text from anyone today","label":"SMS"}
+{"text":"show me the messages that arrived","label":"SMS"}
+{"text":"have i received any texts this morning","label":"SMS"}
+{"text":"what was the last sms i got","label":"SMS"}
+{"text":"can you find texts from the bank","label":"SMS"}
+{"text":"how many new texts came through","label":"SMS"}
+{"text":"is there a message from alex","label":"SMS"}
+{"text":"show me unread messages from today","label":"SMS"}
+{"text":"what did the courier text me","label":"SMS"}
+{"text":"look through my texts for an otp","label":"SMS"}
+{"text":"which messages came in yesterday","label":"SMS"}
+{"text":"did mom send me a message","label":"SMS"}
+{"text":"bring up my latest text message","label":"SMS"}
+{"text":"what alerts have shown up recently","label":"NOTIFICATIONS"}
+{"text":"which apps have notified me today","label":"NOTIFICATIONS"}
+{"text":"did i get any phone alerts this afternoon","label":"NOTIFICATIONS"}
+{"text":"show me what popped up on my screen","label":"NOTIFICATIONS"}
+{"text":"what has whatsapp sent as an alert","label":"NOTIFICATIONS"}
+{"text":"are there unread app notifications","label":"NOTIFICATIONS"}
+{"text":"how many alerts came through today","label":"NOTIFICATIONS"}
+{"text":"check what gmail has notified me about","label":"NOTIFICATIONS"}
+{"text":"what was the last alert on my phone","label":"NOTIFICATIONS"}
+{"text":"show the app notifications i received","label":"NOTIFICATIONS"}
+{"text":"did instagram send me anything today","label":"NOTIFICATIONS"}
+{"text":"which notifications arrived this morning","label":"NOTIFICATIONS"}
+{"text":"what alerts did i miss yesterday","label":"NOTIFICATIONS"}
+{"text":"pull up the latest phone notification","label":"NOTIFICATIONS"}
+{"text":"has youtube sent me a notification","label":"NOTIFICATIONS"}
+{"text":"what does my communication inbox look like","label":"INBOX_SUMMARY"}
+{"text":"can i see an overview of my calls and messages","label":"INBOX_SUMMARY"}
+{"text":"how active has my inbox been today","label":"INBOX_SUMMARY"}
+{"text":"what is the overall picture of my phone activity","label":"INBOX_SUMMARY"}
+{"text":"give me the total for calls texts and alerts","label":"INBOX_SUMMARY"}
+{"text":"how many communications came in recently","label":"INBOX_SUMMARY"}
+{"text":"show everything together in my inbox","label":"INBOX_SUMMARY"}
+{"text":"what is my calls and messages breakdown","label":"INBOX_SUMMARY"}
+{"text":"can you summarise my recent phone activity","label":"INBOX_SUMMARY"}
+{"text":"how many calls texts and notifications are there","label":"INBOX_SUMMARY"}
+{"text":"give me a quick digest of my inbox","label":"INBOX_SUMMARY"}
+{"text":"what has been happening across my phone today","label":"INBOX_SUMMARY"}
+{"text":"show me the combined activity from calls and texts","label":"INBOX_SUMMARY"}
+{"text":"how does my recent communication add up","label":"INBOX_SUMMARY"}
+{"text":"what is the overall inbox situation","label":"INBOX_SUMMARY"}
+{"text":"what exactly counts as a missed call","label":"NONE"}
+{"text":"why do i keep getting notifications","label":"NONE"}
+{"text":"how can i check my sms settings","label":"NONE"}
+{"text":"should i answer unknown callers","label":"NONE"}
+{"text":"explain what happens when someone leaves a voicemail","label":"NONE"}
+{"text":"how do i turn off alerts for an app","label":"NONE"}
+{"text":"write a message asking someone to call me","label":"NONE"}
+{"text":"can you help me compose a text","label":"NONE"}
+{"text":"what is the meaning of sms","label":"NONE"}
+{"text":"how do i find notification settings on android","label":"NONE"}
+{"text":"tell me why my phone rings silently","label":"NONE"}
+{"text":"set a reminder to check my messages","label":"NONE"}
+{"text":"please create an alarm for tomorrow morning","label":"NONE"}
+{"text":"calculate how many minutes are in three hours","label":"NONE"}
+{"text":"what is the difference between incoming and outgoing calls","label":"NONE"}
