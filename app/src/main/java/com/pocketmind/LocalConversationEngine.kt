@@ -45,7 +45,7 @@ class LocalQuestionParser {
         "since morning", "since noon", "since evening"
     )
 
-    fun parse(text: String, previous: LocalIntent? = null, knownCallerNames: List<String> = emptyList()): LocalIntent? {
+    fun parse(text: String, previous: LocalIntent? = null, knownCallerNames: List<String> = emptyList(), inferredKind: LocalIntentKind? = null): LocalIntent? {
         if (text.isBlank() || text.length > 4000) return null
         val normalized = text.lowercase(Locale.ROOT)
             .replace('’', '\'')
@@ -89,7 +89,7 @@ class LocalQuestionParser {
         }
 
         // Prefer the combined Inbox entity before matching its component words.
-        val kind = when {
+        val kind = inferredKind ?: when {
             Regex("\\b(?:inbox|messages and calls)\\b").containsMatchIn(normalized) -> LocalIntentKind.INBOX_SUMMARY
             Regex("\\b(?:calls?|called|calling|rang|ring|call log|call history)\\b").containsMatchIn(normalized) -> LocalIntentKind.CALLS
             Regex("\\b(?:sms|texts?|text messages?|messages?|messaged|texted)\\b").containsMatchIn(normalized) -> LocalIntentKind.SMS
@@ -132,7 +132,7 @@ class LocalQuestionParser {
         val questionIntent = (questionLead && eventQuestion) || inboxQuestion
         val latestIntent = Regex("\\b(?:latest|recent|last)\\b").containsMatchIn(normalized) &&
             Regex("\\b(?:my|me|i|mine)\\b").containsMatchIn(normalized)
-        if (!explicitAction && !questionIntent && !latestIntent) return null
+        if (!explicitAction && !questionIntent && !latestIntent && inferredKind == null) return null
 
         val durationPhrase = Regex("\\b(?:last|past)\\s+\\d{1,5}\\s+(?:hours?|minutes?|days?)\\b").find(normalized)?.value
         val date = durationPhrase
@@ -227,10 +227,16 @@ class LocalAnswerEngine(
     private val clock: Clock = Clock.systemDefaultZone(),
     private val parser: LocalQuestionParser = LocalQuestionParser()
 ) {
-    suspend fun answer(text: String, previous: LocalIntent? = null): LocalEngineResult {
-        val needsCallerNames = Regex("\\b(?:calls?|called|calling|rang|ring|call log|call history)\\b", RegexOption.IGNORE_CASE).containsMatchIn(text)
+    suspend fun answer(
+        text: String,
+        previous: LocalIntent? = null,
+        inferredKind: LocalIntentKind? = null
+    ): LocalEngineResult {
+        val needsCallerNames = inferredKind == LocalIntentKind.CALLS ||
+            Regex("\\b(?:calls?|called|calling|rang|ring|call log|call history)\\b", RegexOption.IGNORE_CASE).containsMatchIn(text)
         val callerNames = if (needsCallerNames) registry.knownCallerNames() else emptyList()
-        val query = parser.parse(text, previous, callerNames) ?: return LocalEngineResult(handled = false)
+        val query = parser.parse(text, previous, callerNames, inferredKind)
+            ?: return LocalEngineResult(handled = false)
         return answerPlanned(query)
     }
 
