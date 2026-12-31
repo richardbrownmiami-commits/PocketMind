@@ -130,7 +130,9 @@ class LocalQuestionParser {
         val inboxQuestion = kind == LocalIntentKind.INBOX_SUMMARY && Regex(
             "^(?:what(?:'s| is)\\s+(?:in|inside|my)\\b|how many\\b|any\\b|do i have\\b|is there\\b|are there\\b|can you show\\b|could you show\\b)"
         ).containsMatchIn(normalized)
-        val questionIntent = (questionLead && eventQuestion) || inboxQuestion
+        // A model hint may supply the missing entity keyword, but it must not turn an arbitrary
+        // statement into a device-data lookup. Keep the request-shaped question/action gate.
+        val questionIntent = (questionLead && (eventQuestion || inferredKind != null)) || inboxQuestion
         val latestIntent = Regex("\\b(?:latest|recent|last)\\b").containsMatchIn(normalized) &&
             Regex("\\b(?:my|me|i|mine)\\b").containsMatchIn(normalized)
         if (!explicitAction && !questionIntent && !latestIntent && inferredKind == null) return null
