@@ -38,6 +38,13 @@ class LocalAgentIntentRoutingTest {
         assertNull(parser.parse("how do i send a text message", inferredKind = LocalIntentKind.SMS))
     }
 
+
+    @Test
+    fun inferredIntentDoesNotTurnStatementsIntoDatabaseLookups() {
+        assertNull(parser.parse("I like calls", inferredKind = LocalIntentKind.CALLS))
+        assertNull(parser.parse("notifications are annoying", inferredKind = LocalIntentKind.NOTIFICATIONS))
+    }
+
     @Test
     fun vectorizerUsesTrainingVocabularyAndBinaryFeatures() {
         val vector = LocalAgentIntentClassifier.vectorize(
