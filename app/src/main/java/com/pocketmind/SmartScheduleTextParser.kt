@@ -50,6 +50,7 @@ object SmartScheduleTextParser {
         val next = trimmed[ACTIVATION_COMMAND.length]
         if (!next.isWhitespace() && next !in charArrayOf(':', '-', '—', ';')) return null
         return trimmed.substring(ACTIVATION_COMMAND.length)
+            .trim()
             .trimStart('-', '—', ':', ';', ',')
             .trim()
             .takeIf { it.isNotBlank() }
