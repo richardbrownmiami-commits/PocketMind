@@ -56,11 +56,18 @@ object SmartScheduleTextParser {
 
     fun parse(source: String): ParsedSmartSchedule {
         val days = linkedSetOf<Int>()
-        val scheduleHeaderText = source.lines().takeWhile { !specialHeading.matches(it.trim()) }.joinToString("\\n")
-        weekdayRegex.findAll(scheduleHeaderText).forEach { match ->
-            weekdayNumber(match.value)?.let(days::add)
+        // Only the pre-activity metadata block can define recurrence. Activity
+        // names, instructions, and notes must never silently become weekdays.
+        val metadataLines = source.lines().takeWhile { line ->
+            timeRegex.findAll(line).none { parseTime(it) != null } && !specialHeading.matches(line.trim())
         }
-        if (Regex("(?i)\\b(?:daily|every\\s+day|each\\s+day)\\b").containsMatchIn(scheduleHeaderText)) {
+        val scheduleHeaderText = metadataLines.joinToString("\n")
+        metadataLines.filter { isWeekdayMetadataLine(it) }.forEach { line ->
+            weekdayRegex.findAll(line).forEach { match ->
+                weekdayNumber(match.value)?.let(days::add)
+            }
+        }
+        if (metadataLines.any { Regex("(?i)^\\s*(?:daily|every\\s+day|each\\s+day)\\s*:?\\s*$").matches(it) }) {
             days.addAll(1..7)
         }
 
@@ -110,18 +117,11 @@ object SmartScheduleTextParser {
                 pendingTime = parsedTime
                 val afterTime = line.substring(timeMatch.range.last + 1)
                     .trim().trimStart('-', '–', '—', ':', '.', ' ')
-                val activityText = afterTime
-                    .replace(weekdayRegex, "")
-                    .trim().trim(',', ';')
+                val activityText = afterTime.trim().trim(',', ';')
                 currentDescription = StringBuilder(activityText)
                 inSpecialNotes = false
                 continue
             }
-
-            // Day-only headings and date labels are metadata, not activity notes.
-            if (weekdayRegex.containsMatchIn(line) &&
-                line.replace(weekdayRegex, "").replace(Regex("(?i)\\b(?:and|on|every|each)\\b"), "").replace(Regex("[,;/\\s]+"), "").isBlank()
-            ) continue
 
             if (inSpecialNotes) {
                 specialNotes += line.removePrefix("-").removePrefix("•").trim()
@@ -147,11 +147,19 @@ object SmartScheduleTextParser {
             activities = activities.sortedBy { it.time },
             specialNotes = specialNotes.filter { it.isNotBlank() }.distinct(),
             hasExplicitDays = days.isNotEmpty(),
-            inferredDurationDays = inferDurationDays(source, days.isNotEmpty())
+            inferredDurationDays = inferDurationDays(metadataLines.joinToString("\n"), days.isNotEmpty())
         )
     }
 
 
+
+    private fun isWeekdayMetadataLine(line: String): Boolean {
+        if (!weekdayRegex.containsMatchIn(line)) return false
+        val remainder = line.replace(weekdayRegex, "")
+            .replace(Regex("(?i)\\b(?:and|on|every|each|days?)\\b"), "")
+            .replace(Regex("[,;/\\s–—-]+"), "")
+        return remainder.isBlank()
+    }
 
     /**
      * Explicit duration/date spans take priority. A plan naming weekdays but
