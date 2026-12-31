@@ -82,13 +82,13 @@ class SmartScheduleTextParserTest {
     }
 
     @Test fun infersMonthDurations() {
-        assertEquals(30, SmartScheduleTextParser.parse("For 1 month\\n7:00 AM - Exercise").inferredDurationDays)
-        assertEquals(60, SmartScheduleTextParser.parse("For two months\\n7:00 AM - Exercise").inferredDurationDays)
+        assertEquals(30, SmartScheduleTextParser.parse("For 1 month\n7:00 AM - Exercise").inferredDurationDays)
+        assertEquals(60, SmartScheduleTextParser.parse("For two months\n7:00 AM - Exercise").inferredDurationDays)
     }
 
     @Test fun weekdaysAndDailyWordsInsideActivitiesDoNotChangeRecurrence() {
         val weekdayInActivity = SmartScheduleTextParser.parse(
-            "7:00 AM - Prepare Monday's meeting notes\\n8:00 AM - Exercise"
+            "7:00 AM - Prepare Monday's meeting notes\n8:00 AM - Exercise"
         )
         assertTrue(weekdayInActivity.daysOfWeek.isEmpty())
         assertFalse(weekdayInActivity.hasExplicitDays)
@@ -100,7 +100,7 @@ class SmartScheduleTextParserTest {
 
     @Test fun durationMentionedOnlyInSpecialNotesDoesNotSetScheduleDuration() {
         val parsed = SmartScheduleTextParser.parse(
-            "7:00 AM - Exercise\\nSpecial Notes:\\nContinue drinking water for 30 days.\\n" +
+            "7:00 AM - Exercise\nSpecial Notes:\nContinue drinking water for 30 days.\n" +
                 "Review the dates 2026-12-01 and 2026-12-07."
         )
         assertNull(parsed.inferredDurationDays)
