@@ -298,21 +298,21 @@
 {"text":"what alerts did i miss yesterday","label":"NOTIFICATIONS"}
 {"text":"pull up the latest phone notification","label":"NOTIFICATIONS"}
 {"text":"has youtube sent me a notification","label":"NOTIFICATIONS"}
-{"text":"what does my communication inbox look like","label":"INBOX_SUMMARY"}
+{"text":"show me an overview of my communication inbox","label":"INBOX_SUMMARY"}
 {"text":"can i see an overview of my calls and messages","label":"INBOX_SUMMARY"}
-{"text":"how active has my inbox been today","label":"INBOX_SUMMARY"}
-{"text":"what is the overall picture of my phone activity","label":"INBOX_SUMMARY"}
+{"text":"give me a summary of my inbox activity today","label":"INBOX_SUMMARY"}
+{"text":"show me an overview of my phone activity","label":"INBOX_SUMMARY"}
 {"text":"give me the total for calls texts and alerts","label":"INBOX_SUMMARY"}
 {"text":"how many communications came in recently","label":"INBOX_SUMMARY"}
 {"text":"show everything together in my inbox","label":"INBOX_SUMMARY"}
-{"text":"what is my calls and messages breakdown","label":"INBOX_SUMMARY"}
+{"text":"give me a calls and messages breakdown","label":"INBOX_SUMMARY"}
 {"text":"can you summarise my recent phone activity","label":"INBOX_SUMMARY"}
 {"text":"how many calls texts and notifications are there","label":"INBOX_SUMMARY"}
 {"text":"give me a quick digest of my inbox","label":"INBOX_SUMMARY"}
 {"text":"what has been happening across my phone today","label":"INBOX_SUMMARY"}
 {"text":"show me the combined activity from calls and texts","label":"INBOX_SUMMARY"}
 {"text":"how does my recent communication add up","label":"INBOX_SUMMARY"}
-{"text":"what is the overall inbox situation","label":"INBOX_SUMMARY"}
+{"text":"show me the overall inbox situation","label":"INBOX_SUMMARY"}
 {"text":"what exactly counts as a missed call","label":"NONE"}
 {"text":"why do i keep getting notifications","label":"NONE"}
 {"text":"how can i check my sms settings","label":"NONE"}
