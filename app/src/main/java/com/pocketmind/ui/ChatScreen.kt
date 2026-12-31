@@ -208,6 +208,7 @@ fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}, onOpenD
     var ttsEngine by remember { mutableStateOf<TextToSpeech?>(null) }
     var attachmentMenuExpanded by remember { mutableStateOf(false) }
     val dbSessionActive by viewModel.dbSessionActive.collectAsState()
+    val localAgentEnabled by viewModel.localAgentEnabled.collectAsState()
     val pendingMessageReviewCount by viewModel.pendingMessageReviewCount.collectAsState()
     val summary by viewModel.summary.collectAsState()
     val summaryLoading by viewModel.summaryLoading.collectAsState()
@@ -288,6 +289,28 @@ fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}, onOpenD
                 }
             },
             actions = {
+                Surface(
+                    color = Color(0xFF14243A), shape = RoundedCornerShape(13.dp),
+                    border = androidx.compose.foundation.BorderStroke(
+                        0.5.dp, if (localAgentEnabled) Color(0xFF00E676).copy(alpha = 0.7f)
+                        else Color(0xFF52627A).copy(alpha = 0.42f)
+                    )
+                ) {
+                    IconButton(
+                        onClick = { viewModel.setLocalAgentEnabled(!localAgentEnabled) },
+                        modifier = Modifier.size(48.dp)
+                            .testTag(if (localAgentEnabled) "local_agent_enabled" else "local_agent_disabled")
+                            .semantics {
+                                contentDescription = if (localAgentEnabled) "Local Agent enabled" else "Local Agent disabled"
+                            }
+                    ) {
+                        Text(
+                            if (localAgentEnabled) "AI ✓" else "AI",
+                            color = if (localAgentEnabled) Color(0xFF00E676) else Color(0xFF9DB2CC),
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                    }
+                }
                 Surface(
                     color = Color(0xFF14243A), shape = RoundedCornerShape(13.dp),
                     border = androidx.compose.foundation.BorderStroke(0.5.dp, Color(0xFF52627A).copy(alpha = 0.42f))
