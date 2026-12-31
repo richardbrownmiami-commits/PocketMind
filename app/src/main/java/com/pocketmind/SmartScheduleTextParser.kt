@@ -49,8 +49,9 @@ object SmartScheduleTextParser {
         if (!trimmed.regionMatches(0, ACTIVATION_COMMAND, 0, ACTIVATION_COMMAND.length, ignoreCase = true)) return null
         val next = trimmed[ACTIVATION_COMMAND.length]
         if (!next.isWhitespace() && next !in charArrayOf(':', '-', '—', ';')) return null
-        return trimmed.substring(ACTIVATION_COMMAND.length).trim()
+        return trimmed.substring(ACTIVATION_COMMAND.length)
             .trimStart('-', '—', ':', ';', ',')
+            .trim()
             .takeIf { it.isNotBlank() }
     }
 
