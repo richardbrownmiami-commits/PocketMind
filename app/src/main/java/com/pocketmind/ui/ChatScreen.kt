@@ -88,6 +88,7 @@ import java.util.Date
 import java.util.Locale
 import com.pocketmind.data.SummaryPeriod
 import com.pocketmind.taskEmojiFor
+import com.pocketmind.documents.ChatDocumentReader
 
 
 @Composable
