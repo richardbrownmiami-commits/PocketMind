@@ -154,7 +154,6 @@
 {"text":"can you explain how missed calls are recorded","label":"NONE"}
 {"text":"what does inbox mean","label":"NONE"}
 {"text":"did anyone try to get hold of me","label":"CALLS"}
-{"text":"who has been trying to contact me by phone","label":"CALLS"}
 {"text":"was i called by someone today","label":"CALLS"}
 {"text":"show the phone calls i missed","label":"CALLS"}
 {"text":"who phoned me yesterday","label":"CALLS"}
