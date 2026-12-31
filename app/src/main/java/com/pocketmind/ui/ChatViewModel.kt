@@ -25,6 +25,7 @@ import com.pocketmind.ProviderConfig
 import com.pocketmind.ProviderKind
 import com.pocketmind.ReminderAlarmScheduler
 import com.pocketmind.SmartScheduleTextParser
+import com.pocketmind.SmartScheduleLabelSuggester
 import com.pocketmind.ParsedSmartSchedule
 import com.pocketmind.UniversalScheduleDraft
 import com.pocketmind.UniversalScheduleManager
