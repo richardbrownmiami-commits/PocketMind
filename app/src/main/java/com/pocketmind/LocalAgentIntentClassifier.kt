@@ -90,8 +90,10 @@ class LocalAgentIntentClassifier private constructor(
 
         internal fun vectorize(text: String, vocabulary: Map<String, Int>): FloatArray {
             val result = FloatArray(vocabulary.size)
-            tokenPattern.findAll(text.lowercase(Locale.ROOT)).forEach { match ->
-                vocabulary[match.value]?.let { index -> result[index] = 1f }
+            val tokens = tokenPattern.findAll(text.lowercase(Locale.ROOT)).map { it.value }.toList()
+            val features = tokens + tokens.zipWithNext().map { (left, right) -> left + "__" + right }
+            features.forEach { token ->
+                vocabulary[token]?.let { index -> result[index] = 1f }
             }
             return result
         }
