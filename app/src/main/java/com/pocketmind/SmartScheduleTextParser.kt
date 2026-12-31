@@ -8,7 +8,8 @@ import java.util.Locale
 data class SmartScheduleActivity(
     val time: LocalTime,
     val description: String,
-    val instructions: String = ""
+    val instructions: String = "",
+    val notes: String = ""
 )
 
 data class ParsedSmartSchedule(
