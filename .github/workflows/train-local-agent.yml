@@ -47,4 +47,6 @@ jobs:
             exit 0
           fi
           git commit -m "Add trained PocketMind Local Agent model"
+          git fetch origin "${BRANCH_NAME}"
+          git rebase "origin/${BRANCH_NAME}"
           git push origin "HEAD:${BRANCH_NAME}"
