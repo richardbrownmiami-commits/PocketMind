@@ -55,6 +55,7 @@ fun PlannerSchedulerPanel(viewModel: AutomationCenterViewModel) {
     var generalNotes by remember { mutableStateOf("") }
     val activities = remember { mutableStateListOf<SmartScheduleActivity>() }
     var error by remember { mutableStateOf("") }
+    var invalidActivityTimes by remember { mutableStateOf(setOf<Int>()) }
 
     fun loadSchedule(id: Long) {
         val schedule = viewModel.getPlannerSchedule(id) ?: return
@@ -68,6 +69,7 @@ fun PlannerSchedulerPanel(viewModel: AutomationCenterViewModel) {
         activities.clear()
         activities.addAll(schedule.activities)
         error = ""
+        invalidActivityTimes = emptySet()
     }
 
     Surface(
@@ -102,7 +104,7 @@ fun PlannerSchedulerPanel(viewModel: AutomationCenterViewModel) {
                             ) {
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                     Text(schedule.name, fontWeight = FontWeight.SemiBold)
-                                    Text("${schedule.startDate} – ${schedule.endDate} · ${schedule.activityCount} activities",
+                                    Text("${schedule.startDate} – ${if (schedule.endDate.year >= 2099) "Until stopped" else schedule.endDate} · ${schedule.activityCount} activities",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     Text(if (schedule.enabled) "Enabled" else "Disabled",
@@ -149,7 +151,7 @@ fun PlannerSchedulerPanel(viewModel: AutomationCenterViewModel) {
                 Text("Duration: " + runCatching {
                     val first = LocalDate.parse(startDate)
                     val last = LocalDate.parse(endDate)
-                    (java.time.temporal.ChronoUnit.DAYS.between(first, last) + 1).coerceAtLeast(0).toString() + " days"
+                    if (last.year >= 2099) "Until stopped" else (java.time.temporal.ChronoUnit.DAYS.between(first, last) + 1).coerceAtLeast(0).toString() + " days"
                 }.getOrDefault("Enter valid dates"))
                 HorizontalDivider()
                 Text("ACTIVITIES", style = MaterialTheme.typography.labelMedium,
@@ -164,8 +166,14 @@ fun PlannerSchedulerPanel(viewModel: AutomationCenterViewModel) {
                         OutlinedTextField(activityTime, { value ->
                             activityTime = value
                             val parsedTime = runCatching { LocalTime.parse(value) }.getOrNull()
-                            if (parsedTime == null) error = "Invalid activity time: use HH:MM for Activity ${index + 1}."
-                            else { activities[index] = activity.copy(time = parsedTime); error = "" }
+                            if (parsedTime == null) {
+                                invalidActivityTimes = invalidActivityTimes + index
+                                error = "Invalid activity time: use HH:MM for Activity ${index + 1}."
+                            } else {
+                                activities[index] = activity.copy(time = parsedTime)
+                                invalidActivityTimes = invalidActivityTimes - index
+                                error = if (invalidActivityTimes.isEmpty()) "" else "Correct every invalid activity time before saving."
+                            }
                         },
                             Modifier.fillMaxWidth(), label = { Text("Time (HH:MM)") }, singleLine = true)
                         OutlinedTextField(description, { description = it; activities[index] = activity.copy(description = it) },
@@ -190,11 +198,10 @@ fun PlannerSchedulerPanel(viewModel: AutomationCenterViewModel) {
                                 val time = runCatching { LocalTime.parse(activity.time.toString()) }.getOrNull()
                                 if (activity.description.isBlank()) null else activity.copy(time = time ?: activity.time)
                             }
-                            if (error.startsWith("Invalid activity time")) {
+                            if (invalidActivityTimes.isNotEmpty()) {
                                 // Keep the editor open until every activity time is valid.
                             } else if (name.isBlank() || parsedStart == null || parsedEnd == null ||
-                                parsedEnd.isBefore(parsedStart) || validActivities.isEmpty() ||
-                                (selectedDays.isEmpty() && detail?.daysOfWeek?.isNotEmpty() == true)
+                                parsedEnd.isBefore(parsedStart) || validActivities.isEmpty()
                             ) {
                                 error = "Check the schedule name, dates, days and activity details."
                             } else {
