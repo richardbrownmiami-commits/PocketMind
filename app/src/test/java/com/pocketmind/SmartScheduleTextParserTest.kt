@@ -86,6 +86,27 @@ class SmartScheduleTextParserTest {
         assertEquals(60, SmartScheduleTextParser.parse("For two months\\n7:00 AM - Exercise").inferredDurationDays)
     }
 
+    @Test fun weekdaysAndDailyWordsInsideActivitiesDoNotChangeRecurrence() {
+        val weekdayInActivity = SmartScheduleTextParser.parse(
+            "7:00 AM - Prepare Monday's meeting notes\\n8:00 AM - Exercise"
+        )
+        assertTrue(weekdayInActivity.daysOfWeek.isEmpty())
+        assertFalse(weekdayInActivity.hasExplicitDays)
+        assertTrue(weekdayInActivity.activities.first().description.contains("Monday"))
+
+        val dailyInActivity = SmartScheduleTextParser.parse("7:00 AM - Review daily priorities")
+        assertTrue(dailyInActivity.daysOfWeek.isEmpty())
+    }
+
+    @Test fun durationMentionedOnlyInSpecialNotesDoesNotSetScheduleDuration() {
+        val parsed = SmartScheduleTextParser.parse(
+            "7:00 AM - Exercise\\nSpecial Notes:\\nContinue drinking water for 30 days.\\n" +
+                "Review the dates 2026-12-01 and 2026-12-07."
+        )
+        assertNull(parsed.inferredDurationDays)
+        assertEquals(1, parsed.activities.size)
+    }
+
     @Test fun leavesDurationUnspecifiedWhenPlanOnlyContainsTimes() {
         assertNull(SmartScheduleTextParser.parse("7:00 AM - Exercise\n8:00 AM - Breakfast").inferredDurationDays)
     }
