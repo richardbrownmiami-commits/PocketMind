@@ -78,17 +78,11 @@ def main():
     print(classification_report(test_labels, predicted, labels=list(range(len(labels))),
                                 target_names=labels, zero_division=0))
 
-    # Convert a concrete serving function instead of the Keras model wrapper.
-    @tf.function(input_signature=[
-        tf.TensorSpec(shape=[1, len(vocabulary)], dtype=tf.float32, name="token_features")
-    ])
-    def serve(token_features):
-        return model(token_features, training=False)
-
-    concrete = serve.get_concrete_function()
-    converter = tf.lite.TFLiteConverter.from_concrete_functions([concrete], model)
+    # TensorFlow 2.15 uses the stable Keras 2 converter path.
+    converter = tf.lite.TFLiteConverter.from_keras_model(model)
     converter.optimizations = [tf.lite.Optimize.DEFAULT]
     model_bytes = converter.convert()
+
     OUTPUT.mkdir(parents=True, exist_ok=True)
     (OUTPUT / "model.tflite").write_bytes(model_bytes)
     (OUTPUT / "vocabulary.json").write_text(json.dumps(vocabulary, ensure_ascii=False), encoding="utf-8")
