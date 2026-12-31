@@ -2,6 +2,10 @@ package com.pocketmind.ui
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import com.pocketmind.AutomationAlarmScheduler
+import com.pocketmind.UniversalScheduleManager
+import com.pocketmind.UniversalScheduleDraft
+import com.pocketmind.UniversalScheduleInfo
+import com.pocketmind.UniversalScheduleDetails
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONArray
@@ -19,12 +23,34 @@ data class AutomationDraft(
  val category:String="Alert",val scheduleMode:String="Daily",val focusDurationMinutes:Int=25
 )
 data class AutomationExecutionRecord(val id:Long,val title:String,val source:String,val result:String,val executedAt:Long)
-data class AutomationCenterState(val drafts:List<AutomationDraft> = emptyList(),val history:List<AutomationExecutionRecord> = emptyList(),val status:String="Choose a category to create an automation.")
+data class AutomationCenterState(val drafts:List<AutomationDraft> = emptyList(),val history:List<AutomationExecutionRecord> = emptyList(),val status:String="Choose a category to create an automation.",val plannerSchedules:List<UniversalScheduleInfo> = emptyList())
 
 class AutomationCenterViewModel(application:Application):AndroidViewModel(application){
  private val prefs=application.getSharedPreferences("pocketmind_automations",Application.MODE_PRIVATE)
- private val _state=MutableStateFlow(AutomationCenterState(drafts=loadDrafts(),history=loadHistory()))
+ private val _state=MutableStateFlow(AutomationCenterState(
+  drafts=loadDrafts(),history=loadHistory(),plannerSchedules=UniversalScheduleManager.list(application)
+ ))
  val state=_state.asStateFlow()
+
+ fun refreshPlannerSchedules(){
+  _state.value=_state.value.copy(plannerSchedules=UniversalScheduleManager.list(getApplication()))
+ }
+ fun getPlannerSchedule(id:Long):UniversalScheduleDetails? = UniversalScheduleManager.get(getApplication(),id)
+ fun updatePlannerSchedule(id:Long,draft:UniversalScheduleDraft):Boolean{
+  val saved=runCatching{UniversalScheduleManager.update(getApplication(),id,draft)}.getOrDefault(false)
+  refreshPlannerSchedules()
+  _state.value=_state.value.copy(status=if(saved)"Planner schedule updated and alarms recalculated." else "Unable to update this planner schedule.")
+  return saved
+ }
+ fun setPlannerScheduleEnabled(id:Long,enabled:Boolean){
+  UniversalScheduleManager.setEnabled(getApplication(),id,enabled)
+  refreshPlannerSchedules()
+ }
+ fun deletePlannerSchedule(id:Long){
+  UniversalScheduleManager.delete(getApplication(),id)
+  refreshPlannerSchedules()
+  _state.value=_state.value.copy(status="Planner schedule deleted.")
+ }
  fun addManualAutomation(title:String,sources:List<String>,callTypes:List<String>,senderNameFilter:String,appFilter:String,keywords:List<String>,
  senderFilter:String,contactFilter:String,matchAll:Boolean,excludedWords:List<String>,actionTypes:List<String>,taskTitle:String,taskDescription:String,
  priority:String,dueDate:String,reminderMinutesBefore:Int,alertTiming:String,autoCreate:Boolean,ignoreDuplicates:Boolean,pauseAfterMatch:Boolean,maxExecutions:Int,
