@@ -135,7 +135,7 @@ class LocalQuestionParser {
         val questionIntent = (questionLead && (eventQuestion || inferredKind != null)) || inboxQuestion
         val latestIntent = Regex("\\b(?:latest|recent|last)\\b").containsMatchIn(normalized) &&
             Regex("\\b(?:my|me|i|mine)\\b").containsMatchIn(normalized)
-        if (!explicitAction && !questionIntent && !latestIntent && inferredKind == null) return null
+        if (!explicitAction && !questionIntent && !latestIntent) return null
 
         val durationPhrase = Regex("\\b(?:last|past)\\s+\\d{1,5}\\s+(?:hours?|minutes?|days?)\\b").find(normalized)?.value
         val date = durationPhrase
