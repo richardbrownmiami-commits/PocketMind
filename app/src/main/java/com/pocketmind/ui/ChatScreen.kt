@@ -88,11 +88,6 @@ import java.util.Date
 import java.util.Locale
 import com.pocketmind.data.SummaryPeriod
 import com.pocketmind.taskEmojiFor
-import com.pocketmind.documents.DocumentKind
-import com.pocketmind.documents.OfficeDocumentReader
-import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
-import com.tom_roush.pdfbox.pdmodel.PDDocument
-import com.tom_roush.pdfbox.text.PDFTextStripper
 
 
 @Composable
@@ -623,13 +618,9 @@ fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}, onOpenD
                             color = Color(0xFF71829A).copy(alpha = 0.42f),
                             thickness = 0.7.dp
                         )
-                        DropdownMenuItem(text = { Text("File (PDF, DOCX, TXT)") }, onClick = {
+                        DropdownMenuItem(text = { Text("File (PDF, Office, text)") }, onClick = {
                             attachmentMenuExpanded = false
-                            filePicker.launch(arrayOf(
-                                "application/pdf", "text/*", "application/json",
-                                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-                                "application/vnd.openxmlformats-officedocument.wordprocessingml.template"
-                            ))
+                            filePicker.launch(arrayOf("*/*"))
                         })
                     }
                 }
@@ -1098,6 +1089,18 @@ private fun readChatAttachment(context: android.content.Context, uri: Uri, image
     val name = context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
         if (cursor.moveToFirst()) cursor.getString(0) else null
     } ?: if (image) "image" else "attachment"
+
+    if (!image) {
+        val text = ChatDocumentReader.read(
+            context,
+            context.contentResolver,
+            uri,
+            name,
+            context.contentResolver.getType(uri)
+        )
+        return ChatAttachment(name, textContent = text)
+    }
+
     val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
         val output = ByteArrayOutputStream()
         val buffer = ByteArray(8192)
@@ -1106,41 +1109,18 @@ private fun readChatAttachment(context: android.content.Context, uri: Uri, image
             val count = input.read(buffer)
             if (count < 0) break
             total += count
-            require(total <= 5 * 1024 * 1024) { "Attachments must be 5 MB or smaller." }
+            require(total <= 5 * 1024 * 1024) { "Images must be 5 MB or smaller." }
             output.write(buffer, 0, count)
         }
         output.toByteArray()
-    } ?: error("PocketMind could not open the selected file.")
-    require(bytes.isNotEmpty()) { "The selected file is empty." }
-    if (image) {
-        val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: error("This image format could not be read.")
-        val scale = minOf(1f, 1600f / maxOf(bitmap.width, bitmap.height))
-        val resized = if (scale < 1f) Bitmap.createScaledBitmap(bitmap, (bitmap.width * scale).toInt().coerceAtLeast(1), (bitmap.height * scale).toInt().coerceAtLeast(1), true) else bitmap
-        val output = ByteArrayOutputStream()
-        resized.compress(Bitmap.CompressFormat.JPEG, 82, output)
-        if (resized !== bitmap) resized.recycle()
-        bitmap.recycle()
-        return ChatAttachment(name, imageDataUri = "data:image/jpeg;base64," + Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP))
-    }
-
-    val extension = name.substringAfterLast('.', "").lowercase(Locale.ROOT)
-    val mimeType = context.contentResolver.getType(uri)
-    val kind = DocumentKind.detect(name, mimeType)
-    val extractedText = when {
-        kind == DocumentKind.PDF -> {
-            PDFBoxResourceLoader.init(context.applicationContext)
-            PDDocument.load(bytes).use { document ->
-                require(!document.isEncrypted) { "Password-protected PDFs are not supported yet." }
-                PDFTextStripper().getText(document)
-            }
-        }
-        kind == DocumentKind.TEXT -> String(bytes, Charsets.UTF_8)
-        kind == DocumentKind.WORD && extension in setOf("docx", "docm", "dotx") ->
-            OfficeDocumentReader.read(java.io.ByteArrayInputStream(bytes), extension)
-        else -> error("${extension.ifBlank { "This" }} files are not supported in Chat yet. Use PDF, DOCX, TXT, Markdown, JSON or CSV.")
-    }
-    val normalizedText = extractedText.trim()
-    require(normalizedText.isNotBlank()) { "No selectable text was found in this document. Scanned PDFs need OCR, which is not available in Chat yet." }
-    require(normalizedText.length <= 280_000) { "The extracted document text is too long for one Chat message. Please use a shorter document." }
-    return ChatAttachment(name, textContent = normalizedText)
+    } ?: error("PocketMind could not open the selected image.")
+    require(bytes.isNotEmpty()) { "The selected image is empty." }
+    val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: error("This image format could not be read.")
+    val scale = minOf(1f, 1600f / maxOf(bitmap.width, bitmap.height))
+    val resized = if (scale < 1f) Bitmap.createScaledBitmap(bitmap, (bitmap.width * scale).toInt().coerceAtLeast(1), (bitmap.height * scale).toInt().coerceAtLeast(1), true) else bitmap
+    val output = ByteArrayOutputStream()
+    resized.compress(Bitmap.CompressFormat.JPEG, 82, output)
+    if (resized !== bitmap) resized.recycle()
+    bitmap.recycle()
+    return ChatAttachment(name, imageDataUri = "data:image/jpeg;base64," + Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP))
 }
