@@ -36,6 +36,17 @@ data class UniversalScheduleDraft(
     val specialNotes: List<String>
 )
 
+data class UniversalScheduleDetails(
+    val id: Long,
+    val name: String,
+    val activities: List<SmartScheduleActivity>,
+    val daysOfWeek: Set<Int>,
+    val startDate: LocalDate,
+    val endDate: LocalDate,
+    val specialNotes: List<String>,
+    val enabled: Boolean
+)
+
 object UniversalScheduleManager {
     const val ACTION_FIRE = "com.pocketmind.action.FIRE_UNIVERSAL_SCHEDULE"
     private const val PREFS = "pocketmind_universal_schedules"
@@ -59,7 +70,8 @@ object UniversalScheduleManager {
                     .put("index", index)
                     .put("time", activity.time.toString())
                     .put("description", activity.description)
-                    .put("instructions", activity.instructions))
+                    .put("instructions", activity.instructions)
+                    .put("notes", activity.notes))
             }
         }
         val days = JSONArray().apply { draft.daysOfWeek.sorted().forEach { put(it) } }
@@ -94,6 +106,71 @@ object UniversalScheduleManager {
                 )
             }.getOrNull()
         }.sortedBy { it.startDate }
+    }
+
+    fun get(context: Context, id: Long): UniversalScheduleDetails? {
+        val item = find(context, id) ?: return null
+        return runCatching {
+            val activitiesJson = item.optJSONArray("activities") ?: JSONArray()
+            val activities = (0 until activitiesJson.length()).mapNotNull { index ->
+                val activity = activitiesJson.optJSONObject(index) ?: return@mapNotNull null
+                SmartScheduleActivity(
+                    time = LocalTime.parse(activity.getString("time")),
+                    description = activity.optString("description"),
+                    instructions = activity.optString("instructions"),
+                    notes = activity.optString("notes")
+                )
+            }
+            val daysJson = item.optJSONArray("days") ?: JSONArray()
+            val notesJson = item.optJSONArray("specialNotes") ?: JSONArray()
+            UniversalScheduleDetails(
+                id = id,
+                name = item.optString("name", "My Schedule"),
+                activities = activities,
+                daysOfWeek = (0 until daysJson.length()).map { daysJson.optInt(it) }.filter { it in 1..7 }.toSet(),
+                startDate = LocalDate.ofEpochDay(item.getLong("startEpochDay")),
+                endDate = LocalDate.ofEpochDay(item.getLong("endEpochDay")),
+                specialNotes = (0 until notesJson.length()).map { notesJson.optString(it) }.filter { it.isNotBlank() },
+                enabled = item.optBoolean("enabled", false)
+            )
+        }.getOrNull()
+    }
+
+    /** Update an existing schedule in place, preserving its ID and enabled state. */
+    fun update(context: Context, id: Long, draft: UniversalScheduleDraft): Boolean {
+        require(draft.name.isNotBlank())
+        require(draft.activities.isNotEmpty())
+        require(!draft.endDate.isBefore(draft.startDate))
+        require(draft.daysOfWeek.all { it in 1..7 })
+        val all = readAll(context)
+        var updated = false
+        for (index in 0 until all.length()) {
+            val item = all.optJSONObject(index) ?: continue
+            if (item.optLong("id") != id) continue
+            val activities = JSONArray().apply {
+                draft.activities.forEachIndexed { activityIndex, activity ->
+                    put(JSONObject()
+                        .put("index", activityIndex)
+                        .put("time", activity.time.toString())
+                        .put("description", activity.description)
+                        .put("instructions", activity.instructions)
+                        .put("notes", activity.notes))
+                }
+            }
+            item.put("name", draft.name.trim())
+                .put("activities", activities)
+                .put("days", JSONArray().apply { draft.daysOfWeek.sorted().forEach(::put) })
+                .put("startEpochDay", draft.startDate.toEpochDay())
+                .put("endEpochDay", draft.endDate.toEpochDay())
+                .put("specialNotes", JSONArray().apply { draft.specialNotes.forEach(::put) })
+            updated = true
+            break
+        }
+        if (!updated) return false
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString(KEY_SCHEDULES, all.toString()).apply()
+        rescheduleAll(context)
+        return true
     }
 
     fun restore(context: Context) {
