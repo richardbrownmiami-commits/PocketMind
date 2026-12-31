@@ -156,6 +156,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
     }
+    @Synchronized
     fun setLocalAgentEnabled(enabled: Boolean) {
         settings.edit().putBoolean("local_agent_enabled", enabled).apply()
         _localAgentEnabled.value = enabled
@@ -166,6 +167,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    @Synchronized
     private fun getLocalAgentClassifier(): LocalAgentIntentClassifier? {
         if (!localAgentLoadAttempted) {
             localAgentClassifier = LocalAgentIntentClassifier.load(appContext)
@@ -442,11 +444,12 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 val existingParsedQuery = LocalQuestionParser().parse(text, notificationContext)
                 // The experimental model is only a paraphrase recognizer. It is consulted
                 // after the existing parser misses, and only while both opt-in switches are on.
-                val localAgentKind = if (
+                val localAgentPrediction = if (
                     dbSessionEnabled && _localAgentEnabled.value && existingParsedQuery == null
                 ) {
                     withContext(Dispatchers.Default) { getLocalAgentClassifier()?.classify(text) }
                 } else null
+                val localAgentKind = localAgentPrediction?.takeIf { _localAgentEnabled.value }
                 val parsedQuery = existingParsedQuery ?: localAgentKind?.let { inferredKind ->
                     LocalQuestionParser().parse(text, notificationContext, inferredKind = inferredKind)
                 }
