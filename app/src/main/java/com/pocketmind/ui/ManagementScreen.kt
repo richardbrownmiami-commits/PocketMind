@@ -88,7 +88,7 @@ fun ManagementScreen(viewModel: ManagementViewModel, onBack: () -> Unit) {
                 state.memories.forEach { item -> MemoryRow(item, viewModel) }
             }
             else -> {
-                Text("Plans created with “set shedule below for”.", style = MaterialTheme.typography.bodySmall,
+                Text("Plans created with “set shedule for below”.", style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (state.smartSchedules.isEmpty()) EmptySection("No smart schedules saved.")
                 state.smartSchedules.forEach { item ->
