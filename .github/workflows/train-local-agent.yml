@@ -32,7 +32,6 @@ jobs:
         run: python ml/local_agent/train.py
       - name: Commit generated on-device model assets to experiment branch
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           BRANCH_NAME: ${{ github.ref_name }}
         run: |
           set -euo pipefail
