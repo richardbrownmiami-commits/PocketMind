@@ -967,6 +967,7 @@ fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}, onOpenD
         }
     }
 }
+}
 
 
 @Composable
