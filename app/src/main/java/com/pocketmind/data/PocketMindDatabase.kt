@@ -246,10 +246,20 @@ interface PocketMindDao {
     @Query("SELECT * FROM learning_examples ORDER BY createdAt DESC, id DESC LIMIT 80") suspend fun recentLearningExamples(): List<LearningExampleEntity>
     @Query("DELETE FROM learning_examples WHERE id NOT IN (SELECT id FROM learning_examples ORDER BY createdAt DESC, id DESC LIMIT 80)") suspend fun trimLearningExamples()
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertChatMessage(item: ChatMessageEntity): Long
-    @Query("SELECT * FROM chat_messages ORDER BY createdAt ASC, id ASC") fun observeChatMessages(): Flow<List<ChatMessageEntity>>
+    @Insert suspend fun insertChatConversation(item: ChatConversationEntity): Long
+    @Query("SELECT * FROM chat_conversations ORDER BY updatedAt DESC, id DESC") fun observeChatConversations(): Flow<List<ChatConversationEntity>>
+    @Query("SELECT * FROM chat_conversations ORDER BY updatedAt DESC, id DESC") suspend fun allChatConversations(): List<ChatConversationEntity>
+    @Query("SELECT * FROM chat_conversations WHERE id = :id LIMIT 1") suspend fun chatConversation(id: Long): ChatConversationEntity?
+    @Query("UPDATE chat_conversations SET title = :title WHERE id = :id") suspend fun renameChatConversation(id: Long, title: String)
+    @Query("UPDATE chat_conversations SET title = :title WHERE id = :id AND title = 'New chat'") suspend fun titleChatConversationIfUntitled(id: Long, title: String)
+    @Query("UPDATE chat_conversations SET updatedAt = :updatedAt WHERE id = :id") suspend fun touchChatConversation(id: Long, updatedAt: Long)
+    @Query("DELETE FROM chat_messages WHERE conversationId = :conversationId") suspend fun clearChatMessages(conversationId: Long)
+    @Query("DELETE FROM chat_messages WHERE conversationId = :conversationId") suspend fun deleteChatMessagesForConversation(conversationId: Long)
+    @Query("DELETE FROM chat_conversations WHERE id = :id") suspend fun deleteChatConversation(id: Long)
+    @Query("SELECT * FROM chat_messages WHERE conversationId = :conversationId ORDER BY createdAt ASC, id ASC") fun observeChatMessages(conversationId: Long): Flow<List<ChatMessageEntity>>
     @Query("SELECT * FROM chat_messages ORDER BY createdAt DESC, id DESC LIMIT MIN(:limit, 100)") suspend fun recentChatMessages(limit: Int = 40): List<ChatMessageEntity>
     @Query("SELECT * FROM chat_messages WHERE id < :beforeId ORDER BY id DESC LIMIT MIN(:limit, 100)") suspend fun chatMessagesBefore(beforeId: Long, limit: Int = 100): List<ChatMessageEntity>
-    @Query("DELETE FROM chat_messages") suspend fun clearChatMessages()
+    @Query("DELETE FROM chat_messages") suspend fun clearAllChatMessages()
     @Query("UPDATE chat_messages SET content = :content WHERE id = :id") suspend fun updateChatMessageContent(id: Long, content: String)
     @Update suspend fun updateNotification(item: NotificationEntity)
     @Update suspend fun updateSms(item: SmsEntity)
@@ -474,12 +484,12 @@ interface PocketMindDao {
     entities = [
         NotificationEntity::class, SmsEntity::class, CallEntity::class,
         ReminderEntity::class, AlarmEntity::class, CalcHistoryEntity::class,
-        MemoryEntity::class, ToolLogEntity::class, ChatMessageEntity::class,
+        MemoryEntity::class, ToolLogEntity::class, ChatMessageEntity::class, ChatConversationEntity::class,
         NotificationFtsEntity::class, SmsFtsEntity::class,
         CallFtsEntity::class, MemoryFtsEntity::class, LearningExampleEntity::class,
         AttentionItemEntity::class, AttentionTaskEntity::class
     ],
-    version = 11,
+    version = 12,
     exportSchema = true
 )
 abstract class PocketMindDatabase : RoomDatabase() {
@@ -571,12 +581,21 @@ abstract class PocketMindDatabase : RoomDatabase() {
                 db.execSQL("CREATE INDEX IF NOT EXISTS index_attention_tasks_completed_createdAt ON attention_tasks(completed, createdAt)")
             }
         }
+        internal val MIGRATION_11_12 = object : Migration(11, 12) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS chat_conversations (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, title TEXT NOT NULL, createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_chat_conversations_updatedAt ON chat_conversations(updatedAt)")
+                db.execSQL("INSERT INTO chat_conversations (id, title, createdAt, updatedAt) VALUES (1, 'Previous conversation', COALESCE((SELECT MIN(createdAt) FROM chat_messages), 0), COALESCE((SELECT MAX(createdAt) FROM chat_messages), 0))")
+                db.execSQL("ALTER TABLE chat_messages ADD COLUMN conversationId INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_chat_messages_conversationId ON chat_messages(conversationId)")
+            }
+        }
         @Volatile private var INSTANCE: PocketMindDatabase? = null
         fun get(context: Context): PocketMindDatabase =
             INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
                     context.applicationContext, PocketMindDatabase::class.java, "pocketmind.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11).build().also { INSTANCE = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12).build().also { INSTANCE = it }
             }
 
         fun inMemory(context: Context): PocketMindDatabase =
