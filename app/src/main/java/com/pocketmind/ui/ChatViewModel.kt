@@ -43,6 +43,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Job
@@ -233,6 +234,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             _error.value = false
             _status.value = "Preparing request…"
             try {
+                _activeConversationId.first { it > 0L }
                 val dbSessionEnabled = _dbSessionActive.value
                 _importantButtonMessageId.value = null
                 _importantButtonKind.value = null
@@ -654,7 +656,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private suspend fun saveChatMessage(role: String, content: String): Long {
         val safeContent = if (role == "assistant" && isLocalCallHistoryCard(content)) content.take(8000)
             else CaptureSanitizer.safeText(content, 8000)
-        val conversationId = _activeConversationId.value.takeIf { it > 0L } ?: 1L
+        val conversationId = _activeConversationId.value
         val messageId = dao.insertChatMessage(ChatMessageEntity(role = role, content = safeContent, conversationId = conversationId))
         val now = System.currentTimeMillis()
         dao.touchChatConversation(conversationId, now)
