@@ -10,6 +10,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -82,6 +84,7 @@ import androidx.compose.foundation.Image
 import com.pocketmind.R
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.style.TextOverflow
 import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -268,7 +271,7 @@ fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}, onOpenD
                 alpha = 0.32f
             )
         }
-        Column(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().imePadding()) {
         androidx.compose.material3.TopAppBar(
             navigationIcon = {
                 IconButton(onClick = onOpenDrawer, modifier = Modifier.size(48.dp).testTag("hamburger_menu")) {
@@ -276,18 +279,31 @@ fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}, onOpenD
                 }
             },
             title = {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Image(
-                        painter = painterResource(R.drawable.mei_mei_portrait),
-                        contentDescription = "Mei Mei",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.size(40.dp).clip(CircleShape)
-                    )
-                    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                        Text("PocketMind", style = MaterialTheme.typography.titleMedium, color = Color(0xFFEAF6FF))
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Surface(color = Color(0xFF00F0A8), shape = CircleShape, modifier = Modifier.size(6.dp)) {}
-                            Text("Private assistant", style = MaterialTheme.typography.labelSmall, color = Color(0xFF9DB2CC))
+                BoxWithConstraints {
+                    val compactHeader = maxWidth < 150.dp
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Image(
+                            painter = painterResource(R.drawable.mei_mei_portrait),
+                            contentDescription = "Mei Mei",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.size(if (compactHeader) 32.dp else 36.dp).clip(CircleShape)
+                        )
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                            Text(
+                                "PocketMind",
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = Color(0xFFEAF6FF)
+                            )
+                            if (!compactHeader) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    Surface(color = Color(0xFF00F0A8), shape = CircleShape, modifier = Modifier.size(6.dp)) {}
+                                    Text("Private assistant", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
+                                        style = MaterialTheme.typography.labelSmall, color = Color(0xFF9DB2CC))
+                                }
+                            }
                         }
                     }
                 }
