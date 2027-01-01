@@ -83,8 +83,8 @@ fun HomeDashboardScreen(
         }
     }
     LaunchedEffect(Unit) {
-        dailyContent = withContext(Dispatchers.IO) { loadDailyHomeContent(context) }
         while (true) {
+            dailyContent = withContext(Dispatchers.IO) { loadDailyHomeContent(context) }
             upcoming = runCatching { chatViewModel.dashboardUpcomingItems() }.getOrDefault(emptyList())
             delay(60_000L)
         }
@@ -166,7 +166,7 @@ fun HomeDashboardScreen(
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                         MiniPill("Review ${reviewItems.size}")
-                        MiniPill("Calls ${approvedFollowUps.count { it.sourceType == AttentionItemEntity.SOURCE_CALL }}")
+                        MiniPill("Calls ${(reviewItems + approvedFollowUps).count { it.sourceType == AttentionItemEntity.SOURCE_CALL }}")
                         MiniPill("Tasks $pendingTasks")
                     }
                 }
