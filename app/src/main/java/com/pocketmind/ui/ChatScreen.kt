@@ -362,28 +362,36 @@ fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}, onOpenD
         )
         if (messages.isEmpty()) {
             Column(
-                Modifier.weight(1f).fillMaxWidth().padding(24.dp),
-                verticalArrangement = Arrangement.Center,
+                Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text("What can I help with?", style = MaterialTheme.typography.headlineSmall)
-                Text("Ask a question or choose a suggestion.", style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    "Ask a question or choose a suggestion.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
                 Surface(
                     color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
                     shape = RoundedCornerShape(20.dp),
-                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp)
+                    modifier = Modifier.fillMaxWidth().padding(top = 10.dp)
                 ) {
                     Column(
-                        Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        Modifier.fillMaxWidth().padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(5.dp),
                         horizontalAlignment = Alignment.Start
                     ) {
                         Text("TRY ASKING", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                         listOf("Any missed calls today?", "Read my latest SMS", "What notifications did I get today?", "Remind me in 2 minutes", "What is 15% of 2400?").forEachIndexed { index, suggestion ->
                             AssistChip(
                                 onClick = { draft = suggestion },
-                                label = { Text(suggestion) },
-                                modifier = Modifier.testTag("chat_suggestion_$index")
+                                label = { Text(suggestion, maxLines = 2) },
+                                modifier = Modifier.fillMaxWidth().testTag("chat_suggestion_$index")
                             )
                         }
                     }
