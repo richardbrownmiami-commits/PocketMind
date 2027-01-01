@@ -409,6 +409,8 @@ object UniversalScheduleManager {
                 append("\nSpecial notes:")
                 for (i in 0 until notes.length()) append("\n• ").append(notes.optString(i))
             }
+            append("\n\n━━━━━━━━━━━━━━━━")
+            append("\nUPCOMING")
             append("\n").append(nextText)
         }
         val open = PendingIntent.getActivity(
