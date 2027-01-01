@@ -204,6 +204,11 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 saved = dao.allChatConversations()
                 settings.edit().putLong("active_chat_conversation_id", id).apply()
             }
+            saved.drop(3).forEach { old ->
+                dao.deleteChatMessagesForConversation(old.id)
+                dao.deleteChatConversation(old.id)
+            }
+            saved = dao.allChatConversations()
             val preferredId = settings.getLong("active_chat_conversation_id", saved.first().id)
             val active = saved.firstOrNull { it.id == preferredId } ?: saved.first()
             _activeConversationId.value = active.id
@@ -742,12 +747,12 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun startNewConversation() {
-        if (_sending.value) return
+        if (_sending.value || _activeConversationId.value <= 0L) return
         viewModelScope.launch(Dispatchers.IO) {
             val now = System.currentTimeMillis()
             val newId = dao.insertChatConversation(ChatConversationEntity(title = "New chat", createdAt = now, updatedAt = now))
             val saved = dao.allChatConversations()
-            saved.drop(3).forEach { old ->
+            saved.filter { it.id != newId }.drop(2).forEach { old ->
                 dao.deleteChatMessagesForConversation(old.id)
                 dao.deleteChatConversation(old.id)
             }
