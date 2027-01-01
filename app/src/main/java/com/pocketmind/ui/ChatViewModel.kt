@@ -767,7 +767,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private fun resetConversationState() {
         localConversationContext = null
         pendingDeckDelete = null
-        alarmReminderConversation.reset()
+        if (alarmReminderConversation.hasPending) alarmReminderConversation.respond("cancel")
         confirmationResult?.cancel()
         confirmationResult = null
         _confirmation.value = null
