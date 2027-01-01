@@ -27,6 +27,7 @@ import com.pocketmind.ReminderAlarmScheduler
 import com.pocketmind.ToolRegistry
 import com.pocketmind.WebToolService
 import com.pocketmind.data.ChatMessageEntity
+import com.pocketmind.data.ChatConversationEntity
 import com.pocketmind.data.AttentionItemEntity
 import com.pocketmind.data.AttentionTaskEntity
 import com.pocketmind.data.NotificationEntity
@@ -41,6 +42,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Job
@@ -64,6 +66,10 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private val onlineSearchService = SkyFetchService()
     private val _messages = MutableStateFlow<List<ChatMessageEntity>>(emptyList())
     val messages: StateFlow<List<ChatMessageEntity>> = _messages.asStateFlow()
+    private val _conversations = MutableStateFlow<List<ChatConversationEntity>>(emptyList())
+    val conversations: StateFlow<List<ChatConversationEntity>> = _conversations.asStateFlow()
+    private val _activeConversationId = MutableStateFlow(-1L)
+    val activeConversationId: StateFlow<Long> = _activeConversationId.asStateFlow()
     private val _sending = MutableStateFlow(false)
     val sending: StateFlow<Boolean> = _sending.asStateFlow()
     private val _status = MutableStateFlow("Ready")
@@ -177,15 +183,13 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 _pendingMessageReviewCount.value = count
             }
         }
-        viewModelScope.launch {
-            // Scrub all legacy history in bounded pages before exposing it to the UI or providers.
+        viewModelScope.launch(Dispatchers.IO) {
+            // Scrub every saved conversation in bounded pages before exposing history.
             var beforeId = Long.MAX_VALUE
             while (true) {
                 val batch = dao.chatMessagesBefore(beforeId, 100)
                 if (batch.isEmpty()) break
                 batch.forEach { item ->
-                    // Structured local call-history cards intentionally retain the caller number
-                    // for the user's on-device view. Provider-bound tool output is still redacted.
                     val safe = if (isLocalCallHistoryCard(item.content)) item.content
                         else CaptureSanitizer.safeText(item.content, 8000)
                     if (safe != item.content) dao.updateChatMessageContent(item.id, safe)
@@ -193,7 +197,25 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 beforeId = batch.minOf { it.id }
                 if (batch.size < 100) break
             }
-            dao.observeChatMessages().collect { _messages.value = it }
+            var saved = dao.allChatConversations()
+            if (saved.isEmpty()) {
+                val now = System.currentTimeMillis()
+                val id = dao.insertChatConversation(ChatConversationEntity(title = "New chat", createdAt = now, updatedAt = now))
+                saved = dao.allChatConversations()
+                settings.edit().putLong("active_chat_conversation_id", id).apply()
+            }
+            val preferredId = settings.getLong("active_chat_conversation_id", saved.first().id)
+            val active = saved.firstOrNull { it.id == preferredId } ?: saved.first()
+            _activeConversationId.value = active.id
+            settings.edit().putLong("active_chat_conversation_id", active.id).apply()
+        }
+        viewModelScope.launch {
+            dao.observeChatConversations().collect { _conversations.value = it.take(3) }
+        }
+        viewModelScope.launch {
+            _activeConversationId.collectLatest { id ->
+                if (id > 0L) dao.observeChatMessages(id).collect { _messages.value = it }
+            }
         }
     }
 
@@ -627,7 +649,15 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private suspend fun saveChatMessage(role: String, content: String): Long {
         val safeContent = if (role == "assistant" && isLocalCallHistoryCard(content)) content.take(8000)
             else CaptureSanitizer.safeText(content, 8000)
-        return dao.insertChatMessage(ChatMessageEntity(role = role, content = safeContent))
+        val conversationId = _activeConversationId.value.takeIf { it > 0L } ?: 1L
+        val messageId = dao.insertChatMessage(ChatMessageEntity(role = role, content = safeContent, conversationId = conversationId))
+        val now = System.currentTimeMillis()
+        dao.touchChatConversation(conversationId, now)
+        if (role == "user") {
+            val title = safeContent.replace(Regex("\\s+"), " ").trim().take(48).ifBlank { "New chat" }
+            dao.titleChatConversationIfUntitled(conversationId, title)
+        }
+        return messageId
     }
 
     fun loadImportantMessages() {
@@ -702,9 +732,63 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     fun retry() { lastFailedMessage?.let(::send) }
     fun resolveConfirmation(approved: Boolean) { confirmationResult?.takeIf { it.isActive }?.complete(approved); _confirmation.value = null }
+    fun switchConversation(id: Long) {
+        if (_sending.value || id <= 0L || id == _activeConversationId.value) return
+        if (_conversations.value.none { it.id == id }) return
+        _activeConversationId.value = id
+        settings.edit().putLong("active_chat_conversation_id", id).apply()
+        resetConversationState()
+        _status.value = "Conversation opened"
+    }
+
+    fun startNewConversation() {
+        if (_sending.value) return
+        viewModelScope.launch(Dispatchers.IO) {
+            val now = System.currentTimeMillis()
+            val newId = dao.insertChatConversation(ChatConversationEntity(title = "New chat", createdAt = now, updatedAt = now))
+            val saved = dao.allChatConversations()
+            saved.drop(3).forEach { old ->
+                dao.deleteChatMessagesForConversation(old.id)
+                dao.deleteChatConversation(old.id)
+            }
+            _activeConversationId.value = newId
+            settings.edit().putLong("active_chat_conversation_id", newId).apply()
+            resetConversationState()
+            _status.value = "New chat"
+        }
+    }
+
+    fun renameConversation(id: Long, title: String) {
+        val safeTitle = CaptureSanitizer.safeText(title, 48).replace(Regex("\\s+"), " ").trim()
+        if (safeTitle.isBlank() || _conversations.value.none { it.id == id }) return
+        viewModelScope.launch(Dispatchers.IO) { dao.renameChatConversation(id, safeTitle) }
+    }
+
+    private fun resetConversationState() {
+        localConversationContext = null
+        pendingDeckDelete = null
+        alarmReminderConversation.reset()
+        confirmationResult?.cancel()
+        confirmationResult = null
+        _confirmation.value = null
+        _importantButtonMessageId.value = null
+        _importantButtonKind.value = null
+        _importantMessages.value = null
+        lastFailedMessage = null
+        _error.value = false
+    }
+
     fun clearConversation() {
         if (_sending.value) return
-        viewModelScope.launch { dao.clearChatMessages(); lastFailedMessage = null; localConversationContext = null; _error.value = false; _status.value = "Conversation cleared" }
+        val id = _activeConversationId.value
+        if (id <= 0L) return
+        viewModelScope.launch(Dispatchers.IO) {
+            dao.clearChatMessages(id)
+            dao.renameChatConversation(id, "New chat")
+            dao.touchChatConversation(id, System.currentTimeMillis())
+            resetConversationState()
+            _status.value = "Conversation cleared"
+        }
     }
     override fun onCleared() { confirmationResult?.cancel(); super.onCleared() }
 }
