@@ -9,8 +9,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -72,11 +72,11 @@ fun HomeDashboardScreen(
                 contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         }
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x66432362), Color(0xAA542B70), Color(0xDD2B163F)))))
-        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 18.dp)) {
+        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 16.dp)) {
             Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 18.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconCircle("☰", onOpenDrawer)
                 Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                     Text("PocketMind", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     Text("Your AI Assistant", color = Color.White.copy(alpha = .82f), style = MaterialTheme.typography.labelMedium)
                 }
@@ -137,8 +137,8 @@ fun HomeDashboardScreen(
                         Text("Your conversations will appear here.", color = Ink, modifier = Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium)
                     }
                 } else {
-                    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 14.dp)) {
-                        items(conversations, key = { it.id }) { conversation ->
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        conversations.take(5).forEach { conversation ->
                             Surface(
                                 color = Color.White.copy(alpha = .78f), shape = RoundedCornerShape(17.dp),
                                 modifier = Modifier.fillMaxWidth().clickable { chatViewModel.switchConversation(conversation.id); onOpenChat() }
