@@ -55,6 +55,7 @@ data class ChatAttachment(val displayName: String, val textContent: String? = nu
 data class ImportantMessageGroup(val label: String, val count: Int)
 data class ImportantMessageItem(val group: String, val body: String, val receivedAt: Long, val keywords: List<String>)
 data class ImportantMessagesSnapshot(val kind: String, val totalMatches: Int, val groups: List<ImportantMessageGroup>, val items: List<ImportantMessageItem>)
+data class DashboardScheduleItem(val kind: String, val id: Long, val title: String, val triggerAt: Long, val isTimer: Boolean = false)
 private data class DeckItem(val kind: String, val id: Long, val title: String, val triggerAt: Long, val isTimer: Boolean = false)
 private data class DeckSnapshot(val schedules: List<DeckItem>, val attention: List<AttentionItemEntity>)
 private data class PendingDeckDelete(val matches: List<DeckItem>)
@@ -70,6 +71,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private val _conversations = MutableStateFlow<List<ChatConversationEntity>>(emptyList())
     val conversations: StateFlow<List<ChatConversationEntity>> = _conversations.asStateFlow()
     private val _activeConversationId = MutableStateFlow(-1L)
+    private val _dashboardMessages = MutableStateFlow<List<ChatMessageEntity>>(emptyList())
+    val dashboardMessages: StateFlow<List<ChatMessageEntity>> = _dashboardMessages.asStateFlow()
     val activeConversationId: StateFlow<Long> = _activeConversationId.asStateFlow()
     private val _sending = MutableStateFlow(false)
     val sending: StateFlow<Boolean> = _sending.asStateFlow()
@@ -217,6 +220,9 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         }
         viewModelScope.launch {
             dao.observeChatConversations().collect { _conversations.value = it.take(3) }
+        }
+        viewModelScope.launch {
+            dao.observeRecentChatMessages().collect { _dashboardMessages.value = it }
         }
         viewModelScope.launch {
             _activeConversationId.collectLatest { id ->
@@ -552,6 +558,9 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         activeSendJob?.cancel(CancellationException("Stopped by user"))
         _status.value = "Stopping…"
     }
+
+    suspend fun dashboardUpcomingItems(): List<DashboardScheduleItem> =
+        loadUpcomingDeckItems().map { DashboardScheduleItem(it.kind, it.id, it.title, it.triggerAt, it.isTimer) }
 
     private suspend fun loadUpcomingDeckItems(): List<DeckItem> {
         val now = System.currentTimeMillis()
