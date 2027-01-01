@@ -1,5 +1,6 @@
 package com.pocketmind.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -10,7 +11,7 @@ data class ChatMessageEntity(
     val role: String,
     val content: String,
     val createdAt: Long = System.currentTimeMillis(),
-    val conversationId: Long = 1L
+    @ColumnInfo(defaultValue = "1") val conversationId: Long = 1L
 )
 
 @Entity(tableName = "chat_conversations", indices = [Index("updatedAt")])
