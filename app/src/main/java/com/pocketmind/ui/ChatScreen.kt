@@ -529,7 +529,7 @@ fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}, onOpenD
             color = Color(0xF20E192B), tonalElevation = 0.dp, shape = RoundedCornerShape(28.dp),
             modifier = Modifier.fillMaxWidth().padding(horizontal = 9.dp, vertical = 7.dp).border(1.dp, Color(0xFF52739A).copy(alpha = 0.45f), RoundedCornerShape(28.dp))
         ) {
-            Row(Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp, max = 160.dp).padding(horizontal = 7.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 Box {
                     IconButton(onClick = { attachmentMenuExpanded = true }, enabled = !sending, modifier = Modifier.size(38.dp).testTag("chat_attachment_menu")) {
                         Text("＋", style = MaterialTheme.typography.titleLarge, color = Color(0xFFB8C9E3))
@@ -554,9 +554,9 @@ fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}, onOpenD
                 }
                 androidx.compose.material3.TextField(
                     value = draft, onValueChange = { if (it.length <= 4000) draft = it },
-                    modifier = Modifier.weight(1f).height(48.dp).testTag("chat_input"),
+                    modifier = Modifier.weight(1f).heightIn(min = 40.dp, max = 144.dp).testTag("chat_input"),
                     placeholder = { Text("Message PocketMind…", style = MaterialTheme.typography.bodyMedium, color = Color(0xFF8295B1)) },
-                    singleLine = true, enabled = !sending,
+                    singleLine = false, minLines = 1, maxLines = 6, enabled = !sending,
                     colors = androidx.compose.material3.TextFieldDefaults.colors(
                         focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent, disabledContainerColor = Color.Transparent,
                         focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent
