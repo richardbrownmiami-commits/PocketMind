@@ -1,5 +1,6 @@
 package com.pocketmind.ui
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -136,7 +137,7 @@ import androidx.compose.ui.unit.dp
      Text("Sources: "+d.sources.joinToString());Text("Schedule: "+if(d.scheduleMode=="On match")"On matching conditions" else d.scheduleMode+" · "+d.scheduleTime)
      Text("Conditions: "+d.condition,style=MaterialTheme.typography.bodySmall);Text("Action: "+d.action)
      Row(verticalAlignment=Alignment.CenterVertically){Switch(d.enabled,{viewModel.setDraftEnabled(d.id,it)});Text(if(d.enabled)"Active" else "Paused")}
-     Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){OutlinedButton(onClick={load(d);page="create"},Modifier.weight(1f)){Text("Edit")};OutlinedButton(onClick={viewModel.testDraft(d.id)},Modifier.weight(1f)){Text("Test")};OutlinedButton(onClick={viewModel.deleteDraft(d.id)},Modifier.weight(1f)){Text("Delete")}}
+     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(5.dp)){OutlinedButton(onClick={load(d);page="create"},Modifier.weight(1f)){Text("Edit")};OutlinedButton(onClick={viewModel.testDraft(d.id)},Modifier.weight(1f)){Text("Test")};OutlinedButton(onClick={viewModel.deleteDraft(d.id)},Modifier.weight(1f)){Text("Delete")}}
     }}}
     Text("EXECUTION HISTORY",fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.primary)
     state.history.take(20).forEach{Text(it.title+" · "+it.source+" · "+it.result,style=MaterialTheme.typography.bodySmall)}
@@ -145,5 +146,5 @@ import androidx.compose.ui.unit.dp
   }
  }
 }
-@Composable private fun ChoiceRow(options:List<String>,selected:String,onSelect:(String)->Unit){Row(horizontalArrangement=Arrangement.spacedBy(3.dp)){options.forEach{FilterChip(selected==it,{onSelect(it)},label={Text(it)})}}}
+@Composable private fun ChoiceRow(options:List<String>,selected:String,onSelect:(String)->Unit){Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(3.dp)){options.forEach{FilterChip(selected==it,{onSelect(it)},label={Text(it)})}}}
 @Composable private fun CheckRow(label:String,checked:Boolean,onChange:(Boolean)->Unit){Row(verticalAlignment=Alignment.CenterVertically){Checkbox(checked,onChange);Text(label)}}
