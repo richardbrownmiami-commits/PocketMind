@@ -194,6 +194,8 @@ private fun WebResearchMessage(payload: String) {
 @Composable
 fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}, onOpenDrawer: () -> Unit = {}) {
     val messages by viewModel.messages.collectAsState()
+    val conversations by viewModel.conversations.collectAsState()
+    val activeConversationId by viewModel.activeConversationId.collectAsState()
     val sending by viewModel.sending.collectAsState()
     val status by viewModel.status.collectAsState()
     val error by viewModel.error.collectAsState()
@@ -219,6 +221,9 @@ fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}, onOpenD
     val importantMessagesLoading by viewModel.importantMessagesLoading.collectAsState()
     var importantDialogOpen by remember { mutableStateOf(false) }
     var summaryOpen by remember { mutableStateOf(false) }
+    var historyOpen by remember { mutableStateOf(false) }
+    var renamingConversationId by remember { mutableStateOf<Long?>(null) }
+    var renameDraft by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
     val speechLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == android.app.Activity.RESULT_OK) {
@@ -288,6 +293,18 @@ fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}, onOpenD
                 }
             },
             actions = {
+                Surface(
+                    color = Color(0xFF14243A), shape = RoundedCornerShape(13.dp),
+                    border = androidx.compose.foundation.BorderStroke(0.5.dp, Color(0xFF52627A).copy(alpha = 0.42f))
+                ) {
+                    IconButton(
+                        onClick = { historyOpen = true },
+                        modifier = Modifier.size(48.dp).testTag("chat_history")
+                            .semantics { contentDescription = "Chat history" }
+                    ) {
+                        Text("◷", color = Color(0xFFEAF6FF), style = MaterialTheme.typography.titleLarge)
+                    }
+                }
                 Surface(
                     color = Color(0xFF14243A), shape = RoundedCornerShape(13.dp),
                     border = androidx.compose.foundation.BorderStroke(0.5.dp, Color(0xFF52627A).copy(alpha = 0.42f))
@@ -858,6 +875,91 @@ fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}, onOpenD
                 }
             }
         }
+    }
+
+    if (historyOpen) {
+        AlertDialog(
+            onDismissRequest = { historyOpen = false },
+            title = { Text("Chat history") },
+            text = {
+                Column(
+                    Modifier.fillMaxWidth().heightIn(max = 380.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (conversations.isEmpty()) {
+                        Text("No saved conversations yet.", style = MaterialTheme.typography.bodyMedium)
+                    }
+                    conversations.forEach { conversation ->
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                                .background(if (conversation.id == activeConversationId) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+                                .clickable {
+                                    viewModel.switchConversation(conversation.id)
+                                    historyOpen = false
+                                }
+                                .padding(start = 12.dp, end = 4.dp, top = 9.dp, bottom = 9.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    conversation.title,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    maxLines = 2
+                                )
+                                Text(
+                                    SimpleDateFormat("MMM d, h:mm a", Locale.getDefault()).format(Date(conversation.updatedAt)),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            TextButton(
+                                onClick = {
+                                    renameDraft = conversation.title
+                                    renamingConversationId = conversation.id
+                                    historyOpen = false
+                                }
+                            ) { Text("Rename") }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !sending,
+                    onClick = {
+                        historyOpen = false
+                        viewModel.startNewConversation()
+                    }
+                ) { Text("New chat") }
+            },
+            dismissButton = { TextButton(onClick = { historyOpen = false }) { Text("Close") } }
+        )
+    }
+
+    renamingConversationId?.let { conversationId ->
+        AlertDialog(
+            onDismissRequest = { renamingConversationId = null },
+            title = { Text("Rename conversation") },
+            text = {
+                OutlinedTextField(
+                    value = renameDraft,
+                    onValueChange = { renameDraft = it.take(48) },
+                    singleLine = true,
+                    label = { Text("Conversation name") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = renameDraft.isNotBlank(),
+                    onClick = {
+                        viewModel.renameConversation(conversationId, renameDraft)
+                        renamingConversationId = null
+                    }
+                ) { Text("Save") }
+            },
+            dismissButton = { TextButton(onClick = { renamingConversationId = null }) { Text("Cancel") } }
+        )
     }
 
     confirmation?.let { prompt ->
