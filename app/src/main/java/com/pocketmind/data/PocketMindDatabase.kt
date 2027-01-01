@@ -585,7 +585,7 @@ abstract class PocketMindDatabase : RoomDatabase() {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("CREATE TABLE IF NOT EXISTS chat_conversations (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, title TEXT NOT NULL, createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL)")
                 db.execSQL("CREATE INDEX IF NOT EXISTS index_chat_conversations_updatedAt ON chat_conversations(updatedAt)")
-                db.execSQL("INSERT INTO chat_conversations (id, title, createdAt, updatedAt) VALUES (1, 'Previous conversation', COALESCE((SELECT MIN(createdAt) FROM chat_messages), 0), COALESCE((SELECT MAX(createdAt) FROM chat_messages), 0))")
+                db.execSQL("INSERT INTO chat_conversations (id, title, createdAt, updatedAt) VALUES (1, CASE WHEN EXISTS (SELECT 1 FROM chat_messages) THEN 'Previous conversation' ELSE 'New chat' END, COALESCE((SELECT MIN(createdAt) FROM chat_messages), 0), COALESCE((SELECT MAX(createdAt) FROM chat_messages), 0))")
                 db.execSQL("ALTER TABLE chat_messages ADD COLUMN conversationId INTEGER NOT NULL DEFAULT 1")
                 db.execSQL("CREATE INDEX IF NOT EXISTS index_chat_messages_conversationId ON chat_messages(conversationId)")
             }
