@@ -47,6 +47,7 @@ import com.pocketmind.ui.DocumentsScreen
 import com.pocketmind.ui.InboxScreen
 import com.pocketmind.ui.ManagementScreen
 import com.pocketmind.ui.ManagementViewModel
+import com.pocketmind.ui.HomeDashboardScreen
 import com.pocketmind.ui.InboxViewModel
 import com.pocketmind.ui.PocketMindTheme
 import com.pocketmind.ui.AdaptiveContentFrame
@@ -86,7 +87,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             PocketMindTheme {
                 // Tabs 0..4 are the main destinations; setup and management use 5 and 6.
-                var selectedTab by rememberSaveable { mutableIntStateOf(requestedTab.takeIf { it >= 0 } ?: if (hasProviderKey) 0 else 5) }
+                var selectedTab by rememberSaveable { mutableIntStateOf(requestedTab.takeIf { it >= 0 } ?: if (hasProviderKey) 10 else 5) }
                 var inboxInitialTab by rememberSaveable { mutableIntStateOf(0) }
                 var attentionInitialCard by rememberSaveable { mutableStateOf<String?>(null) }
                 val tabHistory = remember { mutableStateListOf<Int>() }
@@ -97,12 +98,12 @@ class MainActivity : ComponentActivity() {
                 }
                 val drawerState = rememberDrawerState(DrawerValue.Closed)
                 val scope = rememberCoroutineScope()
-                BackHandler(enabled = drawerState.isOpen || tabHistory.isNotEmpty() || selectedTab != 0) {
+                BackHandler(enabled = drawerState.isOpen || tabHistory.isNotEmpty() || selectedTab != 10) {
                     scope.launch {
                         when {
                             drawerState.isOpen -> drawerState.close()
                             tabHistory.isNotEmpty() -> selectedTab = tabHistory.removeAt(tabHistory.lastIndex)
-                            else -> selectedTab = 0
+                            else -> selectedTab = 10
                         }
                     }
                 }
@@ -112,7 +113,7 @@ class MainActivity : ComponentActivity() {
                         requestedTab = -1
                     }
                 }
-                val destinations = listOf("Chat", "Inbox", "Activity", "Agents", "Settings", "Setup", "Saved items", "Attention", "Tasks", "Documents")
+                val destinations = listOf("Chat", "Inbox", "Activity", "Agents", "Settings", "Setup", "Saved items", "Attention", "Tasks", "Documents", "Home")
                 // Tasks remains reachable from Attention Center, but is intentionally not a drawer destination.
                 val drawerDestinations = destinations.mapIndexed { index, label -> index to label }
                     .filter { (index, _) -> index != 8 }
@@ -138,7 +139,7 @@ class MainActivity : ComponentActivity() {
                             ) {
                                 Text("PocketMind", style = androidx.compose.material3.MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 18.dp, top = 20.dp, bottom = 14.dp))
                                 androidx.compose.material3.HorizontalDivider(color = androidx.compose.ui.graphics.Color(0xFF52627A).copy(alpha = 0.45f), thickness = 0.7.dp)
-                                val destinationIcons = listOf(PocketIconKind.HOME, PocketIconKind.INBOX, PocketIconKind.CLOCK, PocketIconKind.SPARKLES, PocketIconKind.SETTINGS, PocketIconKind.WAND, PocketIconKind.BOOKMARK, PocketIconKind.ATTENTION, PocketIconKind.CHECK, PocketIconKind.DOCUMENTS)
+                                val destinationIcons = listOf(PocketIconKind.HOME, PocketIconKind.INBOX, PocketIconKind.CLOCK, PocketIconKind.SPARKLES, PocketIconKind.SETTINGS, PocketIconKind.WAND, PocketIconKind.BOOKMARK, PocketIconKind.ATTENTION, PocketIconKind.CHECK, PocketIconKind.DOCUMENTS, PocketIconKind.HOME)
                                 drawerDestinations.forEach { (index, label) ->
                                     NavigationDrawerItem(
                                         label = { Text(label, maxLines = 1, softWrap = false) },
@@ -162,7 +163,7 @@ class MainActivity : ComponentActivity() {
                 ) {
                 Scaffold(
                     topBar = {
-                        if (selectedTab != 0) PocketMindTopBar(
+                        if (selectedTab != 0 && selectedTab != 10) PocketMindTopBar(
                             title = when (selectedTab) { 5 -> "Set up PocketMind"; 6 -> "Saved items"; else -> destinations[selectedTab] },
                             onMenuClick = { scope.launch { drawerState.open() } }
                         )
@@ -172,6 +173,7 @@ class MainActivity : ComponentActivity() {
                         AdaptiveContentFrame {
                         when (selectedTab) {
                             0 -> ChatScreen(chatViewModel, onNavigate = { navigateTo(it) }, onOpenDrawer = { scope.launch { drawerState.open() } })
+                            10 -> HomeDashboardScreen(chatViewModel, settingsViewModel, onOpenDrawer = { scope.launch { drawerState.open() } }, onOpenChat = { navigateTo(0) })
                             1 -> InboxScreen(inboxViewModel, onFixPermissions = { navigateTo(5) }, initialSelectedTab = inboxInitialTab)
                             2 -> ActivityScreen()
                             3 -> AutomationCenterScreen(automationViewModel)
@@ -207,7 +209,7 @@ class MainActivity : ComponentActivity() {
                                 }
                             )
                             9 -> DocumentsScreen()
-                            else -> SetupScreen(onContinue = { navigateTo(0) }, refreshKey = resumeRefresh)
+                            else -> SetupScreen(onContinue = { navigateTo(10) }, refreshKey = resumeRefresh)
                         }
                         }
                     }
