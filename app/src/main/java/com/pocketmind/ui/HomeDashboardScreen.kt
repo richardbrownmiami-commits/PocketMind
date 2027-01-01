@@ -164,9 +164,10 @@ fun HomeDashboardScreen(
                         }
                         Text(attentionCount.toString(), color = Plum, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                        MiniPill("Review ${reviewItems.size}")
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        MiniPill("Messages ${(reviewItems + approvedFollowUps).count { it.sourceType == AttentionItemEntity.SOURCE_SMS || it.sourceType == AttentionItemEntity.SOURCE_NOTIFICATION }}")
                         MiniPill("Calls ${(reviewItems + approvedFollowUps).count { it.sourceType == AttentionItemEntity.SOURCE_CALL }}")
+                        MiniPill("Overdue ${reviewItems.count { it.category == AttentionItemEntity.CATEGORY_SCHEDULED_FOLLOW_UP }}")
                         MiniPill("Tasks $pendingTasks")
                     }
                 }
