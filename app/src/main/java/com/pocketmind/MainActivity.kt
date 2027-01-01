@@ -173,7 +173,7 @@ class MainActivity : ComponentActivity() {
                         AdaptiveContentFrame {
                         when (selectedTab) {
                             0 -> ChatScreen(chatViewModel, onNavigate = { navigateTo(it) }, onOpenDrawer = { scope.launch { drawerState.open() } })
-                            10 -> HomeDashboardScreen(chatViewModel, settingsViewModel, onOpenDrawer = { scope.launch { drawerState.open() } }, onOpenSettings = { navigateTo(4) }, onOpenChat = { navigateTo(0) })
+                            10 -> HomeDashboardScreen(chatViewModel, settingsViewModel, attentionViewModel, onOpenDrawer = { scope.launch { drawerState.open() } }, onOpenSettings = { navigateTo(4) }, onOpenChat = { navigateTo(0) }, onOpenAttention = { navigateTo(7) }, onOpenDeck = { navigateTo(8) }, onOpenPlanner = { navigateTo(3) })
                             1 -> InboxScreen(inboxViewModel, onFixPermissions = { navigateTo(5) }, initialSelectedTab = inboxInitialTab)
                             2 -> ActivityScreen()
                             3 -> AutomationCenterScreen(automationViewModel)
