@@ -266,9 +266,12 @@ object UniversalScheduleManager {
         val notes = item.optJSONArray("specialNotes") ?: JSONArray()
         val next = nextOccurrence(context, item, id, System.currentTimeMillis() + 1_000L)
         val nextText = next?.let {
-            val delta = (it.first - System.currentTimeMillis()).coerceAtLeast(0L)
-            "Next: ${activityDescription(item, it.second)} in ${formatDuration(delta)}"
-        } ?: "No more activities are scheduled in this plan."
+            formatUpcomingActivity(
+                description = activityDescription(item, it.second),
+                scheduledAtMillis = it.first,
+                nowMillis = System.currentTimeMillis()
+            )
+        } ?: "Upcoming: No more activities are scheduled in this plan."
         postNotification(context, id, name, description, instructions, activityNotes, notes, nextText)
         scheduleNext(context, id, System.currentTimeMillis() + 1_000L)
     }
@@ -362,16 +365,30 @@ object UniversalScheduleManager {
     private fun activityDescription(item: JSONObject, index: Int): String =
         item.optJSONArray("activities")?.optJSONObject(index)?.optString("description").orEmpty()
 
-    private fun formatDuration(millis: Long): String {
-        val minutes = millis / 60_000L
-        val days = minutes / 1440L
-        val hours = (minutes % 1440L) / 60L
-        val remaining = minutes % 60L
-        return buildString {
-            if (days > 0) append("${days}d ")
-            if (hours > 0) append("${hours}h ")
-            append("${remaining}m")
-        }.trim()
+    internal fun formatUpcomingActivity(
+        description: String,
+        scheduledAtMillis: Long,
+        nowMillis: Long
+    ): String {
+        val zone = ZoneId.systemDefault()
+        val time = Instant.ofEpochMilli(scheduledAtMillis)
+            .atZone(zone)
+            .format(java.time.format.DateTimeFormatter.ofPattern("h:mm a", java.util.Locale.US))
+        val delta = (scheduledAtMillis - nowMillis).coerceAtLeast(0L)
+        return "Upcoming at $time: $description in ${formatDuration(delta)}"
+    }
+
+    internal fun formatDuration(millis: Long): String {
+        val totalMinutes = millis.coerceAtLeast(0L) / 60_000L
+        val days = totalMinutes / 1440L
+        val hours = (totalMinutes % 1440L) / 60L
+        val minutes = totalMinutes % 60L
+        return buildList {
+            if (days > 0) add(if (days == 1L) "1 day" else "$days days")
+            if (hours > 0) add(if (hours == 1L) "1 hr" else "$hours hrs")
+            if (minutes > 0) add(if (minutes == 1L) "1 min" else "$minutes mins")
+            if (isEmpty()) add("less than 1 min")
+        }.joinToString(" ")
     }
 
     private fun postNotification(
