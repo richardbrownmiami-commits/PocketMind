@@ -1,7 +1,7 @@
 name: Build and test
 on:
   push:
-    branches: [main, foundation, mei-mei]
+    branches: [main, foundation, mei-mei, design]
     tags: ['v*']
   pull_request:
   workflow_dispatch:
