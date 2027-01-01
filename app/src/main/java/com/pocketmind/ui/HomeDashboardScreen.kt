@@ -43,6 +43,7 @@ fun HomeDashboardScreen(
     chatViewModel: ChatViewModel,
     settingsViewModel: SettingsViewModel,
     onOpenDrawer: () -> Unit,
+    onOpenSettings: () -> Unit,
     onOpenChat: () -> Unit
 ) {
     val context = LocalContext.current
@@ -81,7 +82,7 @@ fun HomeDashboardScreen(
                 }
                 IconCircle("▧") { picker.launch(arrayOf("image/*")) }
                 Spacer(Modifier.width(8.dp))
-                IconCircle("⚙") { onOpenDrawer(); }
+                IconCircle("⚙", onOpenSettings)
             }
             Column(Modifier.weight(1f)) {
                 Surface(color = Color.White.copy(alpha = .76f), shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) {
