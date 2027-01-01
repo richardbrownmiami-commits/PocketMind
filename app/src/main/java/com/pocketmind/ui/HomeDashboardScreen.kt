@@ -53,7 +53,7 @@ fun HomeDashboardScreen(
         if (uri != null) runCatching {
             context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
             settingsViewModel.setChatWallpaper(uri.toString())
-        }.onFailure { settingsViewModel.edit { it.copy(status = "Could not save wallpaper: ${it.message ?: "permission unavailable"}") } }
+        }.onFailure { error -> settingsViewModel.edit { state -> state.copy(status = "Could not save wallpaper: ${error.message ?: "permission unavailable"}") } }
     }
     LaunchedEffect(settings.chatWallpaperUri) {
         wallpaper = if (settings.chatWallpaperUri.isBlank()) null else withContext(Dispatchers.IO) {
