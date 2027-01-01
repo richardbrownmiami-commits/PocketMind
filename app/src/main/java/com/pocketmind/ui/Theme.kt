@@ -77,7 +77,7 @@ fun PocketMindTheme(content: @Composable () -> Unit) {
 @Composable
 fun AdaptiveContentFrame(content: @Composable () -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val contentWidth = maxWidth.coerceAtMost(840.dp)
+        val contentWidth = maxWidth.coerceAtMost(760.dp)
         Box(
             modifier = Modifier
                 .width(contentWidth)
