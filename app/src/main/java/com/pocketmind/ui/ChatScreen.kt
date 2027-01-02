@@ -134,25 +134,41 @@ private fun ScheduledActionCard(payload: String) {
 private fun StructuredEventMessage(payload: String) {
     val data = remember(payload) { runCatching { JSONObject(payload) }.getOrNull() }
     if (data == null) { Text("This activity response could not be displayed."); return }
+    var showDetails by remember(payload) { mutableStateOf(false) }
+    val events = data.optJSONArray("events")
+    val eventCount = events?.length() ?: 0
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(data.optString("title"), style = MaterialTheme.typography.titleSmall)
-        Text(data.optString("summary"), style = MaterialTheme.typography.bodyMedium)
-        Text(data.optString("period"), style = MaterialTheme.typography.labelSmall)
-        val events = data.optJSONArray("events")
-        for (index in 0 until (events?.length() ?: 0)) {
-            val event = events!!.optJSONObject(index) ?: continue
-            Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(event.optString("title"), style = MaterialTheme.typography.titleSmall)
-                    Text(event.optString("status"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                    Text(event.optString("timestamp"), style = MaterialTheme.typography.bodySmall)
-                    event.optString("detail").takeIf { it.isNotBlank() }?.let {
-                        SelectionContainer { Text(it, style = MaterialTheme.typography.bodyMedium) }
+        // The natural answer and its heads-ups come first; the matching items sit behind ⓘ Details.
+        SelectionContainer { Text(data.optString("summary"), style = MaterialTheme.typography.bodyMedium) }
+        if (eventCount > 0) {
+            androidx.compose.material3.TextButton(onClick = { showDetails = !showDetails }, modifier = Modifier.testTag("event_details_toggle")) {
+                Text(if (showDetails) "ⓘ Hide details" else "ⓘ Details ($eventCount)")
+            }
+        }
+        if (showDetails) {
+            Text(data.optString("title"), style = MaterialTheme.typography.titleSmall)
+            Text(data.optString("period"), style = MaterialTheme.typography.labelSmall)
+            for (index in 0 until eventCount) {
+                val event = events!!.optJSONObject(index) ?: continue
+                Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(event.optString("title"), style = MaterialTheme.typography.titleSmall)
+                        Text(event.optString("status"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                        Text(event.optString("timestamp"), style = MaterialTheme.typography.bodySmall)
+                        event.optString("detail").takeIf { it.isNotBlank() }?.let {
+                            SelectionContainer { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                        }
                     }
                 }
             }
         }
     }
+}
+
+/** Plain text for Copy and read-aloud: the natural answer of an activity card, not its raw data. */
+internal fun readableMessageText(content: String): String {
+    if (!content.startsWith("PM_EVENT_V1:")) return content
+    return runCatching { JSONObject(content.removePrefix("PM_EVENT_V1:")).optString("summary") }.getOrNull()?.ifBlank { null } ?: content
 }
 
 @Composable
@@ -488,11 +504,11 @@ fun ChatScreen(viewModel: ChatViewModel, onNavigate: (Int) -> Unit = {}, onOpenD
                                 ) {
                                     DropdownMenuItem(text = { Text("Copy") }, onClick = {
                                         actionsExpanded = false
-                                        clipboard.setText(AnnotatedString(message.content))
+                                        clipboard.setText(AnnotatedString(readableMessageText(message.content)))
                                     })
                                     if (!isUser) DropdownMenuItem(text = { Text("Read aloud") }, onClick = {
                                         actionsExpanded = false
-                                        ttsEngine?.speak(message.content, TextToSpeech.QUEUE_FLUSH, null, "pm_message_" + message.id)
+                                        ttsEngine?.speak(readableMessageText(message.content), TextToSpeech.QUEUE_FLUSH, null, "pm_message_" + message.id)
                                     })
                                     DropdownMenuItem(text = { Text("Share") }, onClick = {
                                         actionsExpanded = false

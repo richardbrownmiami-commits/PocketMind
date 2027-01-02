@@ -27,7 +27,13 @@ data class LocalIntent(
 data class LocalEngineResult(
     val handled: Boolean,
     val response: String? = null,
-    val nextContext: LocalIntent? = null
+    val nextContext: LocalIntent? = null,
+    /** How many saved items matched (for the reply log). */
+    val found: Int = 0,
+    /** Names of the heads-up rules that fired (for the reply log). */
+    val rules: List<String> = emptyList(),
+    /** The natural-language answer text alone, without the card data. */
+    val plainText: String? = null
 )
 
 /**
@@ -221,11 +227,19 @@ class LocalQuestionParser {
     }
 }
 
-/** Executes only typed, whitelisted Room-backed queries and formats their local results. */
+/**
+ * Executes only typed, whitelisted Room-backed queries and answers in natural language.
+ * The first line is built from the facts the lookup found ([com.pocketmind.reply.NaturalAnswer]), followed by
+ * heads-ups from fixed rules ([com.pocketmind.reply.InsightRules]). The matching items stay in the card,
+ * behind the ⓘ Details button. A question without a date searches all saved history.
+ */
 class LocalAnswerEngine(
     private val registry: ToolRegistry,
     private val clock: Clock = Clock.systemDefaultZone(),
-    private val parser: LocalQuestionParser = LocalQuestionParser()
+    private val parser: LocalQuestionParser = LocalQuestionParser(),
+    private val phrasing: com.pocketmind.reply.Phrasing = com.pocketmind.reply.Phrasing.FIXED,
+    private val insightsEnabled: Boolean = true,
+    private val flagMessage: (com.pocketmind.reply.EventRow) -> com.pocketmind.reply.Flag? = ::attentionFlag
 ) {
     suspend fun answer(text: String, previous: LocalIntent? = null): LocalEngineResult {
         val needsCallerNames = Regex("\\b(?:calls?|called|calling|rang|ring|call log|call history)\\b", RegexOption.IGNORE_CASE).containsMatchIn(text)
@@ -234,210 +248,178 @@ class LocalAnswerEngine(
         return answerPlanned(query)
     }
 
-    /** Execute only a validated intent produced by the embedded Python planner. */
+    private data class Answer(val response: String, val plain: String, val found: Int, val rules: List<String>)
+
+    /** Execute only a validated intent produced by the question rules (or a learned/usual question). */
     suspend fun answerPlanned(query: LocalIntent): LocalEngineResult {
         return try {
-            val response = when (query.kind) {
-                LocalIntentKind.CALCULATION -> "The answer is ${Calculator.evaluate(query.expression!!)}."
+            val a = when (query.kind) {
+                LocalIntentKind.CALCULATION -> "The answer is ${Calculator.evaluate(query.expression!!)}.".let { Answer(it, it, 0, emptyList()) }
                 LocalIntentKind.CALLS -> answerCalls(query)
-                LocalIntentKind.SMS -> answerSms(query)
-                LocalIntentKind.NOTIFICATIONS -> answerNotifications(query)
+                LocalIntentKind.SMS -> answerMessages(query, sms = true)
+                LocalIntentKind.NOTIFICATIONS -> answerMessages(query, sms = false)
                 LocalIntentKind.INBOX_SUMMARY -> answerSummary()
             }
-            LocalEngineResult(true, response, query.takeIf { it.kind != LocalIntentKind.CALCULATION })
+            LocalEngineResult(true, a.response, query.takeIf { it.kind != LocalIntentKind.CALCULATION }, a.found, a.rules, a.plain)
         } catch (_: Exception) {
-            LocalEngineResult(true, "I couldn't complete that local lookup. Please try asking in a different way.")
+            val msg = phrasing.pick("lookup.failed",
+                listOf("I couldn't complete that local lookup. Please try asking in a different way."),
+                listOf("Ye local lookup poora nahi ho paya. Thoda alag tarike se poochh ke dekho."))
+            LocalEngineResult(true, msg, plainText = msg)
         }
     }
 
-    private suspend fun answerCalls(query: LocalIntent): String {
-        val nowMillis = clock.millis()
-        val defaultWindowMillis = java.time.Duration.ofHours(48).toMillis()
-        val windowStart = if (query.datePhrase == null) nowMillis - defaultWindowMillis else null
+    private val zone get() = clock.zone
+    private fun stamp(ms: Long): String = java.time.format.DateTimeFormatter.ofPattern("dd MMM yyyy, h:mm:ss a", Locale.getDefault())
+        .withZone(clock.zone).format(java.time.Instant.ofEpochMilli(ms))
+
+    private fun compose(lead: String, insights: List<com.pocketmind.reply.Insight>): String =
+        com.pocketmind.reply.AnswerComposer.compose(lead, insights, phrasing.hinglish, phrasing.moodOpener())
+
+    private fun periodLabel(query: LocalIntent): String = query.datePhrase ?: "All saved history"
+
+    private fun callTag(type: Int, durationSeconds: Long): String = when (type) {
+        android.provider.CallLog.Calls.INCOMING_TYPE -> if (durationSeconds > 0) "ANSWERED · INCOMING" else "INCOMING"
+        android.provider.CallLog.Calls.OUTGOING_TYPE -> if (durationSeconds > 0) "ANSWERED · OUTGOING" else "OUTGOING"
+        android.provider.CallLog.Calls.MISSED_TYPE -> "MISSED"
+        android.provider.CallLog.Calls.REJECTED_TYPE -> "REJECTED"
+        android.provider.CallLog.Calls.VOICEMAIL_TYPE -> "VOICEMAIL"
+        android.provider.CallLog.Calls.BLOCKED_TYPE -> "BLOCKED"
+        else -> "OTHER"
+    }
+
+    private fun duration(seconds: Long): String {
+        val safe = seconds.coerceAtLeast(0)
+        return if (safe / 60 > 0) "${safe / 60}m ${safe % 60}s" else "${safe % 60}s"
+    }
+
+    private fun callRows(data: JSONObject): List<com.pocketmind.reply.EventRow> {
+        val rows = data.optJSONArray("items") ?: return emptyList()
+        return (0 until rows.length()).map { i ->
+            val r = rows.getJSONObject(i)
+            com.pocketmind.reply.EventRow(
+                who = r.optString("contact", "Unknown caller").ifBlank { "Unknown caller" },
+                text = r.optString("number"), time = r.optLong("date"), callType = r.optInt("type"),
+                durationSec = r.optLong("duration_seconds").coerceAtLeast(0)
+            )
+        }
+    }
+
+    private suspend fun answerCalls(query: LocalIntent): Answer {
+        val now = clock.millis()
         val args = JSONObject().put("limit", 20)
         query.callType?.let { args.put("type", it) }
         query.contact?.let { args.put("contact", it) }
-        if (query.datePhrase == null) {
-            // A call question without an explicit date always means the previous 48 hours.
-            args.put("since", windowStart!!).put("until", nowMillis)
-        } else {
-            addDateRange(args, query.datePhrase)
-        }
-
+        addDateRange(args, query.datePhrase)
         val data = toolData("recent_calls", args)
         val rows = data.optJSONArray("items")
         val count = data.optInt("total_count", rows?.length() ?: 0)
-        val periodLabel = query.datePhrase?.let { "for $it" } ?: "in the last 48 hours"
+        val found = callRows(data)
 
-        fun callTime(timestamp: Long): String =
-            java.time.format.DateTimeFormatter.ofPattern("dd MMM yyyy, h:mm:ss a", Locale.getDefault())
-                .withZone(clock.zone)
-                .format(java.time.Instant.ofEpochMilli(timestamp))
-
-        if (count == 0) {
-            val opening = if (query.yesNoQuestion) "No — " else ""
-            val requestedPeriod = query.datePhrase?.let { " for $it" } ?: ""
-            val fallback = opening + "I couldn't find any calls$requestedPeriod in PocketMind's captured call history."
-            return emptyLookup(data, fallback)
+        val byCaller = linkedMapOf<String, Int>()
+        val groups = data.optJSONArray("caller_breakdown")
+        for (i in 0 until (groups?.length() ?: 0)) {
+            val g = groups!!.getJSONObject(i)
+            val name = g.optString("caller").ifBlank { "Unknown caller" }
+            byCaller[name] = (byCaller[name] ?: 0) + g.optInt("count")
         }
-
-        fun callTypeName(type: Int): String = when (type) {
-            android.provider.CallLog.Calls.INCOMING_TYPE -> "Incoming"
-            android.provider.CallLog.Calls.OUTGOING_TYPE -> "Outgoing"
-            android.provider.CallLog.Calls.MISSED_TYPE -> "Missed"
-            android.provider.CallLog.Calls.REJECTED_TYPE -> "Rejected"
-            android.provider.CallLog.Calls.VOICEMAIL_TYPE -> "Voicemail"
-            android.provider.CallLog.Calls.BLOCKED_TYPE -> "Blocked"
-            else -> "Other"
+        val lead = com.pocketmind.reply.NaturalAnswer.calls(
+            com.pocketmind.reply.NaturalAnswer.CallFacts(
+                total = count, callType = query.callType, period = query.datePhrase, contact = query.contact,
+                byCaller = byCaller.entries.map { it.key to it.value }, latest = found.firstOrNull(),
+                yesNo = query.yesNoQuestion, latestOnly = query.action == LocalQueryAction.LATEST
+            ), now, zone, phrasing
+        )
+        val insights = if (!insightsEnabled || found.isEmpty()) emptyList() else {
+            val since = com.pocketmind.reply.InsightRules.missedSince(found, now)
+            val later = if (since == null) emptyList() else runCatching {
+                callRows(toolData("recent_calls", JSONObject().put("limit", 20).put("since", since).put("until", now + 1)))
+            }.getOrDefault(emptyList())
+            com.pocketmind.reply.InsightRules.forCalls(found, later, now, zone)
         }
+        val reply = if (count == 0) withFix(data, lead) else lead
+        val text = compose(reply, insights)
+        if (count == 0 || query.action == LocalQueryAction.COUNT) return Answer(text, text, count, insights.map { it.rule })
 
-        fun duration(seconds: Long): String {
-            val safe = seconds.coerceAtLeast(0)
-            val minutes = safe / 60
-            val remainder = safe % 60
-            return if (minutes > 0) "${minutes}m ${remainder}s" else "${remainder}s"
-        }
-
-        fun callTag(type: Int, durationSeconds: Long): String = when (type) {
-            android.provider.CallLog.Calls.INCOMING_TYPE ->
-                if (durationSeconds > 0) "[ANSWERED · INCOMING]" else "[INCOMING]"
-            android.provider.CallLog.Calls.OUTGOING_TYPE ->
-                if (durationSeconds > 0) "[ANSWERED · OUTGOING]" else "[OUTGOING]"
-            android.provider.CallLog.Calls.MISSED_TYPE -> "[MISSED]"
-            android.provider.CallLog.Calls.REJECTED_TYPE -> "[REJECTED]"
-            android.provider.CallLog.Calls.VOICEMAIL_TYPE -> "[VOICEMAIL]"
-            android.provider.CallLog.Calls.BLOCKED_TYPE -> "[BLOCKED]"
-            else -> "[OTHER]"
-        }
-
-        val shown = rows?.length() ?: 0
-        val descriptions = (0 until shown).mapIndexed { index, rowIndex ->
-            val row = rows!!.getJSONObject(rowIndex)
-            val caller = row.optString("contact", "Unknown caller")
-                .takeIf { it.isNotBlank() } ?: "Unknown caller"
-            val type = row.optInt("type")
-            val timestamp = row.optLong("date")
-            val callDuration = row.optLong("duration_seconds").coerceAtLeast(0)
-            val tag = callTag(type, callDuration)
-            val durationLabel = if (
-                callDuration > 0 &&
-                type in setOf(
-                    android.provider.CallLog.Calls.INCOMING_TYPE,
-                    android.provider.CallLog.Calls.OUTGOING_TYPE
-                )
-            ) " · Duration: ${duration(callDuration)}" else ""
-            "${index + 1}. $tag $caller — ${callTime(timestamp)}$durationLabel"
-        }
-
-        if (query.action == LocalQueryAction.COUNT) {
-            val groups = data.optJSONArray("caller_breakdown")
-            val typeCounts = linkedMapOf<Int, Int>()
-            (0 until (groups?.length() ?: 0)).forEach { index ->
-                val group = groups!!.getJSONObject(index)
-                val type = group.optInt("type")
-                typeCounts[type] = (typeCounts[type] ?: 0) + group.optInt("count")
-            }
-            val breakdown = typeCounts.entries
-                .sortedBy { it.key }
-                .joinToString(" · ") { "[${callTypeName(it.key).uppercase(Locale.ROOT)}] ${it.value}" }
-            val latestTime = rows?.takeIf { it.length() > 0 }
-                ?.getJSONObject(0)?.optLong("date")?.let(::callTime)
-            return "You have $count call${if (count == 1) "" else "s"} $periodLabel. " +
-                (if (breakdown.isNotBlank()) "Breakdown: $breakdown. " else "") +
-                (latestTime?.let { "Most recent: $it. " } ?: "")
-
-        }
-
-        val displayed = if (query.action == LocalQueryAction.LATEST) minOf(shown, 1) else minOf(shown, 8)
+        val displayed = if (query.action == LocalQueryAction.LATEST) minOf(found.size, 1) else minOf(found.size, 20)
         val eventRows = org.json.JSONArray()
         for (i in 0 until displayed) {
             val row = rows!!.getJSONObject(i)
-            val type = row.optInt("type")
             val seconds = row.optLong("duration_seconds").coerceAtLeast(0)
-            val status = callTag(type, seconds).removePrefix("[").removeSuffix("]")
             val detailParts = mutableListOf<String>()
             row.optString("number").takeIf { it.isNotBlank() }?.let { detailParts += it }
             if (seconds > 0) detailParts += "Duration: " + duration(seconds)
             row.optString("category").takeIf { it.isNotBlank() }?.let { detailParts += it }
             eventRows.put(JSONObject().put("title", row.optString("contact", "Unknown caller"))
-                .put("timestamp", callTime(row.optLong("date")))
-                .put("status", status)
+                .put("timestamp", stamp(row.optLong("date")))
+                .put("status", callTag(row.optInt("type"), seconds))
                 .put("detail", detailParts.joinToString(" · ")))
         }
-        val requestedPeriod = query.datePhrase?.let { " for $it" } ?: ""
-        val summary = (if (query.yesNoQuestion) "Yes — here are the matching calls" else "Here are the matching calls") + requestedPeriod + "."
-        val suffix = if (count > displayed) " Showing the latest $displayed matches." else ""
-        return structuredEventResponse("Call history", summary + suffix, query.datePhrase.orEmpty(), eventRows)
+        val shownNote = if (count > displayed) " (showing the latest $displayed of $count)" else ""
+        return Answer(structuredEventResponse("Call history", text, periodLabel(query) + shownNote, eventRows), text, count, insights.map { it.rule })
     }
 
-    private suspend fun answerSms(query: LocalIntent): String {
+    private suspend fun answerMessages(query: LocalIntent, sms: Boolean): Answer {
         val now = clock.millis()
-        val since = if (query.datePhrase == null) now - java.time.Duration.ofHours(48).toMillis() else null
         val args = JSONObject().put("limit", 20)
-        query.contact?.let { args.put("sender", it) }
+        if (sms) {
+            query.contact?.let { args.put("sender", it) }
+            query.searchText?.let { args.put("q", it) }
+        } else {
+            query.source?.let { args.put("app", it) }
+        }
         if (query.unreadOnly) args.put("unread", true)
-        query.searchText?.let { args.put("q", it) }
-        if (since != null) args.put("since", since).put("until", now) else addDateRange(args, query.datePhrase)
-        val data = toolData("recent_sms", args)
+        addDateRange(args, query.datePhrase)
+        val data = toolData(if (sms) "recent_sms" else "recent_notifications", args)
         val rows = data.optJSONArray("items")
         val count = data.optInt("total_count", rows?.length() ?: 0)
-        val period = query.datePhrase?.let { "for " + it } ?: "in the last 48 hours"
-        if (count == 0) {
-            val requestedPeriod = query.datePhrase?.let { " for $it" } ?: ""
-            return emptyLookup(data, "I couldn't find any captured text messages$requestedPeriod.")
+        val found = (0 until (rows?.length() ?: 0)).map { i ->
+            val r = rows!!.getJSONObject(i)
+            if (sms) com.pocketmind.reply.EventRow(r.optString("sender", "Unknown sender").ifBlank { "Unknown sender" }, r.optString("body"), r.optLong("received_at"), unread = r.optBoolean("unread"))
+            else com.pocketmind.reply.EventRow(r.optString("app", "App").ifBlank { "App" },
+                listOf(r.optString("title"), r.optString("body")).filter { it.isNotBlank() }.joinToString(" — "), r.optLong("received_at"), unread = r.optBoolean("unread"))
         }
-        if (query.action == LocalQueryAction.COUNT) return "You have " + count + (if (query.unreadOnly) " unread" else "") + " text message(s) " + period + "."
-        val formatter = java.time.format.DateTimeFormatter.ofPattern("dd MMM yyyy, h:mm:ss a", Locale.getDefault()).withZone(clock.zone)
+        val byName = found.groupingBy { it.who }.eachCount().entries.map { it.key to it.value }
+        val lead = com.pocketmind.reply.NaturalAnswer.messages(
+            if (sms) "text message" else "notification",
+            com.pocketmind.reply.NaturalAnswer.MessageFacts(
+                total = count, unreadOnly = query.unreadOnly, period = query.datePhrase,
+                filter = if (sms) query.contact else query.source, byName = byName, latest = found.firstOrNull(),
+                latestOnly = query.action == LocalQueryAction.LATEST, searchText = query.searchText
+            ), now, zone, phrasing
+        )
+        val insights = if (!insightsEnabled || found.isEmpty()) emptyList()
+            else com.pocketmind.reply.InsightRules.forMessages(found, sms, now, zone, flagMessage)
+        val reply = if (count == 0) withFix(data, lead) else lead
+        val text = compose(reply, insights)
+        if (count == 0 || query.action == LocalQueryAction.COUNT) return Answer(text, text, count, insights.map { it.rule })
+
+        val limit = if (query.action == LocalQueryAction.LATEST) minOf(found.size, 1) else minOf(found.size, 20)
         val events = org.json.JSONArray()
-        val limit = if (query.action == LocalQueryAction.LATEST) 1 else minOf(rows?.length() ?: 0, 8)
         for (i in 0 until limit) {
-            val row = rows!!.getJSONObject(i)
-            events.put(JSONObject().put("title", row.optString("sender", "Unknown sender"))
-                .put("timestamp", formatter.format(java.time.Instant.ofEpochMilli(row.optLong("received_at"))))
-                .put("status", if (row.optBoolean("unread")) "UNREAD" else "READ")
-                .put("detail", row.optString("body").take(500)))
+            val row = found[i]
+            events.put(JSONObject().put("title", row.who)
+                .put("timestamp", stamp(row.time))
+                .put("status", if (row.unread) "UNREAD" else "READ")
+                .put("detail", row.text.take(500)))
         }
-        val requestedPeriod = query.datePhrase?.let { " for $it" } ?: ""
-        val suffix = if (count > limit) " Showing the latest " + limit + " matches." else ""
-        return structuredEventResponse("Text messages", "Here are the matching text messages" + requestedPeriod + "." + suffix, query.datePhrase.orEmpty(), events)
+        val shownNote = if (count > limit) " (showing the latest $limit of $count)" else ""
+        return Answer(structuredEventResponse(if (sms) "Text messages" else "Notifications", text, periodLabel(query) + shownNote, events),
+            text, count, insights.map { it.rule })
     }
 
-    private suspend fun answerNotifications(query: LocalIntent): String {
-        val now = clock.millis()
-        val since = if (query.datePhrase == null) now - java.time.Duration.ofHours(48).toMillis() else null
-        val args = JSONObject().put("limit", 20)
-        query.source?.let { args.put("app", it) }
-        if (query.unreadOnly) args.put("unread", true)
-        if (since != null) args.put("since", since).put("until", now) else addDateRange(args, query.datePhrase)
-        val data = toolData("recent_notifications", args)
-        val rows = data.optJSONArray("items")
-        val count = data.optInt("total_count", rows?.length() ?: 0)
-        val period = query.datePhrase?.let { "for " + it } ?: "in the last 48 hours"
-        if (count == 0) {
-            val requestedPeriod = query.datePhrase?.let { " for " + it } ?: ""
-            return emptyLookup(data, "I couldn't find any captured notifications" + requestedPeriod + ".")
-        }
-        if (query.action == LocalQueryAction.COUNT) return "You received " + count + (if (query.unreadOnly) " unread" else "") + " notification(s) " + period + "."
-        val formatter = java.time.format.DateTimeFormatter.ofPattern("dd MMM yyyy, h:mm:ss a", Locale.getDefault()).withZone(clock.zone)
-        val events = org.json.JSONArray()
-        val limit = if (query.action == LocalQueryAction.LATEST) 1 else minOf(rows?.length() ?: 0, 8)
-        for (i in 0 until limit) {
-            val row = rows!!.getJSONObject(i)
-            val detail = listOf(row.optString("title"), row.optString("body")).filter { it.isNotBlank() }.joinToString(" — ")
-            events.put(JSONObject().put("title", row.optString("app", "App"))
-                .put("timestamp", formatter.format(java.time.Instant.ofEpochMilli(row.optLong("received_at"))))
-                .put("status", if (row.optBoolean("unread")) "UNREAD" else "READ")
-                .put("detail", detail))
-        }
-        val requestedPeriod = query.datePhrase?.let { " for " + it } ?: ""
-        val suffix = if (count > limit) " Showing the latest " + limit + " matches." else ""
-        return structuredEventResponse("Notifications", "Here are the matching notifications" + requestedPeriod + "." + suffix, query.datePhrase.orEmpty(), events)
-    }
-    private suspend fun answerSummary(): String {
+    private suspend fun answerSummary(): Answer {
         val data = toolData("inbox_summary", JSONObject())
-        val summary = "Your PocketMind Inbox has ${data.optInt("calls")} calls, ${data.optInt("sms")} text messages (${data.optInt("unread_sms")} unread), and ${data.optInt("notifications")} notifications (${data.optInt("unread_notifications")} unread)."
-        val fix = data.optString("fix").takeIf { it.isNotBlank() }
-        return if (fix != null) "$summary $fix" else summary
+        val calls = data.optInt("calls"); val sms = data.optInt("sms"); val unreadSms = data.optInt("unread_sms")
+        val notes = data.optInt("notifications"); val unreadNotes = data.optInt("unread_notifications")
+        val summary = phrasing.pick("inbox",
+            listOf("Your PocketMind Inbox has $calls calls, $sms text messages ($unreadSms unread), and $notes notifications ($unreadNotes unread).",
+                "Inbox right now: $calls calls, $sms texts ($unreadSms unread) and $notes notifications ($unreadNotes unread).",
+                "You've got $calls calls, $sms texts ($unreadSms unread) and $notes notifications ($unreadNotes unread) saved."),
+            listOf("Inbox mein $calls calls, $sms SMS ($unreadSms unread) aur $notes notifications ($unreadNotes unread) hain.",
+                "Abhi tak: $calls calls, $sms SMS ($unreadSms bina padhe) aur $notes notifications ($unreadNotes bina padhe)."))
+        val text = compose(withFix(data, summary), emptyList())
+        return Answer(text, text, calls + sms + notes, emptyList())
     }
 
     private suspend fun toolData(name: String, args: JSONObject): JSONObject {
@@ -453,9 +435,19 @@ class LocalAnswerEngine(
         args.put("since", bounds.first).put("until", bounds.second)
     }
 
-    private fun emptyLookup(data: JSONObject, fallback: String): String {
+    private fun withFix(data: JSONObject, text: String): String {
         val fix = data.optString("fix")
-        return if (fix.isNotBlank()) "$fallback $fix" else fallback
+        return if (fix.isNotBlank()) "$text $fix" else text
+    }
+}
+
+/** PocketMind's own bill / action-needed check, used by the heads-up rules. */
+internal fun attentionFlag(row: com.pocketmind.reply.EventRow): com.pocketmind.reply.Flag? {
+    val d = com.pocketmind.attention.AttentionClassifier.detect(row.who, row.text, row.time) ?: return null
+    return when (d.category) {
+        com.pocketmind.data.AttentionItemEntity.CATEGORY_BILL -> com.pocketmind.reply.Flag(true, d.amount, d.dueAt)
+        com.pocketmind.data.AttentionItemEntity.CATEGORY_ACTION -> com.pocketmind.reply.Flag(false, d.amount, d.dueAt)
+        else -> null
     }
 }
 
