@@ -218,6 +218,8 @@ fun SettingsScreen(viewModel: SettingsViewModel, onOpenSetup: () -> Unit, onOpen
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
 
+        PresentationLanguagePreview()
+
         SettingsSection("CHAT APPEARANCE", "Choose a personal image to display behind your chat messages.") {
             Text(
                 if (state.chatWallpaperUri.isNotBlank()) "A custom wallpaper is selected."
