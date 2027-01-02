@@ -106,6 +106,72 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     val importantMessages: StateFlow<ImportantMessagesSnapshot?> = _importantMessages.asStateFlow()
     private val _importantMessagesLoading = MutableStateFlow(false)
     val importantMessagesLoading: StateFlow<Boolean> = _importantMessagesLoading.asStateFlow()
+    private val replyVariety = com.pocketmind.reply.ReplyVariety()
+    private val questionStats = ReplyEngineStore.stats(application)
+    private val replyLog = ReplyEngineStore.log(application)
+
+    private fun replyEngineOn() = settings.getBoolean(ReplyEngineSettings.KEY_USUAL_QUESTIONS, true)
+    private fun offlineOnly() = settings.getBoolean(ReplyEngineSettings.KEY_OFFLINE_ONLY, false)
+
+    /** English / Hinglish / mix wording (Settings), varied unless "Same wording every time" is chosen. */
+    private fun phrasingFor(userText: String, userWroteHinglish: Boolean): com.pocketmind.reply.Phrasing {
+        val variety = if (settings.getBoolean(ReplyEngineSettings.KEY_VARIED, true)) replyVariety else com.pocketmind.reply.ReplyVariety(fixed = true)
+        val language = com.pocketmind.reply.Phrasing.choose(settings.getString(ReplyEngineSettings.KEY_LANGUAGE, "mix").orEmpty(), userWroteHinglish, variety)
+        val mood = if (variety.fixed) com.pocketmind.reply.Mood.NEUTRAL else com.pocketmind.reply.MoodReader.read(userText)
+        return com.pocketmind.reply.Phrasing(variety, language, mood)
+    }
+
+    private fun logReply(question: String, understood: String, source: String, found: Int, rules: List<String>, reply: String, startedNanos: Long, asked: Int = 0) {
+        val ms = (System.nanoTime() - startedNanos) / 1_000_000
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching {
+                replyLog.add(com.pocketmind.reply.EngineLogEntry(System.currentTimeMillis(), question, understood, source, found,
+                    rules.joinToString(", "), reply.substringAfter("\"summary\":\"", reply).take(400), ms, asked))
+            }
+        }
+    }
+
+    /**
+     * Usual questions: when a data session starts, answer up to 3 questions asked 10+ times in 30 days, by themselves.
+     * At most once every 30 minutes. Text only.
+     */
+    private suspend fun answerUsualQuestions() {
+        if (!replyEngineOn()) return
+        val now = System.currentTimeMillis()
+        val habits = withContext(Dispatchers.IO) {
+            if (now - questionStats.lastGreetedAt() < 30 * 60_000L) emptyList() else questionStats.habits(now, 3)
+        }
+        if (habits.isEmpty()) return
+        _activeConversationId.first { it > 0L }
+        val phrasing = phrasingFor("", false)
+        val hour = java.time.LocalTime.now().hour
+        val hi = phrasing.hinglish
+        val hello = when { hour < 12 -> if (hi) "Good morning!" else "Good morning!"; hour < 17 -> if (hi) "Namaste!" else "Good afternoon!"; else -> if (hi) "Good evening!" else "Good evening!" }
+        val intro = phrasing.pick("usual.intro",
+            listOf("$hello Here's what you usually ask:", "$hello Your usual questions, already answered:", "$hello I checked your usual questions for you:"),
+            listOf("$hello Aap jo roz poochhte ho, wo ye raha:", "$hello Aapke usual sawaalon ke jawab:", "$hello Maine aapke roz ke sawaal check kar liye:"))
+        saveChatMessage("assistant", intro)
+        val registry = createToolRegistry(true)
+        habits.forEach { habit ->
+            val started = System.nanoTime()
+            val result = runCatching {
+                com.pocketmind.LocalAnswerEngine(registry, phrasing = phrasing).answerPlanned(habit.intent)
+            }.getOrNull() ?: return@forEach
+            if (!result.handled) return@forEach
+            val label = com.pocketmind.reply.QuestionShape.label(habit.intent)
+            saveChatMessage("assistant", "❓ $label\n" + (result.plainText ?: result.response.orEmpty()))
+            logReply("(auto) $label", label, "usual question", result.found, result.rules, result.plainText ?: result.response.orEmpty(), started, habit.count)
+        }
+        withContext(Dispatchers.IO) { questionStats.markGreeted(now) }
+    }
+
+    fun usualQuestionCounts(): List<Triple<String, Int, Int>> = questionStats.all(System.currentTimeMillis())
+    fun replyLogEntries(): List<com.pocketmind.reply.EngineLogEntry> = replyLog.entries()
+    fun resetQuestionCounts(typed: String): Boolean {
+        if (typed.trim() != "YES") return false
+        questionStats.reset(); replyLog.clear(); return true
+    }
+
     private val _summaryPeriod = MutableStateFlow(SummaryPeriod.LAST_2_HOURS)
     val summaryPeriod: StateFlow<SummaryPeriod> = _summaryPeriod.asStateFlow()
 
@@ -177,6 +243,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             // the request path and let local Room reads return immediately.
             viewModelScope.launch(Dispatchers.IO) {
                 runCatching { DataSync(appContext, dao).sync("db_session_started") }
+                runCatching { withContext(Dispatchers.Main) { if (_dbSessionActive.value) answerUsualQuestions() } }
             }
         }
     }
@@ -263,6 +330,13 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
                 // Online search is explicit and Kotlin-only; it bypasses local Q&A and AI routing.
                 val onlineSearchRequest = OnlineSearchCommand.parse(text)
+                if (onlineSearchRequest != null && offlineOnly()) {
+                    saveChatMessage("user", text)
+                    saveChatMessage("assistant", "“Offline only” is on in Settings, so I didn't search the web. Turn it off to use online search.")
+                    _status.value = "Offline only: online search skipped"
+                    lastFailedMessage = null
+                    return@launch
+                }
                 if (onlineSearchRequest != null) {
                     saveChatMessage("user", text)
                     if (onlineSearchRequest.query.isBlank()) {
@@ -451,18 +525,25 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     return@launch
                 }
 
-                val parsedQuery = LocalQuestionParser().parse(text, notificationContext)
+                // Reply engine: Hinglish is turned into the English the fixed rules understand; the user's own
+                // words are still what is saved in the chat.
+                val startedNanos = System.nanoTime()
+                val hinglish = com.pocketmind.reply.Hinglish.toEnglish(text)
+                val understoodText = hinglish.text
+                val phrasing = phrasingFor(text, hinglish.isHinglish)
+                val parsedQuery = LocalQuestionParser().parse(understoodText, notificationContext)
                 val learning = PocketMindLearning(dao)
                 // Phone-data questions and their follow-ups use the local DB only while enabled.
                 // Calculations remain local regardless of DB-session state.
                 val mayAnswerLocally = parsedQuery?.kind == LocalIntentKind.CALCULATION || dbSessionEnabled
+                val engine = LocalAnswerEngine(toolRegistry, phrasing = phrasing)
                 val localResult = if (mayAnswerLocally) {
-                    LocalAnswerEngine(toolRegistry).answer(text, notificationContext)
+                    engine.answer(understoodText, notificationContext)
                 } else {
                     com.pocketmind.LocalEngineResult(handled = false)
                 }
                 if (localResult.handled) {
-                    localResult.nextContext?.let { learning.learn(text, it.kind) }
+                    localResult.nextContext?.let { learning.learn(understoodText, it.kind) }
                     localConversationContext = localResult.nextContext
                     saveChatMessage("user", text)
                     val assistantMessageId = saveChatMessage("assistant", localResult.response.orEmpty())
@@ -470,18 +551,24 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                         _importantButtonMessageId.value = assistantMessageId
                         _importantButtonKind.value = parsedQuery?.kind
                     }
+                    val asked = localResult.nextContext?.takeIf { replyEngineOn() && it.kind != LocalIntentKind.CALCULATION }
+                        ?.let { intent -> withContext(Dispatchers.IO) { runCatching { questionStats.record(intent, System.currentTimeMillis()) }.getOrDefault(0) } } ?: 0
+                    logReply(text, localResult.nextContext?.let(com.pocketmind.reply.QuestionShape::label) ?: understoodText,
+                        "fixed rules", localResult.found, localResult.rules, localResult.plainText ?: localResult.response.orEmpty(), startedNanos, asked)
                     lastFailedMessage = null
                     _status.value = "Answered on this device (Kotlin)"
                     return@launch
                 }
                 if (dbSessionEnabled && parsedQuery == null) {
-                    val learnedIntent = learning.predict(text)
+                    val learnedIntent = learning.predict(understoodText)
                     if (learnedIntent != null) {
-                        val learnedResult = LocalAnswerEngine(toolRegistry).answerPlanned(learnedIntent)
+                        val learnedResult = engine.answerPlanned(learnedIntent)
                         if (learnedResult.handled) {
                             localConversationContext = learnedResult.nextContext
                             saveChatMessage("user", text)
                             saveChatMessage("assistant", learnedResult.response.orEmpty())
+                            logReply(text, com.pocketmind.reply.QuestionShape.label(learnedIntent), "learned guess", learnedResult.found,
+                                learnedResult.rules, learnedResult.plainText ?: learnedResult.response.orEmpty(), startedNanos)
                             lastFailedMessage = null
                             _status.value = "Matched a learned local request"
                             return@launch
@@ -489,12 +576,24 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 }
                 localConversationContext = null
-                val casualReply = LocalConversationResponder.reply(text)
+                val casualReply = LocalConversationResponder.reply(understoodText)?.let { com.pocketmind.reply.SmallTalk.restyle(it, phrasing) }
                 if (casualReply != null) {
                     saveChatMessage("user", text)
                     saveChatMessage("assistant", casualReply)
+                    logReply(text, understoodText, "small talk", 0, emptyList(), casualReply, startedNanos)
                     lastFailedMessage = null
                     _status.value = "Answered locally (Kotlin)"
+                    return@launch
+                }
+                // Online AI is only the last fallback, and never used while "Offline only" is on.
+                if (offlineOnly()) {
+                    val reply = com.pocketmind.reply.SmallTalk.notUnderstood(phrasing) +
+                        if (!dbSessionEnabled) "\n(" + (if (phrasing.hinglish) "Phone data ke sawaalon ke liye DB session on karo." else "Turn on the DB session for questions about phone data.") + ")" else ""
+                    saveChatMessage("user", text)
+                    saveChatMessage("assistant", reply)
+                    logReply(text, understoodText, "not understood (offline only)", 0, emptyList(), reply, startedNanos)
+                    lastFailedMessage = null
+                    _status.value = "Offline only: not sent to online AI"
                     return@launch
                 }
                 val preferred = runCatching { ProviderKind.valueOf(settings.getString("provider", ProviderKind.OPENROUTER.name)!!) }.getOrDefault(ProviderKind.OPENROUTER)
